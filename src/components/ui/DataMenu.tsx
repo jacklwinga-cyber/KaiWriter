@@ -4,6 +4,18 @@ import { Database, Download, FileText, Upload } from 'lucide-react';
 import styles from './DataMenu.module.css';
 import { downloadBackup, restoreBackupFromFile } from '../../lib/backup';
 import { importMarkdownAsDocument } from '../../lib/markdownImport';
+import {
+  ImportError,
+  MAX_BACKUP_BYTES,
+  MAX_DOCX_BYTES,
+  MAX_MARKDOWN_BYTES,
+  checkFile,
+  friendlyError,
+  looksBinary,
+  processFiles,
+  stripBom,
+  summarizeBatch,
+} from '../../lib/importGuards';
 
 interface DataMenuProps {
   /** Called after any action that changed stored documents, so the caller can refresh its lists. */
@@ -13,6 +25,7 @@ interface DataMenuProps {
 }
 
 type Message = { kind: 'ok' | 'error'; text: string };
+type Outcome = { ok: boolean; text: string };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -52,16 +65,16 @@ export function DataMenu({ onChanged, className }: DataMenuProps) {
     setOpen((o) => !o);
   };
 
-  const run = async (task: () => Promise<string>) => {
+  const run = async (task: () => Promise<Outcome>) => {
     setBusy(true);
     setMessage(null);
     try {
-      const text = await task();
-      setMessage({ kind: 'ok', text });
+      const result = await task();
+      setMessage({ kind: result.ok ? 'ok' : 'error', text: result.text });
       try {
         await onChanged?.();
       } catch {
-        // refresh failure should not hide a successful action
+        // refresh failure should not hide the result of the action
       }
     } catch (err) {
       setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Something went wrong.' });
@@ -79,15 +92,22 @@ export function DataMenu({ onChanged, className }: DataMenuProps) {
   const handleExport = () =>
     void run(async () => {
       await downloadBackup();
-      return 'Backup downloaded.';
+      return { ok: true, text: 'Backup downloaded.' };
     });
 
   const handleRestore = (e: ChangeEvent<HTMLInputElement>) => {
     const [file] = filesFrom(e);
     if (!file) return;
     void run(async () => {
-      const r = await restoreBackupFromFile(file);
-      return `Restored ${plural(r.restored, 'document')}` + (r.skipped ? `, skipped ${r.skipped} with newer local copies.` : '.');
+      try {
+        checkFile(file, { pattern: /\.json$/i, maxBytes: MAX_BACKUP_BYTES, kind: 'KaiWriter backup (.json)' });
+        const r = await restoreBackupFromFile(file);
+        const skipped = r.skipped ? `, skipped ${r.skipped} with newer local copies` : '';
+        const failed = r.failed ? `, ${r.failed} could not be restored` : '';
+        return { ok: r.failed === 0, text: `Restored ${plural(r.restored, 'document')}${skipped}${failed}.` };
+      } catch (err) {
+        throw new Error(friendlyError(err, file.name));
+      }
     });
   };
 
@@ -95,10 +115,14 @@ export function DataMenu({ onChanged, className }: DataMenuProps) {
     const files = filesFrom(e);
     if (files.length === 0) return;
     void run(async () => {
-      for (const f of files) {
-        await importMarkdownAsDocument(await f.text(), f.name.replace(/\.(md|markdown|txt)$/i, ''));
-      }
-      return `Imported ${plural(files.length, 'Markdown file')}.`;
+      const outcome = await processFiles(files, async (f) => {
+        checkFile(f, { pattern: /\.(md|markdown|txt)$/i, maxBytes: MAX_MARKDOWN_BYTES, kind: 'Markdown or text' });
+        const text = stripBom(await f.text());
+        if (looksBinary(text)) throw new ImportError(`"${f.name}" does not look like a text file.`);
+        if (!text.trim()) throw new ImportError(`"${f.name}" has no text in it.`);
+        await importMarkdownAsDocument(text, f.name.replace(/\.(md|markdown|txt)$/i, ''));
+      });
+      return summarizeBatch('Markdown file', files.length, outcome);
     });
   };
 
@@ -106,13 +130,17 @@ export function DataMenu({ onChanged, className }: DataMenuProps) {
     const files = filesFrom(e);
     if (files.length === 0) return;
     void run(async () => {
-      const { importDocxFile } = await import('../../lib/docxImport');
       let skippedImages = 0;
-      for (const f of files) {
+      const outcome = await processFiles(files, async (f) => {
+        checkFile(f, { pattern: /\.docx$/i, maxBytes: MAX_DOCX_BYTES, kind: 'Word (.docx)' });
+        const { importDocxFile } = await import('../../lib/docxImport');
         skippedImages += (await importDocxFile(f)).skippedImages;
+      });
+      const result = summarizeBatch('Word file', files.length, outcome);
+      if (skippedImages > 0) {
+        result.text += ` ${plural(skippedImages, 'image')} could not be imported.`;
       }
-      const note = skippedImages ? ` ${plural(skippedImages, 'image')} could not be imported.` : '';
-      return `Imported ${plural(files.length, 'Word file')}.${note}`;
+      return result;
     });
   };
 

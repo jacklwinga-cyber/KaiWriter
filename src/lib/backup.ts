@@ -22,6 +22,7 @@ export interface BackupFile {
 export interface RestoreResult {
   restored: number;
   skipped: number;
+  failed: number;
   folders: number;
 }
 
@@ -78,6 +79,7 @@ export function parseBackup(json: string): BackupFile {
 /**
  * Restore a backup into IndexedDB. Existing documents with the same id are only
  * replaced when the backup copy is at least as new, unless overwriteNewer is true.
+ * A failure on one document is counted in `failed` and does not stop the rest.
  */
 export async function restoreBackup(
   backup: BackupFile,
@@ -96,16 +98,21 @@ export async function restoreBackup(
 
   let restored = 0;
   let skipped = 0;
+  let failed = 0;
   for (const doc of backup.documents) {
-    const existing = await getDocument(doc.id);
-    if (existing && existing.lastModified > doc.lastModified && !options.overwriteNewer) {
-      skipped++;
-      continue;
+    try {
+      const existing = await getDocument(doc.id);
+      if (existing && existing.lastModified > doc.lastModified && !options.overwriteNewer) {
+        skipped++;
+        continue;
+      }
+      await saveDocument(doc);
+      restored++;
+    } catch {
+      failed++;
     }
-    await saveDocument(doc);
-    restored++;
   }
-  return { restored, skipped, folders: backup.folders.length };
+  return { restored, skipped, failed, folders: backup.folders.length };
 }
 
 /** Browser helper: download the backup as a dated .json file. */
