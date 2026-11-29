@@ -1,0 +1,71 @@
+.trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.popover {
+  position: fixed;
+  z-index: 1000;
+  min-width: 220px;
+  max-width: 280px;
+  padding: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1f2430;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled) {
+  background: rgba(100, 100, 120, 0.12);
+}
+
+.item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(128, 128, 128, 0.25);
+}
+
+.message {
+  margin: 6px 4px 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(40, 160, 90, 0.12);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.error {
+  background: rgba(210, 60, 60, 0.12);
+  color: #b3261e;
+}
