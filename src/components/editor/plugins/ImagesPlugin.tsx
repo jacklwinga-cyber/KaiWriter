@@ -1,24 +1,44 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $wrapNodeInElement, mergeRegister } from '@lexical/utils';
+import { mergeRegister } from '@lexical/utils';
 import {
-  $createParagraphNode,
-  $insertNodes,
-  $isRootOrShadowRoot,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_EDITOR,
-  createCommand,
+  DRAGOVER_COMMAND,
+  DROP_COMMAND,
+  PASTE_COMMAND,
 } from 'lexical';
-import type { LexicalCommand } from 'lexical';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
-import { $createImageNode, ImageNode } from '../nodes/ImageNode';
+import { ImageNode } from '../nodes/ImageNode';
 import type { ImagePayload } from '../nodes/ImageNode';
+import {
+  $insertImage,
+  $setCaretFromPoint,
+  IMAGE_INSERT_ERROR_EVENT,
+  imageFilesFrom,
+  INSERT_IMAGE_COMMAND,
+  insertImageFiles,
+} from '../imageInsert';
 
-export const INSERT_IMAGE_COMMAND: LexicalCommand<ImagePayload> = createCommand(
-  'INSERT_IMAGE_COMMAND',
-);
 
 export function ImagesPlugin() {
   const [editor] = useLexicalComposerContext();
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Show insert errors from any path (Picture button, paste, drop) briefly on the page.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onError = (e: Event) => {
+      setNotice((e as CustomEvent<string>).detail);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setNotice(null), 8000);
+    };
+    window.addEventListener(IMAGE_INSERT_ERROR_EVENT, onError);
+    return () => {
+      window.removeEventListener(IMAGE_INSERT_ERROR_EVENT, onError);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!editor.hasNodes([ImageNode])) {
@@ -28,18 +48,60 @@ export function ImagesPlugin() {
     return mergeRegister(
       editor.registerCommand<ImagePayload>(
         INSERT_IMAGE_COMMAND,
-        (payload) => {
-          const imageNode = $createImageNode(payload);
-          $insertNodes([imageNode]);
-          if ($isRootOrShadowRoot(imageNode.getParentOrThrow())) {
-            $wrapNodeInElement(imageNode, $createParagraphNode).selectEnd();
-          }
+        (payload) => $insertImage(payload),
+        COMMAND_PRIORITY_EDITOR,
+      ),
+      // Paste a screenshot or an image file (runs before the text paste handlers).
+      editor.registerCommand(
+        PASTE_COMMAND,
+        (event) => {
+          const files = imageFilesFrom(event instanceof ClipboardEvent ? event.clipboardData : null);
+          if (!files.length) return false;
+          event.preventDefault();
+          void insertImageFiles(editor, files);
           return true;
         },
-        COMMAND_PRIORITY_EDITOR,
+        COMMAND_PRIORITY_CRITICAL,
+      ),
+      // Drag image files onto the page.
+      editor.registerCommand(
+        DRAGOVER_COMMAND,
+        (event) => {
+          const types = Array.from(event.dataTransfer?.types ?? []);
+          if (!types.includes('Files')) return false;
+          event.preventDefault(); // allow the drop
+          return true;
+        },
+        COMMAND_PRIORITY_CRITICAL,
+      ),
+      editor.registerCommand(
+        DROP_COMMAND,
+        (event) => {
+          const files = imageFilesFrom(event.dataTransfer);
+          if (!files.length) return false;
+          event.preventDefault();
+          editor.update(() => $setCaretFromPoint(event));
+          void insertImageFiles(editor, files);
+          return true;
+        },
+        COMMAND_PRIORITY_CRITICAL,
       ),
     );
   }, [editor]);
 
-  return null;
+  if (!notice) return null;
+  return (
+    <div
+      role="alert"
+      onClick={() => setNotice(null)}
+      style={{
+        position: 'fixed', bottom: 48, left: '50%', transform: 'translateX(-50%)', zIndex: 1000,
+        maxWidth: 520, padding: '10px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
+        background: 'var(--bg-error, #fef2f2)', color: 'var(--text-error, #b91c1c)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
+      }}
+    >
+      {notice}
+    </div>
+  );
 }

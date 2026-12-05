@@ -9,6 +9,8 @@ import {
   TableRow,
   TableCell,
   WidthType,
+  HeightRule,
+  ShadingType,
   LevelFormat,
   Header,
   Footer,
@@ -21,6 +23,7 @@ import {
   type ParagraphChild,
 } from 'docx';
 import type { DocumentBranding } from './branding';
+import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
 import { hasBranding } from './branding';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
@@ -44,6 +47,13 @@ interface SerializedNode {
   src?: string;
   altText?: string;
   headerState?: number;
+  colSpan?: number;
+  rowSpan?: number;
+  backgroundColor?: string | null;
+  /** Table column widths in CSS px (TableNode). */
+  colWidths?: number[];
+  /** Row height in CSS px (TableRowNode). */
+  height?: number;
 }
 
 function alignmentFromFormat(format: string | number | undefined): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
@@ -192,22 +202,53 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
 }
 
 function convertTable(node: SerializedNode): Table {
-  const rows = (node.children ?? [])
-    .filter((c) => c.type === 'tablerow')
-    .map((row) => {
-      const cells = (row.children ?? [])
-        .filter((c) => c.type === 'tablecell')
-        .map((cell) => {
-          const cellBlocks = (cell.children ?? []).flatMap(convertBlock);
-          return new TableCell({
-            children: cellBlocks.length ? cellBlocks : [new Paragraph('')],
-            width: { size: 2000, type: WidthType.DXA },
-          });
-        });
-      return new TableRow({ children: cells });
-    });
+  const rowNodes = (node.children ?? []).filter((c) => c.type === 'tablerow');
+  // Number of grid columns: the widest row, counting column spans.
+  const columns = Math.max(
+    1,
+    ...rowNodes.map((row) => (row.children ?? [])
+      .filter((c) => c.type === 'tablecell')
+      .reduce((sum, cell) => sum + Math.max(1, cell.colSpan ?? 1), 0)),
+  );
+  // Widths set by dragging table borders in the editor; otherwise share the page width equally.
+  const widths = docxColumnWidths(node.colWidths, columns);
+  const columnWidths = widths ?? Array<number>(columns).fill(Math.round(9000 / columns));
 
-  return new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } });
+  // Track which grid columns are covered by row spans from above, to find each cell's first column.
+  const covered: number[] = Array(columns).fill(0);
+  const rows = rowNodes.map((row) => {
+    let col = 0;
+    const cells = (row.children ?? [])
+      .filter((c) => c.type === 'tablecell')
+      .map((cell) => {
+        while (col < columns && covered[col] > 0) col += 1;
+        const columnSpan = Math.max(1, cell.colSpan ?? 1);
+        const rowSpan = Math.max(1, cell.rowSpan ?? 1);
+        const width = columnWidths.slice(col, col + columnSpan).reduce((a, b) => a + b, 0);
+        for (let i = col; i < col + columnSpan && i < columns; i += 1) covered[i] = rowSpan;
+        col += columnSpan;
+        const cellBlocks = (cell.children ?? []).flatMap(convertBlock);
+        const fill = hexColor(cell.backgroundColor ?? undefined);
+        return new TableCell({
+          children: cellBlocks.length ? cellBlocks : [new Paragraph('')],
+          width: { size: width || 2000, type: WidthType.DXA },
+          ...(columnSpan > 1 ? { columnSpan } : {}),
+          ...(rowSpan > 1 ? { rowSpan } : {}),
+          ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}),
+        });
+      });
+    // This row is done: count down the row spans that covered it.
+    for (let i = 0; i < columns; i += 1) if (covered[i] > 0) covered[i] -= 1;
+    const height = storedRowHeight(row.height);
+    return new TableRow({
+      children: cells,
+      ...(height ? { height: { value: Math.round(height * PX_TO_TWIPS), rule: HeightRule.ATLEAST } } : {}),
+    });
+  });
+
+  return widths
+    ? new Table({ rows, columnWidths, width: { size: columnWidths.reduce((a, b) => a + b, 0), type: WidthType.DXA } })
+    : new Table({ rows, columnWidths, width: { size: 100, type: WidthType.PERCENTAGE } });
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {

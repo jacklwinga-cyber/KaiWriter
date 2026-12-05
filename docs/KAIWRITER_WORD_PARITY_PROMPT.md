@@ -45,14 +45,14 @@ tests that prove it. Never call something done because it compiles.
 | Paragraphs | Align L/C/R/justify, indent, line spacing 1–2, space before/after, first-line/hanging indent | `ParagraphFormatPopover.tsx`, `lib/paragraphFormat.ts` |
 | Styles | Normal, H1–H4, Quote (gallery and sidebar). No custom or modifiable styles | `HomeRibbon.tsx`, `StylesSidebarPlugin.tsx` |
 | Lists | Bullet, numbered, checklist, nesting. No numbering formats, restart, or multilevel definitions | `@lexical/list` |
-| Images | Insert from file (≤10 MB, stored as a **base64 data URL inside the document JSON**), 8-handle resize, crop, align inline/left/centre/right, signature as image | `nodes/ImageNode.tsx`, `ImageComponent.tsx`, `InsertRibbon.tsx` |
-| Tables | **Insert a fixed 3×3 table with a header row, and nothing else.** `<TablePlugin />` uses defaults. There is no UI for rows, columns, merge, resize, shading, borders or properties | `InsertRibbon.tsx`, `EditorCanvas.tsx` |
+| Images | Insert from file (several at once, ≤25 MB), paste screenshots or image files, drag and drop, inserted after a selected image (not replacing it). Large photos are downscaled to a 2,000 px longest edge and re-encoded (EXIF dropped). HEIC and unreadable files get a clear message. 8-handle resize, crop, align inline/left/centre/right, signature as image. Still **stored as a base64 data URL inside the document JSON** | `nodes/ImageNode.tsx`, `ImageComponent.tsx`, `components/editor/imageInsert.ts`, `lib/imageProcessing.ts` |
+| Tables | Insert a fixed 3×3 table with a header row. **Drag borders to resize** columns (inner borders trade width, the last border changes table width) and rows (`TableCellResizerPlugin.tsx`, stored as `colWidths`/row `height`, undoable, zoom-aware). No UI yet for rows/columns, merge, shading, borders or properties | `InsertRibbon.tsx`, `EditorCanvas.tsx`, `TableCellResizerPlugin.tsx`, `lib/tableLayout.ts` |
 | Links | `LinkNode`/`AutoLinkNode` registered and `LinkPlugin` mounted, but **no way to insert, edit or remove a link**, no Ctrl+K, no AutoLinkPlugin | `EditorCanvas.tsx` |
 | Page layout | Size (A4/Letter/Legal…), orientation, margins, manual page breaks, page guides on a continuous page, one header/footer text with `{page}{pages}{title}{date}`, different first page | `lib/pageSetup.ts`, `PaginationPlugin.tsx` |
 | Review | Track changes (text insert/delete only), comments (**document-level, not attached to text**), proofreading, AI rewrite | `TrackChangesPlugin.tsx`, `CommentsSidebarPlugin.tsx`, `lib/commentStore.ts` |
 | View | Navigation pane (headings), focus mode, zoom slider, status bar word count | `ViewRibbon.tsx`, `StatusBarPlugin.tsx` |
 | File | New, open (.docx/.html/.txt), export DOCX (Pro), PDF, TXT, print, version history (local, 50 versions, **full copy each**), templates, merge fields | `MainLayout.tsx`, `lib/export*.ts`, `lib/versionStore.ts` |
-| DOCX export fidelity | Exports: headings, paragraphs, lists, tables (fixed widths), page breaks, header/footer/page numbers, page setup, tracked changes. **Loses:** images (written as `[Image: alt]`), text colour/highlight/font/size, sub/superscript, paragraph spacing/indents/line height, hyperlinks (flattened to text), checklists, quote styling, table widths/merges/shading | `lib/exportDocx.ts` |
+| DOCX export fidelity | Exports: headings, paragraphs, lists, tables (fixed widths), page breaks, header/footer/page numbers, page setup, tracked changes. Tables keep column widths, row heights, merged cells and shading. **Loses:** images (written as `[Image: alt]`), text colour/highlight/font/size, sub/superscript, paragraph spacing/indents/line height, hyperlinks (flattened to text), checklists, quote styling, table borders | `lib/exportDocx.ts` |
 | PDF export | Good: images, tables with spans, inline colours/fonts, headers/footers, page numbers | `lib/pdfDocument.ts` |
 | Not present at all | Footnotes/endnotes, table of contents, captions, cross-references, bookmarks, section breaks, columns, symbols, equations, horizontal rule, text boxes/shapes, format painter, change case, find & replace with formatting, AutoCorrect/smart quotes, Markdown-style autoformat, rulers/tab stops, page colour/borders/watermark, line numbers, .odt/.rtf | none |
 
@@ -109,11 +109,9 @@ optional; if you do it, do it as its own commit with the full test suite.
 
 ### Phase 1: Images, as Word users expect them
 
-**Getting images in**
-- Insert ▸ Picture ▸ This device, or Online (by URL, downloaded into the document after
-  the user confirms).
-- Paste a screenshot or image file from the clipboard.
-- Drag and drop image files onto the page; drop position decides where the image goes.
+**Getting images in** (from this device, paste, drop and multiple files already work; keep
+them working and add the rest)
+- Insert ▸ Picture ▸ Online (by URL, downloaded into the document after the user confirms).
 - Images inside pasted HTML from web pages and other Office apps.
 - Images inside imported `.docx` (verify mammoth's inline conversion end to end, with a
   test). Images in Markdown and HTML import.
@@ -123,8 +121,7 @@ optional; if you do it, do it as its own commit with the full test suite.
 **Storage** (the current design doesn't scale): a 5 MB photo becomes about 7 MB of base64
 inside the document. That copy is then repeated in every version-history snapshot (up to
 50) and in every cloud sync upload.
-- Downscale on insert: a longest edge of 2,000 px by default, original-size option, keep
-  EXIF orientation then strip EXIF metadata (privacy), re-encode at a sensible quality.
+- Downscaling on insert exists (`lib/imageProcessing.ts`). Add an "original size" option.
 - Store image bytes **separately from document JSON**:
   - **Locally:** an IndexedDB `images` store keyed by content hash (SHA-256).
   - **Cloud:** a Supabase Storage bucket `kaiwriter-images` with RLS on the owner's prefix
@@ -182,7 +179,8 @@ inside the document. That copy is then repeated in every version-history snapsho
   - delete row, column, table or cells;
   - merge cells, split cell (rows × columns);
   - distribute rows and columns evenly;
-  - drag-resize column widths and row heights (`TableCellResizer`), and exact sizes in cm/in;
+  - exact column widths and row heights in cm/in (drag-resizing already exists in
+    `TableCellResizerPlugin.tsx`; build on it);
   - AutoFit to contents or to window;
   - repeat header rows across pages (in the editor's page guides, PDF and DOCX `tableHeader`);
   - "Allow row to break across pages";

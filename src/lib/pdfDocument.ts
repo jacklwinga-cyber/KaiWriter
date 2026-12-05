@@ -9,6 +9,7 @@
  */
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { DocumentBranding } from './branding';
+import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import {
   fillHeaderFooterText,
   normalizePageSetup,
@@ -37,6 +38,8 @@ interface SerializedNode {
   colSpan?: number;
   rowSpan?: number;
   backgroundColor?: string | null;
+  /** Table column widths in CSS px (TableNode). */
+  colWidths?: number[];
 }
 
 type Inline = Exclude<Content, string> & { text: string | Inline[] };
@@ -63,7 +66,6 @@ const F_HIGHLIGHT = 128;
 
 const BASE_FONT_SIZE = 12; // editor body text is 16px = 12pt
 const HEADING_SIZES: Record<string, number> = { h1: 24, h2: 20, h3: 16, h4: 14, h5: 12, h6: 11 };
-const PX_TO_PT = 0.75;
 
 /** Picks font size, colors and font family out of a Lexical inline style string. */
 function parseInlineStyle(style: string | undefined): Partial<Inline> {
@@ -287,8 +289,14 @@ class Converter {
       Array.from({ length: columns }, (_, i) => row[i] ?? ({ text: '' } as TableCell)),
     );
     if (!body.length || !columns) return { text: '' };
+    // Column widths and row heights set by dragging table borders in the editor.
+    const widths = pdfColumnWidths(node.colWidths, columns, this.contentWidth) ?? Array(columns).fill('*');
+    const rowHeights = rows.map((row) => storedRowHeight(row.height));
+    const heights = rowHeights.some((h) => h !== null)
+      ? (i: number) => (rowHeights[i] ? rowHeights[i]! * PX_TO_PT : 'auto')
+      : undefined;
     return {
-      table: { headerRows: Math.min(headerRows, body.length - 1), widths: Array(columns).fill('*'), body },
+      table: { headerRows: Math.min(headerRows, body.length - 1), widths, ...(heights ? { heights } : {}), body },
       layout: {
         hLineWidth: () => 0.5,
         vLineWidth: () => 0.5,
