@@ -479,6 +479,10 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
     case 'page-break':
       return [new Paragraph({ children: [new PageBreak()] })];
 
+    case 'horizontalrule':
+      // Word's border line: an empty paragraph with a bottom border.
+      return [new Paragraph({ children: [], border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'auto', space: 1 } } })];
+
     case 'image':
       return [new Paragraph({ children: [imageRun(node)] }), ...captionParagraphs([node])];
 

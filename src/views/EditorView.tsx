@@ -81,6 +81,8 @@ const editorTheme = {
   tableCellHeader: editorStyles.tableCellHeader,
   tableRow: editorStyles.tableRow,
   image: editorStyles.image,
+  hr: editorStyles.hr,
+  hrSelected: editorStyles.hrSelected,
 };
 
 
@@ -523,7 +525,7 @@ function EditorLayout({
         userId={user?.id ?? null}
       />
       <FindReplacePlugin trackChanges={trackChanges} author={user?.displayName || 'Guest'} />
-      <AutoFormatPlugin trackChanges={trackChanges} />
+      <AutoFormatPlugin trackChanges={trackChanges} userId={user?.id ?? null} />
       <PastePlugin />
       <ListFormatPlugin trackChanges={trackChanges} />
       <StylesPlugin />

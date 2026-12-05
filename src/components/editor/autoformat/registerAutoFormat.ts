@@ -18,7 +18,7 @@ import {
 } from 'lexical';
 import { $findMatchingParent } from '@lexical/utils';
 import { $isTrackedInsertNode } from '../nodes/TrackedChangeNodes';
-import { autoFormatEdit, type AutoFormatOptions } from './autoFormatRules';
+import { autoFormatEdit, type AutoCorrectContext, type AutoFormatOptions } from './autoFormatRules';
 
 export const AUTOFORMAT_TAG = 'kw-autoformat';
 
@@ -39,6 +39,7 @@ export function registerAutoFormat(
   editor: LexicalEditor,
   getOptions: () => AutoFormatOptions,
   isTracking: () => boolean,
+  getContext: () => AutoCorrectContext = () => ({}),
 ): () => void {
   return editor.registerUpdateListener(({ tags, dirtyLeaves, editorState, prevEditorState }) => {
     if (tags.has(HISTORIC_TAG) || tags.has(COLLABORATION_TAG) || tags.has(AUTOFORMAT_TAG) || tags.has('paste')) return;
@@ -70,11 +71,22 @@ export function registerAutoFormat(
       if (!$isTextNode(node)) return;
       const context = $textBeforeCaret(node, typed.offset);
       if (!context) return;
-      const edit = autoFormatEdit(context.before, options);
+      const edit = autoFormatEdit(context.before, options, getContext());
       if (!edit || edit.start < context.nodeStart) return; // only change text in this run
       const from = edit.start - context.nodeStart;
       node.spliceText(from, edit.end - edit.start, edit.text, false);
       const caret = typed.offset + edit.text.length - (edit.end - edit.start);
+      if (edit.superscript && !node.hasFormat('superscript')) {
+        // Raise just the new text: [before][raised][typed character …].
+        const to = from + edit.text.length;
+        const parts = node.splitText(from, to);
+        const raised = parts[from === 0 ? 0 : 1];
+        raised.toggleFormat('superscript');
+        const tail = parts[parts.indexOf(raised) + 1];
+        if (tail) tail.select(caret - to, caret - to);
+        else raised.selectNext(0, 0);
+        return;
+      }
       node.select(caret, caret);
     }, { tag: [AUTOFORMAT_TAG, HISTORY_PUSH_TAG] });
   });

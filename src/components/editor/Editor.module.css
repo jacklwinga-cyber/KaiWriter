@@ -546,3 +546,19 @@
 .ulDepth1 { list-style-type: disc; }
 .ulDepth2 { list-style-type: circle; }
 .ulDepth3 { list-style-type: square; }
+
+/* ── Horizontal line (--- then Enter, as Word's border lines) ─────────────── */
+.hr {
+  border: none;
+  border-top: 1px solid currentColor;
+  opacity: 0.55;
+  margin: 10px 0;
+  padding: 4px 0;
+  background-clip: content-box;
+  cursor: pointer;
+}
+
+.hrSelected {
+  outline: 2px solid var(--brand-primary, #6c63ff);
+  outline-offset: 2px;
+}

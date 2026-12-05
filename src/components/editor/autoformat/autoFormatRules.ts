@@ -20,6 +20,10 @@ export interface AutoFormatOptions {
   autoCorrect: boolean;
   /** # heading, - bullets, 1. numbering, > quote, **bold**, *italic*, `code` */
   markdown: boolean;
+  /** 1st, 2nd … with the letters raised (superscript). */
+  ordinals: boolean;
+  /** --- (or ***, ___, ===) then Enter → a horizontal line. */
+  borderLines: boolean;
 }
 
 export const DEFAULT_AUTOFORMAT: AutoFormatOptions = {
@@ -30,6 +34,8 @@ export const DEFAULT_AUTOFORMAT: AutoFormatOptions = {
   capitalizeI: true,
   autoCorrect: true,
   markdown: true,
+  ordinals: true,
+  borderLines: true,
 };
 
 export const AUTOFORMAT_LABELS: Record<keyof AutoFormatOptions, string> = {
@@ -40,6 +46,8 @@ export const AUTOFORMAT_LABELS: Record<keyof AutoFormatOptions, string> = {
   capitalizeI: 'Capitalise “i” on its own',
   autoCorrect: 'Correct common misspellings as you type',
   markdown: 'Automatic lists, headings and bold/italic (- , 1. , # , **bold**)',
+  ordinals: 'Ordinals (1st) with superscript',
+  borderLines: 'Border lines (--- then Enter)',
 };
 
 /** Common typing mistakes (a subset of Word's AutoCorrect list). */
@@ -67,12 +75,34 @@ export interface AutoFormatEdit {
   start: number;
   end: number;
   text: string;
+  /** Raise the new text (ordinal suffixes). */
+  superscript?: boolean;
+}
+
+/** What else the rules need: the correction list in use, and words the user has said are right. */
+export interface AutoCorrectContext {
+  /** Lower-case typed word → replacement. Defaults to the built-in list. */
+  entries?: Record<string, string>;
+  /** A word in the personal dictionary is never "corrected". */
+  isKnownWord?: (word: string) => boolean;
+}
+
+/** The ordinal suffix a number takes in English. */
+export function ordinalSuffix(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return 'th';
+  return ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+}
+
+/** A paragraph that becomes a horizontal line on Enter (Word's border lines). */
+export function isBorderLineText(text: string): boolean {
+  return /^(-{3,}|\*{3,}|_{3,}|={3,}|~{3,}|#{3,})$/.test(text.trim());
 }
 
 const OPENS_QUOTE = /[\s([{<\u2014\u2013\u201C\u2018-]/;
 const WORD_END = /[\s.,;:!?)\]}"'\u201D\u2019]/;
 
-export function autoFormatEdit(before: string, options: AutoFormatOptions): AutoFormatEdit | null {
+export function autoFormatEdit(before: string, options: AutoFormatOptions, context: AutoCorrectContext = {}): AutoFormatEdit | null {
   const n = before.length;
   if (!n) return null;
   const typed = before[n - 1];
@@ -91,12 +121,20 @@ export function autoFormatEdit(before: string, options: AutoFormatOptions): Auto
 
   if (options.dashes) {
     // word--x → word—x (on the character after the hyphens)
-    if (typed !== '-' && /\S--$/.test(before.slice(0, -1))) return { start: n - 3, end: n - 1, text: '\u2014' };
+    if (typed !== '-' && /\S--$/.test(before.slice(0, -1)) && !/^\s*-+$/.test(before.slice(0, -1))) return { start: n - 3, end: n - 1, text: '\u2014' };
     // word - word␣ → word – word␣
     const m = /\S( - )[^\s-][^\s]*\s$/.exec(before);
     if (m && typed === ' ') {
       const at = m.index + 1;
       return { start: at, end: at + 3, text: ' \u2013 ' };
+    }
+  }
+
+  if (WORD_END.test(typed) && typed !== "'" && options.ordinals) {
+    const om = /(?:^|[^\p{L}\p{N}])(\d+)(st|nd|rd|th)$/iu.exec(before.slice(0, -1));
+    if (om && om[2].toLowerCase() === ordinalSuffix(Number(om[1]))) {
+      const end = n - 1;
+      return { start: end - 2, end, text: om[2], superscript: true };
     }
   }
 
@@ -112,9 +150,11 @@ export function autoFormatEdit(before: string, options: AutoFormatOptions): Auto
       if (standalone) {
         const key = word.toLowerCase().replace(/\u2019/g, "'");
         let replacement: string | null = null;
-        if (options.autoCorrect && AUTOCORRECT_ENTRIES[key]) {
-          replacement = matchCaseOf(word, AUTOCORRECT_ENTRIES[key]);
-          if (/^i['\u2019]/.test(key) || key === 'im' || key === 'ive') replacement = AUTOCORRECT_ENTRIES[key];
+        const entries = context.entries ?? AUTOCORRECT_ENTRIES;
+        const known = context.isKnownWord?.(word) ?? false;
+        if (options.autoCorrect && !known && Object.prototype.hasOwnProperty.call(entries, key)) {
+          replacement = matchCaseOf(word, entries[key]);
+          if (/^i['\u2019]/.test(key) || key === 'im' || key === 'ive') replacement = entries[key];
           if (options.smartQuotes || word.includes('\u2019')) replacement = replacement.replace(/'/g, '\u2019');
         } else if (options.capitalizeI && word === 'i') {
           replacement = 'I';
