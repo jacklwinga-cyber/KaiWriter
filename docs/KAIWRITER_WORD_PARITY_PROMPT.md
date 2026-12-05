@@ -41,13 +41,13 @@ tests that prove it. Never call something done because it compiles.
 
 | Area | State | Where |
 |---|---|---|
-| Text formatting | Bold, italic, underline, strike, sub/superscript, 7 fonts, sizes 8–72, grow/shrink, text colour, highlight, clear formatting | `ribbon/HomeRibbon.tsx` |
+| Text formatting | Phase 3 done: see `docs/KAIWRITER_WORD_PARITY_PROGRESS.md` (self-hosted Word-compatible fonts, Font dialog, Change Case, Format Painter, AutoFormat/AutoCorrect, Find formatting, Paste options) | `ribbon/HomeRibbon.tsx`, `textTools/`, `autoformat/`, `find/`, `paste/` |
 | Paragraphs | Align L/C/R/justify, indent, line spacing 1–2, space before/after, first-line/hanging indent | `ParagraphFormatPopover.tsx`, `lib/paragraphFormat.ts` |
-| Styles | Normal, H1–H4, Quote (gallery and sidebar). No custom or modifiable styles | `HomeRibbon.tsx`, `StylesSidebarPlugin.tsx` |
-| Lists | Bullet, numbered, checklist, nesting. No numbering formats, restart, or multilevel definitions | `@lexical/list` |
+| Styles | Phase 3 done: modifiable built-ins, custom styles, Styles pane, themes, Word styles both ways | `lib/documentStyles.ts`, `components/editor/styles/` |
+| Lists | Phase 3 done: number/bullet libraries, multilevel, restart/continue/set value, Word numbering both ways | `components/editor/lists/` |
 | Images | Insert from file (several at once, ≤25 MB), paste screenshots or image files, drag and drop, inserted after a selected image (not replacing it). Large photos are downscaled to a 2,000 px longest edge and re-encoded (EXIF dropped). HEIC and unreadable files get a clear message. 8-handle resize, crop, align inline/left/centre/right, signature as image. Still **stored as a base64 data URL inside the document JSON** | `nodes/ImageNode.tsx`, `ImageComponent.tsx`, `components/editor/imageInsert.ts`, `lib/imageProcessing.ts` |
 | Tables | Phase 2 done: see `docs/KAIWRITER_WORD_PARITY_PROGRESS.md` (insert grid/dialog/convert, Table tab and right-click menu, rows/columns, merge/split, styles and options, shading, borders, alignment, sort, sizing, header repeat, Word/PDF export and Word import of widths/shading) | `components/editor/table/`, `TableRibbon.tsx`, `TableDesignPlugin.tsx` |
-| Links | `LinkNode`/`AutoLinkNode` registered and `LinkPlugin` mounted, but **no way to insert, edit or remove a link**, no Ctrl+K, no AutoLinkPlugin | `EditorCanvas.tsx` |
+| Links | Phase 3 done: Ctrl+K, link toolbar, AutoLink, links to headings, Word hyperlinks/bookmarks both ways | `components/editor/links/` |
 | Page layout | Size (A4/Letter/Legal…), orientation, margins, manual page breaks, page guides on a continuous page, one header/footer text with `{page}{pages}{title}{date}`, different first page | `lib/pageSetup.ts`, `PaginationPlugin.tsx` |
 | Review | Track changes (text insert/delete only), comments (**document-level, not attached to text**), proofreading, AI rewrite | `TrackChangesPlugin.tsx`, `CommentsSidebarPlugin.tsx`, `lib/commentStore.ts` |
 | View | Navigation pane (headings), focus mode, zoom slider, status bar word count | `ViewRibbon.tsx`, `StatusBarPlugin.tsx` |

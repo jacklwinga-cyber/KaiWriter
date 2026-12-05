@@ -2,6 +2,35 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-05.
 
+## Phase 3: Links, styles and text
+
+| Item | Status | Evidence |
+|---|---|---|
+| Links: Ctrl/⌘+K dialog, floating link toolbar (edit, copy, open, remove), AutoLink for typed web addresses and emails, links to headings | **Done** | `components/editor/links/`; browser |
+| Links in Word (external hyperlinks, internal hyperlinks with bookmarks) and PDF | **Done** | tests inspecting `document.xml`; Word import round trip |
+| Fonts: self-hosted Word-compatible fonts (Carlito, Caladea, Liberation Sans/Serif), font list with preview and recently used fonts, sizes in points | **Done** | `src/fonts.ts`, `lib/fontList.ts`; removes the Google Fonts request |
+| Font dialog (Ctrl+D): effects, small caps, all caps, double strikethrough, character spacing | **Done** | `textTools/fontSettings.ts`; unit tests (including triple-click selection) |
+| Change Case (Shift+F3 cycle and menu), Format Painter (click once, double-click to lock) | **Done** | `textTools/textCase.ts`, `textTools/formatPainter.ts`; unit tests; browser |
+| Styles: modifiable built-ins (Normal, No Spacing, Title, Subtitle, Heading 1–6, Quote, Intense Quote, List Paragraph, Caption), custom styles with based-on and next style | **Done** | `lib/documentStyles.ts`, `styles/StyleDialog.tsx`; unit tests; browser |
+| Update style to match selection, clear formatting, Styles pane (all styles or styles in use), style gallery from the document's styles | **Done** | `plugins/StylesSidebarPlugin.tsx`, `HomeRibbon.tsx`; browser |
+| Document themes (KaiWriter, Office, Classic, Modern): fonts and colours | **Done** | browser; dark mode lightens dark style colours for display only |
+| Styles stored in the document (versioned `kwStyles` record on the root; only changes from the built-ins are saved). Older documents open unchanged | **Done** | unit test |
+| Styles in Word both ways (Heading 1 ↔ H1, custom styles, changed built-ins) and in PDF | **Done** | round-trip tests (`styles.test.ts`) |
+| Lists: number and bullet libraries, 9-level multilevel formats, Restart at 1, Continue numbering, Set numbering value, Tab/Shift+Tab indent | **Done** | `components/editor/lists/`, `ListLibraryMenu.tsx`; unit tests; browser |
+| Lists in Word both ways (numbering definitions per list, start values, checklists) and PDF (formats, start, restarts) | **Done** | `lib/docxListImport.ts`; tests inspecting `numbering.xml`; round trip |
+| AutoFormat as you type: smart quotes, dashes, symbols, ordinals (1st → superscript), automatic bullets/numbering, "---"/"***"/"===" + Enter → horizontal line, Markdown shortcuts; each switchable | **Done** | `autoformat/`; unit tests; browser. Horizontal lines export to Word (bottom border) and PDF |
+| AutoCorrect list editable by the user (add, change, delete, search, reset); words in the personal dictionary are never corrected | **Done** | `autoformat/autoCorrectList.ts`, `AutoCorrectDialog.tsx`; unit tests. Kept on this device (see below) |
+| Find & Replace: match case, whole words, regular expressions, live count, Replace All in one undo | **Done** | `find/findLexical.ts`; unit tests |
+| Find formatting: bold, italic, underline, highlighted, paragraph style; with or without text | **Done** | unit tests; browser |
+| Go To page, heading | **Done** | browser: page 3 of 4 lands on the right paragraph; a page past the end is explained |
+| Paste options: Keep Source Formatting, Merge Formatting, Keep Text Only, Ctrl+Shift+V; Word/Google Docs HTML cleaned into real lists | **Done** | `paste/`; unit tests; browser (Merge keeps bold, drops font, size and colour) |
+
+Phase 3 limitations:
+- **AutoCorrect list storage:** the list is stored on this device (like the other AutoCorrect options), not in the account. Syncing it across devices needs a new table, so a database migration that needs owner approval.
+- **Word's own style flags:** the docx library can't mark a style as custom, so on import styles that the document uses and that aren't built in are treated as custom.
+- **PDF bullets:** the PDF font lacks some bullet glyphs (◦ ▪ ➢ ✓ ◆), so PDF uses the nearest available glyph.
+- **Not checked in Word itself:** the Word files are verified by reading their XML and by importing them back into KaiWriter, not by opening them in Word.
+
 ## Phase 2: Tables
 
 | Item | Status | Evidence |
