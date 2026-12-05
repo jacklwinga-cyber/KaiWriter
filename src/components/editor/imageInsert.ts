@@ -3,7 +3,7 @@
  * the Picture button, paste and drop. Kept out of the plugin component file so
  * React fast refresh keeps working.
  */
-import { $wrapNodeInElement } from '@lexical/utils';
+import { $dfs, $wrapNodeInElement } from '@lexical/utils';
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -21,6 +21,8 @@ import {
 } from 'lexical';
 import { $createImageNode, type ImagePayload } from './nodes/ImageNode';
 import { ImageInsertError, isImageFile, prepareImageFile } from '../../lib/imageProcessing';
+import { isRemoteImageSrc, prepareRemoteImage, type RemoteFetchOptions } from '../../lib/remoteImages';
+import { $isImageNode } from './nodes/ImageNode';
 
 export const INSERT_IMAGE_COMMAND: LexicalCommand<ImagePayload> = createCommand(
   'INSERT_IMAGE_COMMAND',
@@ -29,7 +31,7 @@ export const INSERT_IMAGE_COMMAND: LexicalCommand<ImagePayload> = createCommand(
 /** Fired on window when an image couldn't be inserted; detail is a user-facing message. */
 export const IMAGE_INSERT_ERROR_EVENT = 'kaiwriter:image-insert-error';
 
-function reportImageError(message: string) {
+export function reportImageError(message: string) {
   window.dispatchEvent(new CustomEvent(IMAGE_INSERT_ERROR_EVENT, { detail: message }));
 }
 
@@ -110,3 +112,50 @@ export function $insertImage(payload: ImagePayload): boolean {
   return true;
 }
 
+
+/**
+ * Copy pictures that still point at the web (from a pasted web page, an
+ * imported HTML file or an older document) into the document, so they keep
+ * working offline and in exports. Each address is tried once per session;
+ * if the site refuses, the picture stays linked and the user is told once.
+ */
+export function createRemoteImageCopier(editor: LexicalEditor, options: () => RemoteFetchOptions) {
+  const attempted = new Set<string>();
+  const queue: string[] = [];
+  let running = false;
+  let failures = 0;
+
+  const run = async () => {
+    if (running) return;
+    running = true;
+    while (queue.length) {
+      const src = queue.shift()!;
+      try {
+        const image = await prepareRemoteImage(src, options());
+        editor.update(() => {
+          for (const { node } of $dfs()) {
+            if ($isImageNode(node) && node.getSrc() === src) node.setSrc(image.src);
+          }
+        }, { tag: 'history-merge' });
+      } catch {
+        failures += 1;
+      }
+    }
+    running = false;
+    if (failures) {
+      reportImageError(failures === 1
+        ? 'A picture from the web couldn’t be copied into the document (the site doesn’t allow it). It’s still shown from the web, but may be missing offline and in exports.'
+        : `${failures} pictures from the web couldn’t be copied into the document. They’re still shown from the web, but may be missing offline and in exports.`);
+      failures = 0;
+    }
+  };
+
+  return (sources: string[]) => {
+    for (const src of sources) {
+      if (!isRemoteImageSrc(src) || attempted.has(src)) continue;
+      attempted.add(src);
+      queue.push(src);
+    }
+    void run();
+  };
+}

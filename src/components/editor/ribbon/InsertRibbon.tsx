@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { INSERT_TABLE_COMMAND } from '@lexical/table';
-import { Image as ImageIcon, Table as TableIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash } from 'lucide-react';
+import { Image as ImageIcon, Table as TableIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { INSERT_IMAGE_COMMAND, insertImageFiles } from '../imageInsert';
 import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
 import { SignatureModal } from '../../ui/Modals';
+import { OnlinePictureDialog } from './OnlinePictureDialog';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
+  const [isOnlineOpen, setIsOnlineOpen] = useState(false);
 
   // ── Hidden file input lives OUTSIDE the clickable button div so that the
   //    programmatic .click() it receives does NOT bubble back up to that div
@@ -55,6 +57,16 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
           <span>Picture</span>
         </button>
 
+        <button
+          type="button"
+          className={styles.largeToolBtn}
+          onClick={() => setIsOnlineOpen(true)}
+          title="Insert a picture from a web address"
+        >
+          <Globe size={24} style={{ color: 'var(--brand-primary)' }} />
+          <span>Online Picture</span>
+        </button>
+
         <div className={styles.largeToolBtn} onClick={handleInsertTable} title="Insert 3×3 table">
           <TableIcon size={24} style={{ color: 'var(--brand-primary)' }} />
           <span>Table</span>
@@ -85,6 +97,13 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
         </div>
       </div>
 
+
+      {isOnlineOpen && (
+        <OnlinePictureDialog
+          onClose={() => setIsOnlineOpen(false)}
+          onInsert={(image) => editor.dispatchCommand(INSERT_IMAGE_COMMAND, image)}
+        />
+      )}
 
       <SignatureModal
         isOpen={isSignatureOpen}

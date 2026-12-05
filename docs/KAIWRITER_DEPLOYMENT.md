@@ -41,6 +41,7 @@ and `kaiwriter_ai_usage`.
 ```bash
 supabase functions deploy writing-assist
 supabase functions deploy delete-account
+supabase functions deploy fetch-image
 ```
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided by

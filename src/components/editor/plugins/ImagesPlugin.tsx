@@ -1,18 +1,21 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import {
+  $getNodeByKey,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_EDITOR,
   DRAGOVER_COMMAND,
   DROP_COMMAND,
   PASTE_COMMAND,
 } from 'lexical';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { ImageNode } from '../nodes/ImageNode';
+import { $isImageNode, ImageNode } from '../nodes/ImageNode';
 import type { ImagePayload } from '../nodes/ImageNode';
+import { useAuth } from '../../../contexts/AuthProvider';
 import {
   $insertImage,
+  createRemoteImageCopier,
   $setCaretFromPoint,
   IMAGE_INSERT_ERROR_EVENT,
   imageFilesFrom,
@@ -24,6 +27,27 @@ import {
 export function ImagesPlugin() {
   const [editor] = useLexicalComposerContext();
   const [notice, setNotice] = useState<string | null>(null);
+  const { accessToken } = useAuth();
+  const tokenRef = useRef(accessToken);
+  useEffect(() => {
+    tokenRef.current = accessToken;
+  }, [accessToken]);
+
+  // Pictures that still point at the web are copied into the document.
+  useEffect(() => {
+    const copy = createRemoteImageCopier(editor, () => ({ accessToken: tokenRef.current }));
+    return editor.registerMutationListener(ImageNode, (mutations) => {
+      const sources: string[] = [];
+      editor.getEditorState().read(() => {
+        for (const [key, mutation] of mutations) {
+          if (mutation === 'destroyed') continue;
+          const node = $getNodeByKey(key);
+          if ($isImageNode(node)) sources.push(node.getSrc());
+        }
+      });
+      if (sources.length) copy(sources);
+    });
+  }, [editor]);
 
   // Show insert errors from any path (Picture button, paste, drop) briefly on the page.
   useEffect(() => {

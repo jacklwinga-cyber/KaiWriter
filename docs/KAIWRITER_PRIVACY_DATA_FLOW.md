@@ -35,6 +35,7 @@ privacy policy. It is not itself a legal policy._
 | Rewrite, after consent, signed in | **Only the selected text** (≤ 6,000 characters), style and language | Same | Nothing changes in the document until the user clicks Replace or Insert |
 | Kai Assist (template filling) | A brief and up to 4,000 characters of the document | `template-assist`, then Anthropic | **No consent step or daily limit yet.** See Known gaps |
 | Live checking | Nothing | n/a | Runs on the device |
+| Insert ▸ Online Picture, or pasting a web page with pictures | The picture's web address. The browser downloads it from the site directly; if the site blocks that (CORS), a signed-in user's request goes to the `fetch-image` edge function, which downloads it | The site, or `fetch-image`, then the site | The picture is copied into the document. `fetch-image` refuses private and local addresses, limits size (15 MB) and type (no SVG), and logs error codes only, never the address. Pictures that can't be copied stay linked to the web, and the user is told |
 | Sign-in | Email (one-time code) or a Google OAuth exchange | Supabase Auth (and Google) | |
 | Billing | Handled on Stripe-hosted pages | Stripe | KaiWriter stores the plan and status only |
 | Fonts | A font request (IP address, user agent) | Google Fonts | Could be self-hosted to avoid this |
