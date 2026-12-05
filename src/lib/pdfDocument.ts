@@ -11,7 +11,7 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
-import { blockFormat } from './textFormatting';
+import { blockFormat, runFormat } from './textFormatting';
 import {
   cellBordersFromJson,
   cellLook,
@@ -136,6 +136,10 @@ function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inli
           ...(link ? (link.startsWith('#') ? { linkToDestination: link.slice(1), color: '#1a56db' } : { link, color: '#1a56db' }) : {}),
           ...parseInlineStyle(node.style),
         } as Inline;
+        // All caps and character spacing (pdfmake has no small caps: those print as typed).
+        const look = runFormat(node.style);
+        if (look.allCaps) run.text = String(run.text).toUpperCase();
+        if (look.letterSpacingPt) (run as Inline & { characterSpacing?: number }).characterSpacing = look.letterSpacingPt;
         out.push(run);
         break;
       }

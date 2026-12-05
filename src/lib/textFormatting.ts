@@ -78,6 +78,10 @@ export interface RunFormat {
   background?: string;
   /** Legacy: line spacing that was applied to text rather than to the paragraph. */
   lineHeight?: number;
+  smallCaps?: boolean;
+  allCaps?: boolean;
+  /** Extra space between letters, in points (negative = condensed). */
+  letterSpacingPt?: number;
 }
 
 /** Formatting from a text node's style string. */
@@ -94,6 +98,13 @@ export function runFormat(style: string | undefined): RunFormat {
   if (bg) out.background = bg;
   const lh = parseFloat(map['line-height'] ?? '');
   if (Number.isFinite(lh) && lh > 0 && lh <= 5) out.lineHeight = lh;
+  if (/small-caps/i.test(map['font-variant'] ?? map['font-variant-caps'] ?? '')) out.smallCaps = true;
+  if (/uppercase/i.test(map['text-transform'] ?? '')) out.allCaps = true;
+  const ls = map['letter-spacing'];
+  if (ls && ls !== 'normal') {
+    const n = parseFloat(ls);
+    if (Number.isFinite(n) && n !== 0) out.letterSpacingPt = ls.endsWith('pt') ? n : ls.endsWith('em') ? n * 12 : n * PX_TO_PT;
+  }
   return out;
 }
 

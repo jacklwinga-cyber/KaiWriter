@@ -237,6 +237,10 @@ function runOptions(child: SerializedNode) {
       ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.background } }
       : fmt & F_HIGHLIGHT ? { highlight: 'yellow' as const } : {}),
     ...(fmt & F_SUPERSCRIPT ? { superScript: true } : fmt & F_SUBSCRIPT ? { subScript: true } : {}),
+    ...(look.smallCaps ? { smallCaps: true } : {}),
+    ...(look.allCaps ? { allCaps: true } : {}),
+    // Word's character spacing is in twentieths of a point.
+    ...(look.letterSpacingPt ? { characterSpacing: Math.round(look.letterSpacingPt * 20) } : {}),
   };
 }
 

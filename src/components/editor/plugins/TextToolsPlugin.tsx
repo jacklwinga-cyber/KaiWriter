@@ -1,8 +1,8 @@
 /** Change Case (Shift+F3), Grow/Shrink Font (Ctrl+] / Ctrl+[) and Format Painter. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
-import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_HIGH, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND, KEY_ESCAPE_COMMAND } from 'lexical';
+import { $getSelection, $isRangeSelection, $setSelection, COMMAND_PRIORITY_HIGH, type BaseSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND, KEY_ESCAPE_COMMAND } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
 import { fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
 import { $changeCase } from '../textTools/textCase';
@@ -16,6 +16,8 @@ import {
   type CopiedFormat,
 } from '../textTools/formatPainter';
 import { reportImageError as showEditorNotice } from '../imageInsert';
+import { FontDialog, type FontSettings } from '../textTools/FontDialog';
+import { $applyFontSettings, $readFontSettings, OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 
 // A paintbrush pointer while the painter is on.
 const BRUSH_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
@@ -27,6 +29,7 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
   const copied = useRef<CopiedFormat | null>(null);
   const tracking = useRef(trackChanges);
   useEffect(() => { tracking.current = trackChanges; }, [trackChanges]);
+  const [fontDialog, setFontDialog] = useState<{ initial: FontSettings; selection: BaseSelection | null } | null>(null);
 
   useEffect(() => {
     const stopPainter = () => {
@@ -72,6 +75,11 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
           event.preventDefault();
           return editor.dispatchCommand(CHANGE_CASE_COMMAND, 'cycle');
         }
+        // Font dialog: Ctrl/⌘+D, as in Word.
+        if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd') {
+          event.preventDefault();
+          return editor.dispatchCommand(OPEN_FONT_DIALOG_COMMAND, undefined);
+        }
         // Grow/Shrink Font: Ctrl+] / Ctrl+[ and Ctrl+Shift+> / Ctrl+Shift+<, as in Word.
         const mod = event.ctrlKey || event.metaKey;
         const grow = mod && !event.altKey && (event.key === ']' || (event.shiftKey && (event.key === '>' || event.key === '.')));
@@ -100,6 +108,11 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
         if (el) el.style.cursor = BRUSH_CURSOR;
         return true;
       }, COMMAND_PRIORITY_LOW),
+      editor.registerCommand(OPEN_FONT_DIALOG_COMMAND, () => {
+        const initial = $readFontSettings();
+        if (initial) setFontDialog({ initial, selection: $getSelection()?.clone() ?? null });
+        return true;
+      }, COMMAND_PRIORITY_LOW),
       editor.registerCommand(KEY_ESCAPE_COMMAND, () => {
         if (!copied.current) return false;
         stopPainter();
@@ -108,5 +121,19 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
     );
   }, [editor]);
 
-  return null;
+  if (!fontDialog) return null;
+  return (
+    <FontDialog
+      initial={fontDialog.initial}
+      onClose={() => { setFontDialog(null); editor.focus(); }}
+      onApply={(settings) => {
+        editor.update(() => {
+          if (fontDialog.selection) $setSelection(fontDialog.selection.clone());
+          $applyFontSettings(settings, fontDialog.initial);
+        });
+        setFontDialog(null);
+        editor.focus();
+      }}
+    />
+  );
 }

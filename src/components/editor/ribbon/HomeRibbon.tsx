@@ -29,6 +29,8 @@ import {
 import type { ElementFormatType } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
 import { FontPicker } from './FontPicker';
+import { loadFontFile } from '../textTools/customFont';
+import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
 import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
@@ -52,7 +54,7 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, ListChecks, ClipboardPaste, Scissors, Copy, Strikethrough,
   Subscript, Superscript, IndentDecrease, IndentIncrease, RemoveFormatting,
-  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight, Paintbrush,
+  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight, Paintbrush, SlidersHorizontal,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import {
@@ -343,25 +345,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
   const handleCustomFontUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const fontName = file.name.replace(/\.[^.]+$/, '');
-    const reader = new FileReader();
-    reader.onload = async ev => {
-      if (ev.target?.result instanceof ArrayBuffer) {
-        try {
-          const font = new FontFace(fontName, ev.target.result);
-          await font.load();
-          document.fonts.add(font);
-          const value = `"${fontName}", sans-serif`;
-          setFontFamily(value);
-          applyStyleText({ 'font-family': value });
-        } catch {
-          // Font load failed — ignore silently
-        }
-      }
-    };
-    reader.readAsArrayBuffer(file);
     if (fontInputRef.current) fontInputRef.current.value = '';
+    if (!file) return;
+    loadFontFile(file).then((value) => {
+      setFontFamily(value);
+      applyStyleText({ 'font-family': value });
+    }, () => showEditorNotice('That font file couldn’t be read. Use a .ttf, .otf, .woff or .woff2 file.'));
   };
 
   // ── Render ─────────────────────────────────────────────────────────────
@@ -485,6 +474,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
                 </div>
               )}
             </div>
+            <button type="button" className={styles.toolbarBtn} title="Font: effects and character spacing (Ctrl+D)" aria-label="Font settings"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.dispatchCommand(OPEN_FONT_DIALOG_COMMAND, undefined)}>
+              <SlidersHorizontal size={13} />
+            </button>
           </div>
 
           {/* ── Inline format row ──────────────────────────────────── */}
