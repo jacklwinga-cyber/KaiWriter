@@ -27,7 +27,9 @@ import {
   OUTDENT_CONTENT_COMMAND,
 } from 'lexical';
 import type { ElementFormatType } from 'lexical';
-import { $patchStyleText, $setBlocksType } from '@lexical/selection';
+import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
+import { FontPicker } from './FontPicker';
+import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
 import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
 import { CHANGE_CASE_COMMAND, FORMAT_PAINTER_COMMAND, usePainterState } from '../textTools/formatPainter';
@@ -79,17 +81,6 @@ const HIGHLIGHT_COLORS = [
 
 // ── Font catalogue ─────────────────────────────────────────────────────────
 
-const FONT_FAMILIES = [
-  { label: 'Inter',           value: 'Inter, sans-serif' },
-  { label: 'Arial',           value: 'Arial, sans-serif' },
-  { label: 'Georgia',         value: 'Georgia, serif' },
-  { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
-  { label: 'Courier New',     value: '"Courier New", Courier, monospace' },
-  { label: 'Trebuchet MS',    value: '"Trebuchet MS", sans-serif' },
-  { label: 'Verdana',         value: 'Verdana, sans-serif' },
-];
-
-const FONT_SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '72'];
 
 const LINE_SPACINGS = [
   { label: '1.0',  value: '1' },
@@ -179,8 +170,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [isSuperscript,   setIsSuperscript]   = useState(false);
   const [blockType,       setBlockType]       = useState('paragraph');
   const [activeAlignment, setActiveAlignment] = useState<ElementFormatType>('left');
-  const [fontFamily,      setFontFamily]      = useState('Inter, sans-serif');
-  const [fontSize,        setFontSize]        = useState('14');
+  const [fontFamily,      setFontFamily]      = useState('');
+  const [fontSize,        setFontSize]        = useState('12');
   const [lineHeight,      setLineHeight]      = useState('1.5');
   const [paragraphFmt,    setParagraphFmt]    = useState<ParagraphFormat>(DEFAULT_PARAGRAPH_FORMAT);
   const [textColor,       setTextColor]       = useState('#000000');
@@ -212,6 +203,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     setIsStrikethrough(selection.hasFormat('strikethrough'));
     setIsSubscript(selection.hasFormat('subscript'));
     setIsSuperscript(selection.hasFormat('superscript'));
+    // Font and size of the selection ('' when mixed), as in Word.
+    setFontFamily($getSelectionStyleValueForProperty(selection, 'font-family', ''));
+    const size = $getSelectionStyleValueForProperty(selection, 'font-size', '16px');
+    const pt = size ? fontSizeInPoints(size) : null;
+    setFontSize(pt ? String(pt) : '');
 
     const anchorNode = selection.anchor.getNode();
     const element =
@@ -426,19 +422,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
             {/* Font family */}
-            <select
-              className={styles.toolbarSelect}
-              style={{ width: 120 }}
+            <FontPicker
               value={fontFamily}
-              onChange={e => {
-                if (e.target.value === '__UPLOAD__') { fontInputRef.current?.click(); return; }
-                setFontFamily(e.target.value);
-                applyStyleText({ 'font-family': e.target.value });
-              }}
-            >
-              {FONT_FAMILIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              <option value="__UPLOAD__">Upload font…</option>
-            </select>
+              onChange={(value) => { setFontFamily(value); applyStyleText({ 'font-family': value }); }}
+              onUpload={() => fontInputRef.current?.click()}
+            />
             <input ref={fontInputRef} type="file" accept=".ttf,.otf,.woff,.woff2"
               style={{ display: 'none' }} onChange={handleCustomFontUpload} />
 
@@ -447,23 +435,27 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
               className={styles.toolbarSelect}
               style={{ width: 52 }}
               value={fontSize}
-              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}px` }); }}
+              aria-label="Font size (points)"
+              title="Font size (points)"
+              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}pt` }); }}
             >
+              {!fontSize && <option value="">–</option>}
+              {fontSize && !FONT_SIZES.includes(fontSize) && <option value={fontSize}>{fontSize}</option>}
               {FONT_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
 
             {/* Increment / decrement */}
-            <button type="button" className={styles.toolbarBtn} title="Increase font size"
+            <button type="button" className={styles.toolbarBtn} title="Increase font size (Ctrl+])"
               onClick={() => {
-                const next = Math.min(+fontSize + 2, 96).toString();
-                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+                const next = stepFontSize(fontSize, 1);
+                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
               }}>
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronUp size={9} /></span>
             </button>
-            <button type="button" className={styles.toolbarBtn} title="Decrease font size"
+            <button type="button" className={styles.toolbarBtn} title="Decrease font size (Ctrl+[)"
               onClick={() => {
-                const next = Math.max(+fontSize - 2, 6).toString();
-                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+                const next = stepFontSize(fontSize, -1);
+                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
               }}>
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronDown size={9} /></span>
             </button>

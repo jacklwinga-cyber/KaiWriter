@@ -38,7 +38,7 @@ privacy policy. It is not itself a legal policy._
 | Insert ▸ Online Picture, or pasting a web page with pictures | The picture's web address. The browser downloads it from the site directly; if the site blocks that (CORS), a signed-in user's request goes to the `fetch-image` edge function, which downloads it | The site, or `fetch-image`, then the site | The picture is copied into the document. `fetch-image` refuses private and local addresses, limits size (15 MB) and type (no SVG), and logs error codes only, never the address. Pictures that can't be copied stay linked to the web, and the user is told |
 | Sign-in | Email (one-time code) or a Google OAuth exchange | Supabase Auth (and Google) | |
 | Billing | Handled on Stripe-hosted pages | Stripe | KaiWriter stores the plan and status only |
-| Fonts | A font request (IP address, user agent) | Google Fonts | Could be self-hosted to avoid this |
+| Fonts | Nothing: fonts are bundled with the app and served from KaiWriter's own host | — | No Google Fonts request (self-hosted since the Word-parity phase 3) |
 
 ## User controls
 
@@ -58,5 +58,4 @@ privacy policy. It is not itself a legal policy._
 
 - `template-assist` has no consent step, daily limit or sign-in check beyond the Supabase gateway.
 - The consent choice and version history are per browser, not per account.
-- Google Fonts is loaded from Google's servers.
 - Edge function CORS allows any origin (a valid sign-in is still required).

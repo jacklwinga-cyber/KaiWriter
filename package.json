@@ -18,6 +18,13 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource/arimo": "5.3.0",
+    "@fontsource/caladea": "5.3.0",
+    "@fontsource/carlito": "5.3.0",
+    "@fontsource/cousine": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/plus-jakarta-sans": "5.3.0",
+    "@fontsource/tinos": "5.3.0",
     "@lexical/clipboard": "0.45.0",
     "@lexical/history": "^0.45.0",
     "@lexical/html": "0.45.0",
