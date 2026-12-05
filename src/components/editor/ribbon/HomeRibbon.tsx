@@ -30,6 +30,8 @@ import type { ElementFormatType } from 'lexical';
 import { $patchStyleText, $setBlocksType } from '@lexical/selection';
 import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
+import { CHANGE_CASE_COMMAND, FORMAT_PAINTER_COMMAND, usePainterState } from '../textTools/formatPainter';
+import { CASE_MODES } from '../textTools/textCase';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -46,7 +48,7 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, ListChecks, ClipboardPaste, Scissors, Copy, Strikethrough,
   Subscript, Superscript, IndentDecrease, IndentIncrease, RemoveFormatting,
-  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight,
+  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight, Paintbrush,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import {
@@ -181,10 +183,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [paragraphFmt,    setParagraphFmt]    = useState<ParagraphFormat>(DEFAULT_PARAGRAPH_FORMAT);
   const [textColor,       setTextColor]       = useState('#000000');
   const [highlightColor,  setHighlightColor]  = useState('');
-  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | null>(null);
+  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | 'case' | null>(null);
 
   const fontInputRef   = useRef<HTMLInputElement>(null);
   const pickerRef      = useRef<HTMLDivElement>(null);
+  const painter        = usePainterState();
 
   // Close any open picker when clicking outside
   useEffect(() => {
@@ -373,6 +376,15 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         <div className={styles.ribbonColumn}>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut">  <Scissors size={14} /></button>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy"> <Copy     size={14} /></button>
+          <button type="button" className={styles.toolbarBtn}
+            title="Format Painter: copy formatting, then select text to apply it. Double-click to apply it several times; Esc stops."
+            aria-label="Format Painter" aria-pressed={painter.active}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { if (e.detail <= 1) editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: false }); }}
+            onDoubleClick={() => editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: true })}
+            style={painter.active ? { background: 'var(--brand-primary)', color: '#fff' } : undefined}>
+            <Paintbrush size={14} />
+          </button>
         </div>
       </div>
 
@@ -422,6 +434,32 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
               }}>
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronDown size={9} /></span>
             </button>
+            <div style={{ position: 'relative' }} ref={openPicker === 'case' ? pickerRef : undefined}>
+              <button type="button" className={styles.toolbarBtn} title="Change Case (Shift+F3)" aria-label="Change Case"
+                aria-haspopup="menu" aria-expanded={openPicker === 'case'}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setOpenPicker(p => p === 'case' ? null : 'case')}>
+                <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>Aa<ChevronDown size={9} /></span>
+              </button>
+              {openPicker === 'case' && (
+                <div role="menu" aria-label="Change Case" style={{
+                  position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 190, padding: 4,
+                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
+                }}>
+                  {CASE_MODES.map(({ mode, label }) => (
+                    <button key={mode} type="button" role="menuitem"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => { setOpenPicker(null); editor.dispatchCommand(CHANGE_CASE_COMMAND, mode); }}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* ── Inline format row ──────────────────────────────────── */}

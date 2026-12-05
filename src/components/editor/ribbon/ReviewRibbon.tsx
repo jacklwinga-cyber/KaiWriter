@@ -1,7 +1,9 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
-  SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, WandSparkles, Zap, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight,
+  SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, WandSparkles, Zap, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight, CaseSensitive,
 } from 'lucide-react';
+import { useState } from 'react';
+import { AutoCorrectDialog } from '../autoformat/AutoCorrectDialog';
 import styles from '../../layout/MainLayout.module.css';
 import { ACCEPT_CHANGE_COMMAND, NAVIGATE_CHANGE_COMMAND, REJECT_CHANGE_COMMAND } from '../trackChanges';
 
@@ -30,6 +32,7 @@ export function ReviewRibbon({
 }: ReviewRibbonProps) {
   const [editor] = useLexicalComposerContext();
   const noChanges = changeCount === 0;
+  const [autoCorrectOpen, setAutoCorrectOpen] = useState(false);
 
   return (
     <div className={styles.ribbonToolbar}>
@@ -65,6 +68,12 @@ export function ReviewRibbon({
           <Zap size={24} />
           <span>Live Check{liveProofreading ? ': On' : ': Off'}</span>
         </button>
+        <button type="button" className={styles.largeToolBtn} onClick={() => setAutoCorrectOpen(true)}
+          title="Choose what changes automatically as you type (smart quotes, dashes, lists, corrections)">
+          <CaseSensitive size={24} />
+          <span>AutoCorrect</span>
+        </button>
+        {autoCorrectOpen && <AutoCorrectDialog onClose={() => setAutoCorrectOpen(false)} />}
       </div>
 
       <div className={styles.compactRibbonGroup}>
