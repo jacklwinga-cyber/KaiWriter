@@ -32,6 +32,8 @@ import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
 import { CHANGE_CASE_COMMAND, FORMAT_PAINTER_COMMAND, usePainterState } from '../textTools/formatPainter';
 import { CASE_MODES } from '../textTools/textCase';
+import { pasteFromClipboard, type PasteMode } from '../paste/clipboardPaste';
+import { reportImageError as showEditorNotice } from '../imageInsert';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -183,7 +185,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [paragraphFmt,    setParagraphFmt]    = useState<ParagraphFormat>(DEFAULT_PARAGRAPH_FORMAT);
   const [textColor,       setTextColor]       = useState('#000000');
   const [highlightColor,  setHighlightColor]  = useState('');
-  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | 'case' | null>(null);
+  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | 'case' | 'paste' | null>(null);
 
   const fontInputRef   = useRef<HTMLInputElement>(null);
   const pickerRef      = useRef<HTMLDivElement>(null);
@@ -327,14 +329,17 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     });
   };
 
+  // Through the editor's paste handling, so track changes and pictures still apply.
+  const pasteWith = (mode: PasteMode) => {
+    setOpenPicker(null);
+    void pasteFromClipboard(editor, mode).then((ok) => {
+      if (!ok) showEditorNotice(`The browser didn’t allow reading the clipboard. Use ${mode === 'text' ? 'Ctrl+Shift+V (⌘⇧V)' : 'Ctrl+V (⌘V)'} instead.`);
+    });
+  };
+
   const handleClipboard = (action: 'cut' | 'copy' | 'paste') => {
     if (action === 'paste') {
-      navigator.clipboard.readText().then(t => {
-        editor.update(() => {
-          const sel = $getSelection();
-          if (sel) sel.insertText(t);
-        });
-      });
+      pasteWith('keep');
     } else {
       document.execCommand(action);
     }
@@ -369,9 +374,37 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
       {/* ── Clipboard ─────────────────────────────────────────────────── */}
       <div className={styles.compactRibbonGroup}>
-        <div className={styles.largeToolBtn} onClick={() => handleClipboard('paste')} title="Paste">
-          <ClipboardPaste size={20} />
-          <span style={{ fontSize: '10px' }}>Paste</span>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }} ref={openPicker === 'paste' ? pickerRef : undefined}>
+          <button type="button" className={styles.largeToolBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => handleClipboard('paste')} title="Paste (Ctrl+V)"
+            style={{ background: 'none', border: 'none', color: 'inherit' }}>
+            <ClipboardPaste size={20} />
+            <span style={{ fontSize: '10px' }}>Paste</span>
+          </button>
+          <button type="button" aria-label="Paste options" aria-haspopup="menu" aria-expanded={openPicker === 'paste'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setOpenPicker(p => p === 'paste' ? null : 'paste')}
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 0 }}>
+            <ChevronDown size={11} />
+          </button>
+          {openPicker === 'paste' && (
+            <div role="menu" aria-label="Paste options" style={{
+              position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 220, padding: 4,
+              background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
+              boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
+            }}>
+              {([
+                { mode: 'keep', label: 'Keep Source Formatting', hint: 'Ctrl+V' },
+                { mode: 'text', label: 'Keep Text Only', hint: 'Ctrl+Shift+V' },
+              ] as const).map((o) => (
+                <button key={o.mode} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => pasteWith(o.mode)}
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
+                  <span>{o.label}</span><span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{o.hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className={styles.ribbonColumn}>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut">  <Scissors size={14} /></button>
