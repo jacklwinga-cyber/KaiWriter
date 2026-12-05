@@ -20,6 +20,8 @@ import { $isHeadingNode } from '@lexical/rich-text';
 import { $dfs } from '@lexical/utils';
 import { $setState } from 'lexical';
 import { headingAnchorState } from '../components/editor/links/linkUtils';
+import { readDocxListFormats } from './docxListImport';
+import { listStyleInfo } from '../components/editor/lists/listStyles';
 
 export class UnsupportedFileError extends Error {}
 
@@ -150,7 +152,7 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
   if (extension === 'docx') {
     const bytes = (await readFile(file, 'arrayBuffer')) as ArrayBuffer;
     const { html, warnings } = await docxToHtml(bytes);
-    const content = await applyDocxTableProperties(htmlToEditorState(html), bytes);
+    const content = await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html), bytes), bytes);
     return { name, content, warnings };
   }
   if (extension === 'html' || extension === 'htm') {
@@ -242,5 +244,34 @@ async function applyDocxTableProperties(content: string, bytes: ArrayBuffer): Pr
     return JSON.stringify(state);
   } catch {
     return content; // keep mammoth's result if the extra pass fails
+  }
+}
+
+/** Put Word's numbering formats, bullets and start numbers back onto the imported lists. */
+async function applyDocxListFormats(content: string, bytes: ArrayBuffer): Promise<string> {
+  try {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    const [documentXml, numberingXml] = await Promise.all([
+      zip.file('word/document.xml')?.async('string'),
+      zip.file('word/numbering.xml')?.async('string'),
+    ]);
+    if (!documentXml || !numberingXml) return content;
+    const formats = readDocxListFormats(documentXml, numberingXml);
+    const state = JSON.parse(content) as { root: { children: Array<Record<string, unknown>> } };
+    const lists = state.root.children.filter((n) => n.type === 'list');
+    // Only when the lists line up one to one; otherwise keep mammoth's lists as they are.
+    if (!formats.length || formats.length !== lists.length) return content;
+    lists.forEach((list, i) => {
+      const { style, start } = formats[i];
+      const info = listStyleInfo(style);
+      if (info && (info.kind === 'number') === (list.listType === 'number')) {
+        list.$ = { ...(list.$ as object | undefined), kwList: info.key };
+      }
+      if (list.listType === 'number' && start !== 1) list.start = start;
+    });
+    return JSON.stringify(state);
+  } catch {
+    return content;
   }
 }

@@ -178,3 +178,11 @@ a:hover {
   background-color: rgba(255, 140, 0, 0.75);
   color: #000;
 }
+
+/* List formats that CSS doesn't have built in (see editor/lists/listStyles.ts). */
+@counter-style kw-decimal-paren { system: extends decimal; suffix: ") "; }
+@counter-style kw-lower-alpha-paren { system: extends lower-alpha; suffix: ") "; }
+@counter-style kw-dash { system: cyclic; symbols: "\2013"; suffix: " "; }
+@counter-style kw-arrow { system: cyclic; symbols: "\27A2"; suffix: " "; }
+@counter-style kw-check { system: cyclic; symbols: "\2713"; suffix: " "; }
+@counter-style kw-diamond { system: cyclic; symbols: "\25C6"; suffix: " "; }

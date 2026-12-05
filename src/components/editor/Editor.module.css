@@ -144,7 +144,8 @@
 }
 
 .nestedListItem {
-  list-style-type: circle;
+  /* The item that only holds a nested list: no marker of its own. */
+  list-style-type: none;
 }
 
 .listItemUnchecked {
@@ -537,3 +538,11 @@
   color: var(--brand-primary);
   font-weight: 600;
 }
+
+/* Word's multilevel defaults: 1. a. i. and • ◦ ▪ by depth. */
+.olDepth1 { list-style-type: decimal; }
+.olDepth2 { list-style-type: lower-alpha; }
+.olDepth3 { list-style-type: lower-roman; }
+.ulDepth1 { list-style-type: disc; }
+.ulDepth2 { list-style-type: circle; }
+.ulDepth3 { list-style-type: square; }

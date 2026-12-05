@@ -29,6 +29,7 @@ import {
 import type { ElementFormatType } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
 import { FontPicker } from './FontPicker';
+import { ListLibraryMenu } from './ListLibraryMenu';
 import { loadFontFile } from '../textTools/customFont';
 import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
@@ -557,9 +558,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             <button type="button" title="Bullet list"
               className={`${styles.toolbarBtn} ${blockType === 'bullet' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('bullet')}><List size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="bullet" />
             <button type="button" title="Numbered list"
               className={`${styles.toolbarBtn} ${blockType === 'number' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('number')}><ListOrdered size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="number" />
             <button type="button" title="Checklist"
               className={`${styles.toolbarBtn} ${blockType === 'check' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('check')}><ListChecks size={14} /></button>

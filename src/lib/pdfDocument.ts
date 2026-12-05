@@ -12,6 +12,7 @@ import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
 import { blockFormat, runFormat } from './textFormatting';
+import { numberItems, savedListStyle, type SavedList } from '../components/editor/lists/listStyles';
 import {
   cellBordersFromJson,
   cellLook,
@@ -36,6 +37,7 @@ interface SerializedNode {
   style?: string;
   tag?: string;
   listType?: string;
+  start?: number;
   checked?: boolean;
   indent?: number;
   url?: string;
@@ -281,24 +283,42 @@ class Converter {
     }
   }
 
-  private list(node: SerializedNode): Content {
+  private list(node: SerializedNode, depth = 0): Content {
     const isCheck = node.listType === 'check';
+    const style = isCheck ? null : savedListStyle(node as SavedList, depth);
+    // pdfmake draws disc, circle and square; other bullets are printed as text.
+    const glyph = style?.kind === 'bullet' && !['disc', 'circle', 'square'].includes(style.pdf) ? style.pdf : '';
     const items: Content[] = [];
-    for (const item of node.children ?? []) {
-      if (item.type !== 'listitem') continue;
+    const listItems = (node.children ?? []).filter((c) => c.type === 'listitem');
+    // Numbers set partway down (restart, set value) are given to each item.
+    const numbers = node.listType === 'number'
+      ? numberItems(typeof node.start === 'number' ? node.start : 1, listItems.map((item) => ({
+        restart: typeof item.$?.kwRestart === 'number' ? item.$.kwRestart : null,
+        wrapper: (item.children ?? []).length > 0 && (item.children ?? []).every((c) => c.type === 'list'),
+      })))
+      : [];
+    for (const [index, item] of listItems.entries()) {
+      const counter = numbers[index] != null ? { counter: numbers[index] } : {};
       const nested = (item.children ?? []).filter((c) => c.type === 'list');
       const inline = (item.children ?? []).filter((c) => c.type !== 'list');
       if (nested.length && !inline.length) {
         // Lexical nests a list in its own list item; don't give that item a marker.
-        for (const list of nested) items.push({ ...(this.list(list) as object), listType: 'none' } as unknown as Content);
+        for (const list of nested) items.push({ ...(this.list(list, depth + 1) as object), listType: 'none' } as unknown as Content);
         continue;
       }
-      const prefix = isCheck ? (item.checked ? '[x] ' : '[ ] ') : '';
-      const text: Content = { text: [{ text: prefix } as Inline, ...inlineContent(inline)] } as Content;
-      items.push(nested.length ? { stack: [text, ...nested.map((l) => this.list(l))] } : text);
+      const prefix = isCheck ? (item.checked ? '[x] ' : '[ ] ') : glyph ? `${glyph}  ` : '';
+      const text: Content = { text: [{ text: prefix } as Inline, ...inlineContent(inline)], ...(nested.length ? {} : counter) } as Content;
+      items.push(nested.length ? { stack: [text, ...nested.map((l) => this.list(l, depth + 1))], ...counter } as Content : text);
     }
-    if (node.listType === 'number') return { ol: items } as Content;
-    return { ul: items, ...(isCheck ? { type: 'none' } : {}) } as Content;
+    if (node.listType === 'number' && style) {
+      return {
+        ol: items,
+        ...(style.pdf !== 'decimal' ? { type: style.pdf } : {}),
+        ...(style.suffix && style.suffix !== '.' ? { separator: style.suffix } : {}),
+        ...(typeof node.start === 'number' && node.start !== 1 ? { start: node.start } : {}),
+      } as Content;
+    }
+    return { ul: items, ...(isCheck || glyph ? { type: 'none' } : style ? { type: style.pdf } : {}) } as Content;
   }
 
   private table(node: SerializedNode): Content {

@@ -18,6 +18,7 @@ import { StylesSidebarPlugin } from '../components/editor/plugins/StylesSidebarP
 import { FindReplacePlugin } from '../components/editor/plugins/FindReplacePlugin';
 import { AutoFormatPlugin } from '../components/editor/plugins/AutoFormatPlugin';
 import { PastePlugin } from '../components/editor/plugins/PastePlugin';
+import { ListFormatPlugin } from '../components/editor/plugins/ListFormatPlugin';
 import { TextToolsPlugin } from '../components/editor/plugins/TextToolsPlugin';
 import { StatusBarPlugin } from '../components/editor/plugins/StatusBarPlugin';
 import { NavigationSidebarPlugin } from '../components/editor/plugins/NavigationSidebarPlugin';
@@ -68,6 +69,9 @@ const editorTheme = {
     ol: editorStyles.ol,
     listitem: editorStyles.listitem,
     nested: { listitem: editorStyles.nestedListItem },
+    // Lexical cycles through these by depth.
+    olDepth: [editorStyles.olDepth1, editorStyles.olDepth2, editorStyles.olDepth3],
+    ulDepth: [editorStyles.ulDepth1, editorStyles.ulDepth2, editorStyles.ulDepth3],
     listitemChecked: editorStyles.listItemChecked,
     listitemUnchecked: editorStyles.listItemUnchecked,
   },
@@ -520,6 +524,7 @@ function EditorLayout({
       <FindReplacePlugin trackChanges={trackChanges} author={user?.displayName || 'Guest'} />
       <AutoFormatPlugin trackChanges={trackChanges} />
       <PastePlugin />
+      <ListFormatPlugin trackChanges={trackChanges} />
       <TextToolsPlugin trackChanges={trackChanges} />
       <KeyboardShortcutsPlugin
         onProofread={() => openWritingAssist('grammar', true)}

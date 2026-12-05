@@ -45,6 +45,7 @@ import {
 } from '../components/editor/table/tableDesign';
 import { hasBranding } from './branding';
 import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
+import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
 /** Lexical text format bit flags */
@@ -66,6 +67,8 @@ interface SerializedNode {
   format?: number | string;
   tag?: string;
   listType?: string;
+  start?: number;
+  checked?: boolean;
   direction?: string | null;
   indent?: number;
   src?: string;
@@ -304,40 +307,114 @@ function headingLevel(tag: string | undefined): (typeof HeadingLevel)[keyof type
   }
 }
 
-function convertListItems(items: SerializedNode[], listType: string, level = 0): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  for (const item of items) {
-    if (item.type !== 'listitem') continue;
+/** Numbering definitions made during an export: one per top-level list, so each numbers on its own. */
+let listConfigs: { reference: string; levels: ListLevel[] }[] = [];
 
+const DOCX_FORMAT: Record<string, (typeof LevelFormat)[keyof typeof LevelFormat]> = {
+  decimal: LevelFormat.DECIMAL,
+  lowerLetter: LevelFormat.LOWER_LETTER,
+  upperLetter: LevelFormat.UPPER_LETTER,
+  lowerRoman: LevelFormat.LOWER_ROMAN,
+  upperRoman: LevelFormat.UPPER_ROMAN,
+  bullet: LevelFormat.BULLET,
+};
+
+function numberingConfig({ reference, levels }: { reference: string; levels: ListLevel[] }) {
+  return {
+    reference,
+    levels: levels.map(({ level, style, start, check }) => ({
+      level,
+      // Checklist boxes are written on each item (checked or not).
+      format: check ? LevelFormat.NONE : DOCX_FORMAT[style.docxFormat],
+      text: check ? '' : style.docxText(level),
+      start,
+      alignment: AlignmentType.START,
+      style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
+    })),
+  };
+}
+
+/** Where a list's numbering is while its items are written. */
+interface ListContext {
+  reference: string;
+  levels: ListLevel[];
+  /** The last number written at each level (null: none yet since a higher level). */
+  current: (number | null)[];
+}
+
+function newListReference(levels: ListLevel[]): string {
+  const reference = `kw-list-${listConfigs.length + 1}`;
+  listConfigs.push({ reference, levels });
+  return reference;
+}
+
+function isWrapperItem(item: SerializedNode): boolean {
+  const children = item.children ?? [];
+  return children.length > 0 && children.every((c) => c.type === 'list');
+}
+
+function convertListItems(list: SerializedNode, ctx: ListContext, level = 0): Paragraph[] {
+  const paragraphs: Paragraph[] = [];
+  const items = (list.children ?? []).filter((c) => c.type === 'listitem');
+  const numbers = list.listType === 'number'
+    ? numberItems(typeof list.start === 'number' ? list.start : 1, items.map((item) => ({
+      restart: typeof item.$?.kwRestart === 'number' ? item.$.kwRestart : null,
+      wrapper: isWrapperItem(item),
+    })))
+    : items.map(() => null);
+  const lvl = Math.min(level, 8);
+
+  items.forEach((item, index) => {
     const inlineChildren = item.children?.filter((c) => c.type !== 'list' && c.type !== 'paragraph' && c.type !== 'heading') ?? [];
     const nestedLists = item.children?.filter((c) => c.type === 'list') ?? [];
     const blockChildren = item.children?.filter((c) => c.type === 'paragraph' || c.type === 'heading') ?? [];
 
-    let runs: ParagraphChild[];
-    if (blockChildren.length) {
-      runs = blockChildren.flatMap((b) => textRunsFromChildren(b.children));
-    } else {
-      runs = textRunsFromChildren(inlineChildren.length ? inlineChildren : item.children);
+    // Lexical keeps a nested list in an item of its own: that item is not numbered.
+    if (!isWrapperItem(item)) {
+      const number = numbers[index];
+      if (number !== null) {
+        // Word counts on from the last number at this level (or the level's start):
+        // where this item's number differs (restart, set value), begin a new Word numbering.
+        const expected = ctx.current[lvl] === null ? ctx.levels[lvl].start : ctx.current[lvl]! + 1;
+        if (number !== expected) {
+          const levels = ctx.levels.map((l, k) => ({
+            ...l,
+            start: k < lvl ? (ctx.current[k] ?? l.start - 1) + 1 : k === lvl ? number : l.start,
+          }));
+          ctx.levels = levels;
+          ctx.reference = newListReference(levels);
+        }
+        ctx.current[lvl] = number;
+        for (let k = lvl + 1; k < ctx.current.length; k += 1) ctx.current[k] = null;
+      }
+      let runs: ParagraphChild[];
+      if (blockChildren.length) {
+        runs = blockChildren.flatMap((b) => textRunsFromChildren(b.children));
+      } else {
+        runs = textRunsFromChildren(inlineChildren.length ? inlineChildren : item.children);
+      }
+      if (typeof item.checked === 'boolean') runs = [new TextRun(item.checked ? '\u2611 ' : '\u2610 '), ...runs];
+      const layout = layoutOf(blockChildren[0] ?? item, false);
+      paragraphs.push(
+        new Paragraph({
+          children: runs,
+          alignment: alignmentFromFormat(item.format),
+          ...(layout.spacing ? { spacing: layout.spacing } : {}),
+          numbering: { reference: ctx.reference, level: lvl },
+        }),
+      );
     }
-
-    const isNumbered = listType === 'number';
-
-    paragraphs.push(
-      new Paragraph({
-        children: runs,
-        alignment: alignmentFromFormat(item.format),
-        ...layoutOf(blockChildren[0] ?? item, false),
-        ...(isNumbered
-          ? { numbering: { reference: 'kw-numbered', level } }
-          : { bullet: { level } }),
-      }),
-    );
 
     for (const nested of nestedLists) {
-      paragraphs.push(...convertListItems(nested.children ?? [], nested.listType ?? 'bullet', level + 1));
+      paragraphs.push(...convertListItems(nested, ctx, level + 1));
     }
-  }
+  });
   return paragraphs;
+}
+
+function convertList(node: SerializedNode): Paragraph[] {
+  const levels = listLevels(node);
+  return convertListItems(node, { reference: newListReference(levels), levels, current: levels.map(() => null) });
 }
 
 function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
@@ -385,7 +462,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
     }
 
     case 'list':
-      return convertListItems(node.children ?? [], node.listType ?? 'bullet');
+      return convertList(node);
 
     case 'table':
       return [convertTable(node)];
@@ -646,32 +723,13 @@ export async function lexicalToDocxBlob(
   exportImages = await prepareDocxImages(root);
   figureNumber = 0;
   imageCounter = 0;
+  listConfigs = [];
   pageWidthPx = Math.round((inches.width - inches.margin * 2) * 96);
   const blocks = (root?.children ?? []).flatMap(convertBlock);
 
   const doc = new Document({
     title,
-    numbering: {
-      config: [
-        {
-          reference: 'kw-numbered',
-          levels: [
-            {
-              level: 0,
-              format: LevelFormat.DECIMAL,
-              text: '%1.',
-              alignment: AlignmentType.START,
-            },
-            {
-              level: 1,
-              format: LevelFormat.LOWER_LETTER,
-              text: '%2.',
-              alignment: AlignmentType.START,
-            },
-          ],
-        },
-      ],
-    },
+    numbering: { config: listConfigs.map(numberingConfig) },
     sections: [
       {
         properties: {
