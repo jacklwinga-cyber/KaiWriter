@@ -58,7 +58,7 @@ export function LinkDialog({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         onSubmit={(e) => { e.preventDefault(); submit(); }}
-        style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}
+        style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ margin: 0, fontSize: 16, display: 'flex', gap: 8, alignItems: 'center' }}><Link2 size={18} /> {initial.editing ? 'Edit link' : 'Insert link'}</h2>

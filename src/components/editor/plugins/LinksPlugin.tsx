@@ -134,7 +134,7 @@ export function LinksPlugin() {
           style={{
             position: 'fixed', left: Math.max(8, Math.min(floating.rect.left, window.innerWidth - 360)), top: floating.rect.bottom + 6, zIndex: 900,
             display: 'flex', alignItems: 'center', gap: 2, padding: '3px 6px', maxWidth: 360,
-            background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary)', border: '1px solid var(--border-color)',
+            background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)',
             borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.2)', fontSize: 12,
           }}
         >

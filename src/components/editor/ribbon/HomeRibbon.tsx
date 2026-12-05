@@ -29,6 +29,7 @@ import {
 import type { ElementFormatType } from 'lexical';
 import { $patchStyleText, $setBlocksType } from '@lexical/selection';
 import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -45,7 +46,7 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, ListChecks, ClipboardPaste, Scissors, Copy, Strikethrough,
   Subscript, Superscript, IndentDecrease, IndentIncrease, RemoveFormatting,
-  ChevronDown, ChevronUp, Baseline, Highlighter, Brush,
+  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import {
@@ -621,6 +622,23 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
           <Brush size={20} style={{ color: 'var(--brand-primary)' }} />
           <span style={{ fontSize: '9px' }}>Styles</span>
         </div>
+      </div>
+
+      {/* ── Editing: Find, Replace, Go To ─────────────────────────────── */}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Editing">
+        {([
+          { mode: 'find', label: 'Find', title: 'Find (Ctrl+F)', icon: <Search size={18} /> },
+          { mode: 'replace', label: 'Replace', title: 'Replace (Ctrl+H)', icon: <Replace size={18} /> },
+          { mode: 'goto', label: 'Go To', title: 'Go To (Ctrl+G)', icon: <CornerDownRight size={18} /> },
+        ] as const).map((b) => (
+          <button key={b.mode} type="button" className={styles.largeToolBtn} title={b.title} aria-label={b.title}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.dispatchCommand(OPEN_FIND_COMMAND, b.mode)}
+            style={{ background: 'none', border: 'none', color: 'inherit' }}>
+            {b.icon}
+            <span style={{ fontSize: '9px' }}>{b.label}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

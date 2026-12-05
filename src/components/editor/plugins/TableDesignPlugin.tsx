@@ -140,7 +140,7 @@ export function TableDesignPlugin({ trackChanges, onOpenTableTab }: Props) {
       aria-label="Table"
       style={{
         position: 'fixed', left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 420), zIndex: 1000,
-        minWidth: 220, background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary, #111)',
+        minWidth: 220, background: 'var(--bg-surface)', color: 'var(--text-primary, #111)',
         border: '1px solid var(--border-color, #ddd)', borderRadius: 8, padding: 4, boxShadow: '0 8px 28px rgba(0,0,0,0.25)', fontSize: 13,
       }}
     >

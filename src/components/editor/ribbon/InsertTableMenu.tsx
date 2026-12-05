@@ -54,7 +54,7 @@ export function InsertTableMenu() {
             aria-label="Insert table"
             style={{
               position: 'absolute', top: '100%', left: 0, zIndex: 200, marginTop: 4, padding: 8,
-              background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary)', border: '1px solid var(--border-color)',
+              background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)',
               borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.2)', fontSize: 12,
             }}
           >
@@ -115,7 +115,7 @@ function InsertTableDialog({ onClose, onInsert }: { onClose: () => void; onInser
         aria-label="Insert table"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (valid) { onInsert(r, c, header); onClose(); } }}
-        style={{ background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, width: 'min(320px, calc(100vw - 32px))', boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}
+        style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, width: 'min(320px, calc(100vw - 32px))', boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}
       >
         <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>Insert table</h2>
         <div style={{ display: 'flex', gap: 12 }}>

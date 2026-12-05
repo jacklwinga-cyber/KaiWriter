@@ -514,7 +514,7 @@ function EditorLayout({
         languageCode={languageToolCode}
         userId={user?.id ?? null}
       />
-      <FindReplacePlugin />
+      <FindReplacePlugin trackChanges={trackChanges} author={user?.displayName || 'Guest'} />
       <KeyboardShortcutsPlugin
         onProofread={() => openWritingAssist('grammar', true)}
         onRewrite={() => openWritingAssist('rewrite', false)}

@@ -47,7 +47,7 @@ export function OnlinePictureDialog({
         aria-label="Insert online picture"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--bg-secondary, #fff)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}
+        style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ margin: 0, fontSize: 16, display: 'flex', gap: 8, alignItems: 'center' }}><Globe size={18} /> Online picture</h2>

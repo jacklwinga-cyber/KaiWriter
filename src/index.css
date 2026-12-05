@@ -169,3 +169,12 @@ a:hover {
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
+
+/* Find & Replace: every match, and the current one. */
+::highlight(kw-find) {
+  background-color: rgba(255, 213, 0, 0.45);
+}
+::highlight(kw-find-current) {
+  background-color: rgba(255, 140, 0, 0.75);
+  color: #000;
+}

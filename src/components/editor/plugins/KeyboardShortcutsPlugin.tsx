@@ -1,6 +1,6 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
-import { TOGGLE_FIND_REPLACE_COMMAND } from './FindReplacePlugin';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 
 interface KeyboardShortcutsPluginProps {
   /** F7, as in Word: open Spelling & Grammar. */
@@ -27,12 +27,23 @@ export function KeyboardShortcutsPlugin({ onProofread, onRewrite }: KeyboardShor
         return;
       }
 
+      // F5 while typing: Go To, as in Word (elsewhere F5 still reloads).
+      const inEditor = event.target instanceof Node && Boolean(editor.getRootElement()?.contains(event.target));
+      if (event.key === 'F5' && inEditor && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        editor.dispatchCommand(OPEN_FIND_COMMAND, 'goto');
+        return;
+      }
+
       const mod = event.metaKey || event.ctrlKey;
       if (!mod) return;
 
-      if (event.key === 'f' || event.key === 'F') {
+      const key = event.key.toLowerCase();
+      const plain = !event.altKey && !event.shiftKey;
+      const findMode = !plain ? null : key === 'f' ? 'find' : key === 'h' ? 'replace' : key === 'g' ? 'goto' : null;
+      if (findMode) {
         event.preventDefault();
-        editor.dispatchCommand(TOGGLE_FIND_REPLACE_COMMAND, undefined);
+        editor.dispatchCommand(OPEN_FIND_COMMAND, findMode);
       }
 
       if (event.key === 's' || event.key === 'S') {
