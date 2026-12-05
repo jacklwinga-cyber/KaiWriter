@@ -27,6 +27,24 @@ describe('Font dialog', () => {
     expect(bold).toBe(true); // unchanged
   });
 
+  it('ignores the next paragraph a triple-click reaches into', () => {
+    const editor = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    let italics: boolean[] = [];
+    editor.update(() => {
+      const first = $createParagraphNode().append($createTextNode('First line'));
+      const second = $createParagraphNode().append($createTextNode('Second'));
+      $getRoot().append(first, second);
+      const selection = first.select(0, 0);
+      selection.anchor.set(first.getFirstChildOrThrow<TextNode>().getKey(), 0, 'text');
+      selection.focus.set(second.getKey(), 0, 'element');
+      const before = $readFontSettings()!;
+      expect(before.italic).toBe(false);
+      $applyFontSettings({ ...before, italic: true }, before);
+      italics = $getRoot().getAllTextNodes().map((t) => (t as TextNode).hasFormat('italic'));
+    }, { discrete: true });
+    expect(italics[0]).toBe(true);
+  });
+
   it('exports small caps, all caps and character spacing', async () => {
     const doc = { root: { type: 'root', children: [{ type: 'paragraph', children: [
       { type: 'text', text: 'Small', format: 0, style: 'font-variant: small-caps; letter-spacing: 2pt' },

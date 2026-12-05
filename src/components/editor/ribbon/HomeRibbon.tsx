@@ -30,6 +30,13 @@ import type { ElementFormatType } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
 import { FontPicker } from './FontPicker';
 import { ListLibraryMenu } from './ListLibraryMenu';
+import { resolveStyle, stylePropsToCss } from '../../../lib/documentStyles';
+import { APPLY_STYLE_COMMAND } from '../styles/styleState';
+import { previewLook, useDocumentStyles } from '../styles/useDocumentStyles';
+import { cssToReact } from '../styles/cssToReact';
+
+/** Built-in styles shown in the ribbon gallery (all styles are in the Styles pane). */
+const GALLERY_STYLES = new Set(['Normal', 'NoSpacing', 'Title', 'Subtitle', 'Heading1', 'Heading2', 'Heading3', 'Quote', 'IntenseQuote']);
 import { loadFontFile } from '../textTools/customFont';
 import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
@@ -172,6 +179,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [isSubscript,     setIsSubscript]     = useState(false);
   const [isSuperscript,   setIsSuperscript]   = useState(false);
   const [blockType,       setBlockType]       = useState('paragraph');
+  const { sheet: styleSheet, currentId: currentStyleId } = useDocumentStyles(editor);
   const [activeAlignment, setActiveAlignment] = useState<ElementFormatType>('left');
   const [fontFamily,      setFontFamily]      = useState('');
   const [fontSize,        setFontSize]        = useState('12');
@@ -423,7 +431,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             {/* Font size */}
             <select
               className={styles.toolbarSelect}
-              style={{ width: 52 }}
+              style={{ width: 64 }}
               value={fontSize}
               aria-label="Font size (points)"
               title="Font size (points)"
@@ -658,25 +666,32 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
       {/* ── Styles gallery ────────────────────────────────────────────── */}
       <div className={styles.compactRibbonGroup}>
-        <div className={styles.styleGallery}>
-          {[
-            { tag: 'paragraph', label: 'Normal',    preview: 'AaBb',      previewStyle: { fontSize: 12 } },
-            { tag: 'h1',        label: 'Heading 1', preview: 'Heading 1', previewStyle: { fontWeight: 700, fontSize: 14, color: 'var(--brand-primary)' } },
-            { tag: 'h2',        label: 'Heading 2', preview: 'Heading 2', previewStyle: { fontWeight: 600, fontSize: 13, color: 'var(--brand-primary)' } },
-            { tag: 'h3',        label: 'Heading 3', preview: 'Heading 3', previewStyle: { fontWeight: 600, fontSize: 12 } },
-            { tag: 'h4',        label: 'Heading 4', preview: 'Heading 4', previewStyle: { fontWeight: 500, fontSize: 11, textTransform: 'uppercase' as const, letterSpacing: '0.04em' } },
-            { tag: 'quote',     label: 'Quote',     preview: '"Quote"',   previewStyle: { fontStyle: 'italic', fontSize: 11, borderLeft: '2px solid var(--brand-primary)', paddingLeft: 4 } },
-          ].map(({ tag, label, preview, previewStyle }) => (
-            <div
-              key={tag}
-              className={`${styles.styleGalleryItem} ${blockType === (tag === 'paragraph' ? 'paragraph' : tag) ? styles.styleGalleryItemActive : ''}`}
-              onClick={() => formatBlock(tag as HeadingTagType | 'paragraph' | 'quote' | 'bullet' | 'number' | 'check')}
-              title={label}
-            >
-              <span className={styles.styleGalleryPreview} style={previewStyle}>{preview}</span>
-              <span className={styles.styleGalleryName}>{label}</span>
-            </div>
-          ))}
+        <div className={styles.styleGallery} role="listbox" aria-label="Styles">
+          {styleSheet.styles.filter((st) => GALLERY_STYLES.has(st.id) || !st.builtIn).map((st) => {
+            const look = previewLook(resolveStyle(styleSheet, st.id));
+            const previewStyle = cssToReact(stylePropsToCss({
+              font: look.font, bold: look.bold, italic: look.italic, underline: look.underline, color: look.color,
+              allCaps: look.allCaps, smallCaps: look.smallCaps,
+              // Sizes scaled down to fit the gallery.
+              sizePt: look.sizePt ? Math.min(14, Math.max(8, 7 + look.sizePt / 4)) : 9,
+            }));
+            return (
+              <div
+                key={st.id}
+                role="option"
+                aria-label={st.name}
+                aria-selected={currentStyleId === st.id}
+                className={`${styles.styleGalleryItem} ${currentStyleId === st.id ? styles.styleGalleryItemActive : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => editor.dispatchCommand(APPLY_STYLE_COMMAND, st.id)}
+                onContextMenu={(e) => { e.preventDefault(); onOpenStyles?.(); }}
+                title={`${st.name} (right-click to change styles)`}
+              >
+                <span className={styles.styleGalleryPreview} style={previewStyle}>{st.id === 'Normal' || st.id === 'NoSpacing' ? 'AaBbCc' : 'AaBb'}</span>
+                <span className={styles.styleGalleryName}>{st.name}</span>
+              </div>
+            );
+          })}
         </div>
         <div className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
           <Brush size={20} style={{ color: 'var(--brand-primary)' }} />

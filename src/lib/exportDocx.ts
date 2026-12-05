@@ -23,6 +23,7 @@ import {
   TextWrappingSide,
   SimpleField,
   LevelFormat,
+  type IStylesOptions,
   Header,
   Footer,
   ImageRun,
@@ -45,6 +46,7 @@ import {
 } from '../components/editor/table/tableDesign';
 import { hasBranding } from './branding';
 import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
+import { docxStyles, parseSavedStyles } from './documentStyles';
 import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
@@ -417,11 +419,17 @@ function convertList(node: SerializedNode): Paragraph[] {
   return convertListItems(node, { reference: newListReference(levels), levels, current: levels.map(() => null) });
 }
 
+/** The paragraph style a block names (paragraphs without one are Normal). */
+function styleOf(node: SerializedNode): { style?: string } {
+  return typeof node.$?.kwStyle === 'string' ? { style: node.$.kwStyle } : {};
+}
+
 function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
   switch (node.type) {
     case 'paragraph':
       return [
         new Paragraph({
+          ...styleOf(node),
           children: textRunsFromChildren(node.children),
           alignment: alignmentFromFormat(node.format),
           ...layoutOf(node),
@@ -435,7 +443,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
       const runs = textRunsFromChildren(node.children);
       return [
         new Paragraph({
-          heading: headingLevel(node.tag),
+          ...(typeof node.$?.kwStyle === 'string' ? styleOf(node) : { heading: headingLevel(node.tag) }),
           children: anchor ? [new Bookmark({ id: wordBookmarkName(anchor), children: runs })] : runs,
           alignment: alignmentFromFormat(node.format),
           ...layoutOf(node),
@@ -452,6 +460,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
       const layout = layoutOf(node);
       return [
         new Paragraph({
+          style: typeof node.$?.kwStyle === 'string' ? node.$.kwStyle : 'Quote',
           children: runs,
           alignment: alignmentFromFormat(node.format),
           ...layout,
@@ -729,6 +738,7 @@ export async function lexicalToDocxBlob(
 
   const doc = new Document({
     title,
+    styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
     numbering: { config: listConfigs.map(numberingConfig) },
     sections: [
       {

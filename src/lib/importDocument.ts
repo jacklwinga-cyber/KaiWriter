@@ -12,15 +12,19 @@ import {
   $getRoot,
   $isDecoratorNode,
   $isElementNode,
+  $isParagraphNode,
   createEditor,
   type LexicalNode,
 } from 'lexical';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
-import { $isHeadingNode } from '@lexical/rich-text';
+import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
 import { $dfs } from '@lexical/utils';
 import { $setState } from 'lexical';
 import { headingAnchorState } from '../components/editor/links/linkUtils';
 import { readDocxListFormats } from './docxListImport';
+import { readDocxStyles, usedParagraphStyles, type DocxStyleImport } from './docxStyleImport';
+import type { SavedStyles } from './documentStyles';
+import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
 
 export class UnsupportedFileError extends Error {}
@@ -61,7 +65,7 @@ export function plainTextToHtml(text: string): string {
 }
 
 /** Turns HTML into a serialized Lexical editor state using KaiWriter's node set. */
-export function htmlToEditorState(html: string): string {
+export function htmlToEditorState(html: string, savedStyles: SavedStyles | null = null): string {
   const editor = createEditor({
     namespace: 'KaiWriterImport',
     nodes: EDITOR_NODES,
@@ -79,6 +83,13 @@ export function htmlToEditorState(html: string): string {
     const heading = a.closest('h1, h2, h3, h4, h5, h6');
     if (heading && /^[A-Za-z][\w-]{0,39}$/.test(id)) headingAnchors.push({ text: (heading.textContent ?? '').trim(), anchor: id });
     a.replaceWith(...Array.from(a.childNodes));
+  });
+
+  // Paragraph styles from Word (mammoth writes them as "kwstyle-<id>" classes), in document order.
+  const blockStyles: Array<{ text: string; style: string }> = [];
+  dom.querySelectorAll('[class*="kwstyle-"]').forEach((el) => {
+    const style = /(?:^|\s)kwstyle-([A-Za-z][A-Za-z0-9_-]{0,63})(?:\s|$)/.exec(el.className)?.[1];
+    if (style) blockStyles.push({ text: (el.textContent ?? '').trim(), style });
   });
 
   editor.update(
@@ -116,6 +127,18 @@ export function htmlToEditorState(html: string): string {
           $setState(node, headingAnchorState, match.anchor);
         }
       }
+      // Put Word paragraph styles back (in order, matching each paragraph's text).
+      let next = 0;
+      for (const { node } of $dfs()) {
+        if (next >= blockStyles.length) break;
+        if (!$isParagraphNode(node) && !$isHeadingNode(node) && !$isQuoteNode(node)) continue;
+        const text = node.getTextContent().trim();
+        const at = blockStyles.findIndex((b, i) => i >= next && b.text === text);
+        if (at < 0) continue;
+        $setState(node, blockStyleState, blockStyles[at].style);
+        next = at + 1;
+      }
+      if (savedStyles) $setState(root, documentStylesState, savedStyles);
     },
     { discrete: true },
   );
@@ -123,12 +146,24 @@ export function htmlToEditorState(html: string): string {
   return JSON.stringify(editor.getEditorState().toJSON());
 }
 
-async function docxToHtml(data: ArrayBuffer): Promise<{ html: string; warnings: string[] }> {
+/** Word's paragraph styles (none if styles.xml can't be read). */
+async function readStylesPart(bytes: ArrayBuffer): Promise<DocxStyleImport> {
+  try {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    const [xml, documentXml] = await Promise.all([zip.file('word/styles.xml')?.async('string'), zip.file('word/document.xml')?.async('string')]);
+    return xml ? readDocxStyles(xml, usedParagraphStyles(documentXml ?? '')) : { styleMap: [], saved: null };
+  } catch {
+    return { styleMap: [], saved: null };
+  }
+}
+
+async function docxToHtml(data: ArrayBuffer, extraStyleMap: string[] = []): Promise<{ html: string; warnings: string[] }> {
   const mammoth = await import('mammoth');
   // mammoth's browser build reads `arrayBuffer`; its Node build (used by tests) reads `buffer`.
   const NodeBuffer = (globalThis as { Buffer?: { from(data: ArrayBuffer): unknown } }).Buffer;
   const input = { arrayBuffer: data, ...(NodeBuffer ? { buffer: NodeBuffer.from(data) } : {}) };
-  const result = await mammoth.convertToHtml(input as { arrayBuffer: ArrayBuffer }, { styleMap: DOCX_STYLE_MAP });
+  const result = await mammoth.convertToHtml(input as { arrayBuffer: ArrayBuffer }, { styleMap: [...extraStyleMap, ...DOCX_STYLE_MAP] });
   return {
     html: result.value,
     warnings: result.messages.filter((m) => m.type === 'warning').map((m) => m.message),
@@ -151,8 +186,9 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
 
   if (extension === 'docx') {
     const bytes = (await readFile(file, 'arrayBuffer')) as ArrayBuffer;
-    const { html, warnings } = await docxToHtml(bytes);
-    const content = await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html), bytes), bytes);
+    const styles = await readStylesPart(bytes);
+    const { html, warnings } = await docxToHtml(bytes, styles.styleMap);
+    const content = await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html, styles.saved), bytes), bytes);
     return { name, content, warnings };
   }
   if (extension === 'html' || extension === 'htm') {

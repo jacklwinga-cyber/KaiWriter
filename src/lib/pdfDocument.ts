@@ -12,6 +12,7 @@ import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
 import { blockFormat, runFormat } from './textFormatting';
+import { buildStyleSheet, defaultStyleId, parseSavedStyles, resolveStyle, type SavedStyles, type StyleBlock, type StyleSheet } from './documentStyles';
 import { numberItems, savedListStyle, type SavedList } from '../components/editor/lists/listStyles';
 import {
   cellBordersFromJson,
@@ -194,6 +195,45 @@ function paragraphExtras(node: SerializedNode): { lineHeight?: number; leadingIn
   };
 }
 
+/** The document's styles, while converting. */
+let pdfStyles: { sheet: StyleSheet; saved: SavedStyles | null } = { sheet: buildStyleSheet(null), saved: null };
+
+/**
+ * A block drawn in its paragraph style: only for styles the document names or
+ * changed (unchanged built-ins keep the PDF's own look). The block's own
+ * formatting still wins.
+ */
+function withStyle(node: SerializedNode, block: StyleBlock, content: Record<string, unknown>): Content {
+  const own = typeof node.$?.kwStyle === 'string' ? node.$.kwStyle : null;
+  const id = own ?? defaultStyleId(block);
+  const { sheet, saved } = pdfStyles;
+  const def = sheet.byId.get(id);
+  if (!def) return content as unknown as Content;
+  const touched = own !== null || sheet.theme.key !== 'kaiwriter'
+    || Boolean(saved?.styles[id]) || Boolean(def.basedOn && saved?.styles[def.basedOn]);
+  if (!touched) return content as unknown as Content;
+  const look = resolveStyle(sheet, id);
+  const fmt = blockFormat(node);
+  const out: Record<string, unknown> = { ...content };
+  if (look.sizePt) out.fontSize = look.sizePt;
+  if (look.bold !== undefined) out.bold = look.bold;
+  if (look.italic !== undefined) out.italics = look.italic;
+  if (look.underline) out.decoration = 'underline';
+  if (look.color) out.color = look.color;
+  if (look.allCaps && typeof out.text === 'string') out.text = out.text.toUpperCase();
+  if (look.align && !node.format) out.alignment = look.align;
+  if (look.lineHeight && !fmt.lineHeight) out.lineHeight = look.lineHeight;
+  if (look.firstLinePt && look.firstLinePt > 0 && !fmt.firstLine) out.leadingIndent = look.firstLinePt;
+  const margin = (out.margin as [number, number, number, number] | undefined) ?? [0, 0, 0, 0];
+  out.margin = [
+    margin[0] + (look.indentLeftPt && !fmt.indentLeft ? look.indentLeftPt : 0),
+    look.spaceBeforePt !== undefined && !fmt.spaceBefore ? look.spaceBeforePt : margin[1],
+    margin[2],
+    look.spaceAfterPt !== undefined && !fmt.spaceAfter ? look.spaceAfterPt : margin[3],
+  ];
+  return out as unknown as Content;
+}
+
 class Converter {
   private readonly contentWidth: number;
   private readonly images: Record<string, string | null>;
@@ -221,15 +261,15 @@ class Converter {
     switch (node.type) {
       case 'paragraph':
         if (node.children?.some((c) => c.type === 'image')) return this.paragraphWithImages(node);
-        return {
+        return withStyle(node, 'p', {
           text: paragraphText(inlineContent(node.children)),
           alignment: alignment(node.format),
           margin: indentMargin(node, 6),
           ...paragraphExtras(node),
-        } as Content;
+        });
       case 'heading': {
         const size = HEADING_SIZES[node.tag ?? 'h1'] ?? 16;
-        return {
+        return withStyle(node, (node.tag ?? 'h1') as StyleBlock, {
           text: paragraphText(inlineContent(node.children)),
           fontSize: size,
           bold: true,
@@ -239,17 +279,17 @@ class Converter {
           headlineLevel: Number((node.tag ?? 'h1').slice(1)) || 1,
           // Target for links to this heading.
           ...(typeof node.$?.kwAnchor === 'string' ? { id: node.$.kwAnchor } : {}),
-        } as Content;
+        });
       }
       case 'quote':
-        return {
+        return withStyle(node, 'quote', {
           text: paragraphText(inlineContent(node.children)),
           italics: true,
           color: '#555555',
           alignment: alignment(node.format),
           margin: indentMargin(node, 8, 0, 24),
           ...paragraphExtras(node),
-        } as Content;
+        });
       case 'code':
         return {
           table: {
@@ -572,6 +612,8 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const page = pagePoints(setup);
   const contentWidth = page.width - page.margin * 2;
   const root = (editorStateJson as { root?: SerializedNode }).root;
+  const saved = parseSavedStyles(root?.$?.kwStyles);
+  pdfStyles = { sheet: buildStyleSheet(saved), saved };
   const converter = new Converter(contentWidth, options.images ?? {});
   const content = converter.blocks(root?.children);
   const branding = options.branding;

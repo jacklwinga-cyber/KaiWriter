@@ -11,7 +11,8 @@ export function FontPicker({
   /** CSS font-family of the selection ('' when mixed). */
   value: string;
   onChange: (fontFamily: string) => void;
-  onUpload: () => void;
+  /** Offer "Upload font…" (left out when not given). */
+  onUpload?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -118,14 +119,14 @@ export function FontPicker({
             {matches.map((f) => item(f, f.value))}
             {!matches.length && <div style={{ padding: '6px 10px', fontSize: 12, color: 'var(--text-muted)' }}>No fonts match.</div>}
           </div>
-          <button
+          {onUpload && <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => { setOpen(false); onUpload(); }}
             style={{ width: '100%', marginTop: 4, padding: '6px 10px', border: 'none', borderTop: '1px solid var(--border-color)', background: 'transparent', color: 'var(--brand-primary)', cursor: 'pointer', textAlign: 'left', fontSize: 12 }}
           >
             Upload font…
-          </button>
+          </button>}
         </div>
       )}
     </div>

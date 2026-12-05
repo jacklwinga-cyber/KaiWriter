@@ -19,6 +19,7 @@ import { FindReplacePlugin } from '../components/editor/plugins/FindReplacePlugi
 import { AutoFormatPlugin } from '../components/editor/plugins/AutoFormatPlugin';
 import { PastePlugin } from '../components/editor/plugins/PastePlugin';
 import { ListFormatPlugin } from '../components/editor/plugins/ListFormatPlugin';
+import { StylesPlugin } from '../components/editor/plugins/StylesPlugin';
 import { TextToolsPlugin } from '../components/editor/plugins/TextToolsPlugin';
 import { StatusBarPlugin } from '../components/editor/plugins/StatusBarPlugin';
 import { NavigationSidebarPlugin } from '../components/editor/plugins/NavigationSidebarPlugin';
@@ -525,6 +526,7 @@ function EditorLayout({
       <AutoFormatPlugin trackChanges={trackChanges} />
       <PastePlugin />
       <ListFormatPlugin trackChanges={trackChanges} />
+      <StylesPlugin />
       <TextToolsPlugin trackChanges={trackChanges} />
       <KeyboardShortcutsPlugin
         onProofread={() => openWritingAssist('grammar', true)}
