@@ -11,6 +11,12 @@ import {
   WidthType,
   HeightRule,
   ShadingType,
+  HorizontalPositionAlign,
+  HorizontalPositionRelativeFrom,
+  VerticalPositionRelativeFrom,
+  TextWrappingType,
+  TextWrappingSide,
+  SimpleField,
   LevelFormat,
   Header,
   Footer,
@@ -24,6 +30,7 @@ import {
 } from 'docx';
 import type { DocumentBranding } from './branding';
 import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
+import { decodeDataUrl, displaySize, docxImageType, imageDimensions } from './imageData';
 import { hasBranding } from './branding';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
@@ -52,9 +59,34 @@ interface SerializedNode {
   backgroundColor?: string | null;
   /** Table column widths in CSS px (TableNode). */
   colWidths?: number[];
-  /** Row height in CSS px (TableRowNode). */
-  height?: number;
+  /** Row height in CSS px (TableRowNode); also an image's height. */
+  height?: number | 'inherit';
+  width?: number | 'inherit';
+  maxWidth?: number;
+  layout?: { wrap?: string; align?: string; offsetX?: number; offsetY?: number };
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  border?: { width: number; color: string } | null;
+  caption?: string;
+  decorative?: boolean;
+  /** v1 image alignment. */
+  alignment?: string;
 }
+
+/** An image ready to embed: Word-compatible bytes and its pixel size. */
+interface PreparedDocxImage {
+  type: 'png' | 'jpg' | 'gif' | 'bmp';
+  data: Uint8Array;
+  natural: { width: number; height: number } | null;
+}
+
+// Per-export state (reset in lexicalToDocxBlob).
+let exportImages = new Map<string, PreparedDocxImage>();
+let figureNumber = 0;
+let imageCounter = 0;
+let pageWidthPx = 624;
+const EMU_PER_PX = 9525;
 
 function alignmentFromFormat(format: string | number | undefined): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
   if (format === 'center') return AlignmentType.CENTER;
@@ -64,6 +96,97 @@ function alignmentFromFormat(format: string | number | undefined): (typeof Align
 }
 
 let revisionId = 0;
+
+/** A picture as a Word drawing: size, rotation, flip, alt text, border and text wrapping. */
+function imageRun(node: SerializedNode): ImageRun | TextRun {
+  const prepared = node.src ? exportImages.get(node.src) : undefined;
+  if (!prepared) return new TextRun({ text: `[Image: ${node.altText || 'embedded image'}]`, italics: true });
+  const size = displaySize(node, prepared.natural, pageWidthPx) ?? { width: 300, height: 200 };
+  imageCounter += 1;
+  const description = node.decorative ? '' : (node.altText ?? '');
+  const layout = node.layout ?? {};
+  const rotation = typeof node.rotation === 'number' ? node.rotation : 0;
+  const border = node.border && node.border.width > 0
+    ? { outline: { type: 'solidFill' as const, solidFillType: 'rgb' as const, value: node.border.color.replace('#', '').toUpperCase(), width: Math.round(node.border.width * EMU_PER_PX) } }
+    : {};
+  const base = {
+    type: prepared.type,
+    data: prepared.data,
+    transformation: {
+      width: size.width,
+      height: size.height,
+      ...(rotation ? { rotation } : {}),
+      ...(node.flipH || node.flipV ? { flip: { horizontal: Boolean(node.flipH), vertical: Boolean(node.flipV) } } : {}),
+    },
+    altText: { name: `Picture ${imageCounter}`, description, title: description },
+    ...border,
+  };
+  const wrap = layout.wrap ?? (node.alignment && node.alignment !== 'inline' ? (node.alignment === 'center' ? 'topBottom' : 'square') : 'inline');
+  const align = layout.align ?? (node.alignment === 'right' ? 'right' : node.alignment === 'center' ? 'center' : 'left');
+  const horizontalAlign = align === 'right' ? HorizontalPositionAlign.RIGHT : align === 'center' ? HorizontalPositionAlign.CENTER : HorizontalPositionAlign.LEFT;
+  const gap = Math.round(0.125 * 914400); // 1/8 inch between picture and text
+  switch (wrap) {
+    case 'square':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+          wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
+          margins: { left: gap, right: gap, top: 0, bottom: gap },
+        },
+      });
+    case 'topBottom':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+          wrap: { type: TextWrappingType.TOP_AND_BOTTOM },
+          margins: { top: 0, bottom: gap },
+        },
+      });
+    case 'behind':
+    case 'front':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, offset: Math.round((layout.offsetX ?? 0) * EMU_PER_PX) },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((layout.offsetY ?? 0) * EMU_PER_PX) },
+          wrap: { type: TextWrappingType.NONE },
+          behindDocument: wrap === 'behind',
+          allowOverlap: true,
+        },
+      });
+    default:
+      return new ImageRun(base);
+  }
+}
+
+/** "Figure N: caption" paragraphs for the captioned pictures in a block, in order. */
+function captionParagraphs(children: SerializedNode[] | undefined): Paragraph[] {
+  const out: Paragraph[] = [];
+  const walk = (nodes: SerializedNode[] | undefined) => {
+    for (const child of nodes ?? []) {
+      if (child.type === 'image' && child.caption) {
+        figureNumber += 1;
+        out.push(new Paragraph({
+          style: 'Caption',
+          children: [
+            new TextRun({ text: 'Figure ', italics: true, size: 18 }),
+            // A real SEQ field (Word renumbers it), with this number shown until fields update.
+            new SimpleField('SEQ Figure \\* ARABIC', String(figureNumber)),
+            new TextRun({ text: `: ${child.caption}`, italics: true, size: 18 }),
+          ],
+        }));
+      } else if (child.type !== 'image' && child.children) {
+        walk(child.children);
+      }
+    }
+  };
+  walk(children);
+  return out;
+}
 
 function runOptions(child: SerializedNode) {
   const fmt = typeof child.format === 'number' ? child.format : 0;
@@ -91,6 +214,8 @@ function textRunsFromChildren(
         const options = { ...runOptions(child), id: ++revisionId, author: revision.author, date: revision.date };
         runs.push(revision.kind === 'insert' ? new InsertedTextRun(options) : new DeletedTextRun(options));
       }
+    } else if (child.type === 'image') {
+      runs.push(imageRun(child));
     } else if (child.type === 'linebreak') {
       runs.push(new TextRun({ break: 1 }));
     } else if (child.type === 'tracked-insert' || child.type === 'tracked-delete') {
@@ -163,6 +288,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
           children: textRunsFromChildren(node.children),
           alignment: alignmentFromFormat(node.format),
         }),
+        ...captionParagraphs(node.children),
       ];
 
     case 'heading':
@@ -187,11 +313,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
       return [new Paragraph({ children: [new PageBreak()] })];
 
     case 'image':
-      return [
-        new Paragraph({
-          children: [new TextRun({ text: `[Image: ${node.altText || 'embedded image'}]`, italics: true })],
-        }),
-      ];
+      return [new Paragraph({ children: [imageRun(node)] }), ...captionParagraphs([node])];
 
     default:
       if (node.children?.length) {
@@ -342,6 +464,52 @@ function buildFooter(setup: PageSetup, title: string, branding?: DocumentBrandin
 }
 
 /** Convert Lexical editorState.toJSON() output to a DOCX Blob. */
+/** Convert to PNG in the browser (for WebP, SVG, AVIF…); null where that isn't possible (e.g. tests). */
+async function convertToPng(src: string): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('load failed'));
+      img.src = src;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 1;
+    canvas.height = img.naturalHeight || 1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    return decodeDataUrl(canvas.toDataURL('image/png'))?.bytes ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Decode every picture once, converting formats Word can't embed. */
+async function prepareDocxImages(root: SerializedNode | undefined): Promise<Map<string, PreparedDocxImage>> {
+  const sources = new Set<string>();
+  const walk = (node: SerializedNode | undefined) => {
+    if (!node) return;
+    if (node.type === 'image' && node.src) sources.add(node.src);
+    node.children?.forEach(walk);
+  };
+  walk(root);
+  const out = new Map<string, PreparedDocxImage>();
+  for (const src of sources) {
+    const decoded = decodeDataUrl(src);
+    const type = decoded ? docxImageType(decoded.mime) : null;
+    if (decoded && type) {
+      out.set(src, { type, data: decoded.bytes, natural: imageDimensions(decoded.bytes) });
+      continue;
+    }
+    const png = await convertToPng(src);
+    if (png) out.set(src, { type: 'png', data: png, natural: imageDimensions(png) });
+  }
+  return out;
+}
+
 export async function lexicalToDocxBlob(
   editorStateJson: unknown,
   title = 'Document',
@@ -358,6 +526,10 @@ export async function lexicalToDocxBlob(
   const firstHeader = setup.differentFirstPage ? new Header({ children: [new Paragraph('')] }) : undefined;
   const firstFooter = setup.differentFirstPage ? new Footer({ children: [new Paragraph('')] }) : undefined;
   const root = (editorStateJson as { root?: SerializedNode }).root;
+  exportImages = await prepareDocxImages(root);
+  figureNumber = 0;
+  imageCounter = 0;
+  pageWidthPx = Math.round((inches.width - inches.margin * 2) * 96);
   const blocks = (root?.children ?? []).flatMap(convertBlock);
 
   const doc = new Document({

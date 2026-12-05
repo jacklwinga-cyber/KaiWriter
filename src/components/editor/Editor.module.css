@@ -99,6 +99,28 @@
   background-color: var(--accent-light);
 }
 
+/* Pictures behind or in front of text are positioned relative to their paragraph.
+   The editor is its own stacking context, so "behind" pictures sit under the text
+   but still above the page background. */
+.editorInput {
+  isolation: isolate;
+}
+
+.editorInput :has(> [data-wrap="behind"]),
+.editorInput :has(> [data-wrap="front"]) {
+  position: relative;
+}
+
+.editorInput [data-wrap="behind"] {
+  z-index: -1 !important;
+}
+
+/* While selected, a picture behind text comes forward so it can be moved and edited. */
+.editorInput [data-wrap="behind"][data-active] {
+  z-index: 4 !important;
+  opacity: 0.9;
+}
+
 /* Image Styles */
 .image {
   display: inline-block;

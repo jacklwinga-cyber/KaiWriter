@@ -10,6 +10,7 @@
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
+import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
 import {
   fillHeaderFooterText,
   normalizePageSetup,
@@ -40,6 +41,14 @@ interface SerializedNode {
   backgroundColor?: string | null;
   /** Table column widths in CSS px (TableNode). */
   colWidths?: number[];
+  maxWidth?: number;
+  layout?: { wrap?: string; align?: string; offsetX?: number; offsetY?: number };
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  border?: { width: number; color: string } | null;
+  caption?: string;
+  decorative?: boolean;
 }
 
 type Inline = Exclude<Content, string> & { text: string | Inline[] };
@@ -49,7 +58,8 @@ export interface PdfOptions {
   pageSetup?: PageSetup | null;
   branding?: DocumentBranding | null;
   /**
-   * Image sources resolved to PNG/JPEG data URLs (pdfmake supports only those).
+   * Image sources resolved to PNG/JPEG data URLs (pdfmake supports only those),
+   * keyed by imageVariantKey (rotation and flip baked in, see exportPdf).
    * Missing or null entries are replaced by their alt text.
    */
   images?: Record<string, string | null>;
@@ -151,6 +161,7 @@ function indentMargin(node: SerializedNode, bottom: number): [number, number, nu
 class Converter {
   private readonly contentWidth: number;
   private readonly images: Record<string, string | null>;
+  private figure = 0;
 
   constructor(contentWidth: number, images: Record<string, string | null>) {
     this.contentWidth = contentWidth;
@@ -173,6 +184,7 @@ class Converter {
   private block(node: SerializedNode): Content | null {
     switch (node.type) {
       case 'paragraph':
+        if (node.children?.some((c) => c.type === 'image')) return this.paragraphWithImages(node);
         return {
           text: paragraphText(inlineContent(node.children)),
           alignment: alignment(node.format),
@@ -311,14 +323,117 @@ class Converter {
     } as Content;
   }
 
-  private image(node: SerializedNode): Content {
-    const src = node.src ? this.images[node.src] ?? (/^data:image\/(png|jpe?g);/i.test(node.src) ? node.src : null) : null;
+  /**
+   * A paragraph containing pictures. pdfmake can't put pictures inside a line
+   * of text, so the paragraph is laid out in order: text, picture, text…
+   * A square-wrapped picture goes beside the paragraph's text (text doesn't
+   * continue around it into the next paragraph, unlike Word).
+   */
+  private paragraphWithImages(node: SerializedNode): Content {
+    const children = node.children ?? [];
+    const images = children.filter((c) => c.type === 'image');
+    const text = children.filter((c) => c.type !== 'image');
+    const textBlock = (nodes: SerializedNode[]): Content | null => {
+      const inlines = inlineContent(nodes);
+      return inlines.some((i) => typeof i.text === 'string' ? i.text.trim() !== '' : true)
+        ? ({ text: inlines, alignment: alignment(node.format) } as Content)
+        : null;
+    };
+    const square = images.length === 1 && images[0].layout?.wrap === 'square' ? images[0] : null;
+    const squareText = square ? textBlock(text) : null;
+    if (square && squareText) {
+      const picture = this.imageBlock(square);
+      const pictureWidth = this.imageSizePt(square)?.width ?? this.contentWidth / 3;
+      const side = square.layout?.align === 'right' ? 'right' : 'left';
+      const columns = side === 'left'
+        ? [{ width: pictureWidth, stack: [picture] }, { width: '*', stack: [squareText] }]
+        : [{ width: '*', stack: [squareText] }, { width: pictureWidth, stack: [picture] }];
+      return { columns, columnGap: 9, margin: indentMargin(node, 6) } as Content;
+    }
+
+    const stack: Content[] = [];
+    let pending: SerializedNode[] = [];
+    const flush = () => {
+      const block = textBlock(pending);
+      if (block) stack.push(block);
+      pending = [];
+    };
+    const behind: Content[] = [];
+    const front: Content[] = [];
+    for (const child of children) {
+      if (child.type !== 'image') {
+        pending.push(child);
+        continue;
+      }
+      const wrap = child.layout?.wrap;
+      if (wrap === 'behind' || wrap === 'front') {
+        // Positioned relative to the paragraph; drawn before (behind) or after (in front of) its text.
+        const picture = {
+          ...(this.imageBlock(child) as object),
+          relativePosition: { x: (child.layout?.offsetX ?? 0) * PX_TO_PT, y: (child.layout?.offsetY ?? 0) * PX_TO_PT },
+        } as Content;
+        (wrap === 'behind' ? behind : front).push(picture);
+        continue;
+      }
+      flush();
+      stack.push(this.imageBlock(child));
+    }
+    flush();
+    return { stack: [...behind, ...(stack.length ? stack : [{ text: ' ' }]), ...front], margin: indentMargin(node, 6) } as Content;
+  }
+
+  /** Picture size on the page in points (rotation applied), or null if unknown. */
+  private imageSizePt(node: SerializedNode): { width: number; height: number } | null {
+    const decoded = node.src ? decodeDataUrl(node.src) : null;
+    const natural = decoded ? imageDimensions(decoded.bytes) : null;
+    const size = displaySize(node, natural, this.contentWidth / PX_TO_PT);
+    if (!size) return null;
+    const turned = node.rotation === 90 || node.rotation === 270;
+    return {
+      width: (turned ? size.height : size.width) * PX_TO_PT,
+      height: (turned ? size.width : size.height) * PX_TO_PT,
+    };
+  }
+
+  /** A picture block: aligned, with border and "Figure N: caption" when set. */
+  private imageBlock(node: SerializedNode): Content {
+    const key = node.src ? imageVariantKey(node.src, node.rotation ?? 0, Boolean(node.flipH), Boolean(node.flipV)) : '';
+    const fallback = node.src && key === node.src && /^data:image\/(png|jpe?g);/i.test(node.src) ? node.src : null;
+    const src = key ? this.images[key] ?? fallback : null;
     if (!src) {
       return { text: `[Image: ${node.altText || 'embedded image'}]`, italics: true, color: '#777777', margin: [0, 0, 0, 6] };
     }
-    const widthPt = typeof node.width === 'number' ? node.width * PX_TO_PT : this.contentWidth;
-    const align = node.alignment === 'center' || node.alignment === 'right' ? node.alignment : 'left';
-    return { image: src, width: Math.min(widthPt, this.contentWidth), alignment: align, margin: [0, 4, 0, 8] } as Content;
+    const size = this.imageSizePt(node);
+    const wrap = node.layout?.wrap;
+    const align: 'left' | 'center' | 'right' = wrap === 'square' || wrap === 'topBottom'
+      ? (node.layout?.align === 'right' ? 'right' : node.layout?.align === 'center' ? 'center' : 'left')
+      : node.alignment === 'center' || node.alignment === 'right' ? node.alignment : 'left';
+    const width = Math.min(size?.width ?? this.contentWidth, this.contentWidth);
+    const height = size ? size.height * (width / size.width) : undefined;
+    let picture: Content = { image: src, width, ...(height ? { height } : {}) } as Content;
+    if (node.border && node.border.width > 0) {
+      const line = node.border.width * PX_TO_PT;
+      const color = node.border.color;
+      picture = {
+        table: { widths: [width], body: [[picture]] },
+        layout: {
+          hLineWidth: () => line, vLineWidth: () => line, hLineColor: () => color, vLineColor: () => color,
+          paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+        },
+      } as Content;
+    }
+    // pdfmake aligns images itself; a bordered picture (a table) is aligned with columns.
+    const placed: Content = node.border && node.border.width > 0 && align !== 'left'
+      ? { columns: [{ width: '*', text: '' }, { width: 'auto', stack: [picture] }, ...(align === 'center' ? [{ width: '*', text: '' }] : [])] } as Content
+      : ({ ...(picture as object), alignment: align } as Content);
+    const caption = node.caption
+      ? [{ text: `Figure ${++this.figure}: ${node.caption}`, italics: true, fontSize: 9, color: '#444444', alignment: align, margin: [0, 2, 0, 0] }]
+      : [];
+    return { stack: [placed, ...caption], margin: [0, 4, 0, 8] } as Content;
+  }
+
+  private image(node: SerializedNode): Content {
+    return this.imageBlock(node);
   }
 }
 
@@ -379,6 +494,22 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
     content: content.length ? content : [{ text: '' }],
     defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
   };
+}
+
+/** Every picture rendering in the document (source, rotation, flip), so exportPdf can prepare them. */
+export function collectImageVariants(editorStateJson: unknown): Array<{ key: string; src: string; rotation: number; flipH: boolean; flipV: boolean }> {
+  const variants = new Map<string, { key: string; src: string; rotation: number; flipH: boolean; flipV: boolean }>();
+  const walk = (node: SerializedNode | undefined) => {
+    if (!node) return;
+    if (node.type === 'image' && node.src) {
+      const rotation = node.rotation ?? 0;
+      const key = imageVariantKey(node.src, rotation, Boolean(node.flipH), Boolean(node.flipV));
+      variants.set(key, { key, src: node.src, rotation, flipH: Boolean(node.flipH), flipV: Boolean(node.flipV) });
+    }
+    node.children?.forEach(walk);
+  };
+  walk((editorStateJson as { root?: SerializedNode }).root);
+  return [...variants.values()];
 }
 
 /** Every image source in the document, so exportPdf can resolve them before rendering. */
