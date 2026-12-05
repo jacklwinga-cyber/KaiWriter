@@ -25,6 +25,8 @@ export interface ParagraphFormat {
   spaceBefore: number;
   /** Space after paragraph (margin-bottom), px */
   spaceAfter: number;
+  /** Line spacing as a multiple of single (line-height); 0 = the document default. */
+  lineHeight: number;
 }
 
 export const DEFAULT_PARAGRAPH_FORMAT: ParagraphFormat = {
@@ -33,6 +35,7 @@ export const DEFAULT_PARAGRAPH_FORMAT: ParagraphFormat = {
   firstLine: 0,
   spaceBefore: 0,
   spaceAfter: 0,
+  lineHeight: 0,
 };
 
 // ── CSS property names we own on the paragraph <p> element ──────────────────
@@ -43,6 +46,7 @@ const PARA_PROPS = [
   'margin-left',
   'margin-right',
   'text-indent',
+  'line-height',
 ] as const;
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
@@ -87,6 +91,10 @@ export function buildParagraphStyle(
   if (fmt.firstLine    !== undefined) set('text-indent',   fmt.firstLine);
   if (fmt.spaceBefore  !== undefined) set('margin-top',    fmt.spaceBefore);
   if (fmt.spaceAfter   !== undefined) set('margin-bottom', fmt.spaceAfter);
+  if (fmt.lineHeight   !== undefined) {
+    if (fmt.lineHeight > 0) map['line-height'] = String(fmt.lineHeight);
+    else delete map['line-height'];
+  }
 
   return Object.entries(map)
     .map(([k, v]) => `${k}: ${v}`)
@@ -102,13 +110,14 @@ export function parseParagraphStyle(css: string): ParagraphFormat {
     firstLine:   parsePx(map['text-indent']),
     spaceBefore: parsePx(map['margin-top']),
     spaceAfter:  parsePx(map['margin-bottom']),
+    lineHeight:  parsePx(map['line-height']),
   };
 }
 
 /**
  * Apply paragraph-format CSS properties to a live DOM element.
  *
- * Only sets the five properties we own. This is safe to call from a Lexical
+ * Only sets the properties we own. This is safe to call from a Lexical
  * mutation listener because the Lexical reconciler only touches:
  *   • dom.style.textAlign          (FORMAT_ELEMENT_COMMAND / setElementFormat)
  *   • dom.style.paddingInlineStart (INDENT_CONTENT_COMMAND / setElementIndent)
@@ -126,6 +135,7 @@ export function applyParagraphStyleToDOM(
   dom.style.marginLeft   = fmt.indentLeft  ? `${fmt.indentLeft}px`  : '';
   dom.style.marginRight  = fmt.indentRight ? `${fmt.indentRight}px` : '';
   dom.style.textIndent   = fmt.firstLine   ? `${fmt.firstLine}px`   : '';
+  dom.style.lineHeight   = fmt.lineHeight  ? String(fmt.lineHeight) : '';
 }
 
 /**
@@ -144,6 +154,7 @@ export function isParagraphFormatEmpty(fmt: ParagraphFormat): boolean {
     fmt.indentRight === 0 &&
     fmt.firstLine   === 0 &&
     fmt.spaceBefore === 0 &&
-    fmt.spaceAfter  === 0
+    fmt.spaceAfter  === 0 &&
+    fmt.lineHeight  === 0
   );
 }

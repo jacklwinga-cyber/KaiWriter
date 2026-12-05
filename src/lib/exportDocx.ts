@@ -9,33 +9,115 @@ import {
   TableRow,
   TableCell,
   WidthType,
+  HeightRule,
+  ShadingType,
+  BorderStyle,
+  ExternalHyperlink,
+  InternalHyperlink,
+  Bookmark,
+  VerticalAlign,
+  HorizontalPositionAlign,
+  HorizontalPositionRelativeFrom,
+  VerticalPositionRelativeFrom,
+  TextWrappingType,
+  TextWrappingSide,
+  SimpleField,
   LevelFormat,
+  type IStylesOptions,
   Header,
   Footer,
   ImageRun,
+  PageBreak,
+  PageNumber,
+  PageOrientation,
+  InsertedTextRun,
+  DeletedTextRun,
+  type ParagraphChild,
 } from 'docx';
 import type { DocumentBranding } from './branding';
+import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
+import { decodeDataUrl, displaySize, docxImageType, imageDimensions } from './imageData';
+import {
+  cellBordersFromJson,
+  cellLook,
+  designFromJson,
+  rowCantSplitFromJson,
+  type BorderSide,
+} from '../components/editor/table/tableDesign';
 import { hasBranding } from './branding';
+import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
+import { docxStyles, parseSavedStyles } from './documentStyles';
+import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
+import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
 /** Lexical text format bit flags */
 const F_BOLD = 1;
 const F_ITALIC = 2;
 const F_STRIKE = 4;
 const F_UNDERLINE = 8;
+const F_CODE = 16;
+const F_SUBSCRIPT = 32;
+const F_SUPERSCRIPT = 64;
+const F_HIGHLIGHT = 128;
 
 interface SerializedNode {
   type: string;
+  author?: string;
+  date?: number;
   children?: SerializedNode[];
   text?: string;
   format?: number | string;
   tag?: string;
   listType?: string;
+  start?: number;
+  checked?: boolean;
   direction?: string | null;
   indent?: number;
   src?: string;
   altText?: string;
   headerState?: number;
+  colSpan?: number;
+  rowSpan?: number;
+  backgroundColor?: string | null;
+  /** Table column widths in CSS px (TableNode). */
+  colWidths?: number[];
+  /** Row height in CSS px (TableRowNode); also an image's height. */
+  height?: number | 'inherit';
+  width?: number | 'inherit';
+  maxWidth?: number;
+  layout?: { wrap?: string; align?: string; offsetX?: number; offsetY?: number };
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  border?: { width: number; color: string } | null;
+  caption?: string;
+  decorative?: boolean;
+  /** v1 image alignment. */
+  alignment?: string;
+  /** Lexical node state (table design, cell borders, row options, heading anchor). */
+  $?: Record<string, unknown>;
+  /** A text node's inline CSS (font, size, colour, highlight). */
+  style?: string;
+  verticalAlign?: string;
+  url?: string;
 }
+
+/** Text colour and boldness a table style gives the cell being written (runs inherit it). */
+let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean; italics?: boolean } = {};
+
+/** An image ready to embed: Word-compatible bytes and its pixel size. */
+interface PreparedDocxImage {
+  type: 'png' | 'jpg' | 'gif' | 'bmp';
+  data: Uint8Array;
+  natural: { width: number; height: number } | null;
+}
+
+// Per-export state (reset in lexicalToDocxBlob).
+let exportImages = new Map<string, PreparedDocxImage>();
+let figureNumber = 0;
+let imageCounter = 0;
+let pageWidthPx = 624;
+const EMU_PER_PX = 9525;
 
 function alignmentFromFormat(format: string | number | undefined): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
   if (format === 'center') return AlignmentType.CENTER;
@@ -44,24 +126,172 @@ function alignmentFromFormat(format: string | number | undefined): (typeof Align
   return undefined;
 }
 
-function textRunsFromChildren(children: SerializedNode[] | undefined): TextRun[] {
+let revisionId = 0;
+
+/** Word bookmark names allow letters, digits and underscores only. */
+function wordBookmarkName(anchor: string): string {
+  return anchor.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 40);
+}
+
+/** A picture as a Word drawing: size, rotation, flip, alt text, border and text wrapping. */
+function imageRun(node: SerializedNode): ImageRun | TextRun {
+  const prepared = node.src ? exportImages.get(node.src) : undefined;
+  if (!prepared) return new TextRun({ text: `[Image: ${node.altText || 'embedded image'}]`, italics: true });
+  const size = displaySize(node, prepared.natural, pageWidthPx) ?? { width: 300, height: 200 };
+  imageCounter += 1;
+  const description = node.decorative ? '' : (node.altText ?? '');
+  const layout = node.layout ?? {};
+  const rotation = typeof node.rotation === 'number' ? node.rotation : 0;
+  const border = node.border && node.border.width > 0
+    ? { outline: { type: 'solidFill' as const, solidFillType: 'rgb' as const, value: node.border.color.replace('#', '').toUpperCase(), width: Math.round(node.border.width * EMU_PER_PX) } }
+    : {};
+  const base = {
+    type: prepared.type,
+    data: prepared.data,
+    transformation: {
+      width: size.width,
+      height: size.height,
+      ...(rotation ? { rotation } : {}),
+      ...(node.flipH || node.flipV ? { flip: { horizontal: Boolean(node.flipH), vertical: Boolean(node.flipV) } } : {}),
+    },
+    altText: { name: `Picture ${imageCounter}`, description, title: description },
+    ...border,
+  };
+  const wrap = layout.wrap ?? (node.alignment && node.alignment !== 'inline' ? (node.alignment === 'center' ? 'topBottom' : 'square') : 'inline');
+  const align = layout.align ?? (node.alignment === 'right' ? 'right' : node.alignment === 'center' ? 'center' : 'left');
+  const horizontalAlign = align === 'right' ? HorizontalPositionAlign.RIGHT : align === 'center' ? HorizontalPositionAlign.CENTER : HorizontalPositionAlign.LEFT;
+  const gap = Math.round(0.125 * 914400); // 1/8 inch between picture and text
+  switch (wrap) {
+    case 'square':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+          wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
+          margins: { left: gap, right: gap, top: 0, bottom: gap },
+        },
+      });
+    case 'topBottom':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+          wrap: { type: TextWrappingType.TOP_AND_BOTTOM },
+          margins: { top: 0, bottom: gap },
+        },
+      });
+    case 'behind':
+    case 'front':
+      return new ImageRun({
+        ...base,
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, offset: Math.round((layout.offsetX ?? 0) * EMU_PER_PX) },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((layout.offsetY ?? 0) * EMU_PER_PX) },
+          wrap: { type: TextWrappingType.NONE },
+          behindDocument: wrap === 'behind',
+          allowOverlap: true,
+        },
+      });
+    default:
+      return new ImageRun(base);
+  }
+}
+
+/** "Figure N: caption" paragraphs for the captioned pictures in a block, in order. */
+function captionParagraphs(children: SerializedNode[] | undefined): Paragraph[] {
+  const out: Paragraph[] = [];
+  const walk = (nodes: SerializedNode[] | undefined) => {
+    for (const child of nodes ?? []) {
+      if (child.type === 'image' && child.caption) {
+        figureNumber += 1;
+        out.push(new Paragraph({
+          style: 'Caption',
+          children: [
+            new TextRun({ text: 'Figure ', italics: true, size: 18 }),
+            // A real SEQ field (Word renumbers it), with this number shown until fields update.
+            new SimpleField('SEQ Figure \\* ARABIC', String(figureNumber)),
+            new TextRun({ text: `: ${child.caption}`, italics: true, size: 18 }),
+          ],
+        }));
+      } else if (child.type !== 'image' && child.children) {
+        walk(child.children);
+      }
+    }
+  };
+  walk(children);
+  return out;
+}
+
+function runOptions(child: SerializedNode) {
+  const fmt = typeof child.format === 'number' ? child.format : 0;
+  const look = runFormat(child.style);
+  const font = look.font ?? (fmt & F_CODE ? 'Consolas' : undefined);
+  return {
+    text: child.text ?? '',
+    bold: Boolean(fmt & F_BOLD) || Boolean(cellRunDefaults.bold),
+    italics: Boolean(fmt & F_ITALIC) || Boolean(cellRunDefaults.italics),
+    strike: Boolean(fmt & F_STRIKE),
+    underline: fmt & F_UNDERLINE || cellRunDefaults.underline ? {} : undefined,
+    // Text's own colour wins over a table style's or a link's.
+    ...(look.color ?? cellRunDefaults.color ? { color: look.color ?? cellRunDefaults.color } : {}),
+    ...(font ? { font } : {}),
+    ...(look.sizePt ? { size: Math.round(look.sizePt * 2) } : {}),
+    ...(look.background
+      ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.background } }
+      : fmt & F_HIGHLIGHT ? { highlight: 'yellow' as const } : {}),
+    ...(fmt & F_SUPERSCRIPT ? { superScript: true } : fmt & F_SUBSCRIPT ? { subScript: true } : {}),
+    ...(look.smallCaps ? { smallCaps: true } : {}),
+    ...(look.allCaps ? { allCaps: true } : {}),
+    // Word's character spacing is in twentieths of a point.
+    ...(look.letterSpacingPt ? { characterSpacing: Math.round(look.letterSpacingPt * 20) } : {}),
+  };
+}
+
+/** Spacing, indents and line spacing for a paragraph-like block. */
+function layoutOf(node: SerializedNode, withIndentLevel = true) {
+  return docxParagraphLayout(blockFormat(node), withIndentLevel ? node.indent ?? 0 : 0);
+}
+
+/** Text runs for a block's inline children; tracked changes become Word revisions. */
+function textRunsFromChildren(
+  children: SerializedNode[] | undefined,
+  revision?: { kind: 'insert' | 'delete'; author: string; date: string },
+): ParagraphChild[] {
   if (!children?.length) return [new TextRun('')];
 
-  const runs: TextRun[] = [];
+  const runs: ParagraphChild[] = [];
   for (const child of children) {
     if (child.type === 'text') {
-      const fmt = typeof child.format === 'number' ? child.format : 0;
-      runs.push(
-        new TextRun({
-          text: child.text ?? '',
-          bold: Boolean(fmt & F_BOLD),
-          italics: Boolean(fmt & F_ITALIC),
-          strike: Boolean(fmt & F_STRIKE),
-          underline: fmt & F_UNDERLINE ? {} : undefined,
-        }),
-      );
+      if (!revision) runs.push(new TextRun(runOptions(child)));
+      else {
+        const options = { ...runOptions(child), id: ++revisionId, author: revision.author, date: revision.date };
+        runs.push(revision.kind === 'insert' ? new InsertedTextRun(options) : new DeletedTextRun(options));
+      }
+    } else if (child.type === 'image') {
+      runs.push(imageRun(child));
     } else if (child.type === 'linebreak') {
       runs.push(new TextRun({ break: 1 }));
+    } else if (child.type === 'tracked-insert' || child.type === 'tracked-delete') {
+      runs.push(
+        ...textRunsFromChildren(child.children, {
+          kind: child.type === 'tracked-insert' ? 'insert' : 'delete',
+          author: child.author || 'Unknown',
+          date: new Date(child.date ?? Date.now()).toISOString(),
+        }),
+      );
+    } else if ((child.type === 'link' || child.type === 'autolink') && child.url) {
+      // Real Word hyperlinks: web/email addresses, or a bookmark (heading) in this document.
+      const saved = cellRunDefaults;
+      cellRunDefaults = { ...saved, color: '0563C1', underline: true };
+      const linkRuns = textRunsFromChildren(child.children, revision);
+      cellRunDefaults = saved;
+      if (child.url.startsWith('#')) runs.push(new InternalHyperlink({ anchor: wordBookmarkName(child.url.slice(1)), children: linkRuns }));
+      else if (/^(https?:|mailto:|tel:)/i.test(child.url)) runs.push(new ExternalHyperlink({ link: child.url, children: linkRuns }));
+      else runs.push(...linkRuns);
+    } else if (child.children?.length) {
+      runs.push(...textRunsFromChildren(child.children, revision)); // other inline wrappers
     }
   }
   return runs.length ? runs : [new TextRun('')];
@@ -79,39 +309,119 @@ function headingLevel(tag: string | undefined): (typeof HeadingLevel)[keyof type
   }
 }
 
-function convertListItems(items: SerializedNode[], listType: string, level = 0): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  for (const item of items) {
-    if (item.type !== 'listitem') continue;
+/** Numbering definitions made during an export: one per top-level list, so each numbers on its own. */
+let listConfigs: { reference: string; levels: ListLevel[] }[] = [];
 
-    const inlineChildren = item.children?.filter((c) => c.type === 'text' || c.type === 'linebreak') ?? [];
+const DOCX_FORMAT: Record<string, (typeof LevelFormat)[keyof typeof LevelFormat]> = {
+  decimal: LevelFormat.DECIMAL,
+  lowerLetter: LevelFormat.LOWER_LETTER,
+  upperLetter: LevelFormat.UPPER_LETTER,
+  lowerRoman: LevelFormat.LOWER_ROMAN,
+  upperRoman: LevelFormat.UPPER_ROMAN,
+  bullet: LevelFormat.BULLET,
+};
+
+function numberingConfig({ reference, levels }: { reference: string; levels: ListLevel[] }) {
+  return {
+    reference,
+    levels: levels.map(({ level, style, start, check }) => ({
+      level,
+      // Checklist boxes are written on each item (checked or not).
+      format: check ? LevelFormat.NONE : DOCX_FORMAT[style.docxFormat],
+      text: check ? '' : style.docxText(level),
+      start,
+      alignment: AlignmentType.START,
+      style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
+    })),
+  };
+}
+
+/** Where a list's numbering is while its items are written. */
+interface ListContext {
+  reference: string;
+  levels: ListLevel[];
+  /** The last number written at each level (null: none yet since a higher level). */
+  current: (number | null)[];
+}
+
+function newListReference(levels: ListLevel[]): string {
+  const reference = `kw-list-${listConfigs.length + 1}`;
+  listConfigs.push({ reference, levels });
+  return reference;
+}
+
+function isWrapperItem(item: SerializedNode): boolean {
+  const children = item.children ?? [];
+  return children.length > 0 && children.every((c) => c.type === 'list');
+}
+
+function convertListItems(list: SerializedNode, ctx: ListContext, level = 0): Paragraph[] {
+  const paragraphs: Paragraph[] = [];
+  const items = (list.children ?? []).filter((c) => c.type === 'listitem');
+  const numbers = list.listType === 'number'
+    ? numberItems(typeof list.start === 'number' ? list.start : 1, items.map((item) => ({
+      restart: typeof item.$?.kwRestart === 'number' ? item.$.kwRestart : null,
+      wrapper: isWrapperItem(item),
+    })))
+    : items.map(() => null);
+  const lvl = Math.min(level, 8);
+
+  items.forEach((item, index) => {
+    const inlineChildren = item.children?.filter((c) => c.type !== 'list' && c.type !== 'paragraph' && c.type !== 'heading') ?? [];
     const nestedLists = item.children?.filter((c) => c.type === 'list') ?? [];
     const blockChildren = item.children?.filter((c) => c.type === 'paragraph' || c.type === 'heading') ?? [];
 
-    let runs: TextRun[];
-    if (blockChildren.length) {
-      runs = blockChildren.flatMap((b) => textRunsFromChildren(b.children));
-    } else {
-      runs = textRunsFromChildren(inlineChildren.length ? inlineChildren : item.children);
+    // Lexical keeps a nested list in an item of its own: that item is not numbered.
+    if (!isWrapperItem(item)) {
+      const number = numbers[index];
+      if (number !== null) {
+        // Word counts on from the last number at this level (or the level's start):
+        // where this item's number differs (restart, set value), begin a new Word numbering.
+        const expected = ctx.current[lvl] === null ? ctx.levels[lvl].start : ctx.current[lvl]! + 1;
+        if (number !== expected) {
+          const levels = ctx.levels.map((l, k) => ({
+            ...l,
+            start: k < lvl ? (ctx.current[k] ?? l.start - 1) + 1 : k === lvl ? number : l.start,
+          }));
+          ctx.levels = levels;
+          ctx.reference = newListReference(levels);
+        }
+        ctx.current[lvl] = number;
+        for (let k = lvl + 1; k < ctx.current.length; k += 1) ctx.current[k] = null;
+      }
+      let runs: ParagraphChild[];
+      if (blockChildren.length) {
+        runs = blockChildren.flatMap((b) => textRunsFromChildren(b.children));
+      } else {
+        runs = textRunsFromChildren(inlineChildren.length ? inlineChildren : item.children);
+      }
+      if (typeof item.checked === 'boolean') runs = [new TextRun(item.checked ? '\u2611 ' : '\u2610 '), ...runs];
+      const layout = layoutOf(blockChildren[0] ?? item, false);
+      paragraphs.push(
+        new Paragraph({
+          children: runs,
+          alignment: alignmentFromFormat(item.format),
+          ...(layout.spacing ? { spacing: layout.spacing } : {}),
+          numbering: { reference: ctx.reference, level: lvl },
+        }),
+      );
     }
-
-    const isNumbered = listType === 'number';
-
-    paragraphs.push(
-      new Paragraph({
-        children: runs,
-        alignment: alignmentFromFormat(item.format),
-        ...(isNumbered
-          ? { numbering: { reference: 'kw-numbered', level } }
-          : { bullet: { level } }),
-      }),
-    );
 
     for (const nested of nestedLists) {
-      paragraphs.push(...convertListItems(nested.children ?? [], nested.listType ?? 'bullet', level + 1));
+      paragraphs.push(...convertListItems(nested, ctx, level + 1));
     }
-  }
+  });
   return paragraphs;
+}
+
+function convertList(node: SerializedNode): Paragraph[] {
+  const levels = listLevels(node);
+  return convertListItems(node, { reference: newListReference(levels), levels, current: levels.map(() => null) });
+}
+
+/** The paragraph style a block names (paragraphs without one are Normal). */
+function styleOf(node: SerializedNode): { style?: string } {
+  return typeof node.$?.kwStyle === 'string' ? { style: node.$.kwStyle } : {};
 }
 
 function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
@@ -119,35 +429,62 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
     case 'paragraph':
       return [
         new Paragraph({
+          ...styleOf(node),
           children: textRunsFromChildren(node.children),
           alignment: alignmentFromFormat(node.format),
+          ...layoutOf(node),
         }),
+        ...captionParagraphs(node.children),
       ];
 
-    case 'heading':
+    case 'heading': {
+      // A heading that links point to carries a Word bookmark with its anchor.
+      const anchor = (node.$?.kwAnchor as string | undefined) ?? null;
+      const runs = textRunsFromChildren(node.children);
       return [
         new Paragraph({
-          heading: headingLevel(node.tag),
-          children: textRunsFromChildren(node.children),
+          ...(typeof node.$?.kwStyle === 'string' ? styleOf(node) : { heading: headingLevel(node.tag) }),
+          children: anchor ? [new Bookmark({ id: wordBookmarkName(anchor), children: runs })] : runs,
           alignment: alignmentFromFormat(node.format),
+          ...layoutOf(node),
         }),
       ];
+    }
 
-    case 'quote':
-      return (node.children ?? []).flatMap(convertBlock);
+    case 'quote': {
+      // A quote holds text: an indented, italic paragraph with a bar on the left.
+      const saved = cellRunDefaults;
+      cellRunDefaults = { ...saved, italics: true, color: saved.color ?? '595959' };
+      const runs = textRunsFromChildren(node.children);
+      cellRunDefaults = saved;
+      const layout = layoutOf(node);
+      return [
+        new Paragraph({
+          style: typeof node.$?.kwStyle === 'string' ? node.$.kwStyle : 'Quote',
+          children: runs,
+          alignment: alignmentFromFormat(node.format),
+          ...layout,
+          indent: { left: 720, right: 720, ...layout.indent },
+          border: { left: { style: BorderStyle.SINGLE, size: 18, color: 'BFBFBF', space: 8 } },
+        }),
+      ];
+    }
 
     case 'list':
-      return convertListItems(node.children ?? [], node.listType ?? 'bullet');
+      return convertList(node);
 
     case 'table':
       return [convertTable(node)];
 
+    case 'page-break':
+      return [new Paragraph({ children: [new PageBreak()] })];
+
+    case 'horizontalrule':
+      // Word's border line: an empty paragraph with a bottom border.
+      return [new Paragraph({ children: [], border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'auto', space: 1 } } })];
+
     case 'image':
-      return [
-        new Paragraph({
-          children: [new TextRun({ text: `[Image: ${node.altText || 'embedded image'}]`, italics: true })],
-        }),
-      ];
+      return [new Paragraph({ children: [imageRun(node)] }), ...captionParagraphs([node])];
 
     default:
       if (node.children?.length) {
@@ -157,23 +494,90 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
   }
 }
 
-function convertTable(node: SerializedNode): Table {
-  const rows = (node.children ?? [])
-    .filter((c) => c.type === 'tablerow')
-    .map((row) => {
-      const cells = (row.children ?? [])
-        .filter((c) => c.type === 'tablecell')
-        .map((cell) => {
-          const cellBlocks = (cell.children ?? []).flatMap(convertBlock);
-          return new TableCell({
-            children: cellBlocks.length ? cellBlocks : [new Paragraph('')],
-            width: { size: 2000, type: WidthType.DXA },
-          });
-        });
-      return new TableRow({ children: cells });
-    });
+const DOCX_BORDER_STYLE = {
+  solid: BorderStyle.SINGLE,
+  dashed: BorderStyle.DASHED,
+  dotted: BorderStyle.DOTTED,
+  double: BorderStyle.DOUBLE,
+  none: BorderStyle.NONE,
+} as const;
 
-  return new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } });
+/** A Word cell border (size in eighths of a point; 1 px = 0.75 pt). */
+function docxBorder(side: BorderSide | null) {
+  if (!side || side.width <= 0 || side.style === 'none') return { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  return { style: DOCX_BORDER_STYLE[side.style], size: Math.max(2, Math.round(side.width * 6)), color: side.color.replace('#', '').toUpperCase() };
+}
+
+function convertTable(node: SerializedNode): Table {
+  const rowNodes = (node.children ?? []).filter((c) => c.type === 'tablerow');
+  // Number of grid columns: the widest row, counting column spans.
+  const columns = Math.max(
+    1,
+    ...rowNodes.map((row) => (row.children ?? [])
+      .filter((c) => c.type === 'tablecell')
+      .reduce((sum, cell) => sum + Math.max(1, cell.colSpan ?? 1), 0)),
+  );
+  // Widths set by dragging table borders in the editor; otherwise share the page width equally.
+  const widths = docxColumnWidths(node.colWidths, columns);
+  const columnWidths = widths ?? Array<number>(columns).fill(Math.round(9000 / columns));
+  const design = designFromJson(node);
+  const repeatHeader = design ? design.headerRow && design.repeatHeader : false;
+
+  // Track which grid columns are covered by row spans from above, to find each cell's first column.
+  const covered: number[] = Array(columns).fill(0);
+  const rows = rowNodes.map((row, rowIndex) => {
+    let col = 0;
+    const cells = (row.children ?? [])
+      .filter((c) => c.type === 'tablecell')
+      .map((cell) => {
+        while (col < columns && covered[col] > 0) col += 1;
+        const columnSpan = Math.max(1, cell.colSpan ?? 1);
+        const rowSpan = Math.max(1, cell.rowSpan ?? 1);
+        const startCol = col;
+        const width = columnWidths.slice(col, col + columnSpan).reduce((a, b) => a + b, 0);
+        for (let i = col; i < col + columnSpan && i < columns; i += 1) covered[i] = rowSpan;
+        col += columnSpan;
+        // The same look the editor paints: table style, shading, borders.
+        const look = cellLook(design, {
+          row: rowIndex, col: startCol, rowSpan, colSpan: columnSpan, rows: rowNodes.length, cols: columns,
+        }, { backgroundColor: cell.backgroundColor, borders: cellBordersFromJson(cell), isHeader: ((cell.headerState ?? 0) & 1) === 1 });
+        cellRunDefaults = { color: look.color?.replace('#', '').toUpperCase(), bold: look.bold };
+        const cellBlocks = (cell.children ?? []).flatMap(convertBlock);
+        cellRunDefaults = {};
+        const fill = hexColor(look.fill ?? undefined);
+        const valign = cell.verticalAlign === 'middle' ? VerticalAlign.CENTER : cell.verticalAlign === 'bottom' ? VerticalAlign.BOTTOM : undefined;
+        return new TableCell({
+          children: cellBlocks.length ? cellBlocks : [new Paragraph('')],
+          width: { size: width || 2000, type: WidthType.DXA },
+          ...(columnSpan > 1 ? { columnSpan } : {}),
+          ...(rowSpan > 1 ? { rowSpan } : {}),
+          ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}),
+          ...(valign ? { verticalAlign: valign } : {}),
+          borders: {
+            top: docxBorder(look.borders.top),
+            bottom: docxBorder(look.borders.bottom),
+            left: docxBorder(look.borders.left),
+            right: docxBorder(look.borders.right),
+          },
+        });
+      });
+    // This row is done: count down the row spans that covered it.
+    for (let i = 0; i < columns; i += 1) if (covered[i] > 0) covered[i] -= 1;
+    const height = storedRowHeight(row.height);
+    return new TableRow({
+      children: cells,
+      ...(height ? { height: { value: Math.round(height * PX_TO_TWIPS), rule: HeightRule.ATLEAST } } : {}),
+      ...(rowIndex === 0 && repeatHeader ? { tableHeader: true } : {}),
+      ...(rowCantSplitFromJson(row) ? { cantSplit: true } : {}),
+    });
+  });
+
+  // Cell borders say everything; no extra table-level grid.
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
+  return widths
+    ? new Table({ rows, columnWidths, borders, width: { size: columnWidths.reduce((a, b) => a + b, 0), type: WidthType.DXA } })
+    : new Table({ rows, columnWidths, borders, width: { size: 100, type: WidthType.PERCENTAGE } });
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {
@@ -189,7 +593,7 @@ function hexColor(color?: string): string | undefined {
   return color.replace('#', '').toUpperCase();
 }
 
-function buildBrandingHeader(branding: DocumentBranding): Header {
+function brandingHeaderParagraph(branding: DocumentBranding): Paragraph {
   const runs: (TextRun | ImageRun)[] = [];
   if (branding.logoDataUrl) {
     try {
@@ -215,66 +619,151 @@ function buildBrandingHeader(branding: DocumentBranding): Header {
       }),
     );
   }
-  return new Header({
-    children: [new Paragraph({ children: runs.length ? runs : [new TextRun('')] })],
+  return new Paragraph({ children: runs.length ? runs : [new TextRun('')] });
+}
+
+/** Header/footer text with {page}, {pages}, {title} and {date} turned into Word fields or text. */
+function headerFooterRuns(text: string, title: string): TextRun[] {
+  const parts = text.split(/(\{(?:page|pages|title|date)\})/i).filter(Boolean);
+  return parts.map((part) => {
+    switch (part.toLowerCase()) {
+      case '{page}': return new TextRun({ children: [PageNumber.CURRENT], size: 18 });
+      case '{pages}': return new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18 });
+      case '{title}': return new TextRun({ text: title, size: 18 });
+      case '{date}': return new TextRun({ text: new Date().toLocaleDateString(), size: 18 });
+      default: return new TextRun({ text: part, size: 18 });
+    }
   });
 }
 
-function buildBrandingFooter(branding: DocumentBranding): Footer | undefined {
-  if (!branding.headerText?.trim()) return undefined;
-  return new Footer({
+function pageNumberParagraph(position: PageSetup['pageNumbers']): Paragraph {
+  return new Paragraph({
+    alignment: position === 'footer-center' ? AlignmentType.CENTER : AlignmentType.RIGHT,
     children: [
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({
-            text: branding.headerText,
-            size: 18,
-            color: hexColor(branding.primaryColor),
-          }),
-        ],
-      }),
+      new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], size: 18 }),
     ],
   });
 }
 
+function buildHeader(setup: PageSetup, title: string, branding?: DocumentBranding | null): Header | undefined {
+  const paragraphs: Paragraph[] = [];
+  if (branding && (branding.companyName || branding.logoDataUrl)) paragraphs.push(brandingHeaderParagraph(branding));
+  if (setup.headerText) paragraphs.push(new Paragraph({ children: headerFooterRuns(setup.headerText, title) }));
+  if (setup.pageNumbers === 'header-right') paragraphs.push(pageNumberParagraph(setup.pageNumbers));
+  return paragraphs.length ? new Header({ children: paragraphs }) : undefined;
+}
+
+function buildFooter(setup: PageSetup, title: string, branding?: DocumentBranding | null): Footer | undefined {
+  const paragraphs: Paragraph[] = [];
+  if (branding?.headerText?.trim()) {
+    paragraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: branding.headerText, size: 18, color: hexColor(branding.primaryColor) })],
+      }),
+    );
+  }
+  if (setup.footerText) paragraphs.push(new Paragraph({ children: headerFooterRuns(setup.footerText, title) }));
+  if (setup.pageNumbers === 'footer-center' || setup.pageNumbers === 'footer-right') {
+    paragraphs.push(pageNumberParagraph(setup.pageNumbers));
+  }
+  return paragraphs.length ? new Footer({ children: paragraphs }) : undefined;
+}
+
 /** Convert Lexical editorState.toJSON() output to a DOCX Blob. */
+/** Convert to PNG in the browser (for WebP, SVG, AVIF…); null where that isn't possible (e.g. tests). */
+async function convertToPng(src: string): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('load failed'));
+      img.src = src;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 1;
+    canvas.height = img.naturalHeight || 1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    return decodeDataUrl(canvas.toDataURL('image/png'))?.bytes ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Decode every picture once, converting formats Word can't embed. */
+async function prepareDocxImages(root: SerializedNode | undefined): Promise<Map<string, PreparedDocxImage>> {
+  const sources = new Set<string>();
+  const walk = (node: SerializedNode | undefined) => {
+    if (!node) return;
+    if (node.type === 'image' && node.src) sources.add(node.src);
+    node.children?.forEach(walk);
+  };
+  walk(root);
+  const out = new Map<string, PreparedDocxImage>();
+  for (const src of sources) {
+    const decoded = decodeDataUrl(src);
+    const type = decoded ? docxImageType(decoded.mime) : null;
+    if (decoded && type) {
+      out.set(src, { type, data: decoded.bytes, natural: imageDimensions(decoded.bytes) });
+      continue;
+    }
+    const png = await convertToPng(src);
+    if (png) out.set(src, { type: 'png', data: png, natural: imageDimensions(png) });
+  }
+  return out;
+}
+
 export async function lexicalToDocxBlob(
   editorStateJson: unknown,
   title = 'Document',
   branding?: DocumentBranding | null,
+  pageSetup?: PageSetup | null,
 ): Promise<Blob> {
+  const setup = normalizePageSetup(pageSetup);
+  const inches = pageInches({ ...setup, orientation: 'Portrait' });
+  const twips = (value: number) => Math.round(value * 1440);
+  const brand = branding && hasBranding(branding) ? branding : null;
+  const header = buildHeader(setup, title, brand);
+  const footer = buildFooter(setup, title, brand);
+  // "Different first page": an empty first-page header/footer.
+  const firstHeader = setup.differentFirstPage ? new Header({ children: [new Paragraph('')] }) : undefined;
+  const firstFooter = setup.differentFirstPage ? new Footer({ children: [new Paragraph('')] }) : undefined;
   const root = (editorStateJson as { root?: SerializedNode }).root;
+  exportImages = await prepareDocxImages(root);
+  figureNumber = 0;
+  imageCounter = 0;
+  listConfigs = [];
+  pageWidthPx = Math.round((inches.width - inches.margin * 2) * 96);
   const blocks = (root?.children ?? []).flatMap(convertBlock);
 
   const doc = new Document({
     title,
-    numbering: {
-      config: [
-        {
-          reference: 'kw-numbered',
-          levels: [
-            {
-              level: 0,
-              format: LevelFormat.DECIMAL,
-              text: '%1.',
-              alignment: AlignmentType.START,
-            },
-            {
-              level: 1,
-              format: LevelFormat.LOWER_LETTER,
-              text: '%2.',
-              alignment: AlignmentType.START,
-            },
-          ],
-        },
-      ],
-    },
+    styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
+    numbering: { config: listConfigs.map(numberingConfig) },
     sections: [
       {
-        properties: {},
-        headers: branding && hasBranding(branding) ? { default: buildBrandingHeader(branding) } : undefined,
-        footers: branding && hasBranding(branding) ? { default: buildBrandingFooter(branding) } : undefined,
+        properties: {
+          titlePage: Boolean(setup.differentFirstPage),
+          page: {
+            size: {
+              width: twips(inches.width),
+              height: twips(inches.height),
+              orientation: setup.orientation === 'Landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: twips(inches.margin),
+              right: twips(inches.margin),
+              bottom: twips(inches.margin),
+              left: twips(inches.margin),
+            },
+          },
+        },
+        headers: header || firstHeader ? { default: header ?? new Header({ children: [] }), first: firstHeader } : undefined,
+        footers: footer || firstFooter ? { default: footer ?? new Footer({ children: [] }), first: firstFooter } : undefined,
         children: blocks.length ? blocks : [new Paragraph('')],
       },
     ],

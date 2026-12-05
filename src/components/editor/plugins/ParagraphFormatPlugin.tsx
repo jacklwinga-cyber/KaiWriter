@@ -10,8 +10,9 @@
  * textAlign (via FORMAT_ELEMENT_COMMAND) and paddingInlineStart (via
  * INDENT_CONTENT_COMMAND) on paragraph elements.
  *
- * We store paragraph format data (margin/text-indent) in ElementNode.__style
- * for correct serialisation, undo/redo, and copy semantics. This plugin
+ * We store paragraph format data (margins, text-indent, line-height) in
+ * ElementNode.__style and, because __style isn't saved, in a node state
+ * (see paragraphStyleState.ts). This plugin
  * bridges that state to the DOM by applying only the five CSS properties we
  * own via individual style assignments (NOT setAttribute), so Lexical's own
  * textAlign / paddingInlineStart are left untouched.
@@ -19,38 +20,36 @@
 
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getNodeByKey, ParagraphNode } from 'lexical';
-import { $isParagraphNode } from 'lexical';
+import { $getNodeByKey, $isElementNode, ParagraphNode, type Klass, type LexicalNode } from 'lexical';
+import { HeadingNode, QuoteNode } from '@lexical/rich-text';
+import { mergeRegister } from '@lexical/utils';
+import { $getBlockStyle } from '../paragraphStyleState';
 import { applyParagraphStyleToDOM, clearParagraphStyleOnDOM } from '../../../lib/paragraphFormat';
 
 export function ParagraphFormatPlugin(): null {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    return editor.registerMutationListener(
-      ParagraphNode,
+    // Paragraphs, headings and quotes all take paragraph formatting.
+    const klasses: Klass<LexicalNode>[] = [ParagraphNode, HeadingNode, QuoteNode];
+    return mergeRegister(...klasses.map((klass) => editor.registerMutationListener(
+      klass,
       (mutatedNodes) => {
-        editor.getEditorState().read(() => {
+        editor.read(() => {
           for (const [nodeKey, mutation] of mutatedNodes) {
             if (mutation === 'destroyed') continue;
-
             const node = $getNodeByKey(nodeKey);
-            if (!node || !$isParagraphNode(node)) continue;
-
-            const styleStr = node.getStyle();
-            const dom = editor.getElementByKey(nodeKey) as HTMLElement | null;
+            if (!$isElementNode(node)) continue;
+            const dom = editor.getElementByKey(nodeKey);
             if (!dom) continue;
-
-            if (styleStr) {
-              applyParagraphStyleToDOM(dom, styleStr);
-            } else {
-              clearParagraphStyleOnDOM(dom);
-            }
+            const styleStr = $getBlockStyle(node);
+            if (styleStr) applyParagraphStyleToDOM(dom, styleStr);
+            else clearParagraphStyleOnDOM(dom);
           }
         });
       },
       { skipInitialization: false },
-    );
+    )));
   }, [editor]);
 
   return null;

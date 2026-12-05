@@ -1,0 +1,684 @@
+/**
+ * Converts a Lexical editor state (editorState.toJSON()) into a pdfmake
+ * document definition: selectable text, real page breaks, page size and
+ * margins from the document's page setup, and a header/footer with page
+ * numbers on every page.
+ *
+ * Pure (no pdfmake runtime import) so it can be unit-tested; exportPdf.ts
+ * renders the definition.
+ */
+import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
+import type { DocumentBranding } from './branding';
+import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
+import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
+import { blockFormat, runFormat } from './textFormatting';
+import { buildStyleSheet, defaultStyleId, parseSavedStyles, resolveStyle, type SavedStyles, type StyleBlock, type StyleSheet } from './documentStyles';
+import { numberItems, savedListStyle, type SavedList } from '../components/editor/lists/listStyles';
+import {
+  cellBordersFromJson,
+  cellLook,
+  designFromJson,
+  rowCantSplitFromJson,
+  type BorderSide,
+  type CellLook,
+} from '../components/editor/table/tableDesign';
+import {
+  fillHeaderFooterText,
+  normalizePageSetup,
+  pagePoints,
+  showsHeaderFooter,
+  type PageSetup,
+} from './pageSetup';
+
+interface SerializedNode {
+  type: string;
+  children?: SerializedNode[];
+  text?: string;
+  format?: number | string;
+  style?: string;
+  tag?: string;
+  listType?: string;
+  start?: number;
+  checked?: boolean;
+  indent?: number;
+  url?: string;
+  src?: string;
+  altText?: string;
+  width?: number | 'inherit';
+  height?: number | 'inherit';
+  alignment?: string;
+  headerState?: number;
+  colSpan?: number;
+  rowSpan?: number;
+  backgroundColor?: string | null;
+  /** Table column widths in CSS px (TableNode). */
+  colWidths?: number[];
+  maxWidth?: number;
+  layout?: { wrap?: string; align?: string; offsetX?: number; offsetY?: number };
+  rotation?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  border?: { width: number; color: string } | null;
+  caption?: string;
+  decorative?: boolean;
+  /** Lexical node state (table design, cell borders, row options). */
+  $?: Record<string, unknown>;
+}
+
+type Inline = Exclude<Content, string> & { text: string | Inline[] };
+
+export interface PdfOptions {
+  title: string;
+  pageSetup?: PageSetup | null;
+  branding?: DocumentBranding | null;
+  /**
+   * Image sources resolved to PNG/JPEG data URLs (pdfmake supports only those),
+   * keyed by imageVariantKey (rotation and flip baked in, see exportPdf).
+   * Missing or null entries are replaced by their alt text.
+   */
+  images?: Record<string, string | null>;
+}
+
+const F_BOLD = 1;
+const F_ITALIC = 2;
+const F_STRIKE = 4;
+const F_UNDERLINE = 8;
+const F_CODE = 16;
+const F_SUBSCRIPT = 32;
+const F_SUPERSCRIPT = 64;
+const F_HIGHLIGHT = 128;
+
+const BASE_FONT_SIZE = 12; // editor body text is 16px = 12pt
+const HEADING_SIZES: Record<string, number> = { h1: 24, h2: 20, h3: 16, h4: 14, h5: 12, h6: 11 };
+
+/** Picks font size, colors and font family out of a Lexical inline style string. */
+function parseInlineStyle(style: string | undefined): Partial<Inline> {
+  if (!style) return {};
+  const result: Record<string, unknown> = {};
+  for (const declaration of style.split(';')) {
+    const [rawProp, ...rest] = declaration.split(':');
+    const prop = rawProp?.trim().toLowerCase();
+    const value = rest.join(':').trim();
+    if (!prop || !value) continue;
+    if (prop === 'font-size') {
+      const n = parseFloat(value);
+      if (!Number.isNaN(n)) result.fontSize = value.endsWith('pt') ? n : n * PX_TO_PT;
+    } else if (prop === 'color') {
+      result.color = value;
+    } else if (prop === 'background-color') {
+      result.background = value;
+    }
+  }
+  return result as Partial<Inline>;
+}
+
+function alignment(format: SerializedNode['format']): 'left' | 'center' | 'right' | 'justify' | undefined {
+  if (format === 'center' || format === 'right' || format === 'justify') return format;
+  if (format === 'end') return 'right';
+  return undefined;
+}
+
+function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inline[] {
+  const out: Inline[] = [];
+  for (const node of nodes ?? []) {
+    switch (node.type) {
+      case 'text': {
+        const fmt = typeof node.format === 'number' ? node.format : 0;
+        const decoration: Array<'underline' | 'lineThrough'> = [];
+        if (fmt & F_UNDERLINE || link) decoration.push('underline');
+        if (fmt & F_STRIKE) decoration.push('lineThrough');
+        const run: Inline = {
+          text: node.text ?? '',
+          ...(fmt & F_BOLD ? { bold: true } : {}),
+          ...(fmt & F_ITALIC ? { italics: true } : {}),
+          ...(decoration.length ? { decoration: decoration.length === 1 ? decoration[0] : decoration } : {}),
+          ...(fmt & F_CODE ? { background: '#f1f1f1', color: '#c7254e' } : {}),
+          ...(fmt & F_HIGHLIGHT ? { background: '#fff3a3' } : {}),
+          ...(fmt & F_SUBSCRIPT ? { sub: true } : {}),
+          ...(fmt & F_SUPERSCRIPT ? { sup: true } : {}),
+          ...(link ? (link.startsWith('#') ? { linkToDestination: link.slice(1), color: '#1a56db' } : { link, color: '#1a56db' }) : {}),
+          ...parseInlineStyle(node.style),
+        } as Inline;
+        // All caps and character spacing (pdfmake has no small caps: those print as typed).
+        const look = runFormat(node.style);
+        if (look.allCaps) run.text = String(run.text).toUpperCase();
+        if (look.letterSpacingPt) (run as Inline & { characterSpacing?: number }).characterSpacing = look.letterSpacingPt;
+        out.push(run);
+        break;
+      }
+      case 'linebreak':
+        out.push({ text: '\n' } as Inline);
+        break;
+      case 'tab':
+        out.push({ text: '    ' } as Inline);
+        break;
+      case 'link':
+      case 'autolink':
+        out.push(...inlineContent(node.children, node.url ?? link));
+        break;
+      case 'tracked-delete':
+        // Deleted text pending review is not part of the document's current text.
+        break;
+      default:
+        if (node.children) out.push(...inlineContent(node.children, link));
+        else if (node.text) out.push({ text: node.text } as Inline);
+    }
+  }
+  return out;
+}
+
+/** pdfmake renders an empty text array as a zero-height line; keep blank paragraphs visible. */
+function paragraphText(inlines: Inline[]): Inline[] | string {
+  return inlines.length && inlines.some((i) => i.text !== '') ? inlines : ' ';
+}
+
+/**
+ * Margins (left, top, right, bottom in pt) from the indent level and the
+ * paragraph's own spacing and indents; `top`/`bottom` are the defaults.
+ */
+function indentMargin(node: SerializedNode, bottom: number, top = 0, extraSide = 0): [number, number, number, number] {
+  const fmt = blockFormat(node);
+  return [
+    (node.indent ?? 0) * 24 + fmt.indentLeft * PX_TO_PT + extraSide,
+    fmt.spaceBefore ? fmt.spaceBefore * PX_TO_PT : top,
+    fmt.indentRight * PX_TO_PT + extraSide,
+    fmt.spaceAfter ? fmt.spaceAfter * PX_TO_PT : bottom,
+  ];
+}
+
+/** Line spacing and first-line indent (pdfmake can't do hanging indents). */
+function paragraphExtras(node: SerializedNode): { lineHeight?: number; leadingIndent?: number } {
+  const fmt = blockFormat(node);
+  return {
+    ...(fmt.lineHeight ? { lineHeight: fmt.lineHeight } : {}),
+    ...(fmt.firstLine > 0 ? { leadingIndent: fmt.firstLine * PX_TO_PT } : {}),
+  };
+}
+
+/** The document's styles, while converting. */
+let pdfStyles: { sheet: StyleSheet; saved: SavedStyles | null } = { sheet: buildStyleSheet(null), saved: null };
+
+/**
+ * A block drawn in its paragraph style: only for styles the document names or
+ * changed (unchanged built-ins keep the PDF's own look). The block's own
+ * formatting still wins.
+ */
+function withStyle(node: SerializedNode, block: StyleBlock, content: Record<string, unknown>): Content {
+  const own = typeof node.$?.kwStyle === 'string' ? node.$.kwStyle : null;
+  const id = own ?? defaultStyleId(block);
+  const { sheet, saved } = pdfStyles;
+  const def = sheet.byId.get(id);
+  if (!def) return content as unknown as Content;
+  const touched = own !== null || sheet.theme.key !== 'kaiwriter'
+    || Boolean(saved?.styles[id]) || Boolean(def.basedOn && saved?.styles[def.basedOn]);
+  if (!touched) return content as unknown as Content;
+  const look = resolveStyle(sheet, id);
+  const fmt = blockFormat(node);
+  const out: Record<string, unknown> = { ...content };
+  if (look.sizePt) out.fontSize = look.sizePt;
+  if (look.bold !== undefined) out.bold = look.bold;
+  if (look.italic !== undefined) out.italics = look.italic;
+  if (look.underline) out.decoration = 'underline';
+  if (look.color) out.color = look.color;
+  if (look.allCaps && typeof out.text === 'string') out.text = out.text.toUpperCase();
+  if (look.align && !node.format) out.alignment = look.align;
+  if (look.lineHeight && !fmt.lineHeight) out.lineHeight = look.lineHeight;
+  if (look.firstLinePt && look.firstLinePt > 0 && !fmt.firstLine) out.leadingIndent = look.firstLinePt;
+  const margin = (out.margin as [number, number, number, number] | undefined) ?? [0, 0, 0, 0];
+  out.margin = [
+    margin[0] + (look.indentLeftPt && !fmt.indentLeft ? look.indentLeftPt : 0),
+    look.spaceBeforePt !== undefined && !fmt.spaceBefore ? look.spaceBeforePt : margin[1],
+    margin[2],
+    look.spaceAfterPt !== undefined && !fmt.spaceAfter ? look.spaceAfterPt : margin[3],
+  ];
+  return out as unknown as Content;
+}
+
+class Converter {
+  private readonly contentWidth: number;
+  private readonly images: Record<string, string | null>;
+  private figure = 0;
+
+  constructor(contentWidth: number, images: Record<string, string | null>) {
+    this.contentWidth = contentWidth;
+    this.images = images;
+  }
+
+  blocks(nodes: SerializedNode[] | undefined): Content[] {
+    const out: Content[] = [];
+    for (const node of nodes ?? []) {
+      if (node.type === 'page-break') {
+        out.push({ text: '', pageBreak: 'after' });
+        continue;
+      }
+      const block = this.block(node);
+      if (block) out.push(block);
+    }
+    return out;
+  }
+
+  private block(node: SerializedNode): Content | null {
+    switch (node.type) {
+      case 'paragraph':
+        if (node.children?.some((c) => c.type === 'image')) return this.paragraphWithImages(node);
+        return withStyle(node, 'p', {
+          text: paragraphText(inlineContent(node.children)),
+          alignment: alignment(node.format),
+          margin: indentMargin(node, 6),
+          ...paragraphExtras(node),
+        });
+      case 'heading': {
+        const size = HEADING_SIZES[node.tag ?? 'h1'] ?? 16;
+        return withStyle(node, (node.tag ?? 'h1') as StyleBlock, {
+          text: paragraphText(inlineContent(node.children)),
+          fontSize: size,
+          bold: true,
+          alignment: alignment(node.format),
+          margin: indentMargin(node, size * 0.3, size * 0.5),
+          ...paragraphExtras(node),
+          headlineLevel: Number((node.tag ?? 'h1').slice(1)) || 1,
+          // Target for links to this heading.
+          ...(typeof node.$?.kwAnchor === 'string' ? { id: node.$.kwAnchor } : {}),
+        });
+      }
+      case 'quote':
+        return withStyle(node, 'quote', {
+          text: paragraphText(inlineContent(node.children)),
+          italics: true,
+          color: '#555555',
+          alignment: alignment(node.format),
+          margin: indentMargin(node, 8, 0, 24),
+          ...paragraphExtras(node),
+        });
+      case 'code':
+        return {
+          table: {
+            widths: ['*'],
+            body: [[{ text: inlineContent(node.children).map((i) => i.text).join(''), fontSize: 10, preserveLeadingSpaces: true }]],
+          },
+          layout: 'noBorders',
+          fillColor: '#f4f4f4',
+          margin: [0, 0, 0, 8],
+        } as Content;
+      case 'list':
+        return { ...(this.list(node) as object), margin: [0, 0, 0, 6] } as Content;
+      case 'table':
+        return this.table(node);
+      case 'image':
+        return this.image(node);
+      case 'horizontalrule':
+        return {
+          canvas: [{ type: 'line', x1: 0, y1: 0, x2: this.contentWidth, y2: 0, lineWidth: 0.5, lineColor: '#bbbbbb' }],
+          margin: [0, 6, 0, 10],
+        } as Content;
+      default: {
+        const children = node.children ?? [];
+        if (!children.length) return null;
+        // Unknown element: render block children as a stack, inline children as text.
+        const isInline = children.every((c) => c.type === 'text' || c.type === 'linebreak' || c.type === 'link');
+        return isInline
+          ? ({ text: paragraphText(inlineContent(children)), margin: [0, 0, 0, 6] } as Content)
+          : ({ stack: this.blocks(children) } as Content);
+      }
+    }
+  }
+
+  private list(node: SerializedNode, depth = 0): Content {
+    const isCheck = node.listType === 'check';
+    const style = isCheck ? null : savedListStyle(node as SavedList, depth);
+    // pdfmake draws disc, circle and square; other bullets are printed as text.
+    const glyph = style?.kind === 'bullet' && !['disc', 'circle', 'square'].includes(style.pdf) ? style.pdf : '';
+    const items: Content[] = [];
+    const listItems = (node.children ?? []).filter((c) => c.type === 'listitem');
+    // Numbers set partway down (restart, set value) are given to each item.
+    const numbers = node.listType === 'number'
+      ? numberItems(typeof node.start === 'number' ? node.start : 1, listItems.map((item) => ({
+        restart: typeof item.$?.kwRestart === 'number' ? item.$.kwRestart : null,
+        wrapper: (item.children ?? []).length > 0 && (item.children ?? []).every((c) => c.type === 'list'),
+      })))
+      : [];
+    for (const [index, item] of listItems.entries()) {
+      const counter = numbers[index] != null ? { counter: numbers[index] } : {};
+      const nested = (item.children ?? []).filter((c) => c.type === 'list');
+      const inline = (item.children ?? []).filter((c) => c.type !== 'list');
+      if (nested.length && !inline.length) {
+        // Lexical nests a list in its own list item; don't give that item a marker.
+        for (const list of nested) items.push({ ...(this.list(list, depth + 1) as object), listType: 'none' } as unknown as Content);
+        continue;
+      }
+      const prefix = isCheck ? (item.checked ? '[x] ' : '[ ] ') : glyph ? `${glyph}  ` : '';
+      const text: Content = { text: [{ text: prefix } as Inline, ...inlineContent(inline)], ...(nested.length ? {} : counter) } as Content;
+      items.push(nested.length ? { stack: [text, ...nested.map((l) => this.list(l, depth + 1))], ...counter } as Content : text);
+    }
+    if (node.listType === 'number' && style) {
+      return {
+        ol: items,
+        ...(style.pdf !== 'decimal' ? { type: style.pdf } : {}),
+        ...(style.suffix && style.suffix !== '.' ? { separator: style.suffix } : {}),
+        ...(typeof node.start === 'number' && node.start !== 1 ? { start: node.start } : {}),
+      } as Content;
+    }
+    return { ul: items, ...(isCheck || glyph ? { type: 'none' } : style ? { type: style.pdf } : {}) } as Content;
+  }
+
+  private table(node: SerializedNode): Content {
+    const rows = (node.children ?? []).filter((r) => r.type === 'tablerow');
+    const design = designFromJson(node);
+    // Lay cells out on a grid so row/column spans get the placeholder cells pdfmake requires.
+    const grid: TableCell[][] = [];
+    const looks: (CellLook | null)[][] = [];
+    let columns = 0;
+    let headerRows = 0;
+    const placed: Array<{ r: number; c: number; rowSpan: number; colSpan: number; cell: SerializedNode }> = [];
+    rows.forEach((row, r) => {
+      grid[r] ??= [];
+      let c = 0;
+      let isHeaderRow = true;
+      for (const cell of (row.children ?? []).filter((x) => x.type === 'tablecell')) {
+        while (grid[r][c] !== undefined) c++;
+        const colSpan = Math.max(1, cell.colSpan ?? 1);
+        const rowSpan = Math.max(1, cell.rowSpan ?? 1);
+        // Header row = every cell has the ROW header bit (1).
+        if (!((cell.headerState ?? 0) & 1)) isHeaderRow = false;
+        placed.push({ r, c, rowSpan, colSpan, cell });
+        grid[r][c] = {} as TableCell; // filled below, once the grid size is known
+        for (let dr = 0; dr < rowSpan; dr++) {
+          grid[r + dr] ??= [];
+          for (let dc = 0; dc < colSpan; dc++) {
+            if (dr || dc) grid[r + dr][c + dc] = {} as TableCell;
+          }
+        }
+        c += colSpan;
+      }
+      columns = Math.max(columns, grid[r].length);
+      if (isHeaderRow && headerRows === r) headerRows = r + 1;
+    });
+    if (!rows.length || !columns) return { text: '' };
+
+    for (const { r, c, rowSpan, colSpan, cell } of placed) {
+      // The same look the editor paints: table style, shading, borders.
+      const look = cellLook(design, { row: r, col: c, rowSpan, colSpan, rows: rows.length, cols: columns }, {
+        backgroundColor: cell.backgroundColor, borders: cellBordersFromJson(cell), isHeader: ((cell.headerState ?? 0) & 1) === 1,
+      });
+      (looks[r] ??= [])[c] = look;
+      const stack = this.blocks(cell.children);
+      const side = (b: BorderSide | null) => Boolean(b && b.width > 0 && b.style !== 'none');
+      grid[r][c] = {
+        stack: stack.length ? stack : [{ text: ' ' }],
+        ...(colSpan > 1 ? { colSpan } : {}),
+        ...(rowSpan > 1 ? { rowSpan } : {}),
+        ...(look.fill ? { fillColor: look.fill } : {}),
+        ...(look.color ? { color: look.color } : {}),
+        ...(look.bold ? { bold: true } : {}),
+        border: [side(look.borders.left), side(look.borders.top), side(look.borders.right), side(look.borders.bottom)],
+        borderColor: [look.borders.left, look.borders.top, look.borders.right, look.borders.bottom].map((b) => b?.color ?? '#000000'),
+      } as TableCell;
+    }
+    const body = grid.slice(0, rows.length).map((row) =>
+      Array.from({ length: columns }, (_, i) => row[i] ?? ({ text: '' } as TableCell)),
+    );
+
+    // pdfmake sets line widths per line, not per cell: use the widest border on each line.
+    const lineWidth = (pick: (look: CellLook, r: number, c: number) => BorderSide | null, onLine: (r: number, c: number) => boolean) => {
+      let w = 0;
+      looks.forEach((row, r) => row?.forEach((look, c) => {
+        if (!look || !onLine(r, c)) return;
+        const b = pick(look, r, c);
+        if (b && b.width > 0 && b.style !== 'none') w = Math.max(w, b.width * PX_TO_PT);
+      }));
+      return w;
+    };
+    const placedAt = new Map(placed.map((p) => [`${p.r},${p.c}`, p]));
+    const hLine = (i: number) => Math.max(
+      lineWidth((l) => l.borders.top, (r) => r === i),
+      lineWidth((l) => l.borders.bottom, (r, c) => r + (placedAt.get(`${r},${c}`)?.rowSpan ?? 1) === i),
+    ) || 0.5;
+    const vLine = (i: number) => Math.max(
+      lineWidth((l) => l.borders.left, (_r, c) => c === i),
+      lineWidth((l) => l.borders.right, (r, c) => c + (placedAt.get(`${r},${c}`)?.colSpan ?? 1) === i),
+    ) || 0.5;
+    // Dashed/dotted lines: pdfmake styles whole lines, so a line is dashed if any border on it is.
+    const isDash = (b: BorderSide | null) => b?.style === 'dashed' || b?.style === 'dotted';
+    const dashedH = new Set<number>();
+    const dashedV = new Set<number>();
+    for (const { r, c, rowSpan, colSpan } of placed) {
+      const l = looks[r]?.[c];
+      if (!l) continue;
+      if (isDash(l.borders.top)) dashedH.add(r);
+      if (isDash(l.borders.bottom)) dashedH.add(r + rowSpan);
+      if (isDash(l.borders.left)) dashedV.add(c);
+      if (isDash(l.borders.right)) dashedV.add(c + colSpan);
+    }
+
+    // Column widths and row heights set by dragging table borders in the editor.
+    const widths = pdfColumnWidths(node.colWidths, columns, this.contentWidth) ?? Array(columns).fill('*');
+    const rowHeights = rows.map((row) => storedRowHeight(row.height));
+    const heights = rowHeights.some((h) => h !== null)
+      ? (i: number) => (rowHeights[i] ? rowHeights[i]! * PX_TO_PT : 'auto')
+      : undefined;
+    // Header row repeated on each page (as set in the Table tab).
+    const repeat = design ? (design.headerRow && design.repeatHeader ? 1 : 0) : headerRows;
+    return {
+      table: {
+        headerRows: Math.min(repeat, body.length - 1),
+        widths,
+        ...(heights ? { heights } : {}),
+        ...(rows.some((row) => rowCantSplitFromJson(row)) ? { dontBreakRows: true } : {}),
+        body,
+      },
+      layout: {
+        hLineWidth: (i: number) => hLine(i),
+        vLineWidth: (i: number) => vLine(i),
+        hLineStyle: (i: number) => (dashedH.has(i) ? { dash: { length: 3 } } : null),
+        vLineStyle: (i: number) => (dashedV.has(i) ? { dash: { length: 3 } } : null),
+        paddingLeft: () => 5,
+        paddingRight: () => 5,
+        paddingTop: () => 4,
+        paddingBottom: () => 2,
+      },
+      margin: [0, 2, 0, 10],
+    } as Content;
+  }
+
+  /**
+   * A paragraph containing pictures. pdfmake can't put pictures inside a line
+   * of text, so the paragraph is laid out in order: text, picture, text…
+   * A square-wrapped picture goes beside the paragraph's text (text doesn't
+   * continue around it into the next paragraph, unlike Word).
+   */
+  private paragraphWithImages(node: SerializedNode): Content {
+    const children = node.children ?? [];
+    const images = children.filter((c) => c.type === 'image');
+    const text = children.filter((c) => c.type !== 'image');
+    const textBlock = (nodes: SerializedNode[]): Content | null => {
+      const inlines = inlineContent(nodes);
+      return inlines.some((i) => typeof i.text === 'string' ? i.text.trim() !== '' : true)
+        ? ({ text: inlines, alignment: alignment(node.format) } as Content)
+        : null;
+    };
+    const square = images.length === 1 && images[0].layout?.wrap === 'square' ? images[0] : null;
+    const squareText = square ? textBlock(text) : null;
+    if (square && squareText) {
+      const picture = this.imageBlock(square);
+      const pictureWidth = this.imageSizePt(square)?.width ?? this.contentWidth / 3;
+      const side = square.layout?.align === 'right' ? 'right' : 'left';
+      const columns = side === 'left'
+        ? [{ width: pictureWidth, stack: [picture] }, { width: '*', stack: [squareText] }]
+        : [{ width: '*', stack: [squareText] }, { width: pictureWidth, stack: [picture] }];
+      return { columns, columnGap: 9, margin: indentMargin(node, 6) } as Content;
+    }
+
+    const stack: Content[] = [];
+    let pending: SerializedNode[] = [];
+    const flush = () => {
+      const block = textBlock(pending);
+      if (block) stack.push(block);
+      pending = [];
+    };
+    const behind: Content[] = [];
+    const front: Content[] = [];
+    for (const child of children) {
+      if (child.type !== 'image') {
+        pending.push(child);
+        continue;
+      }
+      const wrap = child.layout?.wrap;
+      if (wrap === 'behind' || wrap === 'front') {
+        // Positioned relative to the paragraph; drawn before (behind) or after (in front of) its text.
+        const picture = {
+          ...(this.imageBlock(child) as object),
+          relativePosition: { x: (child.layout?.offsetX ?? 0) * PX_TO_PT, y: (child.layout?.offsetY ?? 0) * PX_TO_PT },
+        } as Content;
+        (wrap === 'behind' ? behind : front).push(picture);
+        continue;
+      }
+      flush();
+      stack.push(this.imageBlock(child));
+    }
+    flush();
+    return { stack: [...behind, ...(stack.length ? stack : [{ text: ' ' }]), ...front], margin: indentMargin(node, 6) } as Content;
+  }
+
+  /** Picture size on the page in points (rotation applied), or null if unknown. */
+  private imageSizePt(node: SerializedNode): { width: number; height: number } | null {
+    const decoded = node.src ? decodeDataUrl(node.src) : null;
+    const natural = decoded ? imageDimensions(decoded.bytes) : null;
+    const size = displaySize(node, natural, this.contentWidth / PX_TO_PT);
+    if (!size) return null;
+    const turned = node.rotation === 90 || node.rotation === 270;
+    return {
+      width: (turned ? size.height : size.width) * PX_TO_PT,
+      height: (turned ? size.width : size.height) * PX_TO_PT,
+    };
+  }
+
+  /** A picture block: aligned, with border and "Figure N: caption" when set. */
+  private imageBlock(node: SerializedNode): Content {
+    const key = node.src ? imageVariantKey(node.src, node.rotation ?? 0, Boolean(node.flipH), Boolean(node.flipV)) : '';
+    const fallback = node.src && key === node.src && /^data:image\/(png|jpe?g);/i.test(node.src) ? node.src : null;
+    const src = key ? this.images[key] ?? fallback : null;
+    if (!src) {
+      return { text: `[Image: ${node.altText || 'embedded image'}]`, italics: true, color: '#777777', margin: [0, 0, 0, 6] };
+    }
+    const size = this.imageSizePt(node);
+    const wrap = node.layout?.wrap;
+    const align: 'left' | 'center' | 'right' = wrap === 'square' || wrap === 'topBottom'
+      ? (node.layout?.align === 'right' ? 'right' : node.layout?.align === 'center' ? 'center' : 'left')
+      : node.alignment === 'center' || node.alignment === 'right' ? node.alignment : 'left';
+    const width = Math.min(size?.width ?? this.contentWidth, this.contentWidth);
+    const height = size ? size.height * (width / size.width) : undefined;
+    let picture: Content = { image: src, width, ...(height ? { height } : {}) } as Content;
+    if (node.border && node.border.width > 0) {
+      const line = node.border.width * PX_TO_PT;
+      const color = node.border.color;
+      picture = {
+        table: { widths: [width], body: [[picture]] },
+        layout: {
+          hLineWidth: () => line, vLineWidth: () => line, hLineColor: () => color, vLineColor: () => color,
+          paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+        },
+      } as Content;
+    }
+    // pdfmake aligns images itself; a bordered picture (a table) is aligned with columns.
+    const placed: Content = node.border && node.border.width > 0 && align !== 'left'
+      ? { columns: [{ width: '*', text: '' }, { width: 'auto', stack: [picture] }, ...(align === 'center' ? [{ width: '*', text: '' }] : [])] } as Content
+      : ({ ...(picture as object), alignment: align } as Content);
+    const caption = node.caption
+      ? [{ text: `Figure ${++this.figure}: ${node.caption}`, italics: true, fontSize: 9, color: '#444444', alignment: align, margin: [0, 2, 0, 0] }]
+      : [];
+    return { stack: [placed, ...caption], margin: [0, 4, 0, 8] } as Content;
+  }
+
+  private image(node: SerializedNode): Content {
+    return this.imageBlock(node);
+  }
+}
+
+function headerFooterLine(left: string, right: string, center: string, margin: number, top: boolean): Content {
+  return {
+    columns: [
+      { text: left, alignment: 'left', width: '*' },
+      { text: center, alignment: 'center', width: '*' },
+      { text: right, alignment: 'right', width: '*' },
+    ],
+    fontSize: 9,
+    color: '#666666',
+    margin: top ? [margin, margin / 2 - 6, margin, 0] : [margin, 0, margin, 0],
+  } as Content;
+}
+
+export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOptions): TDocumentDefinitions {
+  const setup = normalizePageSetup(options.pageSetup);
+  const page = pagePoints(setup);
+  const contentWidth = page.width - page.margin * 2;
+  const root = (editorStateJson as { root?: SerializedNode }).root;
+  const saved = parseSavedStyles(root?.$?.kwStyles);
+  pdfStyles = { sheet: buildStyleSheet(saved), saved };
+  const converter = new Converter(contentWidth, options.images ?? {});
+  const content = converter.blocks(root?.children);
+  const branding = options.branding;
+  const title = options.title;
+
+  const pageNumberText = (current: number, total: number) => `Page ${current} of ${total}`;
+
+  const header = (current: number, total: number): Content => {
+    if (!showsHeaderFooter(setup, current)) return '';
+    const left = setup.headerText ? fillHeaderFooterText(setup.headerText, { page: current, pages: total, title }) : '';
+    const brand = [branding?.companyName].filter(Boolean).join('');
+    const right = setup.pageNumbers === 'header-right' ? pageNumberText(current, total) : '';
+    if (!left && !right && !brand) return '';
+    const line = headerFooterLine(left || brand, right, left && brand ? brand : '', page.margin, true);
+    return line;
+  };
+
+  const footer = (current: number, total: number): Content => {
+    if (!showsHeaderFooter(setup, current)) return '';
+    const left = [
+      setup.footerText ? fillHeaderFooterText(setup.footerText, { page: current, pages: total, title }) : '',
+      branding?.headerText?.trim() ?? '',
+    ].filter(Boolean).join(' · ');
+    const numbers = pageNumberText(current, total);
+    const center = setup.pageNumbers === 'footer-center' ? numbers : '';
+    const right = setup.pageNumbers === 'footer-right' ? numbers : '';
+    if (!left && !center && !right) return '';
+    return headerFooterLine(left, right, center, page.margin, false);
+  };
+
+  return {
+    info: { title },
+    pageSize: { width: page.width, height: page.height },
+    pageMargins: [page.margin, page.margin, page.margin, page.margin],
+    header,
+    footer,
+    content: content.length ? content : [{ text: '' }],
+    defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
+  };
+}
+
+/** Every picture rendering in the document (source, rotation, flip), so exportPdf can prepare them. */
+export function collectImageVariants(editorStateJson: unknown): Array<{ key: string; src: string; rotation: number; flipH: boolean; flipV: boolean }> {
+  const variants = new Map<string, { key: string; src: string; rotation: number; flipH: boolean; flipV: boolean }>();
+  const walk = (node: SerializedNode | undefined) => {
+    if (!node) return;
+    if (node.type === 'image' && node.src) {
+      const rotation = node.rotation ?? 0;
+      const key = imageVariantKey(node.src, rotation, Boolean(node.flipH), Boolean(node.flipV));
+      variants.set(key, { key, src: node.src, rotation, flipH: Boolean(node.flipH), flipV: Boolean(node.flipV) });
+    }
+    node.children?.forEach(walk);
+  };
+  walk((editorStateJson as { root?: SerializedNode }).root);
+  return [...variants.values()];
+}
+
+/** Every image source in the document, so exportPdf can resolve them before rendering. */
+export function collectImageSources(editorStateJson: unknown): string[] {
+  const sources = new Set<string>();
+  const walk = (node: SerializedNode | undefined) => {
+    if (!node) return;
+    if (node.type === 'image' && node.src) sources.add(node.src);
+    node.children?.forEach(walk);
+  };
+  walk((editorStateJson as { root?: SerializedNode }).root);
+  return [...sources];
+}
