@@ -4,6 +4,7 @@
  * track changes, pictures, spreadsheet cells.
  */
 import { PASTE_COMMAND, type LexicalEditor } from 'lexical';
+import { mergeFormattingHtml } from './cleanPastedHtml';
 
 /** Pastes we made ourselves (so cleaning doesn't run on them twice). */
 export const syntheticPastes = new WeakSet<Event>();
@@ -23,7 +24,7 @@ export function makePasteEvent(data: { html?: string; text: string }): Clipboard
   }
 }
 
-export type PasteMode = 'keep' | 'text';
+export type PasteMode = 'keep' | 'merge' | 'text';
 
 /**
  * Paste from the system clipboard (ribbon Paste). Returns false if the
@@ -34,7 +35,7 @@ export async function pasteFromClipboard(editor: LexicalEditor, mode: PasteMode)
   let html = '';
   let text = '';
   try {
-    if (mode === 'keep' && 'read' in navigator.clipboard) {
+    if (mode !== 'text' && 'read' in navigator.clipboard) {
       const items = await navigator.clipboard.read();
       for (const item of items) {
         if (!html && item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
@@ -47,7 +48,7 @@ export async function pasteFromClipboard(editor: LexicalEditor, mode: PasteMode)
     return false;
   }
   if (!html && !text) return true; // nothing to paste
-  const event = makePasteEvent({ html: mode === 'keep' ? html : undefined, text });
+  const event = makePasteEvent({ html: mode === 'keep' ? html : mode === 'merge' && html ? mergeFormattingHtml(html) : undefined, text });
   if (!event) return false;
   editor.focus();
   editor.dispatchCommand(PASTE_COMMAND, event);

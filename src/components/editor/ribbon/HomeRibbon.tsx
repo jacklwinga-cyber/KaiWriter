@@ -388,6 +388,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             }}>
               {([
                 { mode: 'keep', label: 'Keep Source Formatting', hint: 'Ctrl+V' },
+                { mode: 'merge', label: 'Merge Formatting', hint: '' },
                 { mode: 'text', label: 'Keep Text Only', hint: 'Ctrl+Shift+V' },
               ] as const).map((o) => (
                 <button key={o.mode} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => pasteWith(o.mode)}

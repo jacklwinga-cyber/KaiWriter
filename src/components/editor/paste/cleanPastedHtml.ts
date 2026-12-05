@@ -109,3 +109,55 @@ export function cleanWordHtml(html: string): string {
 
   return body.innerHTML;
 }
+
+/**
+ * Paste ▸ Merge Formatting, as in Word: keep emphasis (bold, italic,
+ * underline, strikethrough), lists, links, tables and pictures; drop fonts,
+ * sizes, colours, highlights and heading styles so the text takes the
+ * formatting where it lands.
+ */
+export function mergeFormattingHtml(html: string): string {
+  const source = isWordHtml(html) ? cleanWordHtml(html) : html;
+  const doc = new DOMParser().parseFromString(source, 'text/html');
+  const body = doc.body;
+  body.querySelectorAll('style, meta, link, script, title').forEach((el) => el.remove());
+
+  // Emphasis given by inline styles (Google Docs, web pages) becomes tags.
+  body.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
+    const s = el.style;
+    const weight = s.fontWeight;
+    const wrap: string[] = [];
+    if (weight === 'bold' || weight === 'bolder' || Number(weight) >= 600) wrap.push('b');
+    if (s.fontStyle === 'italic' || s.fontStyle === 'oblique') wrap.push('i');
+    const deco = `${s.textDecoration} ${s.textDecorationLine}`;
+    if (/underline/.test(deco)) wrap.push('u');
+    if (/line-through/.test(deco)) wrap.push('s');
+    // A bold <b> with font-weight: normal (Google Docs' wrapper) is not bold.
+    if (el.tagName === 'B' && (weight === 'normal' || weight === '400')) {
+      el.replaceWith(...Array.from(el.childNodes));
+      return;
+    }
+    if (wrap.length && el.childNodes.length) {
+      let inner: Node = doc.createDocumentFragment();
+      Array.from(el.childNodes).forEach((c) => inner.appendChild(c));
+      for (const tag of wrap) {
+        const w = doc.createElement(tag);
+        w.appendChild(inner);
+        inner = w;
+      }
+      el.appendChild(inner);
+    }
+  });
+
+  body.querySelectorAll('[style], [class], [color], [face], [size], [bgcolor], [align], [id]').forEach((el) => {
+    for (const a of ['style', 'class', 'color', 'face', 'size', 'bgcolor', 'align', 'id']) el.removeAttribute(a);
+  });
+  body.querySelectorAll('font, span, mark').forEach((el) => el.replaceWith(...Array.from(el.childNodes)));
+  // Headings and quotes take the destination's paragraph style.
+  body.querySelectorAll('h1, h2, h3, h4, h5, h6, blockquote').forEach((el) => {
+    const p = doc.createElement('p');
+    p.append(...Array.from(el.childNodes));
+    el.replaceWith(p);
+  });
+  return body.innerHTML;
+}

@@ -135,7 +135,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         </div>
       )}
       {layout.guides.map((guide) => (
-        <div key={guide.page} className={styles.pageGuide} style={{ top: guide.top }}>
+        <div key={guide.page} className={styles.pageGuide} data-page={guide.page} style={{ top: guide.top }}>
           <span className={styles.pageGuideLabel}>Page {guide.page}</span>
         </div>
       ))}

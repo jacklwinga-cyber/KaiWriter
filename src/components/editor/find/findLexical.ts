@@ -6,8 +6,9 @@
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $isLinkNode } from '@lexical/link';
 import { $isTableNode } from '@lexical/table';
-import { $dfs } from '@lexical/utils';
-import { $getSelection, $isRangeSelection, type LexicalNode } from 'lexical';
+import { $dfs, $findMatchingParent } from '@lexical/utils';
+import { $getSelection, $isRangeSelection, type LexicalNode, type TextNode } from 'lexical';
+import { $styleIdOf, blockKindOf } from '../styles/styleState';
 import { applyPlainTextEdit, buildPlainTextMap, selectPlainTextRange } from '../../../lib/plainTextMap';
 import { $insertTrackedText, $markRangeDeleted } from '../trackChanges';
 import type { ChangeInfo } from '../nodes/TrackedChangeNodes';
@@ -25,14 +26,64 @@ export interface FindResult {
   error: string | null;
 }
 
-export function $findMatches(options: FindOptions): FindResult {
+/** Formatting the found text must have (Word's Find ▸ Format). */
+export interface FindFormat {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  highlight?: boolean;
+  /** Paragraph style id. */
+  style?: string;
+}
+
+export function hasFindFormat(format: FindFormat | undefined): boolean {
+  return Boolean(format && (format.bold || format.italic || format.underline || format.highlight || format.style));
+}
+
+function $textHasFormat(node: TextNode, format: FindFormat): boolean {
+  if (format.bold && !node.hasFormat('bold')) return false;
+  if (format.italic && !node.hasFormat('italic')) return false;
+  if (format.underline && !node.hasFormat('underline')) return false;
+  if (format.highlight && !node.hasFormat('highlight') && !/background(-color)?\s*:\s*(?!transparent)/i.test(node.getStyle())) return false;
+  if (format.style) {
+    const block = $findMatchingParent(node, (n) => blockKindOf(n) !== null);
+    if (!block || $styleIdOf(block) !== format.style) return false;
+  }
+  return true;
+}
+
+export function $findMatches(options: FindOptions, format?: FindFormat): FindResult {
+  const withFormat = hasFindFormat(format);
+  const map = buildPlainTextMap();
+  const { text } = map;
+  if (!options.query && withFormat) {
+    // Formatting only: every run of text that has it, a paragraph at a time.
+    const matches: DocMatch[] = [];
+    let run: { start: number; end: number } | null = null;
+    const flush = () => {
+      if (run && run.end > run.start) {
+        const original = text.slice(run.start, run.end);
+        matches.push({ offset: run.start, length: run.end - run.start, original, match: { start: run.start, end: run.end, groups: [original] } as TextMatch });
+      }
+      run = null;
+    };
+    for (const seg of map.segments) {
+      const ok = $textHasFormat(seg.node, format!);
+      if (ok && run && run.end === seg.start) run.end = seg.end;
+      else { flush(); if (ok) run = { start: seg.start, end: seg.end }; }
+    }
+    flush();
+    return { matches, error: null };
+  }
   const matcher = buildMatcher(options);
   if (!matcher) return { matches: [], error: null };
   if (!matcher.ok) return { matches: [], error: matcher.error };
-  const { text } = buildPlainTextMap();
   const matches = findInText(text, matcher.re)
     // A match must stay inside one paragraph.
     .filter((m) => !text.slice(m.start, m.end).includes('\n'))
+    .filter((m) => !withFormat || map.segments
+      .filter((seg) => seg.start < m.end && seg.end > m.start)
+      .every((seg) => $textHasFormat(seg.node, format!)))
     .map((m) => ({ offset: m.start, length: m.end - m.start, original: text.slice(m.start, m.end), match: m }));
   return { matches, error: null };
 }

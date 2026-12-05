@@ -9,6 +9,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $isTableNode } from '@lexical/table';
 import {
   $createNodeSelection,
+  $getNearestNodeFromDOMNode,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
@@ -29,9 +30,12 @@ import {
   $replaceMatches,
   $selectMatch,
   GO_TO_KINDS,
+  hasFindFormat,
   type DocMatch,
+  type FindFormat,
   type GoToKind,
 } from '../find/findLexical';
+import { useDocumentStyles } from '../styles/useDocumentStyles';
 import { OPEN_FIND_COMMAND, type FindPanelMode } from '../find/findCommands';
 
 const HL_ALL = 'kw-find';
@@ -70,11 +74,17 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
   const [options, setOptions] = useState(DEFAULT_FIND_OPTIONS);
   const [result, setResult] = useState<{ matches: DocMatch[]; current: number; error: string | null }>({ matches: [], current: -1, error: null });
   const [notice, setNotice] = useState<string | null>(null);
-  const [goToKind, setGoToKind] = useState<GoToKind>('heading');
+  const [goToKind, setGoToKind] = useState<GoToKind | 'page'>('page');
   const [anchor, setAnchor] = useState({ top: 16, right: 16 });
   const findInput = useRef<HTMLInputElement>(null);
 
   const findOptions = useMemo(() => ({ query, ...options }), [query, options]);
+  const [format, setFormat] = useState<FindFormat>({});
+  const [showFormat, setShowFormat] = useState(false);
+  const [pageNumber, setPageNumber] = useState('1');
+  const formatOn = hasFindFormat(format);
+  const searching = Boolean(query) || formatOn;
+  const { sheet: styleSheet } = useDocumentStyles(editor);
 
   // Open from shortcuts or the ribbon; start from the selected text, as Word does.
   useEffect(() => editor.registerCommand(
@@ -108,7 +118,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const next = editor.read(() => {
-          const found = $findMatches(findOptions);
+          const found = $findMatches(findOptions, format);
           return { matches: found.matches, current: $currentMatchIndex(found.matches), error: found.error };
         });
         setResult(next);
@@ -137,7 +147,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
       unregister();
       clearFindHighlights();
     };
-  }, [editor, mode, findOptions]);
+  }, [editor, mode, findOptions, format]);
 
   useEffect(() => {
     if (!mode) return;
@@ -158,24 +168,24 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
 
   const go = useCallback((direction: 'next' | 'previous') => {
     if (!result.matches.length) {
-      setNotice(query ? 'No results' : null);
+      setNotice(searching ? 'No results' : null);
       return;
     }
     editor.update(() => {
-      const found = $findMatches(findOptions).matches;
+      const found = $findMatches(findOptions, format).matches;
       const i = $adjacentMatchIndex(found, direction);
       if (i >= 0) $selectMatch(found[i]);
     });
     setNotice(null);
     scrollToSelection();
-  }, [editor, findOptions, query, result.matches.length, scrollToSelection]);
+  }, [editor, findOptions, format, searching, result.matches.length, scrollToSelection]);
 
   const trackInfo = () => (trackChanges ? { author, date: Date.now() } : null);
 
   const replaceOne = () => {
     let replaced = 0;
     editor.update(() => {
-      const found = $findMatches(findOptions).matches;
+      const found = $findMatches(findOptions, format).matches;
       const i = $currentMatchIndex(found);
       if (i < 0) {
         // Not on a match yet: go to the next one first, as Word does.
@@ -184,7 +194,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
         return;
       }
       replaced = $replaceMatches([found[i]], replacement, options, trackInfo());
-      const after = $findMatches(findOptions).matches;
+      const after = $findMatches(findOptions, format).matches;
       const next = $adjacentMatchIndex(after, 'next');
       if (next >= 0) $selectMatch(after[next]);
     });
@@ -196,15 +206,37 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
     let count = 0;
     const track = trackInfo();
     editor.update(() => {
-      count = $replaceMatches($findMatches(findOptions).matches, replacement, options, track);
+      count = $replaceMatches($findMatches(findOptions, format).matches, replacement, options, track);
     });
     setNotice(count ? `Replaced ${count} ${count === 1 ? 'match' : 'matches'}${track ? ' (tracked)' : ''}` : 'No results');
   };
 
+  /** Go to a page: the first paragraph that starts on it. */
+  const goToPage = () => {
+    const root = editor.getRootElement();
+    const n = Math.round(Number(pageNumber));
+    if (!root || !Number.isFinite(n) || n < 1) { setNotice('Type a page number.'); return; }
+    // Where each page starts, as the page view draws it (one editor per window).
+    const guides = Array.from(document.querySelectorAll<HTMLElement>('[data-page]'));
+    const pages = guides.length + 1;
+    if (n > pages) { setNotice(`This document has ${pages} ${pages === 1 ? 'page' : 'pages'}.`); return; }
+    const top = n === 1 ? -Infinity : guides.find((g) => Number(g.dataset.page) === n)?.getBoundingClientRect().top ?? -Infinity;
+    const block = Array.from(root.children).find((el) => el.getBoundingClientRect().top >= top - 1) ?? root.lastElementChild;
+    editor.update(() => {
+      const node = block ? $getNearestNodeFromDOMNode(block) : null;
+      node?.selectStart();
+    });
+    setNotice(null);
+    (n === 1 ? root : guides.find((g) => Number(g.dataset.page) === n) ?? root).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    editor.focus();
+  };
+
   const goTo = (direction: 'next' | 'previous') => {
+    if (goToKind === 'page') { goToPage(); return; }
+    const kind = goToKind;
     let found = false;
     editor.update(() => {
-      const node = $goToAdjacent(goToKind, direction);
+      const node = $goToAdjacent(kind, direction);
       if (!node) return;
       found = true;
       if ($isTableNode(node)) {
@@ -218,7 +250,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
         $setSelection(sel);
       }
     });
-    const label = GO_TO_KINDS.find((k) => k.kind === goToKind)?.label.toLowerCase() ?? 'item';
+    const label = GO_TO_KINDS.find((k) => k.kind === kind)?.label.toLowerCase() ?? 'item';
     setNotice(found ? null : `This document has no ${label}s.`);
     if (found) scrollToSelection();
   };
@@ -235,7 +267,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
     ? notice ?? ''
     : result.error
     ? `Pattern error: ${result.error}`
-    : notice ?? (query ? (count ? `${result.current >= 0 ? result.current + 1 : '–'} of ${count}${count >= 10000 ? '+' : ''}` : 'No results') : '');
+    : notice ?? (searching ? (count ? `${result.current >= 0 ? result.current + 1 : '–'} of ${count}${count >= 10000 ? '+' : ''}` : 'No results') : '');
 
   const input: React.CSSProperties = { background: 'var(--bg-primary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', borderRadius: 4, padding: '6px 8px', fontSize: 12, width: '100%', boxSizing: 'border-box' };
   const btn: React.CSSProperties = { background: 'var(--bg-primary)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', padding: '5px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer' };
@@ -263,14 +295,22 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
         <>
           <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
             Go to what
-            <select value={goToKind} onChange={(e) => setGoToKind(e.target.value as GoToKind)} style={input}>
+            <select value={goToKind} onChange={(e) => { setGoToKind(e.target.value as GoToKind | 'page'); setNotice(null); }} style={input}>
+              <option value="page">Page</option>
               {GO_TO_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
             </select>
           </label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" style={{ ...btn, flex: 1 }} onClick={() => goTo('previous')}>Previous</button>
-            <button type="button" style={{ ...btn, flex: 1, background: 'var(--brand-primary)', color: '#fff', border: 'none' }} onClick={() => goTo('next')}>Next</button>
-          </div>
+          {goToKind === 'page' ? (
+            <form style={{ display: 'flex', gap: 8 }} onSubmit={(e) => { e.preventDefault(); goToPage(); }}>
+              <input type="number" min={1} aria-label="Page number" value={pageNumber} onChange={(e) => setPageNumber(e.target.value)} style={{ ...input, flex: 1 }} autoFocus />
+              <button type="submit" style={{ ...btn, background: 'var(--brand-primary)', color: '#fff', border: 'none' }}>Go</button>
+            </form>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" style={{ ...btn, flex: 1 }} onClick={() => goTo('previous')}>Previous</button>
+              <button type="button" style={{ ...btn, flex: 1, background: 'var(--brand-primary)', color: '#fff', border: 'none' }} onClick={() => goTo('next')}>Next</button>
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -311,6 +351,27 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
                 {label}
               </label>
             ))}
+          </div>
+          <div style={{ fontSize: 12 }}>
+            <button type="button" aria-expanded={showFormat} onClick={() => setShowFormat((v) => !v)}
+              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--brand-primary)', cursor: 'pointer', fontSize: 12 }}>
+              {showFormat ? '▾' : '▸'} Format{formatOn ? ' (on)' : ''}
+            </button>
+            {showFormat && (
+              <div role="group" aria-label="Find formatting" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+                {([['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline'], ['highlight', 'Highlighted']] as const).map(([key, label]) => (
+                  <label key={key} style={{ display: 'flex', gap: 4, alignItems: 'center', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={Boolean(format[key])} onChange={(e) => setFormat((f) => ({ ...f, [key]: e.target.checked || undefined }))} />
+                    {label}
+                  </label>
+                ))}
+                <select aria-label="Paragraph style" value={format.style ?? ''} onChange={(e) => setFormat((f) => ({ ...f, style: e.target.value || undefined }))} style={{ ...input, width: 'auto' }}>
+                  <option value="">Any style</option>
+                  {styleSheet.styles.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                </select>
+                {formatOn && <button type="button" style={btn} onClick={() => setFormat({})}>No formatting</button>}
+              </div>
+            )}
           </div>
           {mode === 'replace' && (
             <div style={{ display: 'flex', gap: 8 }}>
