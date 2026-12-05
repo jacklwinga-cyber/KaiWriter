@@ -11,6 +11,8 @@ import {
   WidthType,
   HeightRule,
   ShadingType,
+  BorderStyle,
+  VerticalAlign,
   HorizontalPositionAlign,
   HorizontalPositionRelativeFrom,
   VerticalPositionRelativeFrom,
@@ -31,6 +33,13 @@ import {
 import type { DocumentBranding } from './branding';
 import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, docxImageType, imageDimensions } from './imageData';
+import {
+  cellBordersFromJson,
+  cellLook,
+  designFromJson,
+  rowCantSplitFromJson,
+  type BorderSide,
+} from '../components/editor/table/tableDesign';
 import { hasBranding } from './branding';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
@@ -72,7 +81,13 @@ interface SerializedNode {
   decorative?: boolean;
   /** v1 image alignment. */
   alignment?: string;
+  /** Lexical node state (table design, cell borders, row options). */
+  $?: Record<string, unknown>;
+  verticalAlign?: string;
 }
+
+/** Text colour and boldness a table style gives the cell being written (runs inherit it). */
+let cellRunDefaults: { color?: string; bold?: boolean } = {};
 
 /** An image ready to embed: Word-compatible bytes and its pixel size. */
 interface PreparedDocxImage {
@@ -192,7 +207,8 @@ function runOptions(child: SerializedNode) {
   const fmt = typeof child.format === 'number' ? child.format : 0;
   return {
     text: child.text ?? '',
-    bold: Boolean(fmt & F_BOLD),
+    bold: Boolean(fmt & F_BOLD) || Boolean(cellRunDefaults.bold),
+    ...(cellRunDefaults.color ? { color: cellRunDefaults.color } : {}),
     italics: Boolean(fmt & F_ITALIC),
     strike: Boolean(fmt & F_STRIKE),
     underline: fmt & F_UNDERLINE ? {} : undefined,
@@ -323,6 +339,20 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
   }
 }
 
+const DOCX_BORDER_STYLE = {
+  solid: BorderStyle.SINGLE,
+  dashed: BorderStyle.DASHED,
+  dotted: BorderStyle.DOTTED,
+  double: BorderStyle.DOUBLE,
+  none: BorderStyle.NONE,
+} as const;
+
+/** A Word cell border (size in eighths of a point; 1 px = 0.75 pt). */
+function docxBorder(side: BorderSide | null) {
+  if (!side || side.width <= 0 || side.style === 'none') return { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  return { style: DOCX_BORDER_STYLE[side.style], size: Math.max(2, Math.round(side.width * 6)), color: side.color.replace('#', '').toUpperCase() };
+}
+
 function convertTable(node: SerializedNode): Table {
   const rowNodes = (node.children ?? []).filter((c) => c.type === 'tablerow');
   // Number of grid columns: the widest row, counting column spans.
@@ -335,10 +365,12 @@ function convertTable(node: SerializedNode): Table {
   // Widths set by dragging table borders in the editor; otherwise share the page width equally.
   const widths = docxColumnWidths(node.colWidths, columns);
   const columnWidths = widths ?? Array<number>(columns).fill(Math.round(9000 / columns));
+  const design = designFromJson(node);
+  const repeatHeader = design ? design.headerRow && design.repeatHeader : false;
 
   // Track which grid columns are covered by row spans from above, to find each cell's first column.
   const covered: number[] = Array(columns).fill(0);
-  const rows = rowNodes.map((row) => {
+  const rows = rowNodes.map((row, rowIndex) => {
     let col = 0;
     const cells = (row.children ?? [])
       .filter((c) => c.type === 'tablecell')
@@ -346,17 +378,32 @@ function convertTable(node: SerializedNode): Table {
         while (col < columns && covered[col] > 0) col += 1;
         const columnSpan = Math.max(1, cell.colSpan ?? 1);
         const rowSpan = Math.max(1, cell.rowSpan ?? 1);
+        const startCol = col;
         const width = columnWidths.slice(col, col + columnSpan).reduce((a, b) => a + b, 0);
         for (let i = col; i < col + columnSpan && i < columns; i += 1) covered[i] = rowSpan;
         col += columnSpan;
+        // The same look the editor paints: table style, shading, borders.
+        const look = cellLook(design, {
+          row: rowIndex, col: startCol, rowSpan, colSpan: columnSpan, rows: rowNodes.length, cols: columns,
+        }, { backgroundColor: cell.backgroundColor, borders: cellBordersFromJson(cell), isHeader: ((cell.headerState ?? 0) & 1) === 1 });
+        cellRunDefaults = { color: look.color?.replace('#', '').toUpperCase(), bold: look.bold };
         const cellBlocks = (cell.children ?? []).flatMap(convertBlock);
-        const fill = hexColor(cell.backgroundColor ?? undefined);
+        cellRunDefaults = {};
+        const fill = hexColor(look.fill ?? undefined);
+        const valign = cell.verticalAlign === 'middle' ? VerticalAlign.CENTER : cell.verticalAlign === 'bottom' ? VerticalAlign.BOTTOM : undefined;
         return new TableCell({
           children: cellBlocks.length ? cellBlocks : [new Paragraph('')],
           width: { size: width || 2000, type: WidthType.DXA },
           ...(columnSpan > 1 ? { columnSpan } : {}),
           ...(rowSpan > 1 ? { rowSpan } : {}),
           ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}),
+          ...(valign ? { verticalAlign: valign } : {}),
+          borders: {
+            top: docxBorder(look.borders.top),
+            bottom: docxBorder(look.borders.bottom),
+            left: docxBorder(look.borders.left),
+            right: docxBorder(look.borders.right),
+          },
         });
       });
     // This row is done: count down the row spans that covered it.
@@ -365,12 +412,17 @@ function convertTable(node: SerializedNode): Table {
     return new TableRow({
       children: cells,
       ...(height ? { height: { value: Math.round(height * PX_TO_TWIPS), rule: HeightRule.ATLEAST } } : {}),
+      ...(rowIndex === 0 && repeatHeader ? { tableHeader: true } : {}),
+      ...(rowCantSplitFromJson(row) ? { cantSplit: true } : {}),
     });
   });
 
+  // Cell borders say everything; no extra table-level grid.
+  const none = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const borders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
   return widths
-    ? new Table({ rows, columnWidths, width: { size: columnWidths.reduce((a, b) => a + b, 0), type: WidthType.DXA } })
-    : new Table({ rows, columnWidths, width: { size: 100, type: WidthType.PERCENTAGE } });
+    ? new Table({ rows, columnWidths, borders, width: { size: columnWidths.reduce((a, b) => a + b, 0), type: WidthType.DXA } })
+    : new Table({ rows, columnWidths, borders, width: { size: 100, type: WidthType.PERCENTAGE } });
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {

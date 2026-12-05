@@ -17,6 +17,8 @@ interface MainLayoutProps {
   toolbar?: React.ReactNode;
   activeTab?: string;
   onTabChange?: (tab: string) => void;
+  /** Extra tabs shown while relevant (e.g. Table while the cursor is in a table). */
+  contextTabs?: string[];
   rightSidebar?: React.ReactNode;
   leftSidebar?: React.ReactNode;
   statusBar?: React.ReactNode;
@@ -41,6 +43,7 @@ export function MainLayout({
   toolbar,
   activeTab = 'Home',
   onTabChange,
+  contextTabs = [],
   rightSidebar,
   leftSidebar,
   statusBar,
@@ -167,12 +170,14 @@ export function MainLayout({
 
       <div className={styles.ribbonContainer}>
         <div className={styles.ribbonTabs}>
-          {RIBBON_TABS.map((tab) => (
+          {[...RIBBON_TABS, ...contextTabs].map((tab) => (
             <div key={tab} style={{ position: 'relative' }}>
               <button
                 type="button"
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
-                style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : {}}
+                style={tab === 'File'
+                  ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' }
+                  : contextTabs.includes(tab) ? { color: 'var(--brand-primary)', fontWeight: 600 } : {}}
                 onClick={() => {
                   if (tab === 'File') setIsFileMenuOpen(!isFileMenuOpen);
                   else {

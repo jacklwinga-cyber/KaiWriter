@@ -123,8 +123,10 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
   const name = fileBaseName(file.name);
 
   if (extension === 'docx') {
-    const { html, warnings } = await docxToHtml((await readFile(file, 'arrayBuffer')) as ArrayBuffer);
-    return { name, content: htmlToEditorState(html), warnings };
+    const bytes = (await readFile(file, 'arrayBuffer')) as ArrayBuffer;
+    const { html, warnings } = await docxToHtml(bytes);
+    const content = await applyDocxTableProperties(htmlToEditorState(html), bytes);
+    return { name, content, warnings };
   }
   if (extension === 'html' || extension === 'htm') {
     return { name, content: htmlToEditorState((await readFile(file, 'text')) as string), warnings: [] };
@@ -138,4 +140,82 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     );
   }
   throw new UnsupportedFileError('KaiWriter can open Word (.docx), text (.txt, .md) and web page (.html) files.');
+}
+
+// ── Word table properties mammoth doesn't keep ──────────────────────────
+
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+interface DocxTableProps {
+  /** Column widths in CSS px (from w:gridCol, twips / 15). */
+  colWidths: number[] | null;
+  /** Per row, per imported cell (vertically merged continuation cells are skipped, as mammoth does). */
+  cells: Array<Array<{ fill: string | null; valign: 'top' | 'middle' | 'bottom' | null }>>;
+}
+
+/** Read column widths, cell shading and vertical alignment of each top-level table, in document order. */
+export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
+  const doc = new DOMParser().parseFromString(documentXml, 'application/xml');
+  const attr = (el: Element | null | undefined, name: string) => el?.getAttributeNS(W_NS, name) ?? el?.getAttribute(`w:${name}`) ?? null;
+  const children = (el: Element, local: string) => Array.from(el.children).filter((c) => c.localName === local);
+  const body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
+  if (!body) return [];
+  const tables: Element[] = [];
+  // Top-level tables only (mammoth nests inner tables inside cells; they're rare and left as is).
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      if (child.localName === 'tbl') tables.push(child);
+      else if (child.localName !== 'tc') walk(child);
+    }
+  };
+  walk(body);
+  return tables.map((tbl) => {
+    const grid = children(tbl, 'tblGrid')[0];
+    const twips = grid ? children(grid, 'gridCol').map((g) => Number(attr(g, 'w'))) : [];
+    const colWidths = twips.length && twips.every((w) => w > 0) ? twips.map((w) => Math.round(w / 15)) : null;
+    const cells = children(tbl, 'tr').map((tr) => children(tr, 'tc').flatMap((tc) => {
+      const tcPr = children(tc, 'tcPr')[0];
+      const vMerge = tcPr ? children(tcPr, 'vMerge')[0] : undefined;
+      if (vMerge && attr(vMerge, 'val') !== 'restart') return []; // continuation of a merged cell
+      const shd = tcPr ? children(tcPr, 'shd')[0] : undefined;
+      const fillRaw = attr(shd, 'fill');
+      const fill = fillRaw && /^[0-9a-f]{6}$/i.test(fillRaw) ? `#${fillRaw.toLowerCase()}` : null;
+      const v = attr(tcPr ? children(tcPr, 'vAlign')[0] : undefined, 'val');
+      const valign = v === 'center' ? 'middle' : v === 'bottom' ? 'bottom' : v === 'top' ? 'top' : null;
+      return [{ fill, valign }] as Array<{ fill: string | null; valign: 'top' | 'middle' | 'bottom' | null }>;
+    }));
+    return { colWidths, cells };
+  });
+}
+
+/** Put Word's column widths, shading and vertical alignment back onto the imported tables. */
+async function applyDocxTableProperties(content: string, bytes: ArrayBuffer): Promise<string> {
+  try {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = await zip.file('word/document.xml')?.async('string');
+    if (!xml) return content;
+    const props = readDocxTableProperties(xml);
+    if (!props.length) return content;
+    const state = JSON.parse(content) as { root: { children: Array<Record<string, unknown>> } };
+    const tables = state.root.children.filter((n) => n.type === 'table');
+    tables.forEach((table, i) => {
+      const p = props[i];
+      if (!p) return;
+      const rows = ((table.children ?? []) as Array<Record<string, unknown>>).filter((r) => r.type === 'tablerow');
+      const columns = Math.max(0, ...rows.map((r) => ((r.children ?? []) as Array<{ colSpan?: number }>).reduce((n, c) => n + (c.colSpan ?? 1), 0)));
+      if (p.colWidths && p.colWidths.length === columns) table.colWidths = p.colWidths;
+      rows.forEach((row, r) => {
+        ((row.children ?? []) as Array<Record<string, unknown>>).forEach((cell, c) => {
+          const cp = p.cells[r]?.[c];
+          if (!cp) return;
+          if (cp.fill && cp.fill !== '#ffffff' && cp.fill !== '#auto') cell.backgroundColor = cp.fill;
+          if (cp.valign && cp.valign !== 'top') cell.verticalAlign = cp.valign;
+        });
+      });
+    });
+    return JSON.stringify(state);
+  } catch {
+    return content; // keep mammoth's result if the extra pass fails
+  }
 }

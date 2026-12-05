@@ -1,6 +1,7 @@
 import { HomeRibbon } from './ribbon/HomeRibbon';
 import { InsertRibbon } from './ribbon/InsertRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
+import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
 
@@ -60,6 +61,8 @@ export function ToolbarPlugin({
   onToggleFocus,
 }: ToolbarPluginProps) {
   switch (activeTab) {
+    case 'Table':
+      return <TableRibbon trackChanges={trackChanges} />;
     case 'Insert':
       return <InsertRibbon onOpenHeaderFooter={onOpenHeaderFooter} />;
     case 'Layout':

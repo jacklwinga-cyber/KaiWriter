@@ -20,6 +20,8 @@ import { StatusBarPlugin } from '../components/editor/plugins/StatusBarPlugin';
 import { NavigationSidebarPlugin } from '../components/editor/plugins/NavigationSidebarPlugin';
 import { DocumentSavePlugin } from '../components/editor/plugins/DocumentSavePlugin';
 import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
+import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
+import { $tableContext } from '../components/editor/table/tableActions';
 import { LiveProofreadPlugin } from '../components/editor/plugins/LiveProofreadPlugin';
 import { KeyboardShortcutsPlugin } from '../components/editor/plugins/KeyboardShortcutsPlugin';
 import { EditorChromeProvider, useEditorChrome } from '../contexts/EditorChromeContext';
@@ -253,6 +255,15 @@ function EditorLayout({
   const [writingAssistTab, setWritingAssistTab] = useState<AssistTab>('grammar');
   const [writingAssistAutoRun, setWritingAssistAutoRun] = useState(false);
 
+  // The Table tab is offered while the cursor is in a table (and stays while it's open).
+  const [inTable, setInTable] = useState(false);
+  useEffect(() => {
+    const read = () => setInTable(editor.read(() => $tableContext() !== null));
+    read();
+    // Braces matter: Lexical treats a listener's return value as a cleanup function.
+    return editor.registerUpdateListener(() => { read(); });
+  }, [editor]);
+
   const openWritingAssist = (tab: AssistTab, autoRun = true) => {
     setWritingAssistTab(tab);
     setWritingAssistAutoRun(autoRun);
@@ -385,6 +396,7 @@ function EditorLayout({
       <MainLayout
         activeTab={activeTab}
         onTabChange={onTabChange}
+        contextTabs={inTable || activeTab === 'Table' ? ['Table'] : []}
         documentName={documentName}
         onNameChange={onNameChange}
         canUndo={canUndo}
@@ -495,6 +507,7 @@ function EditorLayout({
       </MainLayout>
       <DocumentSavePlugin documentId={documentId} documentName={documentName} templateId={templateId} isPro={isPro} branding={branding} />
       <TrackChangesPlugin enabled={trackChanges} author={user?.displayName || 'Guest'} onChangeCount={setChangeCount} />
+      <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table')} />
       <LiveProofreadPlugin
         // Paused while the Review panel shows its own (fuller) results.
         enabled={liveProofreading && !disableSpellCheck && !(leftPane === 'writing' && isLeftSidebarOpen && !isFocusMode)}

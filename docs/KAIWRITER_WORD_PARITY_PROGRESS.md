@@ -2,6 +2,34 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-05.
 
+## Phase 2: Tables
+
+| Item | Status | Evidence |
+|---|---|---|
+| Insert: hover grid (up to 10 × 8), Insert Table… (rows, columns, header row), Convert Text to Table (tab- or comma-separated) | **Done** | `ribbon/InsertTableMenu.tsx`; unit test; browser |
+| Contextual Table tab (appears while the cursor is in a table) and right-click menu | **Done** | `ribbon/TableRibbon.tsx`, `plugins/TableDesignPlugin.tsx`, `table/TableMenu.tsx`; browser |
+| Insert row above/below, column left/right; delete row/column/table | **Done** | resized column widths stay consistent (unit test); browser |
+| Merge cells (drag-select), split merged cells | **Done** | unit test; browser |
+| Distribute rows/columns, AutoFit to contents/window, exact width and height in cm, drag-resize (earlier) | **Done** | browser: AutoFit 89/55/50/65 px → Distribute 62 each |
+| Table styles (9: Table Grid, Plain, Lines, Grid Light, Banded Blue/Green/Orange/Grey, List Blue) and style options (header row, total row, first/last column, banded rows/columns) | **Done** | `table/tableDesign.ts` (`cellLook`, one source for editor, Word and PDF); unit tests; browser |
+| Cell shading, borders (all/outside/inside/one side/none; solid/dashed/dotted/double; width; colour), vertical alignment | **Done** | unit tests (outside borders on a 2×2 selection); browser |
+| Readable text on filled cells in dark mode | **Done** | browser |
+| Sort by column (numbers, dates, text; header and total rows stay put; merged tables refused) | **Done** | unit tests; browser |
+| Repeat header row on each page; keep a row on one page | **Done** | Word `tblHeader`/`cantSplit`; PDF `headerRows`/`dontBreakRows` |
+| Paste tab-separated text into cells (adds rows) | **Done** | unit test; browser. HTML tables (Excel, Google Sheets) use Lexical's own table paste |
+| Track Changes on: structure changes refused with an explanation | **Done** | browser |
+| Word export: style fills, header text colour, per-cell borders, vertical alignment, row options, widths, merges | **Done** | test inspecting `document.xml` |
+| PDF export: same look (fills, text colour, bold, borders, dashed lines, header repeat) | **Done** | test; browser export rendered and compared |
+| Opening Word tables: merged cells, column widths, shading, vertical alignment | **Done** | round-trip test (widths, shading and alignment read from the Word file's XML, which mammoth drops) |
+| Nested tables, table formulas, text direction, cell margins, border painter, split an unmerged cell into several | Not done | |
+
+Table limitations:
+- **PDF line widths and dashes:** these apply to whole lines, so one cell's thick or dashed border affects that whole row or column line in the PDF.
+- **PDF vertical alignment:** pdfmake doesn't support vertical alignment, so cells are top-aligned in the PDF. Word export keeps it.
+- **Keep a row on one page:** in PDF this applies to the whole table if any row has it set. Word export applies it per row.
+- **Opening Word tables:** the table style isn't read back. Its fills and borders come back as cell shading where Word stored them per cell.
+
+
 ## Phase 1: Images
 
 | Item | Status | Evidence |

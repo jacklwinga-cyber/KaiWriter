@@ -12,6 +12,14 @@ import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
 import {
+  cellBordersFromJson,
+  cellLook,
+  designFromJson,
+  rowCantSplitFromJson,
+  type BorderSide,
+  type CellLook,
+} from '../components/editor/table/tableDesign';
+import {
   fillHeaderFooterText,
   normalizePageSetup,
   pagePoints,
@@ -49,6 +57,8 @@ interface SerializedNode {
   border?: { width: number; color: string } | null;
   caption?: string;
   decorative?: boolean;
+  /** Lexical node state (table design, cell borders, row options). */
+  $?: Record<string, unknown>;
 }
 
 type Inline = Exclude<Content, string> & { text: string | Inline[] };
@@ -263,10 +273,13 @@ class Converter {
 
   private table(node: SerializedNode): Content {
     const rows = (node.children ?? []).filter((r) => r.type === 'tablerow');
+    const design = designFromJson(node);
     // Lay cells out on a grid so row/column spans get the placeholder cells pdfmake requires.
     const grid: TableCell[][] = [];
+    const looks: (CellLook | null)[][] = [];
     let columns = 0;
     let headerRows = 0;
+    const placed: Array<{ r: number; c: number; rowSpan: number; colSpan: number; cell: SerializedNode }> = [];
     rows.forEach((row, r) => {
       grid[r] ??= [];
       let c = 0;
@@ -275,17 +288,10 @@ class Converter {
         while (grid[r][c] !== undefined) c++;
         const colSpan = Math.max(1, cell.colSpan ?? 1);
         const rowSpan = Math.max(1, cell.rowSpan ?? 1);
-        const isHeader = (cell.headerState ?? 0) > 0;
         // Header row = every cell has the ROW header bit (1).
         if (!((cell.headerState ?? 0) & 1)) isHeaderRow = false;
-        const stack = this.blocks(cell.children);
-        grid[r][c] = {
-          stack: stack.length ? stack : [{ text: ' ' }],
-          ...(colSpan > 1 ? { colSpan } : {}),
-          ...(rowSpan > 1 ? { rowSpan } : {}),
-          ...(isHeader ? { bold: true, fillColor: '#f2f2f2' } : {}),
-          ...(cell.backgroundColor ? { fillColor: cell.backgroundColor } : {}),
-        } as TableCell;
+        placed.push({ r, c, rowSpan, colSpan, cell });
+        grid[r][c] = {} as TableCell; // filled below, once the grid size is known
         for (let dr = 0; dr < rowSpan; dr++) {
           grid[r + dr] ??= [];
           for (let dc = 0; dc < colSpan; dc++) {
@@ -297,23 +303,84 @@ class Converter {
       columns = Math.max(columns, grid[r].length);
       if (isHeaderRow && headerRows === r) headerRows = r + 1;
     });
+    if (!rows.length || !columns) return { text: '' };
+
+    for (const { r, c, rowSpan, colSpan, cell } of placed) {
+      // The same look the editor paints: table style, shading, borders.
+      const look = cellLook(design, { row: r, col: c, rowSpan, colSpan, rows: rows.length, cols: columns }, {
+        backgroundColor: cell.backgroundColor, borders: cellBordersFromJson(cell), isHeader: ((cell.headerState ?? 0) & 1) === 1,
+      });
+      (looks[r] ??= [])[c] = look;
+      const stack = this.blocks(cell.children);
+      const side = (b: BorderSide | null) => Boolean(b && b.width > 0 && b.style !== 'none');
+      grid[r][c] = {
+        stack: stack.length ? stack : [{ text: ' ' }],
+        ...(colSpan > 1 ? { colSpan } : {}),
+        ...(rowSpan > 1 ? { rowSpan } : {}),
+        ...(look.fill ? { fillColor: look.fill } : {}),
+        ...(look.color ? { color: look.color } : {}),
+        ...(look.bold ? { bold: true } : {}),
+        border: [side(look.borders.left), side(look.borders.top), side(look.borders.right), side(look.borders.bottom)],
+        borderColor: [look.borders.left, look.borders.top, look.borders.right, look.borders.bottom].map((b) => b?.color ?? '#000000'),
+      } as TableCell;
+    }
     const body = grid.slice(0, rows.length).map((row) =>
       Array.from({ length: columns }, (_, i) => row[i] ?? ({ text: '' } as TableCell)),
     );
-    if (!body.length || !columns) return { text: '' };
+
+    // pdfmake sets line widths per line, not per cell: use the widest border on each line.
+    const lineWidth = (pick: (look: CellLook, r: number, c: number) => BorderSide | null, onLine: (r: number, c: number) => boolean) => {
+      let w = 0;
+      looks.forEach((row, r) => row?.forEach((look, c) => {
+        if (!look || !onLine(r, c)) return;
+        const b = pick(look, r, c);
+        if (b && b.width > 0 && b.style !== 'none') w = Math.max(w, b.width * PX_TO_PT);
+      }));
+      return w;
+    };
+    const placedAt = new Map(placed.map((p) => [`${p.r},${p.c}`, p]));
+    const hLine = (i: number) => Math.max(
+      lineWidth((l) => l.borders.top, (r) => r === i),
+      lineWidth((l) => l.borders.bottom, (r, c) => r + (placedAt.get(`${r},${c}`)?.rowSpan ?? 1) === i),
+    ) || 0.5;
+    const vLine = (i: number) => Math.max(
+      lineWidth((l) => l.borders.left, (_r, c) => c === i),
+      lineWidth((l) => l.borders.right, (r, c) => c + (placedAt.get(`${r},${c}`)?.colSpan ?? 1) === i),
+    ) || 0.5;
+    // Dashed/dotted lines: pdfmake styles whole lines, so a line is dashed if any border on it is.
+    const isDash = (b: BorderSide | null) => b?.style === 'dashed' || b?.style === 'dotted';
+    const dashedH = new Set<number>();
+    const dashedV = new Set<number>();
+    for (const { r, c, rowSpan, colSpan } of placed) {
+      const l = looks[r]?.[c];
+      if (!l) continue;
+      if (isDash(l.borders.top)) dashedH.add(r);
+      if (isDash(l.borders.bottom)) dashedH.add(r + rowSpan);
+      if (isDash(l.borders.left)) dashedV.add(c);
+      if (isDash(l.borders.right)) dashedV.add(c + colSpan);
+    }
+
     // Column widths and row heights set by dragging table borders in the editor.
     const widths = pdfColumnWidths(node.colWidths, columns, this.contentWidth) ?? Array(columns).fill('*');
     const rowHeights = rows.map((row) => storedRowHeight(row.height));
     const heights = rowHeights.some((h) => h !== null)
       ? (i: number) => (rowHeights[i] ? rowHeights[i]! * PX_TO_PT : 'auto')
       : undefined;
+    // Header row repeated on each page (as set in the Table tab).
+    const repeat = design ? (design.headerRow && design.repeatHeader ? 1 : 0) : headerRows;
     return {
-      table: { headerRows: Math.min(headerRows, body.length - 1), widths, ...(heights ? { heights } : {}), body },
+      table: {
+        headerRows: Math.min(repeat, body.length - 1),
+        widths,
+        ...(heights ? { heights } : {}),
+        ...(rows.some((row) => rowCantSplitFromJson(row)) ? { dontBreakRows: true } : {}),
+        body,
+      },
       layout: {
-        hLineWidth: () => 0.5,
-        vLineWidth: () => 0.5,
-        hLineColor: () => '#bfbfbf',
-        vLineColor: () => '#bfbfbf',
+        hLineWidth: (i: number) => hLine(i),
+        vLineWidth: (i: number) => vLine(i),
+        hLineStyle: (i: number) => (dashedH.has(i) ? { dash: { length: 3 } } : null),
+        vLineStyle: (i: number) => (dashedV.has(i) ? { dash: { length: 3 } } : null),
         paddingLeft: () => 5,
         paddingRight: () => 5,
         paddingTop: () => 4,

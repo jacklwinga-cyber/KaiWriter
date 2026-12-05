@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { INSERT_TABLE_COMMAND } from '@lexical/table';
-import { Image as ImageIcon, Table as TableIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe } from 'lucide-react';
+import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { INSERT_IMAGE_COMMAND, insertImageFiles } from '../imageInsert';
 import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
 import { SignatureModal } from '../../ui/Modals';
 import { OnlinePictureDialog } from './OnlinePictureDialog';
+import { InsertTableMenu } from './InsertTableMenu';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
@@ -18,10 +18,6 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
   //    and re-trigger another .click() (double-open kills the file picker).
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-
-  const handleInsertTable = () => {
-    editor.dispatchCommand(INSERT_TABLE_COMMAND, { columns: '3', rows: '3', includeHeaders: true });
-  };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -67,10 +63,7 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
           <span>Online Picture</span>
         </button>
 
-        <div className={styles.largeToolBtn} onClick={handleInsertTable} title="Insert 3×3 table">
-          <TableIcon size={24} style={{ color: 'var(--brand-primary)' }} />
-          <span>Table</span>
-        </div>
+        <InsertTableMenu />
 
         <div className={styles.largeToolBtn} onClick={() => setIsSignatureOpen(true)} title="Draw or type a signature">
           <FileSignature size={24} style={{ color: 'var(--accent-success)' }} />
