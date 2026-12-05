@@ -44,6 +44,7 @@ import {
   type BorderSide,
 } from '../components/editor/table/tableDesign';
 import { hasBranding } from './branding';
+import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
 import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
 
 /** Lexical text format bit flags */
@@ -51,6 +52,10 @@ const F_BOLD = 1;
 const F_ITALIC = 2;
 const F_STRIKE = 4;
 const F_UNDERLINE = 8;
+const F_CODE = 16;
+const F_SUBSCRIPT = 32;
+const F_SUPERSCRIPT = 64;
+const F_HIGHLIGHT = 128;
 
 interface SerializedNode {
   type: string;
@@ -86,12 +91,14 @@ interface SerializedNode {
   alignment?: string;
   /** Lexical node state (table design, cell borders, row options, heading anchor). */
   $?: Record<string, unknown>;
+  /** A text node's inline CSS (font, size, colour, highlight). */
+  style?: string;
   verticalAlign?: string;
   url?: string;
 }
 
 /** Text colour and boldness a table style gives the cell being written (runs inherit it). */
-let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean } = {};
+let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean; italics?: boolean } = {};
 
 /** An image ready to embed: Word-compatible bytes and its pixel size. */
 interface PreparedDocxImage {
@@ -214,15 +221,28 @@ function captionParagraphs(children: SerializedNode[] | undefined): Paragraph[] 
 
 function runOptions(child: SerializedNode) {
   const fmt = typeof child.format === 'number' ? child.format : 0;
+  const look = runFormat(child.style);
+  const font = look.font ?? (fmt & F_CODE ? 'Consolas' : undefined);
   return {
     text: child.text ?? '',
     bold: Boolean(fmt & F_BOLD) || Boolean(cellRunDefaults.bold),
-    ...(cellRunDefaults.color ? { color: cellRunDefaults.color } : {}),
-    ...(cellRunDefaults.underline ? { underline: {} } : {}),
-    italics: Boolean(fmt & F_ITALIC),
+    italics: Boolean(fmt & F_ITALIC) || Boolean(cellRunDefaults.italics),
     strike: Boolean(fmt & F_STRIKE),
-    underline: fmt & F_UNDERLINE ? {} : undefined,
+    underline: fmt & F_UNDERLINE || cellRunDefaults.underline ? {} : undefined,
+    // Text's own colour wins over a table style's or a link's.
+    ...(look.color ?? cellRunDefaults.color ? { color: look.color ?? cellRunDefaults.color } : {}),
+    ...(font ? { font } : {}),
+    ...(look.sizePt ? { size: Math.round(look.sizePt * 2) } : {}),
+    ...(look.background
+      ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: look.background } }
+      : fmt & F_HIGHLIGHT ? { highlight: 'yellow' as const } : {}),
+    ...(fmt & F_SUPERSCRIPT ? { superScript: true } : fmt & F_SUBSCRIPT ? { subScript: true } : {}),
   };
+}
+
+/** Spacing, indents and line spacing for a paragraph-like block. */
+function layoutOf(node: SerializedNode, withIndentLevel = true) {
+  return docxParagraphLayout(blockFormat(node), withIndentLevel ? node.indent ?? 0 : 0);
 }
 
 /** Text runs for a block's inline children; tracked changes become Word revisions. */
@@ -302,6 +322,7 @@ function convertListItems(items: SerializedNode[], listType: string, level = 0):
       new Paragraph({
         children: runs,
         alignment: alignmentFromFormat(item.format),
+        ...layoutOf(blockChildren[0] ?? item, false),
         ...(isNumbered
           ? { numbering: { reference: 'kw-numbered', level } }
           : { bullet: { level } }),
@@ -322,6 +343,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
         new Paragraph({
           children: textRunsFromChildren(node.children),
           alignment: alignmentFromFormat(node.format),
+          ...layoutOf(node),
         }),
         ...captionParagraphs(node.children),
       ];
@@ -335,12 +357,28 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
           heading: headingLevel(node.tag),
           children: anchor ? [new Bookmark({ id: wordBookmarkName(anchor), children: runs })] : runs,
           alignment: alignmentFromFormat(node.format),
+          ...layoutOf(node),
         }),
       ];
     }
 
-    case 'quote':
-      return (node.children ?? []).flatMap(convertBlock);
+    case 'quote': {
+      // A quote holds text: an indented, italic paragraph with a bar on the left.
+      const saved = cellRunDefaults;
+      cellRunDefaults = { ...saved, italics: true, color: saved.color ?? '595959' };
+      const runs = textRunsFromChildren(node.children);
+      cellRunDefaults = saved;
+      const layout = layoutOf(node);
+      return [
+        new Paragraph({
+          children: runs,
+          alignment: alignmentFromFormat(node.format),
+          ...layout,
+          indent: { left: 720, right: 720, ...layout.indent },
+          border: { left: { style: BorderStyle.SINGLE, size: 18, color: 'BFBFBF', space: 8 } },
+        }),
+      ];
+    }
 
     case 'list':
       return convertListItems(node.children ?? [], node.listType ?? 'bullet');

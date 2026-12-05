@@ -28,6 +28,7 @@ import {
 } from 'lexical';
 import type { ElementFormatType } from 'lexical';
 import { $patchStyleText, $setBlocksType } from '@lexical/selection';
+import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -223,7 +224,9 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     // Alignment — read from element node format
     if ($isElementNode(element)) {
       setActiveAlignment(element.getFormatType() || 'left');
-      setParagraphFmt(parseParagraphStyle(element.getStyle()));
+      const fmt = parseParagraphStyle($getBlockStyle(element));
+      setParagraphFmt(fmt);
+      setLineHeight(fmt.lineHeight ? String(fmt.lineHeight) : '1.5');
     }
   }, []);
 
@@ -268,8 +271,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         const key = el.getKey();
         if (seen.has(key)) return;
         seen.add(key);
-        const existing = el.getStyle();
-        el.setStyle(buildParagraphStyle(partial, existing));
+        $setBlockStyle(el, buildParagraphStyle(partial, $getBlockStyle(el)));
       });
     });
     setParagraphFmt(prev => ({ ...prev, ...partial }));
@@ -278,7 +280,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const applyLineSpacing = (value: string) => {
     setLineHeight(value);
     setOpenPicker(null);
-    applyStyleText({ 'line-height': value });
+    // Line spacing belongs to the paragraph, as in Word.
+    applyParagraphFormat({ lineHeight: parseFloat(value) || 0 });
   };
 
   const clearFormatting = () => {
@@ -292,7 +295,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         if ('setFormat' in node && typeof (node as any).setFormat === 'function') {
           (node as any).setFormat(0);
         }
-        if ('setStyle' in node && typeof (node as any).setStyle === 'function') {
+        if ($isElementNode(node)) $setBlockStyle(node, '');
+        else if ('setStyle' in node && typeof (node as any).setStyle === 'function') {
           (node as any).setStyle('');
         }
       });

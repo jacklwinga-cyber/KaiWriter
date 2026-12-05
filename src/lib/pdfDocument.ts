@@ -11,6 +11,7 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 import type { DocumentBranding } from './branding';
 import { pdfColumnWidths, PX_TO_PT, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, imageDimensions, imageVariantKey } from './imageData';
+import { blockFormat } from './textFormatting';
 import {
   cellBordersFromJson,
   cellLook,
@@ -164,8 +165,27 @@ function paragraphText(inlines: Inline[]): Inline[] | string {
   return inlines.length && inlines.some((i) => i.text !== '') ? inlines : ' ';
 }
 
-function indentMargin(node: SerializedNode, bottom: number): [number, number, number, number] {
-  return [(node.indent ?? 0) * 24, 0, 0, bottom];
+/**
+ * Margins (left, top, right, bottom in pt) from the indent level and the
+ * paragraph's own spacing and indents; `top`/`bottom` are the defaults.
+ */
+function indentMargin(node: SerializedNode, bottom: number, top = 0, extraSide = 0): [number, number, number, number] {
+  const fmt = blockFormat(node);
+  return [
+    (node.indent ?? 0) * 24 + fmt.indentLeft * PX_TO_PT + extraSide,
+    fmt.spaceBefore ? fmt.spaceBefore * PX_TO_PT : top,
+    fmt.indentRight * PX_TO_PT + extraSide,
+    fmt.spaceAfter ? fmt.spaceAfter * PX_TO_PT : bottom,
+  ];
+}
+
+/** Line spacing and first-line indent (pdfmake can't do hanging indents). */
+function paragraphExtras(node: SerializedNode): { lineHeight?: number; leadingIndent?: number } {
+  const fmt = blockFormat(node);
+  return {
+    ...(fmt.lineHeight ? { lineHeight: fmt.lineHeight } : {}),
+    ...(fmt.firstLine > 0 ? { leadingIndent: fmt.firstLine * PX_TO_PT } : {}),
+  };
 }
 
 class Converter {
@@ -199,6 +219,7 @@ class Converter {
           text: paragraphText(inlineContent(node.children)),
           alignment: alignment(node.format),
           margin: indentMargin(node, 6),
+          ...paragraphExtras(node),
         } as Content;
       case 'heading': {
         const size = HEADING_SIZES[node.tag ?? 'h1'] ?? 16;
@@ -207,7 +228,8 @@ class Converter {
           fontSize: size,
           bold: true,
           alignment: alignment(node.format),
-          margin: [(node.indent ?? 0) * 24, size * 0.5, 0, size * 0.3],
+          margin: indentMargin(node, size * 0.3, size * 0.5),
+          ...paragraphExtras(node),
           headlineLevel: Number((node.tag ?? 'h1').slice(1)) || 1,
           // Target for links to this heading.
           ...(typeof node.$?.kwAnchor === 'string' ? { id: node.$.kwAnchor } : {}),
@@ -218,7 +240,9 @@ class Converter {
           text: paragraphText(inlineContent(node.children)),
           italics: true,
           color: '#555555',
-          margin: [24, 0, 24, 8],
+          alignment: alignment(node.format),
+          margin: indentMargin(node, 8, 0, 24),
+          ...paragraphExtras(node),
         } as Content;
       case 'code':
         return {
