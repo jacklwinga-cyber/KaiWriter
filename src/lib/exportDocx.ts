@@ -12,6 +12,9 @@ import {
   HeightRule,
   ShadingType,
   BorderStyle,
+  ExternalHyperlink,
+  InternalHyperlink,
+  Bookmark,
   VerticalAlign,
   HorizontalPositionAlign,
   HorizontalPositionRelativeFrom,
@@ -81,13 +84,14 @@ interface SerializedNode {
   decorative?: boolean;
   /** v1 image alignment. */
   alignment?: string;
-  /** Lexical node state (table design, cell borders, row options). */
+  /** Lexical node state (table design, cell borders, row options, heading anchor). */
   $?: Record<string, unknown>;
   verticalAlign?: string;
+  url?: string;
 }
 
 /** Text colour and boldness a table style gives the cell being written (runs inherit it). */
-let cellRunDefaults: { color?: string; bold?: boolean } = {};
+let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean } = {};
 
 /** An image ready to embed: Word-compatible bytes and its pixel size. */
 interface PreparedDocxImage {
@@ -111,6 +115,11 @@ function alignmentFromFormat(format: string | number | undefined): (typeof Align
 }
 
 let revisionId = 0;
+
+/** Word bookmark names allow letters, digits and underscores only. */
+function wordBookmarkName(anchor: string): string {
+  return anchor.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 40);
+}
 
 /** A picture as a Word drawing: size, rotation, flip, alt text, border and text wrapping. */
 function imageRun(node: SerializedNode): ImageRun | TextRun {
@@ -209,6 +218,7 @@ function runOptions(child: SerializedNode) {
     text: child.text ?? '',
     bold: Boolean(fmt & F_BOLD) || Boolean(cellRunDefaults.bold),
     ...(cellRunDefaults.color ? { color: cellRunDefaults.color } : {}),
+    ...(cellRunDefaults.underline ? { underline: {} } : {}),
     italics: Boolean(fmt & F_ITALIC),
     strike: Boolean(fmt & F_STRIKE),
     underline: fmt & F_UNDERLINE ? {} : undefined,
@@ -242,8 +252,17 @@ function textRunsFromChildren(
           date: new Date(child.date ?? Date.now()).toISOString(),
         }),
       );
+    } else if ((child.type === 'link' || child.type === 'autolink') && child.url) {
+      // Real Word hyperlinks: web/email addresses, or a bookmark (heading) in this document.
+      const saved = cellRunDefaults;
+      cellRunDefaults = { ...saved, color: '0563C1', underline: true };
+      const linkRuns = textRunsFromChildren(child.children, revision);
+      cellRunDefaults = saved;
+      if (child.url.startsWith('#')) runs.push(new InternalHyperlink({ anchor: wordBookmarkName(child.url.slice(1)), children: linkRuns }));
+      else if (/^(https?:|mailto:|tel:)/i.test(child.url)) runs.push(new ExternalHyperlink({ link: child.url, children: linkRuns }));
+      else runs.push(...linkRuns);
     } else if (child.children?.length) {
-      runs.push(...textRunsFromChildren(child.children, revision)); // links and other inline wrappers
+      runs.push(...textRunsFromChildren(child.children, revision)); // other inline wrappers
     }
   }
   return runs.length ? runs : [new TextRun('')];
@@ -307,14 +326,18 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
         ...captionParagraphs(node.children),
       ];
 
-    case 'heading':
+    case 'heading': {
+      // A heading that links point to carries a Word bookmark with its anchor.
+      const anchor = (node.$?.kwAnchor as string | undefined) ?? null;
+      const runs = textRunsFromChildren(node.children);
       return [
         new Paragraph({
           heading: headingLevel(node.tag),
-          children: textRunsFromChildren(node.children),
+          children: anchor ? [new Bookmark({ id: wordBookmarkName(anchor), children: runs })] : runs,
           alignment: alignmentFromFormat(node.format),
         }),
       ];
+    }
 
     case 'quote':
       return (node.children ?? []).flatMap(convertBlock);

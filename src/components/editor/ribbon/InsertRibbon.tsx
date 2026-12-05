@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe } from 'lucide-react';
+import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe, Link2 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { INSERT_IMAGE_COMMAND, insertImageFiles } from '../imageInsert';
 import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
 import { SignatureModal } from '../../ui/Modals';
 import { OnlinePictureDialog } from './OnlinePictureDialog';
 import { InsertTableMenu } from './InsertTableMenu';
+import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
@@ -64,6 +65,17 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
         </button>
 
         <InsertTableMenu />
+
+        <button
+          type="button"
+          className={styles.largeToolBtn}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor.dispatchCommand(OPEN_LINK_DIALOG_COMMAND, undefined)}
+          title="Insert or edit a link (Ctrl+K)"
+        >
+          <Link2 size={24} style={{ color: 'var(--brand-primary)' }} />
+          <span>Link</span>
+        </button>
 
         <div className={styles.largeToolBtn} onClick={() => setIsSignatureOpen(true)} title="Draw or type a signature">
           <FileSignature size={24} style={{ color: 'var(--accent-success)' }} />

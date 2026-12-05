@@ -16,6 +16,10 @@ import {
   type LexicalNode,
 } from 'lexical';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
+import { $isHeadingNode } from '@lexical/rich-text';
+import { $dfs } from '@lexical/utils';
+import { $setState } from 'lexical';
+import { headingAnchorState } from '../components/editor/links/linkUtils';
 
 export class UnsupportedFileError extends Error {}
 
@@ -65,6 +69,16 @@ export function htmlToEditorState(html: string): string {
   });
   const dom = new DOMParser().parseFromString(html, 'text/html');
 
+  // Bookmarks (<a id="…"> with no address, as mammoth writes Word bookmarks) become
+  // heading anchors, so links to them keep working; other empty anchors are dropped.
+  const headingAnchors: Array<{ text: string; anchor: string }> = [];
+  dom.querySelectorAll('a[id]:not([href]), a[name]:not([href])').forEach((a) => {
+    const id = (a.getAttribute('id') || a.getAttribute('name') || '').trim();
+    const heading = a.closest('h1, h2, h3, h4, h5, h6');
+    if (heading && /^[A-Za-z][\w-]{0,39}$/.test(id)) headingAnchors.push({ text: (heading.textContent ?? '').trim(), anchor: id });
+    a.replaceWith(...Array.from(a.childNodes));
+  });
+
   editor.update(
     () => {
       const root = $getRoot();
@@ -89,6 +103,17 @@ export function htmlToEditorState(html: string): string {
       }
       flushInline();
       if (root.getChildrenSize() === 0) root.append($createParagraphNode().append($createTextNode('')));
+      // Put bookmark anchors back on their headings (first unused heading with that text).
+      const used = new Set<string>();
+      for (const { node } of $dfs()) {
+        if (!$isHeadingNode(node)) continue;
+        const text = node.getTextContent().trim();
+        const match = headingAnchors.find((h) => h.text === text && !used.has(h.anchor));
+        if (match) {
+          used.add(match.anchor);
+          $setState(node, headingAnchorState, match.anchor);
+        }
+      }
     },
     { discrete: true },
   );

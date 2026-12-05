@@ -132,7 +132,7 @@ function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inli
           ...(fmt & F_HIGHLIGHT ? { background: '#fff3a3' } : {}),
           ...(fmt & F_SUBSCRIPT ? { sub: true } : {}),
           ...(fmt & F_SUPERSCRIPT ? { sup: true } : {}),
-          ...(link ? { link, color: '#1a56db' } : {}),
+          ...(link ? (link.startsWith('#') ? { linkToDestination: link.slice(1), color: '#1a56db' } : { link, color: '#1a56db' }) : {}),
           ...parseInlineStyle(node.style),
         } as Inline;
         out.push(run);
@@ -209,6 +209,8 @@ class Converter {
           alignment: alignment(node.format),
           margin: [(node.indent ?? 0) * 24, size * 0.5, 0, size * 0.3],
           headlineLevel: Number((node.tag ?? 'h1').slice(1)) || 1,
+          // Target for links to this heading.
+          ...(typeof node.$?.kwAnchor === 'string' ? { id: node.$.kwAnchor } : {}),
         } as Content;
       }
       case 'quote':

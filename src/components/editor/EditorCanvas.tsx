@@ -9,6 +9,8 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { ImagesPlugin } from './plugins/ImagesPlugin';
 import { TableCellResizerPlugin } from './plugins/TableCellResizerPlugin';
+import { LinksPlugin } from './plugins/LinksPlugin';
+import { normalizeLinkUrl } from './links/linkUtils';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
 import { PaginationPlugin } from './plugins/PaginationPlugin';
 import { DEFAULT_PAGE_SETUP, type PageSetup } from '../../lib/pageSetup';
@@ -32,7 +34,8 @@ export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { p
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />
-        <LinkPlugin />
+        <LinkPlugin validateUrl={(url) => normalizeLinkUrl(url) === url} />
+        <LinksPlugin />
         <TablePlugin />
         <TableCellResizerPlugin />
         <ImagesPlugin />
