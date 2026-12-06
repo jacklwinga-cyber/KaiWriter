@@ -4,6 +4,7 @@ import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
+import type { PageSetup } from '../../lib/pageSetup';
 
 export interface ToolbarPluginProps {
   activeTab?: string;
@@ -13,6 +14,8 @@ export interface ToolbarPluginProps {
   setOrientation?: (s: string) => void;
   margins?: string;
   setMargins?: (s: string) => void;
+  pageSetup?: PageSetup;
+  onPageSetupChange?: (patch: Partial<PageSetup>) => void;
   onOpenStyles?: () => void;
   onOpenNavigation?: () => void;
   onOpenComments?: () => void;
@@ -41,6 +44,8 @@ export function ToolbarPlugin({
   setOrientation = () => {},
   margins = 'Normal',
   setMargins = () => {},
+  pageSetup,
+  onPageSetupChange,
   onOpenStyles,
   onOpenNavigation,
   onOpenComments,
@@ -74,6 +79,8 @@ export function ToolbarPlugin({
           setOrientation={setOrientation}
           margins={margins}
           setMargins={setMargins}
+          pageSetup={pageSetup}
+          onPageSetupChange={onPageSetupChange}
           onOpenBranding={onOpenBranding}
           isPro={isPro}
           onRequestUpgrade={onRequestUpgrade}

@@ -23,10 +23,9 @@ import {
   type CellLook,
 } from '../components/editor/table/tableDesign';
 import {
-  fillHeaderFooterText,
+  headerFooterForPage,
   normalizePageSetup,
   pagePoints,
-  showsHeaderFooter,
   type PageSetup,
 } from './pageSetup';
 
@@ -594,23 +593,36 @@ class Converter {
   }
 }
 
-function headerFooterLine(left: string, right: string, center: string, margin: number, top: boolean): Content {
-  return {
-    columns: [
-      { text: left, alignment: 'left', width: '*' },
-      { text: center, alignment: 'center', width: '*' },
-      { text: right, alignment: 'right', width: '*' },
-    ],
-    fontSize: 9,
-    color: '#666666',
-    margin: top ? [margin, margin / 2 - 6, margin, 0] : [margin, 0, margin, 0],
-  } as Content;
+type FilledParts = NonNullable<ReturnType<typeof headerFooterForPage>['header']>;
+
+/** A header or footer: an optional picture, then left, centre and right text. */
+function headerFooterBlock(parts: FilledParts, left: number, right: number, top: number): Content {
+  const stack: Content[] = [];
+  if (parts.image) {
+    stack.push({ image: parts.image.src, fit: [10000, parts.image.height * 0.75], alignment: parts.image.align, margin: [0, 0, 0, 3] } as Content);
+  }
+  if (parts.left || parts.center || parts.right) {
+    stack.push({
+      columns: [
+        { text: parts.left, alignment: 'left', width: '*' },
+        { text: parts.center, alignment: 'center', width: 'auto' },
+        { text: parts.right, alignment: 'right', width: '*' },
+      ],
+      columnGap: 12,
+    } as Content);
+  }
+  return { stack, fontSize: 9, color: '#555555', margin: [left, top, right, 0] } as Content;
+}
+
+/** Rough height of a header or footer in points, to sit a footer above the page's bottom edge. */
+function headerFooterHeight(parts: FilledParts): number {
+  return (parts.left || parts.center || parts.right ? 11 : 0) + (parts.image ? parts.image.height * 0.75 + 3 : 0);
 }
 
 export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOptions): TDocumentDefinitions {
   const setup = normalizePageSetup(options.pageSetup);
   const page = pagePoints(setup);
-  const contentWidth = page.width - page.margin * 2;
+  const contentWidth = page.width - page.left - page.right;
   const root = (editorStateJson as { root?: SerializedNode }).root;
   const saved = parseSavedStyles(root?.$?.kwStyles);
   pdfStyles = { sheet: buildStyleSheet(saved), saved };
@@ -618,36 +630,36 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const content = converter.blocks(root?.children);
   const branding = options.branding;
   const title = options.title;
-
-  const pageNumberText = (current: number, total: number) => `Page ${current} of ${total}`;
+  // Word puts headers and footers half an inch from the page edge (or half the margin if that's smaller).
+  const headerTop = page.headerDistance;
+  const footerBottom = page.footerDistance;
 
   const header = (current: number, total: number): Content => {
-    if (!showsHeaderFooter(setup, current)) return '';
-    const left = setup.headerText ? fillHeaderFooterText(setup.headerText, { page: current, pages: total, title }) : '';
-    const brand = [branding?.companyName].filter(Boolean).join('');
-    const right = setup.pageNumbers === 'header-right' ? pageNumberText(current, total) : '';
-    if (!left && !right && !brand) return '';
-    const line = headerFooterLine(left || brand, right, left && brand ? brand : '', page.margin, true);
-    return line;
+    const filled = headerFooterForPage(setup, current, total, title).header;
+    const brand = branding?.companyName?.trim() ?? '';
+    if (!filled && !brand) return '';
+    const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
+    if (brand) {
+      if (!parts.left) parts.left = brand;
+      else if (!parts.center) parts.center = brand;
+    }
+    return headerFooterBlock(parts, page.left, page.right, headerTop);
   };
 
   const footer = (current: number, total: number): Content => {
-    if (!showsHeaderFooter(setup, current)) return '';
-    const left = [
-      setup.footerText ? fillHeaderFooterText(setup.footerText, { page: current, pages: total, title }) : '',
-      branding?.headerText?.trim() ?? '',
-    ].filter(Boolean).join(' · ');
-    const numbers = pageNumberText(current, total);
-    const center = setup.pageNumbers === 'footer-center' ? numbers : '';
-    const right = setup.pageNumbers === 'footer-right' ? numbers : '';
-    if (!left && !center && !right) return '';
-    return headerFooterLine(left, right, center, page.margin, false);
+    const filled = headerFooterForPage(setup, current, total, title).footer;
+    const brandLine = branding?.headerText?.trim() ?? '';
+    if (!filled && !brandLine) return '';
+    const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
+    if (brandLine) parts.left = [parts.left, brandLine].filter(Boolean).join(' · ');
+    const top = Math.max(2, page.bottom - footerBottom - headerFooterHeight(parts));
+    return headerFooterBlock(parts, page.left, page.right, top);
   };
 
   return {
     info: { title },
     pageSize: { width: page.width, height: page.height },
-    pageMargins: [page.margin, page.margin, page.margin, page.margin],
+    pageMargins: [page.left, page.top, page.right, page.bottom],
     header,
     footer,
     content: content.length ? content : [{ text: '' }],

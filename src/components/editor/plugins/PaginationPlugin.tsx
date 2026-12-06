@@ -89,8 +89,10 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   const paged = viewMode === 'print';
   const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [] });
   const setPageInfo = useEditorChromeOptional()?.setPageInfo;
-  const { margin, height } = pagePixels(pageSetup);
-  const contentHeight = height - margin * 2;
+  const box = pagePixels(pageSetup);
+  const { height } = box;
+  const margin = box.top;
+  const contentHeight = height - box.top - box.bottom;
   const stride = height + PAGE_GAP;
   const scope = useId().replace(/[^a-zA-Z0-9]/g, '');
 
@@ -339,10 +341,10 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
           {pages.map((k) => (
             <div key={k}>
               <div className={styles.pageMargin} style={{ top: k * stride, height: margin }} />
-              <div className={styles.pageMargin} style={{ top: k * stride + height - margin, height: margin }} />
+              <div className={styles.pageMargin} style={{ top: k * stride + height - box.bottom, height: box.bottom }} />
               {k < layout.pages - 1 && <div className={styles.pageGap} style={{ top: k * stride + height, height: PAGE_GAP }} />}
               <div className={styles.pageChrome} style={{ top: k * stride, height }}>
-                <PageHeaderFooter pageSetup={pageSetup} page={k + 1} pages={layout.pages} title={title} margin={margin} />
+                <PageHeaderFooter pageSetup={pageSetup} page={k + 1} pages={layout.pages} title={title} box={box} />
               </div>
             </div>
           ))}

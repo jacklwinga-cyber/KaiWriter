@@ -126,7 +126,7 @@ function EditorWorkspace({
   const pagePx = pagePixels(pageSetup);
   const pageWidth = `${pagePx.width}px`;
   const pageHeight = `${pagePx.height}px`;
-  const pagePadding = `${pagePx.margin}px`;
+  const pagePadding = `${pagePx.top}px ${pagePx.right}px ${pagePx.bottom}px ${pagePx.left}px`;
 
   const initialConfig = useMemo(() => ({
     namespace: 'KaiWriter',
@@ -430,6 +430,8 @@ function EditorLayout({
             setOrientation={setOrientation}
             margins={margins}
             setMargins={setMargins}
+            pageSetup={pageSetup}
+            onPageSetupChange={onPageSetupChange}
             onOpenStyles={() => setIsRightSidebarOpen(true)}
             onOpenNavigation={() => {
               setLeftPane('navigation');
@@ -483,6 +485,8 @@ function EditorLayout({
             '--page-width': pageWidth,
             '--page-min-height': pageHeight,
             '--page-padding': pagePadding,
+            '--page-pad-left': `${pagePixels(pageSetup).left}px`,
+            '--page-pad-right': `${pagePixels(pageSetup).right}px`,
             '--editor-zoom': String(zoom / 100),
           } as React.CSSProperties}
         >

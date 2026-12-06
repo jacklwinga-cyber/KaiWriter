@@ -29,10 +29,11 @@ describe('pageSetup', () => {
   });
 
   it('swaps width and height for landscape', () => {
-    expect(pageInches(normalizePageSetup({ pageSize: 'A4', orientation: 'Landscape' }))).toEqual({
+    expect(pageInches(normalizePageSetup({ pageSize: 'A4', orientation: 'Landscape' }))).toMatchObject({
       width: 11.69,
       height: 8.27,
       margin: 1,
+      left: 1,
     });
   });
 
@@ -43,7 +44,7 @@ describe('pageSetup', () => {
   });
 
   it('hides the header and footer on page 1 with a different first page', () => {
-    const setup = normalizePageSetup({ differentFirstPage: true });
+    const setup = normalizePageSetup({ differentFirstPage: true, headerText: 'Report' });
     expect(showsHeaderFooter(setup, 1)).toBe(false);
     expect(showsHeaderFooter(setup, 2)).toBe(true);
   });

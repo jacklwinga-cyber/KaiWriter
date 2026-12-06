@@ -26,6 +26,8 @@ import { readDocxStyles, usedParagraphStyles, type DocxStyleImport } from './doc
 import type { SavedStyles } from './documentStyles';
 import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
+import { readDocxPageSetup } from './docxPageImport';
+import type { PageSetup } from './pageSetup';
 
 export class UnsupportedFileError extends Error {}
 
@@ -35,6 +37,8 @@ export interface ImportedDocument {
   content: string;
   /** Conversion notes from mammoth (e.g. unsupported Word features), for display. */
   warnings: string[];
+  /** Word files: paper, margins, headers and footers. */
+  pageSetup?: PageSetup;
 }
 
 // mammoth drops underline unless asked, and only maps Word page breaks when told to.
@@ -189,7 +193,14 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     const styles = await readStylesPart(bytes);
     const { html, warnings } = await docxToHtml(bytes, styles.styleMap);
     const content = await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html, styles.saved), bytes), bytes);
-    return { name, content, warnings };
+    let pageSetup: PageSetup | undefined;
+    try {
+      const JSZip = (await import('jszip')).default;
+      pageSetup = (await readDocxPageSetup(await JSZip.loadAsync(bytes))) ?? undefined;
+    } catch {
+      // Page setup is extra: open the document with the defaults.
+    }
+    return { name, content, warnings, pageSetup };
   }
   if (extension === 'html' || extension === 'htm') {
     return { name, content: htmlToEditorState((await readFile(file, 'text')) as string), warnings: [] };

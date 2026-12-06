@@ -1,32 +1,39 @@
 /** The header and footer drawn in one page's margins in Print Layout. */
-import { fillHeaderFooterText, showsHeaderFooter, type PageSetup } from '../../../lib/pageSetup';
+import { headerFooterForPage, type PageBox, type PageSetup } from '../../../lib/pageSetup';
 import styles from '../Editor.module.css';
 
-export function PageHeaderFooter({ pageSetup, page, pages, title, margin }: {
-  pageSetup: PageSetup; page: number; pages: number; title: string; margin: number;
+type Filled = NonNullable<ReturnType<typeof headerFooterForPage>['header']>;
+
+function Line({ parts, className, style }: { parts: Filled; className: string; style: React.CSSProperties }) {
+  return (
+    <div className={className} style={style}>
+      {parts.image && (
+        <img
+          src={parts.image.src}
+          alt=""
+          style={{ height: parts.image.height, maxWidth: '100%', objectFit: 'contain', alignSelf: parts.image.align === 'center' ? 'center' : parts.image.align === 'right' ? 'flex-end' : 'flex-start' }}
+        />
+      )}
+      {(parts.left || parts.center || parts.right) && (
+        <div className={styles.pageHeaderParts}>
+          <span>{parts.left}</span>
+          <span style={{ textAlign: 'center' }}>{parts.center}</span>
+          <span style={{ textAlign: 'right' }}>{parts.right}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PageHeaderFooter({ pageSetup, page, pages, title, box }: {
+  pageSetup: PageSetup; page: number; pages: number; title: string; box: PageBox;
 }) {
-  if (!showsHeaderFooter(pageSetup, page)) return null;
-  const fill = (text?: string) => (text ? fillHeaderFooterText(text, { page, pages, title }) : '');
-  const header = fill(pageSetup.headerText);
-  const footer = fill(pageSetup.footerText);
-  const number = pageSetup.pageNumbers === 'none' ? '' : `Page ${page} of ${pages}`;
-  const numberInHeader = pageSetup.pageNumbers === 'header-right';
-  const numberAlign = pageSetup.pageNumbers === 'footer-center' ? 'center' : 'flex-end';
-  const style = { '--margin': `${margin}px` } as React.CSSProperties;
+  const { header, footer } = headerFooterForPage(pageSetup, page, pages, title);
+  const sides = { left: box.left, right: box.right };
   return (
     <>
-      {(header || (number && numberInHeader)) && (
-        <div className={styles.pageHeader} style={style}>
-          <span>{header}</span>
-          <span>{numberInHeader ? number : ''}</span>
-        </div>
-      )}
-      {(footer || (number && !numberInHeader)) && (
-        <div className={styles.pageFooter} style={{ ...style, justifyContent: footer ? 'space-between' : numberAlign }}>
-          {footer && <span>{footer}</span>}
-          <span>{numberInHeader ? '' : number}</span>
-        </div>
-      )}
+      {header && <Line parts={header} className={styles.pageHeader} style={{ ...sides, top: box.headerDistance, maxHeight: Math.max(0, box.top - box.headerDistance) }} />}
+      {footer && <Line parts={footer} className={styles.pageFooter} style={{ ...sides, bottom: box.footerDistance, maxHeight: Math.max(0, box.bottom - box.footerDistance) }} />}
     </>
   );
 }

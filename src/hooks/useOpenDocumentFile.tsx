@@ -30,7 +30,7 @@ export function useOpenDocumentFile(beforeCreate?: () => Promise<boolean>) {
       const imported = await importDocumentFile(file);
       if (imported.warnings.length) console.info('[KaiWriter] import notes:', imported.warnings);
       const id = createDocumentId();
-      await saveDocument({ id, name: imported.name, content: imported.content, lastModified: Date.now() });
+      await saveDocument({ id, name: imported.name, content: imported.content, lastModified: Date.now(), ...(imported.pageSetup ? { pageSetup: imported.pageSetup } : {}) });
       navigate(`/doc/${id}`);
     } catch (err) {
       const { UnsupportedFileError } = await import('../lib/importDocument');

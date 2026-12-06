@@ -30,6 +30,9 @@ import {
   PageBreak,
   PageNumber,
   PageOrientation,
+  NumberFormat,
+  Tab,
+  TabStopType,
   InsertedTextRun,
   DeletedTextRun,
   type ParagraphChild,
@@ -48,7 +51,7 @@ import { hasBranding } from './branding';
 import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
-import { normalizePageSetup, pageInches, type PageSetup } from './pageSetup';
+import { hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageSetup } from './pageSetup';
 
 /** Lexical text format bit flags */
 const F_BOLD = 1;
@@ -636,38 +639,83 @@ function headerFooterRuns(text: string, title: string): TextRun[] {
   });
 }
 
-function pageNumberParagraph(position: PageSetup['pageNumbers']): Paragraph {
-  return new Paragraph({
-    alignment: position === 'footer-center' ? AlignmentType.CENTER : AlignmentType.RIGHT,
-    children: [
-      new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], size: 18 }),
-    ],
-  });
+const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT } as const;
+
+/** One header or footer's paragraphs: a picture, then left/centre/right text on tab stops. */
+function headerFooterParagraphs(parts: HeaderFooterParts | undefined, title: string, contentWidthTwips: number): Paragraph[] {
+  if (!parts || !hasParts(parts)) return [];
+  const out: Paragraph[] = [];
+  if (parts.image) {
+    const decoded = decodeDataUrl(parts.image.src);
+    const type = decoded ? docxImageType(decoded.mime) : null;
+    if (decoded && type) {
+      const natural = imageDimensions(decoded.bytes);
+      const height = parts.image.height;
+      const width = natural && natural.height ? Math.round((natural.width / natural.height) * height) : height * 2;
+      out.push(new Paragraph({
+        alignment: ALIGN[parts.image.align],
+        children: [new ImageRun({ type, data: decoded.bytes, transformation: { width, height } })],
+      }));
+    }
+  }
+  if (parts.left || parts.center || parts.right) {
+    const runs: TextRun[] = [];
+    if (parts.left) runs.push(...headerFooterRuns(parts.left, title));
+    if (parts.center || parts.right) runs.push(new TextRun({ children: [new Tab()] }));
+    if (parts.center) runs.push(...headerFooterRuns(parts.center, title));
+    if (parts.right) runs.push(new TextRun({ children: [new Tab()] }), ...headerFooterRuns(parts.right, title));
+    out.push(new Paragraph({
+      tabStops: [
+        { type: TabStopType.CENTER, position: Math.round(contentWidthTwips / 2) },
+        { type: TabStopType.RIGHT, position: contentWidthTwips },
+      ],
+      children: runs,
+    }));
+  }
+  return out;
 }
 
-function buildHeader(setup: PageSetup, title: string, branding?: DocumentBranding | null): Header | undefined {
-  const paragraphs: Paragraph[] = [];
-  if (branding && (branding.companyName || branding.logoDataUrl)) paragraphs.push(brandingHeaderParagraph(branding));
-  if (setup.headerText) paragraphs.push(new Paragraph({ children: headerFooterRuns(setup.headerText, title) }));
-  if (setup.pageNumbers === 'header-right') paragraphs.push(pageNumberParagraph(setup.pageNumbers));
-  return paragraphs.length ? new Header({ children: paragraphs }) : undefined;
-}
+const NUMBER_FORMATS: Record<string, (typeof NumberFormat)[keyof typeof NumberFormat]> = {
+  decimal: NumberFormat.DECIMAL,
+  lowerRoman: NumberFormat.LOWER_ROMAN,
+  upperRoman: NumberFormat.UPPER_ROMAN,
+  lowerLetter: NumberFormat.LOWER_LETTER,
+  upperLetter: NumberFormat.UPPER_LETTER,
+};
 
-function buildFooter(setup: PageSetup, title: string, branding?: DocumentBranding | null): Footer | undefined {
-  const paragraphs: Paragraph[] = [];
-  if (branding?.headerText?.trim()) {
-    paragraphs.push(
-      new Paragraph({
+/** Headers and footers for the section: default, first page and even pages, with branding added. */
+function buildHeadersFooters(setup: PageSetup, title: string, branding: DocumentBranding | null, contentWidthTwips: number) {
+  const all = resolveHeaderFooters(setup);
+  const header = (parts?: HeaderFooterParts, withBrand = true) => {
+    const paragraphs = headerFooterParagraphs(parts, title, contentWidthTwips);
+    if (withBrand && branding && (branding.companyName || branding.logoDataUrl)) paragraphs.unshift(brandingHeaderParagraph(branding));
+    return paragraphs.length ? new Header({ children: paragraphs }) : undefined;
+  };
+  const footer = (parts?: HeaderFooterParts, withBrand = true) => {
+    const paragraphs = headerFooterParagraphs(parts, title, contentWidthTwips);
+    if (withBrand && branding?.headerText?.trim()) {
+      paragraphs.unshift(new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [new TextRun({ text: branding.headerText, size: 18, color: hexColor(branding.primaryColor) })],
-      }),
-    );
-  }
-  if (setup.footerText) paragraphs.push(new Paragraph({ children: headerFooterRuns(setup.footerText, title) }));
-  if (setup.pageNumbers === 'footer-center' || setup.pageNumbers === 'footer-right') {
-    paragraphs.push(pageNumberParagraph(setup.pageNumbers));
-  }
-  return paragraphs.length ? new Footer({ children: paragraphs }) : undefined;
+      }));
+    }
+    return paragraphs.length ? new Footer({ children: paragraphs }) : undefined;
+  };
+  const empty = () => ({ header: new Header({ children: [new Paragraph('')] }), footer: new Footer({ children: [new Paragraph('')] }) });
+  const def = { header: header(all.default.header), footer: footer(all.default.footer) };
+  // A first page with nothing set is blank (a cover page), as before.
+  const first = setup.differentFirstPage
+    ? { header: header(all.first?.header, false) ?? empty().header, footer: footer(all.first?.footer, false) ?? empty().footer }
+    : null;
+  const even = setup.differentOddEven
+    ? { header: header(all.even?.header) ?? empty().header, footer: footer(all.even?.footer) ?? empty().footer }
+    : null;
+  const any = def.header || def.footer || first || even;
+  if (!any) return { headers: undefined, footers: undefined };
+  return {
+    headers: { default: def.header ?? new Header({ children: [] }), ...(first ? { first: first.header } : {}), ...(even ? { even: even.header } : {}) },
+    footers: { default: def.footer ?? new Footer({ children: [] }), ...(first ? { first: first.footer } : {}), ...(even ? { even: even.footer } : {}) },
+  };
 }
 
 /** Convert Lexical editorState.toJSON() output to a DOCX Blob. */
@@ -727,21 +775,21 @@ export async function lexicalToDocxBlob(
   const inches = pageInches({ ...setup, orientation: 'Portrait' });
   const twips = (value: number) => Math.round(value * 1440);
   const brand = branding && hasBranding(branding) ? branding : null;
-  const header = buildHeader(setup, title, brand);
-  const footer = buildFooter(setup, title, brand);
-  // "Different first page": an empty first-page header/footer.
-  const firstHeader = setup.differentFirstPage ? new Header({ children: [new Paragraph('')] }) : undefined;
-  const firstFooter = setup.differentFirstPage ? new Footer({ children: [new Paragraph('')] }) : undefined;
+  // The text width with the orientation applied (Word swaps the paper size itself for landscape).
+  const real = pageInches(setup);
+  const contentWidthTwips = twips(real.width - real.left - real.right);
+  const { headers, footers } = buildHeadersFooters(setup, title, brand, contentWidthTwips);
   const root = (editorStateJson as { root?: SerializedNode }).root;
   exportImages = await prepareDocxImages(root);
   figureNumber = 0;
   imageCounter = 0;
   listConfigs = [];
-  pageWidthPx = Math.round((inches.width - inches.margin * 2) * 96);
+  pageWidthPx = Math.round((real.width - real.left - real.right) * 96);
   const blocks = (root?.children ?? []).flatMap(convertBlock);
 
   const doc = new Document({
     title,
+    evenAndOddHeaderAndFooters: Boolean(setup.differentOddEven),
     styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
     numbering: { config: listConfigs.map(numberingConfig) },
     sections: [
@@ -755,15 +803,20 @@ export async function lexicalToDocxBlob(
               orientation: setup.orientation === 'Landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
             },
             margin: {
-              top: twips(inches.margin),
-              right: twips(inches.margin),
-              bottom: twips(inches.margin),
-              left: twips(inches.margin),
+              top: twips(inches.top),
+              right: twips(inches.right),
+              bottom: twips(inches.bottom),
+              left: twips(inches.left),
+              header: twips(inches.headerDistance),
+              footer: twips(inches.footerDistance),
             },
+            ...(setup.pageNumberStart !== undefined || (setup.pageNumberFormat && setup.pageNumberFormat !== 'decimal')
+              ? { pageNumbers: { start: setup.pageNumberStart ?? 1, formatType: NUMBER_FORMATS[setup.pageNumberFormat ?? 'decimal'] } }
+              : {}),
           },
         },
-        headers: header || firstHeader ? { default: header ?? new Header({ children: [] }), first: firstHeader } : undefined,
-        footers: footer || firstFooter ? { default: footer ?? new Footer({ children: [] }), first: firstFooter } : undefined,
+        headers,
+        footers,
         children: blocks.length ? blocks : [new Paragraph('')],
       },
     ],
