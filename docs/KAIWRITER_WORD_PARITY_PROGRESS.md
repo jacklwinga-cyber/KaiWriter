@@ -1,6 +1,51 @@
 # KaiWriter: Word parity progress
 
-Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-05.
+Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-06.
+
+## Phase 4: Page layout and print
+
+| Item | Status | Evidence |
+|---|---|---|
+| Print Layout: separate pages with gaps; text flows between pages (blocks move whole, headings keep with next, paragraphs split between lines with widow/orphan control, lists between items, tables between rows); manual page breaks; Web Layout keeps the continuous view | **Done** | `plugins/PaginationPlugin.tsx`, `lib/pagination.ts`; unit tests; browser: 102-page document, 24 ms median key-to-screen (headless Chromium), same as Web Layout |
+| Headers and footers: left/centre/right text with fields (page, pages, title, date), a picture such as a logo, different first page, different odd/even, page number formats (1, i, I, a, A), start at; shown on every page; Word (first/even/default headers, fields, `pgNumType`) and PDF; read back from Word | **Done** | `HeaderFooterDialog.tsx`, `PageHeaderFooter.tsx`; tests inspecting `document.xml` and header parts |
+| More paper (A5, Executive), Moderate and custom margins (in or cm); Word page size, orientation and margins read on import | **Done** | `lib/pageSetup.ts`, `lib/docxPageImport.ts`; unit tests |
+| Page colour, page borders (single, double, dashed, dotted; width, colour), watermark (preset or custom text, diagonal or horizontal, colour; or a washed-out picture), line numbers (continuous or per page), hyphenation | **Done** | `ribbon/PageBackgroundMenus.tsx`; `pageBackground.test.ts`; Word: background, `pgBorders`, VML text watermark / behind-text picture in each header, `lnNumType`, `autoHyphenation`, all read back; PDF draws colour, border and watermark; LibreOffice render checked |
+| Section breaks (next page, continuous) with their own paper, orientation, margins, columns, headers/footers (or linked to previous) and numbering (continue or restart); ribbon and Header & Footer dialog act on the caret's section | **Done** | `lib/sections.ts`, `nodes/SectionBreakNode.ts`, `sections/`; `sections.test.ts`; browser: per-section headers "Main 1, Main 2, Appendix A, Appendix B" |
+| Columns: one, two, three, left, right, line between, spacing; column break (Ctrl/⌘+Shift+Enter) | **Done** | `ribbon/SectionMenus.tsx`; Word `w:cols` (with per-column widths for left/right) and column breaks both ways; PDF snaking columns |
+| Sections and columns in Word both ways (one Word section per section; section and column breaks kept in place on import) | **Done** | `docxPageImport.ts` (markers survive mammoth); round-trip tests |
+| Horizontal ruler: drag first-line, hanging, left and right indents; tab stops (left, centre, right, decimal) by click, drag to move, drag off to remove; Tabs dialog with leaders (dots, hyphens, underscores); snaps to 1/16 in (Alt for free) | **Done** | `components/editor/ruler/`; browser: centre tab centres "Middle" at 3 in, right tab ends "12.50" at 5 in, dot leader drawn, indent kept after reload |
+| Vertical ruler beside the caret's page (Print Layout); View ▸ Ruler hides both | **Done** | `ruler/VerticalRuler.tsx`; browser |
+| Real tab characters laid out to the paragraph's stops (Word's half-inch defaults after them); Enter carries the paragraph format, tab stops included | **Done** | `ruler/TabStopsPlugin.tsx`, `ParagraphFormatPlugin.tsx`; `tabStops.test.ts` |
+| Tab stops, indents and tabs in Word both ways; tab stops in PDF | **Done** | `docxParagraphImport.ts`, `pdfTabs.ts`; round-trip test; editor, PDF and LibreOffice render of the Word file agree |
+| Print and Export as PDF share one dialog with a preview of the actual PDF; all pages, current page or a range ("1-3, 5, 8-"); include tracked changes as markup; include open comments (listed at the end); Ctrl/⌘+P | **Done** | `print/PrintDialog.tsx`, `lib/pdfPreview.ts`, `lib/pageRange.ts`; `printOptions.test.ts`; browser: range "2" saves a 1-page PDF containing page 2's text |
+
+### Choices and trade-offs
+
+- **Paged layout.** Two options were tried:
+  - *Split the content into page containers.* This breaks Lexical's single editable root, selection across pages and undo.
+  - *CSS paged media.* Browsers only apply it when printing, not on screen.
+
+  Chosen instead: measure each block's lines in the one Lexical root and insert the page gaps as a generated style sheet. The document and Lexical's DOM are unchanged. Re-flow waits for a pause in typing. On a 102-page document, typing latency equals Web Layout (24 ms median).
+  - Cost: during a burst of typing, pages re-flow a moment later rather than on every key.
+- **Columns in the editor** use CSS multi-column on the root, with blocks outside column sections spanning all columns. This avoids moving nodes into column containers, which would break selection.
+- **Word import markers.** mammoth drops section breaks, column breaks, tab stops, indents and tab characters. Before conversion they are written into `document.xml` as invisible marker text, then swapped back in the editor state. No extra DOCX parser is needed.
+- **PDF tabs.** pdfmake has no tabs and can't measure text while the document is described. A tabbed line becomes columns at its stops, sized from a character-width estimate.
+  - Cost: leaders and centred pieces can sit a few points off where Word puts them. A line too long for its stops falls back to spaces.
+- **Print Preview** is the real PDF, drawn by pdf.js, so it can't differ from the export.
+  - **Page ranges** are copied out of the full PDF with pdf-lib, so "Page 3 of 10" stays as in the whole document, as Word prints a range.
+  - **Printing** sends the pages as pictures at about 216 dpi through a hidden frame. This behaves the same in every browser, including Safari, which doesn't print PDFs in frames reliably.
+  - Cost: printed text is not vector. For vector output, save the PDF and print it from a PDF reader.
+  - Both libraries are pinned (pdfjs-dist 4.10.38, pdf-lib 1.17.1) and load only when the dialog opens (≈274 kB gzipped, plus the pdf.js worker).
+
+Phase 4 limitations:
+- **Editor page geometry:** the editor draws every page with the first section's paper and margins. Word and PDF output use each section's own geometry, so a landscape section shows as portrait pages on screen.
+- **Column count in the editor:** the editor shows one column count at a time (the first column section's). Left/right columns show as equal columns there; Word and PDF get the true widths.
+- **Column sections on screen:** a column section moves between pages as one unit in the editor. PDF does not balance columns at a continuous section break.
+- **Line numbers and hyphenation:** both are in the editor and Word but not in the PDF (pdfmake supports neither). Lines inside columns are not numbered on screen.
+- **Rich headers:** headers and footers hold text, fields and one picture each. Tables in headers are not supported.
+- **Comments:** comments are document-level (not attached to text), so the PDF lists them at the end rather than in margin balloons. Resolved comments are left out.
+- **Current page:** "Current page" uses the editor's page number. Editor and PDF pagination can differ slightly on long documents.
+- **Not checked in Word itself:** the Word files are checked by reading their XML, importing them back and rendering them with LibreOffice, not by opening them in Word.
 
 ## Phase 3: Links, styles and text
 
