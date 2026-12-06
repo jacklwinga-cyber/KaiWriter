@@ -1,5 +1,5 @@
 /** The header and footer drawn in one page's margins in Print Layout. */
-import { headerFooterForPage, type PageBox, type PageSetup } from '../../../lib/pageSetup';
+import { headerFooterForPage, type PageBox, type PageSetup, type PagePlace } from '../../../lib/pageSetup';
 import styles from '../Editor.module.css';
 
 type Filled = NonNullable<ReturnType<typeof headerFooterForPage>['header']>;
@@ -25,10 +25,10 @@ function Line({ parts, className, style }: { parts: Filled; className: string; s
   );
 }
 
-export function PageHeaderFooter({ pageSetup, page, pages, title, box }: {
-  pageSetup: PageSetup; page: number; pages: number; title: string; box: PageBox;
+export function PageHeaderFooter({ pageSetup, page, pages, title, box, place }: {
+  pageSetup: PageSetup; page: number; pages: number; title: string; box: PageBox; place?: PagePlace;
 }) {
-  const { header, footer } = headerFooterForPage(pageSetup, page, pages, title);
+  const { header, footer } = headerFooterForPage(pageSetup, page, pages, title, place);
   const sides = { left: box.left, right: box.right };
   return (
     <>

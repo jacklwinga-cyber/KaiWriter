@@ -5,6 +5,7 @@ import type { ThemeMode } from '../../contexts/ThemeProvider';
 import { useAuth } from '../../contexts/AuthProvider';
 import { PRO_FEATURES, FREE_FEATURES, openBillingPortal } from '../../lib/stripe';
 import type { PageSetup } from '../../lib/pageSetup';
+import { useCurrentSectionSetup, useSectionHeaderLink } from '../editor/sections/useSections';
 import { HeaderFooterDialog } from '../editor/HeaderFooterDialog';
 import {
   getLegacyPinProQaStatus,
@@ -1332,6 +1333,13 @@ export function HeaderFooterModal({
 }: ModalProps & { pageSetup: PageSetup; onSave: (patch: Partial<PageSetup>) => void }) {
   if (!isOpen) return null;
   // Mounted fresh on each open so the form starts from the current settings.
-  return <HeaderFooterDialog onClose={onClose} pageSetup={pageSetup} onSave={onSave} />;
+  return <SectionHeaderFooterDialog onClose={onClose} pageSetup={pageSetup} onSave={onSave} />;
+}
+
+/** The header and footer of the section the cursor is in. */
+function SectionHeaderFooterDialog({ onClose, pageSetup, onSave }: { onClose: () => void; pageSetup: PageSetup; onSave: (patch: Partial<PageSetup>) => void }) {
+  const { setup, onChange, section } = useCurrentSectionSetup(pageSetup, onSave);
+  const { linked } = useSectionHeaderLink();
+  return <HeaderFooterDialog onClose={onClose} pageSetup={setup ?? pageSetup} onSave={onChange} section={section} linked={linked} />;
 }
 

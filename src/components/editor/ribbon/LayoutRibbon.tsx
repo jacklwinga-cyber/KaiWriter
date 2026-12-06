@@ -3,6 +3,7 @@ import { Palette, Lock, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { pageMargins, type Margins, type PageSetup } from '../../../lib/pageSetup';
 import { PageBackgroundMenus } from './PageBackgroundMenus';
+import { BreaksMenu, ColumnsMenu } from './SectionMenus';
 
 interface LayoutRibbonProps {
   pageSize: string;
@@ -16,6 +17,12 @@ interface LayoutRibbonProps {
   onOpenBranding?: () => void;
   isPro?: boolean;
   onRequestUpgrade?: () => void;
+  /** The section the settings above apply to (0-based) and how many there are. */
+  section?: number;
+  sections?: number;
+  /** Document-wide settings (page colour, watermark…), when the page setup above is a section's. */
+  documentSetup?: PageSetup;
+  onDocumentSetupChange?: (patch: Partial<PageSetup>) => void;
 }
 
 const labelStyle: React.CSSProperties = { fontSize: '11px', color: 'var(--text-secondary)' };
@@ -87,7 +94,13 @@ export function LayoutRibbon({
   onOpenBranding,
   isPro,
   onRequestUpgrade,
+  section = 0,
+  sections = 1,
+  documentSetup,
+  onDocumentSetupChange,
 }: LayoutRibbonProps) {
+  const docSetup = documentSetup ?? pageSetup;
+  const onDocChange = onDocumentSetupChange ?? onPageSetupChange;
   const [customOpen, setCustomOpen] = useState(false);
   return (
     <div className={styles.ribbonToolbar}>
@@ -130,14 +143,21 @@ export function LayoutRibbon({
             <button type="button" className={styles.toolbarSelect} style={{ marginTop: 4, cursor: 'pointer' }} onClick={() => setCustomOpen(true)}>Edit custom…</button>
           )}
         </div>
+        {sections > 1 && <span style={{ ...labelStyle, alignSelf: 'center' }} title="Size, orientation, margins and columns apply to the section the cursor is in">Section {section + 1} of {sections}</span>}
       </div>
       {pageSetup && onPageSetupChange && (
+        <div className={styles.compactRibbonGroup}>
+          <ColumnsMenu pageSetup={pageSetup} onChange={onPageSetupChange} />
+          <BreaksMenu />
+        </div>
+      )}
+      {docSetup && onDocChange && (
         <>
           <div className={styles.compactRibbonGroup}>
             <div className={styles.ribbonColumn}>
               <label style={labelStyle} htmlFor="kw-line-numbers">Line Numbers</label>
-              <select id="kw-line-numbers" className={styles.toolbarSelect} value={pageSetup.lineNumbers ?? 'none'}
-                onChange={(e) => onPageSetupChange({ lineNumbers: e.target.value === 'none' ? undefined : e.target.value as 'continuous' | 'page' })}>
+              <select id="kw-line-numbers" className={styles.toolbarSelect} value={docSetup.lineNumbers ?? 'none'}
+                onChange={(e) => onDocChange({ lineNumbers: e.target.value === 'none' ? undefined : e.target.value as 'continuous' | 'page' })}>
                 <option value="none">None</option>
                 <option value="continuous">Continuous</option>
                 <option value="page">Restart each page</option>
@@ -145,15 +165,15 @@ export function LayoutRibbon({
             </div>
             <div className={styles.ribbonColumn}>
               <label style={labelStyle} htmlFor="kw-hyphenation">Hyphenation</label>
-              <select id="kw-hyphenation" className={styles.toolbarSelect} value={pageSetup.hyphenation ? 'auto' : 'none'}
-                onChange={(e) => onPageSetupChange({ hyphenation: e.target.value === 'auto' ? true : undefined })}>
+              <select id="kw-hyphenation" className={styles.toolbarSelect} value={docSetup.hyphenation ? 'auto' : 'none'}
+                onChange={(e) => onDocChange({ hyphenation: e.target.value === 'auto' ? true : undefined })}>
                 <option value="none">None</option>
                 <option value="auto">Automatic</option>
               </select>
             </div>
           </div>
           <div className={styles.compactRibbonGroup}>
-            <PageBackgroundMenus pageSetup={pageSetup} onChange={onPageSetupChange} />
+            <PageBackgroundMenus pageSetup={docSetup} onChange={onDocChange} />
           </div>
         </>
       )}

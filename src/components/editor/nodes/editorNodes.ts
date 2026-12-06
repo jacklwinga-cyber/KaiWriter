@@ -5,12 +5,13 @@ import { ListItemNode, ListNode } from '@lexical/list';
 import { AutoLinkNode, LinkNode } from '@lexical/link';
 import { ImageNode } from './ImageNode';
 import { PageBreakNode } from './PageBreakNode';
+import { ColumnBreakNode, SectionBreakNode } from './SectionBreakNode';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import { TrackedDeleteNode, TrackedInsertNode } from './TrackedChangeNodes';
 
 /** Every node type a KaiWriter document can contain. */
 export const EDITOR_NODES: Array<Klass<LexicalNode>> = [
   HeadingNode, QuoteNode, ListNode, ListItemNode,
-  LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode, HorizontalRuleNode,
+  LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode, SectionBreakNode, ColumnBreakNode, HorizontalRuleNode,
   TrackedInsertNode, TrackedDeleteNode,
 ];

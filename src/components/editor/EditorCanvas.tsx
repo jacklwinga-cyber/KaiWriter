@@ -13,6 +13,7 @@ import { LinksPlugin } from './plugins/LinksPlugin';
 import { normalizeLinkUrl } from './links/linkUtils';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
 import { PaginationPlugin } from './plugins/PaginationPlugin';
+import { SectionsPlugin } from './sections/SectionsPlugin';
 import { DEFAULT_PAGE_SETUP, type PageSetup } from '../../lib/pageSetup';
 import { useEditorPreferencesOptional } from '../../contexts/EditorPreferencesContext';
 
@@ -43,6 +44,7 @@ export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { p
         <ImagesPlugin />
         <ParagraphFormatPlugin />
         <PaginationPlugin pageSetup={pageSetup} title={title} />
+        <SectionsPlugin pageSetup={pageSetup} />
       </div>
     </div>
   );

@@ -58,6 +58,16 @@ export interface Watermark {
   layout?: 'diagonal' | 'horizontal';
 }
 
+/** Newspaper columns: text fills one column, then the next. 'left'/'right' make that column narrow. */
+export interface Columns {
+  count: 1 | 2 | 3;
+  preset?: 'left' | 'right';
+  /** Space between columns, in inches (Word's default is 0.5). */
+  spacing?: number;
+  /** A line between the columns. */
+  separator?: boolean;
+}
+
 export interface PageSetup {
   pageSize: PageSizeName;
   orientation: Orientation;
@@ -87,6 +97,8 @@ export interface PageSetup {
   lineNumbers?: 'continuous' | 'page';
   /** Hyphenate words at line ends. */
   hyphenation?: boolean;
+  /** Columns for the (first) section. */
+  columns?: Columns;
 }
 
 export const DEFAULT_PAGE_SETUP: PageSetup = {
@@ -151,8 +163,37 @@ export function normalizePageSetup(setup?: Partial<PageSetup> | null): PageSetup
     else merged.watermark = { ...(image ? { image } : { text }), color: hex(w.color) ? w.color : undefined, layout: w.layout === 'horizontal' ? 'horizontal' : 'diagonal' };
   }
   if (merged.lineNumbers !== undefined && merged.lineNumbers !== 'continuous' && merged.lineNumbers !== 'page') delete merged.lineNumbers;
+  if (merged.columns) merged.columns = normalizeColumns(merged.columns);
+  if (merged.columns === undefined) delete merged.columns;
   if (merged.hyphenation !== undefined) merged.hyphenation = merged.hyphenation === true ? true : undefined;
   return merged;
+}
+
+/** Valid columns, or undefined for a single column. */
+export function normalizeColumns(c: Partial<Columns> | undefined | null): Columns | undefined {
+  if (!c) return undefined;
+  const preset = c.preset === 'left' || c.preset === 'right' ? c.preset : undefined;
+  const count = preset ? 2 : c.count === 2 || c.count === 3 ? c.count : 1;
+  if (count === 1) return undefined;
+  const spacing = Number(c.spacing);
+  return {
+    count, ...(preset ? { preset } : {}),
+    ...(Number.isFinite(spacing) && spacing >= 0 && spacing <= 2 && spacing !== 0.5 ? { spacing } : {}),
+    ...(c.separator ? { separator: true } : {}),
+  };
+}
+
+/** Column widths for a text width (any unit), with the spacing in the same unit. */
+export function columnWidths(columns: Columns | undefined, textWidth: number, unitsPerInch: number): { widths: number[]; spacing: number } {
+  if (!columns || columns.count === 1) return { widths: [textWidth], spacing: 0 };
+  const spacing = (columns.spacing ?? 0.5) * unitsPerInch;
+  const free = Math.max(0, textWidth - spacing * (columns.count - 1));
+  if (columns.preset) {
+    // Word's Left/Right presets: the narrow column is a bit under a third of the text.
+    const narrow = free * 0.305;
+    return { widths: columns.preset === 'left' ? [narrow, free - narrow] : [free - narrow, narrow], spacing };
+  }
+  return { widths: Array.from({ length: columns.count }, () => free / columns.count), spacing };
 }
 
 /** Margins in inches (orientation doesn't change them: top stays top). */
@@ -290,10 +331,13 @@ export function resolveHeaderFooters(setup: PageSetup): HeaderFooters {
 }
 
 /** Which header/footer set a page uses. */
-export function headerFooterSetFor(setup: PageSetup, page: number): HeaderFooterSet {
+/** Where a page sits in its section: its page within the section (1 = first) and its page number. */
+export interface PagePlace { pageInSection: number; number: number }
+
+export function headerFooterSetFor(setup: PageSetup, page: number, place?: PagePlace): HeaderFooterSet {
   const all = resolveHeaderFooters(setup);
-  if (setup.differentFirstPage && page === 1) return all.first ?? {};
-  if (setup.differentOddEven && displayedPageNumber(setup, page) % 2 === 0) return all.even ?? {};
+  if (setup.differentFirstPage && (place?.pageInSection ?? page) === 1) return all.first ?? {};
+  if (setup.differentOddEven && (place?.number ?? displayedPageNumber(setup, page)) % 2 === 0) return all.even ?? {};
   return all.default;
 }
 
@@ -302,9 +346,9 @@ export function hasParts(parts?: HeaderFooterParts): boolean {
 }
 
 /** A page's header and footer with the fields filled in. */
-export function headerFooterForPage(setup: PageSetup, page: number, pages: number, title: string) {
-  const set = headerFooterSetFor(setup, page);
-  const ctx: HeaderFooterContext = { page, pages, title, pageLabel: formatPageNumber(displayedPageNumber(setup, page), setup.pageNumberFormat) };
+export function headerFooterForPage(setup: PageSetup, page: number, pages: number, title: string, place?: PagePlace) {
+  const set = headerFooterSetFor(setup, page, place);
+  const ctx: HeaderFooterContext = { page, pages, title, pageLabel: formatPageNumber(place?.number ?? displayedPageNumber(setup, page), setup.pageNumberFormat) };
   const fill = (parts?: HeaderFooterParts) => (hasParts(parts) ? {
     left: parts?.left ? fillHeaderFooterText(parts.left, ctx) : '',
     center: parts?.center ? fillHeaderFooterText(parts.center, ctx) : '',

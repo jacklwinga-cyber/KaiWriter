@@ -6,7 +6,9 @@
  */
 import {
   PAPER_INCHES,
+  normalizeColumns,
   normalizePageSetup,
+  type Columns,
   type HeaderFooterParts,
   type HeaderFooterSet,
   type HeaderFooters,
@@ -14,7 +16,9 @@ import {
   type PageNumberFormat,
   type PageSetup,
   type PageSizeName,
+  type Watermark,
 } from './pageSetup';
+import { normalizeSectionSettings, type SectionBreakInfo, type SectionStart } from './sections';
 
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -111,16 +115,40 @@ export function headerFooterPartsFromXml(xml: string): HeaderFooterParts | undef
 
 interface ZipLike { file(name: string): { async(type: 'string'): Promise<string> } | null }
 
-/** Page setup from word/document.xml (the last section) and its header/footer parts. */
-export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null> {
-  const documentXml = await zip.file('word/document.xml')?.async('string');
-  if (!documentXml) return null;
-  const doc = parse(documentXml);
+/** The section properties in document order: those inside paragraphs (ending a section), then the body's (the last). */
+function allSectPrs(doc: Document): Element[] {
   const body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
-  const sectPr = childOf(body, 'sectPr');
-  if (!sectPr) return null;
-  const setup: Partial<PageSetup> = {};
+  if (!body) return [];
+  const out: Element[] = [];
+  for (const child of Array.from(body.children)) {
+    if (child.localName === 'p') {
+      const inner = childOf(childOf(child, 'pPr'), 'sectPr');
+      if (inner) out.push(inner);
+    } else if (child.localName === 'sectPr') out.push(child);
+  }
+  return out;
+}
 
+/** Columns from <w:cols>. */
+function columnsFromXml(cols: Element | null): Columns | undefined {
+  if (!cols) return undefined;
+  const count = Number(attr(cols, 'num') ?? 1);
+  const space = Number(attr(cols, 'space') ?? 720) / 1440;
+  const separator = attr(cols, 'sep') === '1' || attr(cols, 'sep') === 'true';
+  const widths = childrenOf(cols, 'col').map((c) => Number(attr(c, 'w')));
+  const unequal = (attr(cols, 'equalWidth') === '0' || attr(cols, 'equalWidth') === 'false') && widths.length === 2 && widths.every((w) => w > 0) && Math.abs(widths[0] - widths[1]) > 144;
+  return normalizeColumns({
+    count: count === 2 || count === 3 ? count : unequal ? 2 : 1,
+    ...(unequal ? { preset: widths[0] < widths[1] ? 'left' : 'right' } : {}),
+    spacing: Math.round(space * 100) / 100,
+    separator,
+  });
+}
+
+interface SectionRead { setup: Partial<PageSetup>; start: SectionStart; hasHeaders: boolean }
+
+async function readSection(sectPr: Element, zip: ZipLike, targets: Map<string, string>, watermarkFrom: { found?: Watermark }): Promise<SectionRead> {
+  const setup: Partial<PageSetup> = {};
   const pgSz = childOf(sectPr, 'pgSz');
   if (pgSz) {
     const w = Number(attr(pgSz, 'w')) / 1440;
@@ -148,8 +176,8 @@ export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null>
     const start = Number(attr(pgNumType, 'start'));
     if (attr(pgNumType, 'start') !== null && Number.isFinite(start)) setup.pageNumberStart = start;
   }
-  const background = attr(childOf(doc.documentElement, 'background'), 'color');
-  if (background && /^[0-9a-f]{6}$/i.test(background) && background.toUpperCase() !== 'FFFFFF') setup.pageColor = `#${background.toUpperCase()}`;
+  const columns = columnsFromXml(childOf(sectPr, 'cols'));
+  setup.columns = columns ?? { count: 1 };
   const pgBorders = childOf(sectPr, 'pgBorders');
   const top = childOf(pgBorders, 'top') ?? childOf(pgBorders, 'left');
   if (top) {
@@ -160,12 +188,50 @@ export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null>
   }
   const lnNumType = childOf(sectPr, 'lnNumType');
   if (lnNumType) setup.lineNumbers = attr(lnNumType, 'restart') === 'continuous' ? 'continuous' : attr(lnNumType, 'restart') === 'newPage' || !attr(lnNumType, 'restart') ? 'page' : 'continuous';
-  setup.differentFirstPage = Boolean(childOf(sectPr, 'titlePg')) && attr(childOf(sectPr, 'titlePg'), 'val') !== '0' && attr(childOf(sectPr, 'titlePg'), 'val') !== 'false';
-  const settingsXml = await zip.file('word/settings.xml')?.async('string');
-  if (settingsXml && /<w:autoHyphenation(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:autoHyphenation w:val="(0|false)"/.test(settingsXml)) setup.hyphenation = true;
-  setup.differentOddEven = Boolean(settingsXml && /<w:evenAndOddHeaders(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:evenAndOddHeaders w:val="(0|false)"/.test(settingsXml));
+  const titlePg = childOf(sectPr, 'titlePg');
+  setup.differentFirstPage = Boolean(titlePg) && attr(titlePg, 'val') !== '0' && attr(titlePg, 'val') !== 'false';
+  const type = attr(childOf(sectPr, 'type'), 'val');
 
-  // Header and footer parts, through the document's relationships.
+  const sets: Record<'default' | 'first' | 'even', HeaderFooterSet> = { default: {}, first: {}, even: {} };
+  let hasHeaders = false;
+  for (const [tag, where] of [['headerReference', 'header'], ['footerReference', 'footer']] as const) {
+    for (const ref of childrenOf(sectPr, tag)) {
+      hasHeaders = true;
+      const kind = (attr(ref, 'type') ?? 'default') as 'default' | 'first' | 'even';
+      const id = ref.getAttributeNS(R_NS, 'id') ?? ref.getAttribute('r:id') ?? '';
+      const target = targets.get(id);
+      const xml = target ? await zip.file(target)?.async('string') : undefined;
+      if (xml && where === 'header' && !watermarkFrom.found) {
+        const mark = xml.match(/<v:textpath\b[^>]*\bstring="([^"]*)"/);
+        if (mark) {
+          const shape = xml.slice(0, mark.index).match(/<v:shape\b[^>]*>(?![\s\S]*<v:shape\b)/)?.[0] ?? '';
+          const fill = shape.match(/fillcolor="(#?[0-9a-f]{6}|[a-z]+)"/i)?.[1];
+          const text = mark[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+          watermarkFrom.found = { text, layout: /rotation:\s*(315|-45)/.test(shape) ? 'diagonal' : 'horizontal', color: fill?.startsWith('#') ? fill : '#c0c0c0' };
+        }
+      }
+      const parts = xml ? headerFooterPartsFromXml(xml.replace(/<w:pict>[\s\S]*?<\/w:pict>/g, '')) : undefined;
+      if (parts && sets[kind]) sets[kind][where] = parts;
+    }
+  }
+  if (hasHeaders) setup.headerFooters = { default: sets.default, first: sets.first, even: sets.even } as HeaderFooters;
+  return { setup, start: type === 'continuous' ? 'continuous' : 'nextPage', hasHeaders };
+}
+
+export interface DocxSections {
+  /** The first section's page setup, with the document-wide settings. */
+  pageSetup: PageSetup;
+  /** One per section break, in order: the settings of the section after it. */
+  breaks: SectionBreakInfo[];
+}
+
+/** Every section's page setup from word/document.xml, with headers and footers. */
+export async function readDocxSections(zip: ZipLike): Promise<DocxSections | null> {
+  const documentXml = await zip.file('word/document.xml')?.async('string');
+  if (!documentXml) return null;
+  const doc = parse(documentXml);
+  const sectPrs = allSectPrs(doc);
+  if (!sectPrs.length) return null;
   const relsXml = await zip.file('word/_rels/document.xml.rels')?.async('string');
   const targets = new Map<string, string>();
   if (relsXml) {
@@ -173,27 +239,103 @@ export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null>
       targets.set(rel.getAttribute('Id') ?? '', `word/${(rel.getAttribute('Target') ?? '').replace(/^\/?word\//, '')}`);
     }
   }
-  const sets: Record<'default' | 'first' | 'even', HeaderFooterSet> = { default: {}, first: {}, even: {} };
-  for (const [tag, where] of [['headerReference', 'header'], ['footerReference', 'footer']] as const) {
-    for (const ref of childrenOf(sectPr, tag)) {
-      const type = (attr(ref, 'type') ?? 'default') as 'default' | 'first' | 'even';
-      const id = ref.getAttributeNS(R_NS, 'id') ?? ref.getAttribute('r:id') ?? '';
-      const target = targets.get(id);
-      const xml = target ? await zip.file(target)?.async('string') : undefined;
-      if (xml && where === 'header' && !setup.watermark) {
-        const mark = xml.match(/<v:textpath\b[^>]*\bstring="([^"]*)"/);
-        if (mark) {
-          const shape = xml.slice(0, mark.index).match(/<v:shape\b[^>]*>(?![\s\S]*<v:shape\b)/)?.[0] ?? '';
-          const fill = shape.match(/fillcolor="(#?[0-9a-f]{6}|[a-z]+)"/i)?.[1];
-          const text = mark[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-          setup.watermark = { text, layout: /rotation:\s*(315|-45)/.test(shape) ? 'diagonal' : 'horizontal', color: fill?.startsWith('#') ? fill : '#c0c0c0' };
-        }
-      }
-      const parts = xml ? headerFooterPartsFromXml(xml.replace(/<w:pict>[\s\S]*?<\/w:pict>/g, '')) : undefined;
-      if (parts && sets[type]) sets[type][where] = parts;
+  const watermark: { found?: Watermark } = {};
+  const read: SectionRead[] = [];
+  for (const sectPr of sectPrs) read.push(await readSection(sectPr, zip, targets, watermark));
+
+  const first = { ...read[0].setup };
+  if (!read[0].hasHeaders) first.headerFooters = { default: {}, first: {}, even: {} };
+  if (first.columns && first.columns.count === 1) delete first.columns;
+  const background = attr(childOf(doc.documentElement, 'background'), 'color');
+  if (background && /^[0-9a-f]{6}$/i.test(background) && background.toUpperCase() !== 'FFFFFF') first.pageColor = `#${background.toUpperCase()}`;
+  const settingsXml = await zip.file('word/settings.xml')?.async('string');
+  if (settingsXml && /<w:autoHyphenation(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:autoHyphenation w:val="(0|false)"/.test(settingsXml)) first.hyphenation = true;
+  first.differentOddEven = Boolean(settingsXml && /<w:evenAndOddHeaders(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:evenAndOddHeaders w:val="(0|false)"/.test(settingsXml));
+  if (watermark.found) first.watermark = watermark.found;
+
+  const breaks: SectionBreakInfo[] = read.slice(1).map((r) => {
+    const { pageSize, orientation, margins, customMargins, columns, headerFooters, differentFirstPage, pageNumberFormat, pageNumberStart } = r.setup;
+    return {
+      start: r.start,
+      settings: normalizeSectionSettings({ pageSize, orientation, margins, customMargins, columns, headerFooters, differentFirstPage, pageNumberFormat, pageNumberStart }),
+    };
+  });
+  return { pageSetup: normalizePageSetup(first), breaks };
+}
+
+/** Page setup of the first section (and the document-wide settings). */
+export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null> {
+  return (await readDocxSections(zip))?.pageSetup ?? null;
+}
+
+const SECTION_MARK = '\u2063KW-SECTION\u2063';
+const COLUMN_MARK = '\u2063KW-COLUMN\u2063';
+
+/**
+ * document.xml with a marker paragraph after each section break and a marker
+ * where each column break is, so they survive mammoth (which drops both).
+ * Null when there's nothing to mark.
+ */
+export function markSectionBreaks(documentXml: string): string | null {
+  const doc = parse(documentXml);
+  const body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
+  if (!body) return null;
+  let changed = false;
+  const marker = (text: string) => {
+    const p = doc.createElementNS(W_NS, 'w:p');
+    const r = doc.createElementNS(W_NS, 'w:r');
+    const t = doc.createElementNS(W_NS, 'w:t');
+    t.textContent = text;
+    r.appendChild(t);
+    p.appendChild(r);
+    return p;
+  };
+  for (const child of Array.from(body.children)) {
+    if (child.localName === 'p' && childOf(childOf(child, 'pPr'), 'sectPr')) {
+      child.after(marker(SECTION_MARK));
+      changed = true;
     }
   }
-  const headerFooters: HeaderFooters = { default: sets.default, first: sets.first, even: sets.even };
-  setup.headerFooters = headerFooters;
-  return normalizePageSetup(setup);
+  for (const br of Array.from(doc.getElementsByTagNameNS(W_NS, 'br'))) {
+    if (attr(br, 'type') !== 'column') continue;
+    const t = doc.createElementNS(W_NS, 'w:t');
+    t.textContent = COLUMN_MARK;
+    br.replaceWith(t);
+    changed = true;
+  }
+  return changed ? new XMLSerializer().serializeToString(doc) : null;
+}
+
+interface JsonNode { type: string; text?: string; children?: JsonNode[]; [key: string]: unknown }
+
+/** Swap mammoth's marker paragraphs for section and column breaks. */
+export function applySectionMarkers(stateJson: string, breaks: SectionBreakInfo[]): string {
+  if (!stateJson.includes('KW-SECTION') && !stateJson.includes('KW-COLUMN')) return stateJson;
+  const state = JSON.parse(stateJson) as { root: JsonNode };
+  const textOf = (n: JsonNode): string => (n.text ?? '') + (n.children ?? []).map(textOf).join('');
+  const strip = (n: JsonNode) => {
+    if (typeof n.text === 'string') n.text = n.text.split(COLUMN_MARK).join('');
+    n.children?.forEach(strip);
+    if (n.children) n.children = n.children.filter((c) => !(c.type === 'text' && c.text === ''));
+  };
+  let next = 0;
+  const out: JsonNode[] = [];
+  for (const block of state.root.children ?? []) {
+    const text = textOf(block);
+    if (text.trim() === SECTION_MARK) {
+      const info = breaks[next++] ?? { start: 'nextPage', settings: {} };
+      out.push({ type: 'section-break', version: 1, start: info.start, settings: info.settings });
+      continue;
+    }
+    if (text.includes(COLUMN_MARK)) {
+      const count = text.split(COLUMN_MARK).length - 1;
+      strip(block);
+      if (textOf(block).trim() || block.type !== 'paragraph') out.push(block);
+      for (let k = 0; k < count; k++) out.push({ type: 'column-break', version: 1 });
+      continue;
+    }
+    out.push(block);
+  }
+  state.root.children = out;
+  return JSON.stringify(state);
 }

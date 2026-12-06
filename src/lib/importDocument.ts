@@ -26,7 +26,7 @@ import { readDocxStyles, usedParagraphStyles, type DocxStyleImport } from './doc
 import type { SavedStyles } from './documentStyles';
 import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
-import { readDocxPageSetup } from './docxPageImport';
+import { readDocxSections, markSectionBreaks, applySectionMarkers, type DocxSections } from './docxPageImport';
 import type { PageSetup } from './pageSetup';
 
 export class UnsupportedFileError extends Error {}
@@ -191,15 +191,28 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
   if (extension === 'docx') {
     const bytes = (await readFile(file, 'arrayBuffer')) as ArrayBuffer;
     const styles = await readStylesPart(bytes);
-    const { html, warnings } = await docxToHtml(bytes, styles.styleMap);
-    const content = await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html, styles.saved), bytes), bytes);
-    let pageSetup: PageSetup | undefined;
+    // Sections: their settings, and markers so mammoth keeps where the breaks are.
+    let sections: DocxSections | null = null;
+    let mammothBytes = bytes;
     try {
       const JSZip = (await import('jszip')).default;
-      pageSetup = (await readDocxPageSetup(await JSZip.loadAsync(bytes))) ?? undefined;
+      const zip = await JSZip.loadAsync(bytes);
+      sections = await readDocxSections(zip);
+      const documentXml = await zip.file('word/document.xml')?.async('string');
+      const marked = documentXml ? markSectionBreaks(documentXml) : null;
+      if (marked) {
+        zip.file('word/document.xml', marked);
+        mammothBytes = await zip.generateAsync({ type: 'arraybuffer' });
+      }
     } catch {
       // Page setup is extra: open the document with the defaults.
     }
+    const { html, warnings } = await docxToHtml(mammothBytes, styles.styleMap);
+    const content = applySectionMarkers(
+      await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html, styles.saved), bytes), bytes),
+      sections?.breaks ?? [],
+    );
+    const pageSetup: PageSetup | undefined = sections?.pageSetup;
     return { name, content, warnings, pageSetup };
   }
   if (extension === 'html' || extension === 'htm') {

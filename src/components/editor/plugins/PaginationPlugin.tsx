@@ -10,14 +10,16 @@
  *
  * Also handles Insert ▸ Page Break and Ctrl/Cmd+Enter.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
 import { COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_LOW, KEY_ENTER_COMMAND, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
 import { useEditorPreferencesOptional } from '../../../contexts/EditorPreferencesContext';
 import { $createPageBreakNode, INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
-import { pagePixels, type PageSetup } from '../../../lib/pageSetup';
+import { columnWidths, pagePixels, type PageSetup } from '../../../lib/pageSetup';
+import { pagePlaces, sectionSetups } from '../../../lib/sections';
+import { useSections } from '../sections/useSections';
 import { computePageBreaks, flowPages, type FlowBlock, type LineBoxes } from '../../../lib/pagination';
 import { PageHeaderFooter } from './PageHeaderFooter';
 import styles from '../Editor.module.css';
@@ -52,6 +54,8 @@ interface Layout {
   masks: Array<{ top: number; height: number }>;
   /** Line numbers: where each numbered line starts (root coordinates) and its number. */
   lineNumbers: Array<{ top: number; height: number; n: number }>;
+  /** The section each page belongs to. */
+  pageSections: number[];
 }
 
 /** Lines of a paragraph, from its client rects, relative to its content box. */
@@ -82,13 +86,13 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
 }
 
 /** Where each line of text starts, relative to the root's top (tables and pictures aren't numbered, as in Word). */
-function textLines(root: HTMLElement, scale: number): Array<{ top: number; height: number }> {
+function textLines(root: HTMLElement, scale: number, skip?: (el: Element) => boolean): Array<{ top: number; height: number }> {
   const rootTop = root.getBoundingClientRect().top;
   const tops: Array<{ top: number; height: number }> = [];
   const range = document.createRange();
   const blocks: Element[] = [];
   for (const child of Array.from(root.children)) {
-    if (child.tagName === 'TABLE' || child.hasAttribute('data-page-break') || child.tagName === 'HR') continue;
+    if (child.tagName === 'TABLE' || child.hasAttribute('data-page-break') || child.tagName === 'HR' || skip?.(child)) continue;
     if (child.tagName === 'UL' || child.tagName === 'OL') blocks.push(...Array.from(child.querySelectorAll('li')).filter((li) => !li.querySelector(':scope > ul, :scope > ol')));
     else blocks.push(child);
   }
@@ -133,7 +137,12 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   const [editor] = useLexicalComposerContext();
   const viewMode = useEditorPreferencesOptional()?.viewMode ?? 'print';
   const paged = viewMode === 'print';
-  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [], lineNumbers: [] });
+  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [], lineNumbers: [], pageSections: [0] });
+  const { breaks } = useSections();
+  const setups = useMemo(() => sectionSetups(pageSetup, breaks), [pageSetup, breaks]);
+  // Columns per section, as a key so the layout effect re-runs only when they change.
+  const columnsKey = JSON.stringify(setups.map((s) => s.columns ?? null));
+  const places = useMemo(() => pagePlaces(layout.pageSections, setups), [layout.pageSections, setups]);
   const setPageInfo = useEditorChromeOptional()?.setPageInfo;
   const box = pagePixels(pageSetup);
   const { height } = box;
@@ -186,6 +195,12 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
     sheet.media = 'screen';
     sheet.setAttribute('data-kw-pages', scope);
     document.head.appendChild(sheet);
+    // Newspaper columns: on while measuring too, as they change where lines wrap.
+    const columnSheet = document.createElement('style');
+    columnSheet.setAttribute('data-kw-columns', scope);
+    document.head.appendChild(columnSheet);
+    let columnCss = '';
+    const sectionColumns = (JSON.parse(columnsKey) as Array<PageSetup['columns'] | null>);
     let css = '';
     let frame = 0;
     let timer = 0;
@@ -227,22 +242,66 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         const scale = root.offsetWidth ? rootRect.width / root.offsetWidth : 1;
         if (!scale) { sheet.disabled = false; return; }
         const children = Array.from(root.children) as HTMLElement[];
-        const blocks: FlowBlock[] = children.map((child) => {
+        // Each block's section; blocks in a section with columns flow as one unit.
+        const childSection: number[] = [];
+        let sec = 0;
+        for (const child of children) { childSection.push(sec); if (child.hasAttribute('data-section-break')) sec += 1; }
+        const inColumns = (i: number) => {
+          const c = sectionColumns[childSection[i]];
+          return Boolean(c && c.count > 1) && !children[i].hasAttribute('data-section-break');
+        };
+        const firstColumns = sectionColumns.find((c) => c && c.count > 1);
+        let nextColumnCss = '';
+        if (firstColumns) {
+          const sel = (i: number) => `[data-kw-paged="${scope}"] > :nth-child(${i + 1})`;
+          const text = root.clientWidth - parseFloat(getComputedStyle(root).paddingLeft) - parseFloat(getComputedStyle(root).paddingRight);
+          const { spacing } = columnWidths(firstColumns, text, 96);
+          const spanning = children.map((_, i) => i).filter((i) => !inColumns(i));
+          nextColumnCss = [
+            `[data-kw-paged="${scope}"]{column-count:${firstColumns.count};column-gap:${spacing.toFixed(1)}px;column-fill:balance;${firstColumns.separator ? 'column-rule:1px solid currentColor;' : ''}}`,
+            spanning.length ? `${spanning.map(sel).join(',')}{column-span:all}` : '',
+            `[data-kw-paged="${scope}"] > [data-column-break]{break-after:column}`,
+          ].join('\n');
+        }
+        if (nextColumnCss !== columnCss) { columnCss = nextColumnCss; columnSheet.textContent = columnCss; }
+        // Flow units: one block, or the run of blocks in a column section.
+        const units: Array<{ start: number; end: number }> = [];
+        for (let i = 0; i < children.length; i++) {
+          const last = units[units.length - 1];
+          if (inColumns(i) && last && inColumns(last.start) && childSection[last.start] === childSection[i]) last.end = i;
+          else units.push({ start: i, end: i });
+        }
+        const blocks: FlowBlock[] = units.map(({ start, end }) => {
+          if (end > start || inColumns(start)) {
+            let top = Infinity;
+            let bottom = -Infinity;
+            for (let k = start; k <= end; k++) {
+              const r = children[k].getBoundingClientRect();
+              top = Math.min(top, (r.top - rootRect.top) / scale);
+              bottom = Math.max(bottom, (r.bottom - rootRect.top) / scale);
+            }
+            return { top, bottom, splittable: false };
+          }
+          const child = children[start];
           const rect = child.getBoundingClientRect();
           const tag = child.tagName;
           const isList = tag === 'UL' || tag === 'OL';
           const isTable = tag === 'TABLE';
+          // Section and column break marks take no room on the page, as in Word (they may sit in the margin).
+          const isMark = child.hasAttribute('data-section-break') || child.hasAttribute('data-column-break');
           return {
             top: (rect.top - rootRect.top) / scale,
-            bottom: (rect.bottom - rootRect.top) / scale,
-            isPageBreak: child.hasAttribute('data-page-break'),
+            bottom: ((isMark ? rect.top : rect.bottom) - rootRect.top) / scale,
+            // A column break outside columns starts a new page, as in Word.
+            isPageBreak: child.hasAttribute('data-page-break') || child.getAttribute('data-section-break') === 'nextPage' || child.hasAttribute('data-column-break'),
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
             minPerPage: isList || isTable ? 1 : 2,
           };
         });
         const contentTops = new Map<number, number>();
-        const getLines = (i: number) => {
+        const getLines = (u: number) => {
+          const i = units[u].start;
           const el = children[i];
           if (el.tagName === 'UL' || el.tagName === 'OL') return listItems(el, scale);
           if (el.tagName === 'TABLE') return rowBoxes(el, scale);
@@ -256,6 +315,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         let guides: number[];
         const masks: Array<{ top: number; height: number }> = [];
         let caretPage = 1;
+        const pageSections: number[] = [];
         const domSelection = window.getSelection();
         const caretY = domSelection?.rangeCount && root.contains(domSelection.anchorNode)
           ? (domSelection.getRangeAt(0).getBoundingClientRect().top - rootRect.top) / scale
@@ -266,7 +326,8 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
           pages = flow.pages;
           const sel = (i: number) => `[data-kw-paged="${scope}"] > :nth-child(${i + 1})`;
           const rules: string[] = [];
-          for (const [i, splits] of flow.splits) {
+          for (const [u, splits] of flow.splits) {
+            const i = units[u].start;
             const el = children[i];
             if (el.tagName === 'TABLE') {
               // Space at the top of the row that starts the next page, with a line where the row
@@ -275,7 +336,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
               const trs = tableRows(el);
               let added = 0;
               for (const { at, gap } of splits) {
-                const y = flow.blockTops[i] + at + added;
+                const y = flow.blockTops[u] + at + added;
                 added += gap;
                 const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
                 if (k <= 0) continue;
@@ -316,8 +377,14 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
             const last = points[points.length - 1].split(' ')[1];
             rules.push(`${sel(i)}::before{content:"";float:left;width:100%;height:${last};shape-outside:polygon(${points.join(',')});pointer-events:none}`);
           }
-          for (const [i, push] of flow.pushes) {
-            const gap = i > 0 ? blocks[i].top - blocks[i - 1].bottom : 0;
+          for (const [u, push] of flow.pushes) {
+            const i = units[u].start;
+            if (units[u].end > i || inColumns(i)) {
+              // Columns: space below the block before them (a margin on the first block would move one column only).
+              if (i > 0) rules.push(`${sel(i - 1)}{padding-bottom:${push.toFixed(2)}px !important}`);
+              continue;
+            }
+            const gap = u > 0 ? blocks[u].top - blocks[u - 1].bottom : 0;
             rules.push(`${sel(i)}{margin-top:${(gap + push).toFixed(2)}px !important}`);
           }
           rules.push(`[data-kw-paged="${scope}"]{min-height:${((pages - 1) * stride + contentHeight).toFixed(2)}px !important}`);
@@ -328,6 +395,10 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
             caretPage = idx >= 0 ? flow.blockPages[idx] : pages;
           }
           guides = Array.from({ length: pages - 1 }, (_, k) => (k + 1) * stride);
+          for (let u = 0; u < units.length; u++) {
+            const p = flow.blockPages[u] - 1;
+            if (pageSections[p] === undefined) pageSections[p] = childSection[units[u].start];
+          }
         } else {
           const breaks = computePageBreaks(blocks.map((b) => ({ top: b.top, bottom: b.bottom, isPageBreak: !!b.isPageBreak })), contentHeight);
           pages = breaks.length + 1;
@@ -341,18 +412,22 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         if (lineNumbering) {
           let n = 0;
           let page = 0;
-          for (const { top, height } of textLines(root, scale)) {
+          // Lines in columns aren't numbered here (they'd share the left margin).
+          const columnChildren = new Set(children.filter((_, i) => inColumns(i)));
+          for (const { top, height } of textLines(root, scale, (el) => columnChildren.has(el as HTMLElement))) {
             const p = paged ? Math.floor(top / stride) : 0;
             if (lineNumbering === 'page' && p !== page) { page = p; n = 0; }
             numbered.push({ top, height, n: ++n });
           }
         }
+        for (let p = 0; p < pages; p++) if (pageSections[p] === undefined) pageSections[p] = p > 0 ? pageSections[p - 1] : 0;
+        pageSections.length = pages;
         pageCount = pages;
         lastWidth = root.offsetWidth;
         performance.measure('kw-paginate', 'kw-paginate-start');
         setPageInfo?.({ current: caretPage, total: pages });
-        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}|${numbered.map((l) => `${l.top.toFixed(1)}:${l.n}`).join(',')}`;
-        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks, lineNumbers: numbered }); }
+        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}|${numbered.map((l) => `${l.top.toFixed(1)}:${l.n}`).join(',')}|${pageSections.join(',')}`;
+        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks, lineNumbers: numbered, pageSections: [...pageSections] }); }
       });
     };
 
@@ -392,9 +467,10 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
       window.removeEventListener('resize', measure);
       unregister();
       sheet.remove();
+      columnSheet.remove();
       editor.getRootElement()?.removeAttribute('data-kw-paged');
     };
-  }, [editor, paged, contentHeight, stride, margin, scope, setPageInfo, lineNumbering, hyphenate]);
+  }, [editor, paged, contentHeight, stride, margin, scope, setPageInfo, lineNumbering, hyphenate, columnsKey]);
 
   if (paged) {
     const pages = Array.from({ length: layout.pages }, (_, k) => k);
@@ -419,7 +495,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
               <div className={styles.pageMargin} style={{ top: k * stride + height - box.bottom, height: box.bottom }} />
               {k < layout.pages - 1 && <div className={styles.pageGap} style={{ top: k * stride + height, height: PAGE_GAP }} />}
               <div className={styles.pageChrome} style={{ top: k * stride, height }}>
-                <PageHeaderFooter pageSetup={pageSetup} page={k + 1} pages={layout.pages} title={title} box={box} />
+                <PageHeaderFooter pageSetup={setups[layout.pageSections[k] ?? 0] ?? pageSetup} page={k + 1} pages={layout.pages} title={title} box={box} place={places[k]} />
                 {pageBorder && (
                   <div className={styles.pageBorder} style={{
                     inset: PAGE_BORDER_INSET,

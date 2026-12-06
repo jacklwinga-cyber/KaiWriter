@@ -32,6 +32,9 @@ import {
   PageOrientation,
   NumberFormat,
   LineNumberRestartFormat,
+  Column,
+  ColumnBreak,
+  SectionType,
   PageBorderDisplay,
   PageBorderOffsetFrom,
   VerticalPositionAlign,
@@ -42,6 +45,7 @@ import {
   type ParagraphChild,
 } from 'docx';
 import type { DocumentBranding } from './branding';
+import { splitSections } from './sections';
 import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
 import { decodeDataUrl, displaySize, docxImageType, imageDimensions } from './imageData';
 import {
@@ -55,7 +59,7 @@ import { hasBranding } from './branding';
 import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
-import { hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageBorder, type PageSetup, type Watermark } from './pageSetup';
+import { columnWidths, hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageBorder, type PageSetup, type Watermark } from './pageSetup';
 
 /** Lexical text format bit flags */
 const F_BOLD = 1;
@@ -485,6 +489,10 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
 
     case 'page-break':
       return [new Paragraph({ children: [new PageBreak()] })];
+    case 'column-break':
+      return [new Paragraph({ children: [new ColumnBreak()] })];
+    case 'section-break':
+      return [];
 
     case 'horizontalrule':
       // Word's border line: an empty paragraph with a bottom border.
@@ -866,20 +874,68 @@ export async function lexicalToDocxBlob(
   pageSetup?: PageSetup | null,
 ): Promise<Blob> {
   const setup = normalizePageSetup(pageSetup);
-  const inches = pageInches({ ...setup, orientation: 'Portrait' });
   const twips = (value: number) => Math.round(value * 1440);
   const brand = branding && hasBranding(branding) ? branding : null;
-  // The text width with the orientation applied (Word swaps the paper size itself for landscape).
-  const real = pageInches(setup);
-  const contentWidthTwips = twips(real.width - real.left - real.right);
-  const { headers, footers } = buildHeadersFooters(setup, title, brand, contentWidthTwips);
   const root = (editorStateJson as { root?: SerializedNode }).root;
   exportImages = await prepareDocxImages(root);
   figureNumber = 0;
   imageCounter = 0;
   listConfigs = [];
-  pageWidthPx = Math.round((real.width - real.left - real.right) * 96);
-  const blocks = (root?.children ?? []).flatMap(convertBlock);
+  const real0 = pageInches(setup);
+  const contentWidthTwips = twips(real0.width - real0.left - real0.right);
+
+  // One Word section per KaiWriter section; a section without headers of its own uses the one before's.
+  const sections = splitSections(root?.children as Array<SerializedNode & { start?: unknown; settings?: unknown }> | undefined, setup).map((section, index) => {
+    const s = { ...section.setup, differentOddEven: setup.differentOddEven, watermark: setup.watermark };
+    const inches = pageInches({ ...s, orientation: 'Portrait' });
+    // The text width with the orientation applied (Word swaps the paper size itself for landscape).
+    const real = pageInches(s);
+    const textTwips = twips(real.width - real.left - real.right);
+    const cols = columnWidths(s.columns, textTwips, 1440);
+    pageWidthPx = Math.round((Math.max(...cols.widths) / 1440) * 96);
+    const blocks = section.blocks.flatMap(convertBlock);
+    const { headers, footers } = section.ownHeaders ? buildHeadersFooters(s, title, brand, textTwips) : { headers: undefined, footers: undefined };
+    const columns = s.columns && s.columns.count > 1 ? {
+      column: {
+        count: s.columns.count,
+        space: Math.round(cols.spacing),
+        separate: Boolean(s.columns.separator),
+        equalWidth: !s.columns.preset,
+        ...(s.columns.preset ? { children: cols.widths.map((w, k) => new Column({ width: Math.round(w), ...(k < cols.widths.length - 1 ? { space: Math.round(cols.spacing) } : {}) })) } : {}),
+      },
+    } : {};
+    const numbering = s.pageNumberStart !== undefined || (s.pageNumberFormat && s.pageNumberFormat !== 'decimal')
+      ? { pageNumbers: { ...(s.pageNumberStart !== undefined ? { start: s.pageNumberStart } : {}), formatType: NUMBER_FORMATS[s.pageNumberFormat ?? 'decimal'] } }
+      : {};
+    return {
+      properties: {
+        ...(index > 0 ? { type: section.start === 'continuous' ? SectionType.CONTINUOUS : SectionType.NEXT_PAGE } : {}),
+        titlePage: Boolean(s.differentFirstPage),
+        ...(setup.lineNumbers ? { lineNumbers: { countBy: 1, restart: setup.lineNumbers === 'page' ? LineNumberRestartFormat.NEW_PAGE : LineNumberRestartFormat.CONTINUOUS } } : {}),
+        ...columns,
+        page: {
+          ...(setup.pageBorder ? { borders: pageBorders(setup.pageBorder) } : {}),
+          size: {
+            width: twips(inches.width),
+            height: twips(inches.height),
+            orientation: s.orientation === 'Landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
+          },
+          margin: {
+            top: twips(inches.top),
+            right: twips(inches.right),
+            bottom: twips(inches.bottom),
+            left: twips(inches.left),
+            header: twips(inches.headerDistance),
+            footer: twips(inches.footerDistance),
+          },
+          ...numbering,
+        },
+      },
+      ...(headers ? { headers } : {}),
+      ...(footers ? { footers } : {}),
+      children: blocks.length ? blocks : [new Paragraph('')],
+    };
+  });
 
   const doc = new Document({
     title,
@@ -888,36 +944,7 @@ export async function lexicalToDocxBlob(
     evenAndOddHeaderAndFooters: Boolean(setup.differentOddEven),
     styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
     numbering: { config: listConfigs.map(numberingConfig) },
-    sections: [
-      {
-        properties: {
-          titlePage: Boolean(setup.differentFirstPage),
-          ...(setup.lineNumbers ? { lineNumbers: { countBy: 1, restart: setup.lineNumbers === 'page' ? LineNumberRestartFormat.NEW_PAGE : LineNumberRestartFormat.CONTINUOUS } } : {}),
-          page: {
-            ...(setup.pageBorder ? { borders: pageBorders(setup.pageBorder) } : {}),
-            size: {
-              width: twips(inches.width),
-              height: twips(inches.height),
-              orientation: setup.orientation === 'Landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
-            },
-            margin: {
-              top: twips(inches.top),
-              right: twips(inches.right),
-              bottom: twips(inches.bottom),
-              left: twips(inches.left),
-              header: twips(inches.headerDistance),
-              footer: twips(inches.footerDistance),
-            },
-            ...(setup.pageNumberStart !== undefined || (setup.pageNumberFormat && setup.pageNumberFormat !== 'decimal')
-              ? { pageNumbers: { start: setup.pageNumberStart ?? 1, formatType: NUMBER_FORMATS[setup.pageNumberFormat ?? 'decimal'] } }
-              : {}),
-          },
-        },
-        headers,
-        footers,
-        children: blocks.length ? blocks : [new Paragraph('')],
-      },
-    ],
+    sections,
   });
 
   const blob = await Packer.toBlob(doc);

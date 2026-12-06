@@ -23,11 +23,14 @@ import {
   type CellLook,
 } from '../components/editor/table/tableDesign';
 import {
+  columnWidths,
   headerFooterForPage,
   normalizePageSetup,
   pagePoints,
+  type PagePlace,
   type PageSetup,
 } from './pageSetup';
+import { splitSections } from './sections';
 
 interface SerializedNode {
   type: string;
@@ -234,13 +237,19 @@ function withStyle(node: SerializedNode, block: StyleBlock, content: Record<stri
 }
 
 class Converter {
-  private readonly contentWidth: number;
+  private contentWidth: number;
+  /** In newspaper columns a column break moves to the next column; elsewhere it starts a new page, as in Word. */
+  inColumns = false;
   private readonly images: Record<string, string | null>;
   private figure = 0;
 
   constructor(contentWidth: number, images: Record<string, string | null>) {
     this.contentWidth = contentWidth;
     this.images = images;
+  }
+
+  setContentWidth(width: number): void {
+    this.contentWidth = width;
   }
 
   blocks(nodes: SerializedNode[] | undefined): Content[] {
@@ -250,6 +259,12 @@ class Converter {
         out.push({ text: '', pageBreak: 'after' });
         continue;
       }
+      if (node.type === 'column-break') {
+        // A top margin taller than any page makes pdfmake move to the next column (or page).
+        out.push(this.inColumns ? { text: '', margin: [0, 100000, 0, 0] } : { text: '', pageBreak: 'after' });
+        continue;
+      }
+      if (node.type === 'section-break') continue;
       const block = this.block(node);
       if (block) out.push(block);
     }
@@ -626,27 +641,33 @@ export const PAGE_BORDER_INSET_PT = 24;
 export function pageBackground(setup: PageSetup, width: number, height: number, contentWidth: number): Pick<TDocumentDefinitions, 'background' | 'watermark'> {
   const out: Pick<TDocumentDefinitions, 'background' | 'watermark'> = {};
   const { pageColor, pageBorder, watermark } = setup;
-  const shapes: Array<Record<string, unknown>> = [];
-  if (pageColor) shapes.push({ type: 'rect', x: 0, y: 0, w: width, h: height, color: pageColor });
-  if (pageBorder) {
-    const inset = PAGE_BORDER_INSET_PT;
-    const dash = pageBorder.style === 'dashed' ? { length: 3 * pageBorder.width + 3 } : pageBorder.style === 'dotted' ? { length: pageBorder.width, space: pageBorder.width * 1.5 } : undefined;
-    const rect = (d: number, lineWidth: number) => ({ type: 'rect', x: inset + d, y: inset + d, w: width - 2 * (inset + d), h: height - 2 * (inset + d), lineWidth, lineColor: pageBorder.color, ...(dash ? { dash } : {}) });
-    if (pageBorder.style === 'double') {
-      const line = Math.max(0.5, pageBorder.width / 3);
-      shapes.push(rect(0, line), rect(pageBorder.width - line, line));
-    } else shapes.push(rect(0, pageBorder.width));
+  // Drawn for each page's own size (sections can be landscape).
+  const draw = (w: number, h: number): Content[] => {
+    const shapes: Array<Record<string, unknown>> = [];
+    if (pageColor) shapes.push({ type: 'rect', x: 0, y: 0, w, h, color: pageColor });
+    if (pageBorder) {
+      const inset = PAGE_BORDER_INSET_PT;
+      const dash = pageBorder.style === 'dashed' ? { length: 3 * pageBorder.width + 3 } : pageBorder.style === 'dotted' ? { length: pageBorder.width, space: pageBorder.width * 1.5 } : undefined;
+      const rect = (d: number, lineWidth: number) => ({ type: 'rect', x: inset + d, y: inset + d, w: w - 2 * (inset + d), h: h - 2 * (inset + d), lineWidth, lineColor: pageBorder.color, ...(dash ? { dash } : {}) });
+      if (pageBorder.style === 'double') {
+        const line = Math.max(0.5, pageBorder.width / 3);
+        shapes.push(rect(0, line), rect(pageBorder.width - line, line));
+      } else shapes.push(rect(0, pageBorder.width));
+    }
+    const behind: Content[] = [];
+    if (shapes.length) behind.push({ canvas: shapes, absolutePosition: { x: 0, y: 0 } } as unknown as Content);
+    if (watermark?.image) {
+      const size = imageDimensionsFromDataUrl(watermark.image);
+      const iw = Math.min(contentWidth, w - 72);
+      const ih = size ? (size.height / size.width) * iw : iw;
+      const fit = Math.min(1, (h * 0.8) / ih);
+      behind.push({ image: watermark.image, width: iw * fit, absolutePosition: { x: (w - iw * fit) / 2, y: (h - ih * fit) / 2 } } as Content);
+    }
+    return behind;
+  };
+  if (pageColor || pageBorder || watermark?.image) {
+    out.background = ((_page: number, size?: { width?: number; height?: number }) => draw(size?.width ?? width, size?.height ?? height)) as TDocumentDefinitions['background'];
   }
-  const behind: Content[] = [];
-  if (shapes.length) behind.push({ canvas: shapes, absolutePosition: { x: 0, y: 0 } } as unknown as Content);
-  if (watermark?.image) {
-    const size = imageDimensionsFromDataUrl(watermark.image);
-    const w = contentWidth;
-    const h = size ? (size.height / size.width) * w : w;
-    const fit = Math.min(1, (height * 0.8) / h);
-    behind.push({ image: watermark.image, width: w * fit, absolutePosition: { x: (width - w * fit) / 2, y: (height - h * fit) / 2 } } as Content);
-  }
-  if (behind.length) out.background = () => behind;
   if (watermark?.text && !watermark.image) {
     // Sized to fit across the page (pdfmake's own sizing can overrun the edges).
     const horizontal = watermark.layout === 'horizontal';
@@ -670,43 +691,115 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const saved = parseSavedStyles(root?.$?.kwStyles);
   pdfStyles = { sheet: buildStyleSheet(saved), saved };
   const converter = new Converter(contentWidth, options.images ?? {});
-  const content = converter.blocks(root?.children);
   const branding = options.branding;
   const title = options.title;
-  // Word puts headers and footers half an inch from the page edge (or half the margin if that's smaller).
-  const headerTop = page.headerDistance;
-  const footerBottom = page.footerDistance;
+  const sections = splitSections(root?.children as Array<SerializedNode & { start?: unknown; settings?: unknown }> | undefined, setup);
 
-  const header = (current: number, total: number): Content => {
-    const filled = headerFooterForPage(setup, current, total, title).header;
-    const brand = branding?.companyName?.trim() ?? '';
-    if (!filled && !brand) return '';
-    const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
-    if (brand) {
-      if (!parts.left) parts.left = brand;
-      else if (!parts.center) parts.center = brand;
+  // Page numbers carry on from section to section unless a section restarts them.
+  // pdfmake adds headers and footers page by page, in order, once the text is laid out.
+  const firstPageOf = new Map<number, number>();
+  const numbers = new Map<number, number>();
+  const placeOf = (section: number, s: PageSetup, current: number): PagePlace => {
+    // The first section starts on page 1; later ones where pdfmake first asks for them.
+    if (section === 0) firstPageOf.set(0, 1);
+    else if (!firstPageOf.has(section) || current < firstPageOf.get(section)!) firstPageOf.set(section, current);
+    const first = firstPageOf.get(section)!;
+    let number = numbers.get(current);
+    if (number === undefined) {
+      if (section === 0) number = (s.pageNumberStart ?? 1) + current - 1;
+      else if (current === first && s.pageNumberStart !== undefined) number = s.pageNumberStart;
+      else number = (numbers.get(current - 1) ?? current - 1) + 1;
+      numbers.set(current, number);
     }
-    return headerFooterBlock(parts, page.left, page.right, headerTop);
+    return { pageInSection: current - first + 1, number };
   };
 
-  const footer = (current: number, total: number): Content => {
-    const filled = headerFooterForPage(setup, current, total, title).footer;
-    const brandLine = branding?.headerText?.trim() ?? '';
-    if (!filled && !brandLine) return '';
-    const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
-    if (brandLine) parts.left = [parts.left, brandLine].filter(Boolean).join(' · ');
-    const top = Math.max(2, page.bottom - footerBottom - headerFooterHeight(parts));
-    return headerFooterBlock(parts, page.left, page.right, top);
+  const headerFooterFns = (section: number, s: PageSetup) => {
+    const box = pagePoints(s);
+    // Word puts headers and footers half an inch from the page edge (or half the margin if that's smaller).
+    const header = (current: number, total: number): Content => {
+      const filled = headerFooterForPage(s, current, total, title, placeOf(section, s, current)).header;
+      const brand = branding?.companyName?.trim() ?? '';
+      if (!filled && !brand) return '';
+      const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
+      if (brand) {
+        if (!parts.left) parts.left = brand;
+        else if (!parts.center) parts.center = brand;
+      }
+      return headerFooterBlock(parts, box.left, box.right, box.headerDistance);
+    };
+    const footer = (current: number, total: number): Content => {
+      const filled = headerFooterForPage(s, current, total, title, placeOf(section, s, current)).footer;
+      const brandLine = branding?.headerText?.trim() ?? '';
+      if (!filled && !brandLine) return '';
+      const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
+      if (brandLine) parts.left = [parts.left, brandLine].filter(Boolean).join(' · ');
+      const top = Math.max(2, box.bottom - box.footerDistance - headerFooterHeight(parts));
+      return headerFooterBlock(parts, box.left, box.right, top);
+    };
+    return { header, footer };
   };
 
+  if (sections.length === 1 && !(setup.columns && setup.columns.count > 1)) {
+    // One section: as before.
+    const content = converter.blocks(root?.children);
+    const { header, footer } = headerFooterFns(0, setup);
+    return {
+      info: { title },
+      pageSize: { width: page.width, height: page.height },
+      pageMargins: [page.left, page.top, page.right, page.bottom],
+      header,
+      footer,
+      ...pageBackground(setup, page.width, page.height, contentWidth),
+      content: content.length ? content : [{ text: '' }],
+      defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
+    };
+  }
+
+  // Several sections: each next-page section is a pdfmake section (own paper, margins, header and footer);
+  // a continuous one carries on in the same pdfmake section. Columns flow like a newspaper ("snaking").
+  const content: Content[] = [];
+  let open: Content[] | null = null;
+  sections.forEach((section, index) => {
+    const s = { ...section.setup, differentOddEven: setup.differentOddEven };
+    const box = pagePoints(s);
+    const textWidth = box.width - box.left - box.right;
+    const cols = columnWidths(s.columns, textWidth, 72);
+    const multi = Boolean(s.columns && s.columns.count > 1);
+    converter.setContentWidth(Math.max(...cols.widths));
+    converter.inColumns = multi;
+    const blocks = converter.blocks(section.blocks);
+    const body: Content[] = multi
+      ? [{
+        columns: cols.widths.map((width, k) => (k === 0 ? { width, stack: blocks.length ? blocks : [{ text: '' }] } : { width, text: '' })),
+        columnGap: cols.spacing,
+        snakingColumns: true,
+      } as unknown as Content]
+      : blocks;
+    if (!open || section.start === 'nextPage') {
+      const { header, footer } = headerFooterFns(index, s);
+      open = [...body];
+      content.push({
+        section: { stack: open },
+        pageSize: { width: box.width, height: box.height },
+        pageOrientation: s.orientation === 'Landscape' ? 'landscape' : 'portrait',
+        pageMargins: [box.left, box.top, box.right, box.bottom],
+        header,
+        footer,
+      } as unknown as Content);
+    } else {
+      open.push(...body);
+    }
+  });
+  const first = headerFooterFns(0, setup);
   return {
     info: { title },
     pageSize: { width: page.width, height: page.height },
     pageMargins: [page.left, page.top, page.right, page.bottom],
-    header,
-    footer,
+    header: first.header,
+    footer: first.footer,
     ...pageBackground(setup, page.width, page.height, contentWidth),
-    content: content.length ? content : [{ text: '' }],
+    content,
     defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
   };
 }

@@ -12,7 +12,8 @@ import {
 } from 'lexical';
 import styles from '../Editor.module.css';
 
-export function PageBreakComponent({ nodeKey }: { nodeKey: NodeKey }) {
+/** A break shown as a labelled band (page, section or column break); click to select, Delete to remove. */
+export function PageBreakComponent({ nodeKey, label = 'Page break', title, compact = false }: { nodeKey: NodeKey; label?: string; title?: string; compact?: boolean }) {
   const [editor] = useLexicalComposerContext();
   const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
 
@@ -43,8 +44,9 @@ export function PageBreakComponent({ nodeKey }: { nodeKey: NodeKey }) {
   }, [editor, nodeKey, isSelected, setSelected, clearSelection]);
 
   return (
-    <div className={`${styles.pageBreak} ${isSelected ? styles.pageBreakSelected : ''}`} contentEditable={false}>
-      <span>Page break</span>
+    <div className={`${styles.pageBreak} ${isSelected ? styles.pageBreakSelected : ''}`} contentEditable={false} title={title}
+      style={compact ? { margin: '8px 0' } : undefined}>
+      <span>{label}</span>
     </div>
   );
 }

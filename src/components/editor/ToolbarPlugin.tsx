@@ -1,6 +1,7 @@
 import { HomeRibbon } from './ribbon/HomeRibbon';
 import { InsertRibbon } from './ribbon/InsertRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
+import { useCurrentSectionSetup } from './sections/useSections';
 import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
@@ -72,15 +73,10 @@ export function ToolbarPlugin({
       return <InsertRibbon onOpenHeaderFooter={onOpenHeaderFooter} />;
     case 'Layout':
       return (
-        <LayoutRibbon
-          pageSize={pageSize}
-          setPageSize={setPageSize}
-          orientation={orientation}
-          setOrientation={setOrientation}
-          margins={margins}
-          setMargins={setMargins}
+        <SectionLayoutRibbon
           pageSetup={pageSetup}
           onPageSetupChange={onPageSetupChange}
+          fallback={{ pageSize, setPageSize, orientation, setOrientation, margins, setMargins }}
           onOpenBranding={onOpenBranding}
           isPro={isPro}
           onRequestUpgrade={onRequestUpgrade}
@@ -114,4 +110,36 @@ export function ToolbarPlugin({
     default:
       return <HomeRibbon onOpenStyles={onOpenStyles} />;
   }
+}
+
+/** The Layout ribbon for the section the cursor is in (the whole document when there's one section). */
+function SectionLayoutRibbon({ pageSetup, onPageSetupChange, fallback, onOpenBranding, isPro, onRequestUpgrade }: {
+  pageSetup?: PageSetup;
+  onPageSetupChange?: (patch: Partial<PageSetup>) => void;
+  fallback: { pageSize: string; setPageSize: (s: string) => void; orientation: string; setOrientation: (s: string) => void; margins: string; setMargins: (s: string) => void };
+  onOpenBranding?: () => void;
+  isPro?: boolean;
+  onRequestUpgrade?: () => void;
+}) {
+  const { setup, onChange, section, sections } = useCurrentSectionSetup(pageSetup, onPageSetupChange);
+  const sectioned = Boolean(setup && onPageSetupChange);
+  return (
+    <LayoutRibbon
+      pageSize={sectioned ? setup!.pageSize : fallback.pageSize}
+      setPageSize={sectioned ? (v) => onChange({ pageSize: v as PageSetup['pageSize'] }) : fallback.setPageSize}
+      orientation={sectioned ? setup!.orientation : fallback.orientation}
+      setOrientation={sectioned ? (v) => onChange({ orientation: v as PageSetup['orientation'] }) : fallback.setOrientation}
+      margins={sectioned ? setup!.margins : fallback.margins}
+      setMargins={sectioned ? (v) => onChange({ margins: v as PageSetup['margins'] }) : fallback.setMargins}
+      pageSetup={setup}
+      onPageSetupChange={onPageSetupChange ? onChange : undefined}
+      documentSetup={pageSetup}
+      onDocumentSetupChange={onPageSetupChange}
+      section={section}
+      sections={sections}
+      onOpenBranding={onOpenBranding}
+      isPro={isPro}
+      onRequestUpgrade={onRequestUpgrade}
+    />
+  );
 }

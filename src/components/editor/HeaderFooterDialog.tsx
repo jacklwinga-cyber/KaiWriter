@@ -34,11 +34,17 @@ const FORMATS: PageNumberFormat[] = ['decimal', 'lowerRoman', 'upperRoman', 'low
 /** Logos are small: keep the stored picture small too. */
 const MAX_LOGO_BYTES = 300 * 1024;
 
-export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
+export function HeaderFooterDialog({ pageSetup, onSave, onClose, section = 0, linked = false }: {
   pageSetup: PageSetup;
   onSave: (patch: Partial<PageSetup>) => void;
   onClose: () => void;
+  /** The section being edited (0-based); later sections can link to the one before. */
+  section?: number;
+  /** Whether this section's headers and footers are those of the section before. */
+  linked?: boolean;
 }) {
+  const [sameAsPrevious, setSameAsPrevious] = useState(linked);
+  const [continueNumbering, setContinueNumbering] = useState(section > 0 && pageSetup.pageNumberStart === undefined);
   const [sets, setSets] = useState<HeaderFooters>(() => {
     const resolved = resolveHeaderFooters(pageSetup);
     return { default: resolved.default ?? {}, first: resolved.first ?? {}, even: resolved.even ?? {} };
@@ -120,6 +126,18 @@ export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
       first: clean(sets.first),
       even: clean(sets.even),
     };
+    if (section > 0) {
+      // A later section: its own headers and footers, or linked to the section before.
+      onSave({
+        headerFooters: sameAsPrevious ? undefined : headerFooters,
+        differentFirstPage,
+        differentOddEven,
+        pageNumberFormat: format,
+        pageNumberStart: continueNumbering ? undefined : startNumber,
+      });
+      onClose();
+      return;
+    }
     onSave({
       headerFooters,
       ...legacyHeaderFooterFields(headerFooters),
@@ -136,7 +154,7 @@ export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
   const label = (where: Where) => (where === 'header' ? 'Header' : 'Footer');
   const whichLabel = (w: Which) => (w === 'default' ? (differentOddEven ? 'Odd pages' : 'All pages') : w === 'first' ? 'First page' : 'Even pages');
 
-  const section = (where: Where) => {
+  const partFields = (where: Where) => {
     const parts = current[where] ?? {};
     return (
       <fieldset style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '8px 12px 12px', margin: '0 0 12px' }}>
@@ -200,10 +218,16 @@ export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
         style={{ width: 'min(620px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 48px)', overflow: 'auto', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Header &amp; Footer</h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Header &amp; Footer{section > 0 ? ` — Section ${section + 1}` : ''}</h2>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}><X size={18} /></button>
         </div>
 
+        {section > 0 && (
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10 }}>
+            <input type="checkbox" checked={sameAsPrevious} onChange={(e) => setSameAsPrevious(e.target.checked)} />
+            Link to previous (same headers and footers as section {section})
+          </label>
+        )}
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
           <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input type="checkbox" checked={differentFirstPage} onChange={(e) => setDifferentFirstPage(e.target.checked)} />
@@ -227,8 +251,8 @@ export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
         )}
         {active === 'first' && <p style={{ margin: '0 0 8px', color: 'var(--text-secondary)' }}>Leave these empty for no header or footer on the first page (a cover page).</p>}
 
-        {section('header')}
-        {section('footer')}
+        {partFields('header')}
+        {partFields('footer')}
 
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
           <span style={{ color: 'var(--text-secondary)' }}>Insert:</span>
@@ -246,9 +270,15 @@ export function HeaderFooterDialog({ pageSetup, onSave, onClose }: {
               ))}
             </select>
           </label>
+          {section > 0 && (
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={continueNumbering} onChange={(e) => setContinueNumbering(e.target.checked)} />
+              Continue from previous section
+            </label>
+          )}
           <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             Start at
-            <input type="number" min={0} max={9999} value={start} onChange={(e) => setStart(e.target.value)} style={{ ...field, width: 80 }} />
+            <input type="number" min={0} max={9999} value={start} disabled={continueNumbering} onChange={(e) => setStart(e.target.value)} style={{ ...field, width: 80 }} />
           </label>
         </div>
 
