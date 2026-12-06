@@ -1,5 +1,6 @@
 /**
- * Word paragraph indents, tab stops and tab characters, which mammoth drops.
+ * Word paragraph alignment, indents, spacing, line spacing, page-break-before,
+ * tab stops and tab characters, which mammoth drops.
  *
  * Before mammoth runs, each paragraph with indents or tab stops gets a marker
  * run at its start holding the format as KaiWriter paragraph CSS, and each tab
@@ -42,6 +43,17 @@ export function paragraphCssFromPPr(pPr: Element | null): string {
     if (hanging > 0) fmt.firstLine = -hanging;
     else if (first > 0) fmt.firstLine = first;
   }
+  const spacing = childOf(pPr, 'spacing');
+  if (spacing) {
+    const before = twipsToPx(attr(spacing, 'before'));
+    const after = twipsToPx(attr(spacing, 'after'));
+    if (before > 0) fmt.spaceBefore = before;
+    if (after > 0) fmt.spaceAfter = after;
+    const line = Number(attr(spacing, 'line'));
+    const rule = attr(spacing, 'lineRule') ?? 'auto';
+    // Multiples of single spacing (240 = single); exact heights are left to the default.
+    if (rule === 'auto' && Number.isFinite(line) && line > 0 && line !== 240) fmt.lineHeight = Math.round((line / 240) * 100) / 100;
+  }
   const tabsEl = childOf(pPr, 'tabs');
   if (tabsEl) {
     const tabs: TabStop[] = [];
@@ -55,7 +67,30 @@ export function paragraphCssFromPPr(pPr: Element | null): string {
     }
     if (tabs.length) fmt.tabs = tabs;
   }
-  return Object.keys(fmt).length ? buildParagraphStyle(fmt) : '';
+  const css = Object.keys(fmt).length ? buildParagraphStyle(fmt) : '';
+  // Alignment and page-break-before aren't paragraph CSS in KaiWriter: carried along, then applied to the block.
+  const extra: string[] = [];
+  const jc = JUSTIFY[attr(childOf(pPr, 'jc'), 'val') ?? ''];
+  if (jc) extra.push(`${ALIGN_PROP}: ${jc}`);
+  const pbb = childOf(pPr, 'pageBreakBefore');
+  if (pbb && !['0', 'false'].includes(attr(pbb, 'val') ?? '')) extra.push(`${BREAK_PROP}: 1`);
+  return [css, ...extra].filter(Boolean).join('; ');
+}
+
+const ALIGN_PROP = '--kw-import-align';
+const BREAK_PROP = '--kw-import-break';
+const JUSTIFY: Record<string, string> = { center: 'center', right: 'right', end: 'right', both: 'justify', distribute: 'justify' };
+
+/** Split the carried alignment and page-break-before out of a marker's CSS. */
+function splitExtras(css: string): { css: string; align: string | null; breakBefore: boolean } {
+  let align: string | null = null;
+  let breakBefore = false;
+  const rest = css.split(';').map((d) => d.trim()).filter((d) => {
+    if (d.startsWith(`${ALIGN_PROP}:`)) { align = d.slice(ALIGN_PROP.length + 1).trim(); return false; }
+    if (d.startsWith(`${BREAK_PROP}:`)) { breakBefore = true; return false; }
+    return d !== '';
+  });
+  return { css: rest.join('; '), align, breakBefore };
 }
 
 /** document.xml with paragraph-format and tab markers added; null when nothing needed one. */
@@ -127,20 +162,31 @@ export function applyParagraphMarkers(stateJson: string): string {
     return null;
   };
 
+  const breaksBefore = new Set<JsonNode>();
   const walk = (n: JsonNode) => {
     if (!n.children) return;
     const isBlock = ['paragraph', 'heading', 'quote', 'listitem'].includes(n.type);
     if (isBlock) {
-      const css = takeMarker(n);
-      if (css) {
-        const existing = typeof n.$?.kwPara === 'string' ? n.$.kwPara : '';
-        n.$ = { ...(n.$ ?? {}), kwPara: existing ? `${existing}; ${css}` : css };
+      const marker = takeMarker(n);
+      if (marker) {
+        const { css, align, breakBefore } = splitExtras(marker);
+        if (css) {
+          const existing = typeof n.$?.kwPara === 'string' ? n.$.kwPara : '';
+          n.$ = { ...(n.$ ?? {}), kwPara: existing ? `${existing}; ${css}` : css };
+        }
+        if (align) n.format = align;
+        if (breakBefore) breaksBefore.add(n);
       }
     }
     n.children = splitTabs(n.children).filter((c) => !(c.type === 'text' && c.text === ''));
     n.children.forEach(walk);
   };
   walk(state.root);
+  // Page break before: a page break node ahead of the paragraph (top-level paragraphs only).
+  if (breaksBefore.size) {
+    state.root.children = (state.root.children ?? []).flatMap((c, i, all) =>
+      breaksBefore.has(c) && i > 0 && all[i - 1].type !== 'page-break' ? [{ type: 'page-break', version: 1 }, c] : [c]);
+  }
   // Any marker left (in an unexpected place) is dropped rather than shown.
   return JSON.stringify(state).replace(/\u2063KW-PARA:[^\u2063]*\u2063/g, '');
 }

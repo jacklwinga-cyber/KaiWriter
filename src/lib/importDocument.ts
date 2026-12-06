@@ -13,12 +13,14 @@ import {
   $isDecoratorNode,
   $isElementNode,
   $isParagraphNode,
+  $isTextNode,
   createEditor,
   type LexicalNode,
 } from 'lexical';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
 import { $dfs } from '@lexical/utils';
+import { applyImageMarkers, markImageLayouts } from './docxImageImport';
 import { $setState } from 'lexical';
 import { headingAnchorState } from '../components/editor/links/linkUtils';
 import { readDocxListFormats } from './docxListImport';
@@ -28,6 +30,8 @@ import { blockStyleState, documentStylesState } from '../components/editor/style
 import { listStyleInfo } from '../components/editor/lists/listStyles';
 import { readDocxSections, markSectionBreaks, applySectionMarkers, type DocxSections } from './docxPageImport';
 import { markParagraphFormats, applyParagraphMarkers } from './docxParagraphImport';
+import { applyRunMarkers, markRunFormats } from './docxRunImport';
+import { applyTrackedMarkers, markTrackedChanges } from './docxTrackedImport';
 import { applyReferenceMarkers, markReferenceFields, markReferenceHtml } from './docxReferenceImport';
 import { applyCommentMarkers, markComments, readWordComments, type ImportedComment } from './docxCommentImport';
 import type { PageSetup } from './pageSetup';
@@ -101,6 +105,14 @@ export function htmlToEditorState(html: string, savedStyles: SavedStyles | null 
     if (style) blockStyles.push({ text: (el.textContent ?? '').trim(), style });
   });
 
+  // The importer drops a space next to a picture ("Text <img> more" loses one of
+  // its spaces); a zero-width placeholder on each side keeps them, then goes.
+  const SPACER = '\uFEFF';
+  dom.querySelectorAll('img').forEach((img) => {
+    img.before(SPACER);
+    img.after(SPACER);
+  });
+
   editor.update(
     () => {
       const root = $getRoot();
@@ -124,6 +136,12 @@ export function htmlToEditorState(html: string, savedStyles: SavedStyles | null 
         }
       }
       flushInline();
+      for (const { node } of $dfs()) {
+        if (!$isTextNode(node) || !node.getTextContent().includes(SPACER)) continue;
+        const text = node.getTextContent().split(SPACER).join('');
+        if (text) node.setTextContent(text);
+        else node.remove();
+      }
       if (root.getChildrenSize() === 0) root.append($createParagraphNode().append($createTextNode('')));
       // Put bookmark anchors back on their headings (first unused heading with that text).
       const used = new Set<string>();
@@ -212,7 +230,10 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
       const withSections = markSectionBreaks(withFields ?? documentXml ?? '') ?? withFields;
       const xml = withSections ?? documentXml;
       const withParagraphs = xml ? markParagraphFormats(xml) : null;
-      const marked = withParagraphs ?? withSections;
+      const withTracked = markTrackedChanges(withParagraphs ?? xml ?? '');
+      const withRuns = markRunFormats(withTracked ?? withParagraphs ?? xml ?? '');
+      const withImages = markImageLayouts(withRuns ?? withTracked ?? withParagraphs ?? xml ?? '');
+      const marked = withImages ?? withRuns ?? withTracked ?? withParagraphs ?? withSections;
       if (marked) {
         zip.file('word/document.xml', marked);
         mammothBytes = await zip.generateAsync({ type: 'arraybuffer' });
@@ -221,13 +242,13 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
       // Page setup is extra: open the document with the defaults.
     }
     const { html, warnings } = await docxToHtml(mammothBytes, styles.styleMap);
-    const withComments = applyCommentMarkers(htmlToEditorState(markReferenceHtml(html), styles.saved), wordComments);
+    const withComments = applyCommentMarkers(applyTrackedMarkers(applyRunMarkers(applyImageMarkers(htmlToEditorState(markReferenceHtml(html), styles.saved)))), wordComments);
     const content = applySectionMarkers(
       await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(applyReferenceMarkers(withComments.content)), bytes), bytes),
       sections?.breaks ?? [],
     );
     const pageSetup: PageSetup | undefined = sections?.pageSetup;
-    return { name, content, warnings, pageSetup, ...(withComments.comments.length ? { comments: withComments.comments } : {}) };
+    return { name, content: tidyPageBreaks(content), warnings, pageSetup, ...(withComments.comments.length ? { comments: withComments.comments } : {}) };
   }
   if (extension === 'html' || extension === 'htm') {
     return { name, content: htmlToEditorState((await readFile(file, 'text')) as string), warnings: [] };
@@ -241,6 +262,29 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     );
   }
   throw new UnsupportedFileError('KaiWriter can open Word (.docx), text (.txt, .md) and web page (.html) files.');
+}
+
+/**
+ * A Word paragraph holding only a page break comes out of mammoth as an empty
+ * paragraph, the break, and another empty paragraph. Keep just the break.
+ */
+export function tidyPageBreaks(stateJson: string): string {
+  if (!stateJson.includes('"page-break"')) return stateJson;
+  const state = JSON.parse(stateJson) as { root: { children?: Array<{ type: string; children?: unknown[] }> } };
+  const blocks = state.root.children ?? [];
+  const empty = (b: { type: string; children?: unknown[] } | undefined) => b?.type === 'paragraph' && !(b.children ?? []).length;
+  const out: typeof blocks = [];
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].type === 'page-break' && empty(out[out.length - 1]) && empty(blocks[i + 1])) {
+      out.pop();
+      out.push(blocks[i]);
+      i++; // the empty paragraph after it
+      continue;
+    }
+    out.push(blocks[i]);
+  }
+  state.root.children = out;
+  return JSON.stringify(state);
 }
 
 // ── Word table properties mammoth doesn't keep ──────────────────────────

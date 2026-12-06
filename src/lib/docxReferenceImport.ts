@@ -66,30 +66,37 @@ export function markReferenceFields(documentXml: string): string | null {
     const t = m[0];
     if (t.startsWith('<w:p')) { if (!t.endsWith('/>')) pStart = m.index; continue; }
     if (t === '</w:p>') { for (const f of stack) f.sameParagraph = false; continue; }
-    const kind = /w:fldCharType="(begin|separate|end)"/.exec(t)?.[1];
-    if (kind === 'begin') { stack.push({ start: m.index, pStart, instr: '', cached: '', inResult: false, sameParagraph: true }); continue; }
-    const top = stack[stack.length - 1];
-    if (!top) continue;
-    if (kind === 'separate') { top.inResult = true; continue; }
-    if (kind === 'end') {
-      const f = stack.pop()!;
-      if (stack.length) continue; // nested inside another field
-      const end = m.index + t.length;
-      const toc = /^\s*TOC\b/i.exec(f.instr);
-      if (toc) {
-        const levels = /\\o\s+"\d+-(\d+)"/.exec(f.instr)?.[1] ?? '3';
-        const close = xml.indexOf('</w:p>', end);
-        const to = close < 0 ? end : close + '</w:p>'.length;
-        edits.push({ from: f.pStart, to, text: `<w:p>${markerRun('toc', levels)}</w:p>` });
-      } else if (f.sameParagraph) {
-        const run = fieldMarker(f.instr, f.cached);
-        if (run) edits.push({ from: f.start, to: end, text: run });
-      }
+    // A run can hold several field parts (begin, instruction, separate…): take them in order.
+    const parts = [...t.matchAll(/<w:fldChar\b[^>]*w:fldCharType="(begin|separate|end)"[^>]*\/?>|<w:instrText(?:\s[^>]*)?>([^<]*)<\/w:instrText>/g)];
+    if (!parts.length) {
+      const top = stack[stack.length - 1];
+      if (top?.inResult) top.cached += runTexts(t);
       continue;
     }
-    const instr = [...t.matchAll(/<w:instrText(?:\s[^>]*)?>([^<]*)<\/w:instrText>/g)].map((x) => unescapeXml(x[1])).join('');
-    if (instr && !top.inResult) top.instr += instr;
-    else if (top.inResult) top.cached += runTexts(t);
+    for (const part of parts) {
+      const kind = part[1];
+      if (kind === 'begin') { stack.push({ start: m.index, pStart, instr: '', cached: '', inResult: false, sameParagraph: true }); continue; }
+      const top = stack[stack.length - 1];
+      if (!top) continue;
+      if (kind === 'separate') { top.inResult = true; continue; }
+      if (kind === 'end') {
+        const f = stack.pop()!;
+        if (stack.length) continue; // nested inside another field
+        const end = m.index + t.length;
+        const toc = /^\s*TOC\b/i.exec(f.instr);
+        if (toc) {
+          const levels = /\\o\s+"\d+-(\d+)"/.exec(f.instr)?.[1] ?? '3';
+          const close = xml.indexOf('</w:p>', end);
+          const to = close < 0 ? end : close + '</w:p>'.length;
+          edits.push({ from: f.pStart, to, text: `<w:p>${markerRun('toc', levels)}</w:p>` });
+        } else if (f.sameParagraph) {
+          const run = fieldMarker(f.instr, f.cached);
+          if (run) edits.push({ from: f.start, to: end, text: run });
+        }
+        continue;
+      }
+      if (part[2] !== undefined && !top.inResult) top.instr += unescapeXml(part[2]);
+    }
   }
   for (const e of edits.reverse()) xml = xml.slice(0, e.from) + e.text + xml.slice(e.to);
   return changed || edits.length ? xml : null;
@@ -268,7 +275,7 @@ export function applyReferenceMarkers(stateJson: string): string {
         const levels = Math.min(6, Math.max(1, Number((tocMark.parts as string[])[1]) || 3));
         // Word's "Contents" title above the table: the table shows its own.
         const prev = out[out.length - 1];
-        if (prev && /^(table of )?contents$/i.test(plain(prev).trim())) out.pop();
+        if (prev && /^(table of )?contents$/i.test(plain(prev).replace(/\u2063[^\u2063]*\u2063/g, '').trim())) out.pop();
         out.push({ type: 'toc', version: 1, levels, entries: headings.filter((h) => h.level <= levels && h.text) });
         continue;
       }

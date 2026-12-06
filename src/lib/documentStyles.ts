@@ -351,6 +351,15 @@ export function docxStyles(saved: SavedStyles | null | undefined) {
       continue;
     }
     const own = stylePropsToDocx(ownProps(sheet, s));
+    if (s.id === 'Quote' || s.id === 'IntenseQuote') {
+      // KaiWriter's quote look: grey text, indented, with a bar on the left.
+      own.run = { color: '595959', ...own.run };
+      own.paragraph = {
+        indent: { left: 720, right: 720 },
+        border: { left: { style: 'single', size: 18, color: 'BFBFBF', space: 8 } },
+        ...own.paragraph,
+      };
+    }
     paragraphStyles.push({
       id: s.id,
       name: s.name,

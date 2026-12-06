@@ -143,7 +143,7 @@ interface SerializedNode {
 }
 
 /** Text colour and boldness a table style gives the cell being written (runs inherit it). */
-let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean; italics?: boolean } = {};
+let cellRunDefaults: { color?: string; bold?: boolean; underline?: boolean; italics?: boolean; style?: string } = {};
 
 /** An image ready to embed: Word-compatible bytes and its pixel size. */
 interface PreparedDocxImage {
@@ -460,6 +460,7 @@ function runOptions(child: SerializedNode) {
   const font = look.font ?? (fmt & F_CODE ? 'Consolas' : undefined);
   return {
     text: child.text ?? '',
+    ...(cellRunDefaults.style ? { style: cellRunDefaults.style } : {}),
     bold: Boolean(fmt & F_BOLD) || Boolean(cellRunDefaults.bold),
     italics: Boolean(fmt & F_ITALIC) || Boolean(cellRunDefaults.italics),
     strike: Boolean(fmt & F_STRIKE),
@@ -610,7 +611,9 @@ function textRunsFromChildren(
     } else if ((child.type === 'link' || child.type === 'autolink') && child.url) {
       // Real Word hyperlinks: web/email addresses, or a bookmark (heading) in this document.
       const saved = cellRunDefaults;
-      cellRunDefaults = { ...saved, color: '0563C1', underline: true };
+      // Word's Hyperlink character style gives the blue underline, so it isn't
+      // stored as the text's own formatting.
+      cellRunDefaults = { ...saved, style: 'Hyperlink' };
       const linkRuns = textRunsFromChildren(child.children, revision);
       cellRunDefaults = saved;
       if (child.url.startsWith('#')) runs.push(new InternalHyperlink({ anchor: wordBookmarkName(child.url.slice(1)), children: linkRuns }));
@@ -799,20 +802,15 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
     }
 
     case 'quote': {
-      // A quote holds text: an indented, italic paragraph with a bar on the left.
-      const saved = cellRunDefaults;
-      cellRunDefaults = { ...saved, italics: true, color: saved.color ?? '595959' };
+      // A quote holds text. Its look (italic, grey, indented, a bar on the left)
+      // comes from Word's Quote style, so it stays a style after a round trip.
       const runs = textRunsFromChildren(node.children);
-      cellRunDefaults = saved;
-      const layout = layoutOf(node);
       return [
         new Paragraph({
           style: typeof node.$?.kwStyle === 'string' ? node.$.kwStyle : 'Quote',
           children: runs,
           alignment: alignmentFromFormat(node.format),
-          ...layout,
-          indent: { left: 720, right: 720, ...layout.indent },
-          border: { left: { style: BorderStyle.SINGLE, size: 18, color: 'BFBFBF', space: 8 } },
+          ...layoutOf(node),
         }),
       ];
     }
@@ -875,7 +873,11 @@ function convertTable(node: SerializedNode): Table {
   const widths = docxColumnWidths(node.colWidths, columns);
   const columnWidths = widths ?? Array<number>(columns).fill(Math.round(9000 / columns));
   const design = designFromJson(node);
-  const repeatHeader = design ? design.headerRow && design.repeatHeader : false;
+  // Without a table design, a first row of header cells is Word's header row
+  // (marked to repeat, which is how Word and screen readers know it).
+  const firstCells = (rowNodes[0]?.children ?? []).filter((c) => c.type === 'tablecell');
+  const headerCells = firstCells.length > 0 && firstCells.every((c) => ((c.headerState ?? 0) & 1) === 1);
+  const repeatHeader = design ? design.headerRow && design.repeatHeader : headerCells && rowNodes.length > 1;
 
   // Track which grid columns are covered by row spans from above, to find each cell's first column.
   const covered: number[] = Array(columns).fill(0);
