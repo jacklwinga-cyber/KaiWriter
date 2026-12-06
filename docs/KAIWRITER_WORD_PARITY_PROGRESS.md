@@ -2,6 +2,38 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-06.
 
+## Phase 6: Insert
+
+| Item | Status | Evidence |
+|---|---|---|
+| Symbol: recent symbols (Word's defaults until you use others), More Symbols… with Symbols / Special Characters / Emoji tabs, search by name or code (e.g. "2014"), character code shown | **Done** | `insert/SymbolMenu.tsx`, `lib/symbols.ts`; `symbols.test.ts` |
+| Emoji picker by group; special characters with Word's shortcuts: non-breaking space (Ctrl+Shift+Space), non-breaking hyphen (Ctrl+Shift+_), © ® ™ (Alt+Ctrl+C/R/T), … (Alt+Ctrl+.), en/em dash (Ctrl(+Alt)+Num −) | **Done** | `SpecialCharactersPlugin.tsx`, `specialCharacterFor` |
+| Equation: Insert New Equation (Alt+=) on its own line or in the line of text, Word's built-in equations, a LaTeX editor with structure buttons (fraction, script, root, sum, integral, matrix…) and a live KaTeX preview | **Done** | `insert/EquationNode.ts`, `EquationView.tsx`, `EquationMenu.tsx`, `lib/equationTemplates.ts` |
+| Equations in Word as real Office Math (OMML), editable in Word; Word's equations come back as KaiWriter equations | **Done** | `lib/equations.ts` (`mathmlToOmml`, `ommlToLatex`); `equations.test.ts` round trip |
+| Equations in PDF: display equations as vector drawings (MathJax SVG); inline equations as Unicode text | **Done** | `lib/equationRender.ts`; PDF checked as an image |
+| Date & Time: Word's formats, "Update automatically" as a field that stays current on screen; Word `DATE`/`TIME` fields both ways | **Done** | `DateFieldNode.ts`, `DateTimeDialog.tsx`, `lib/dateFormat.ts`; `dateFormat.test.ts` |
+| Horizontal Line | **Done** | `INSERT_LINE_COMMAND` |
+| Shapes (rectangle, rounded rectangle, oval, triangle, line, arrow) and Text Box: fill, outline colour and weight, text with colour, size, bold and alignment; float with text wrapped round them (or in front of or behind text, where they can be dragged), resize (redrawn at the new size), rotate, flip; Format Shape from the picture toolbar or by double-click | **Done** | `lib/drawings.ts`, `insert/DrawingPlugin.tsx`, `DrawingDialog.tsx`, `DrawingMenus.tsx`; `drawings.test.ts`; browser smoke test |
+| Charts: column, bar, line, pie from an editable data table (up to 24 categories and 6 series), title and legend | **Done** | `lib/drawings.ts` (`chartBody`); browser smoke test; Word and PDF rendered as images |
+| Embedded files / OLE objects | **Not implemented** | Optional in the prompt |
+
+Fixed on the way: in Word export, pictures that wrap text could overlap each other; they now ask Word not to (`allowOverlap="0"`).
+
+### Choices and trade-offs
+
+- **Equations are stored as LaTeX.** KaTeX (MIT) draws them in the editor and converts them to MathML; KaiWriter turns MathML into OMML for Word. MathJax (Apache-2.0) draws them as SVG for the PDF, because pdfmake has no math support. Both load only when a document has equations.
+- **Shapes, text boxes and charts are pictures with a description.** The description (shape, colours, text, chart data) is kept in the document and the picture is drawn from it as SVG. They therefore reuse everything pictures already do (wrap, move, resize, rotate, alt text, caption), and stay editable in KaiWriter.
+  - Word and PDF receive a sharp PNG (drawn at twice the size), **not** a Word shape, text box or chart. In Word they look right but their text and data cannot be edited there.
+  - A Word file's own shapes, text boxes and charts are not imported as editable KaiWriter drawings (this was not changed in Phase 6).
+- **Alt text** is written from the drawing ("Oval: Start here"; charts list their data) unless you change it yourself.
+
+Phase 6 limitations:
+- **Inline equations in the PDF** are plain Unicode text (e.g. "x² + 1"), not typeset.
+- **Text in a shape** is one style per shape (no mixed bold or colour) and is not checked for spelling. Text that does not fit is cut off at the shape's edge rather than growing the shape.
+- **Charts** have no axis titles, data labels (except pie percentages), stacked or 3-D types, and are not Word charts.
+- **Two pictures floated on consecutive empty lines** sit side by side in the editor and in Word, but LibreOffice draws them on top of each other.
+- **Not checked in Word itself:** Word files were checked by reading their XML, importing them back and rendering them with LibreOffice.
+
 ## Phase 5: References
 
 | Item | Status | Evidence |
