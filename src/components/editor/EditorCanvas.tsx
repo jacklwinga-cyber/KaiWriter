@@ -14,6 +14,7 @@ import { normalizeLinkUrl } from './links/linkUtils';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
 import { PaginationPlugin } from './plugins/PaginationPlugin';
 import { DEFAULT_PAGE_SETUP, type PageSetup } from '../../lib/pageSetup';
+import { useEditorPreferencesOptional } from '../../contexts/EditorPreferencesContext';
 
 import styles from './Editor.module.css';
 
@@ -22,8 +23,9 @@ function Placeholder() {
 }
 
 export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { pageSetup?: PageSetup; title?: string }) {
+  const viewMode = useEditorPreferencesOptional()?.viewMode ?? 'print';
   return (
-    <div className={styles.editorContainer}>
+    <div className={`${styles.editorContainer} ${viewMode === 'print' ? styles.editorContainerPaged : ''}`}>
       <div className={styles.editorInner}>
         <RichTextPlugin
           contentEditable={<ContentEditable className={styles.editorInput} />}

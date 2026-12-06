@@ -217,17 +217,19 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
     const n = Math.round(Number(pageNumber));
     if (!root || !Number.isFinite(n) || n < 1) { setNotice('Type a page number.'); return; }
     // Where each page starts, as the page view draws it (one editor per window).
-    const guides = Array.from(document.querySelectorAll<HTMLElement>('[data-page]'));
-    const pages = guides.length + 1;
+    const pages = Number(document.querySelector<HTMLElement>('[data-page-count]')?.dataset.pageCount ?? 1);
     if (n > pages) { setNotice(`This document has ${pages} ${pages === 1 ? 'page' : 'pages'}.`); return; }
-    const top = n === 1 ? -Infinity : guides.find((g) => Number(g.dataset.page) === n)?.getBoundingClientRect().top ?? -Infinity;
-    const block = Array.from(root.children).find((el) => el.getBoundingClientRect().top >= top - 1) ?? root.lastElementChild;
+    const marker = document.querySelector<HTMLElement>(`[data-page="${n}"]`);
+    const top = n === 1 || !marker ? -Infinity : marker.getBoundingClientRect().top;
+    const children = Array.from(root.children);
+    const block = children.find((el) => el.getBoundingClientRect().top >= top - 1)
+      ?? children.find((el) => el.getBoundingClientRect().bottom > top + 1) ?? root.lastElementChild;
     editor.update(() => {
       const node = block ? $getNearestNodeFromDOMNode(block) : null;
       node?.selectStart();
     });
     setNotice(null);
-    (n === 1 ? root : guides.find((g) => Number(g.dataset.page) === n) ?? root).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    (n === 1 || !marker ? root : marker).scrollIntoView({ block: 'start', behavior: 'smooth' });
     editor.focus();
   };
 

@@ -18,6 +18,52 @@ import { $getRoot, $isElementNode, type LexicalNode } from 'lexical';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { Search, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
+import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
+
+/** The document's pages, with the first words of each; click to go there. */
+function PagesTab() {
+  const [editor] = useLexicalComposerContext();
+  const pageInfo = useEditorChromeOptional()?.pageInfo ?? { current: 1, total: 1 };
+  const [firstWords, setFirstWords] = useState<string[]>([]);
+  useEffect(() => {
+    const read = () => {
+      const root = editor.getRootElement();
+      if (!root) return;
+      const children = Array.from(root.children);
+      const words: string[] = [];
+      for (let n = 1; n <= pageInfo.total; n++) {
+        const marker = document.querySelector<HTMLElement>(`[data-page="${n}"]`);
+        const top = n === 1 || !marker ? -Infinity : marker.getBoundingClientRect().top;
+        const block = children.find((el) => el.getBoundingClientRect().top >= top - 1 && el.textContent?.trim());
+        words.push(block?.textContent?.trim().slice(0, 80) ?? '');
+      }
+      setFirstWords(words);
+    };
+    const frame = requestAnimationFrame(read);
+    return () => cancelAnimationFrame(frame);
+  }, [editor, pageInfo.total]);
+  const go = (n: number) => {
+    const marker = document.querySelector<HTMLElement>(`[data-page="${n}"]`);
+    (n === 1 || !marker ? editor.getRootElement() : marker)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  return (
+    <div role="list" aria-label="Pages">
+      {Array.from({ length: pageInfo.total }, (_, k) => (
+        <div key={k} role="listitem"><button
+          type="button"
+          className={`${styles.headingItem} ${pageInfo.current === k + 1 ? styles.headingItemActive : ''}`}
+          onClick={() => go(k + 1)}
+          style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer' }}
+        >
+          <strong>Page {k + 1}</strong>
+          <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {firstWords[k] || '(blank)'}
+          </span>
+        </button></div>
+      ))}
+    </div>
+  );
+}
 import { type OutlineEntry, headingIndentDepth } from '../../../lib/outlineStore';
 
 // ---------------------------------------------------------------------------
@@ -243,11 +289,7 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
 
         {navTab === 'Headings' && renderHeadingsTab()}
 
-        {navTab === 'Pages' && (
-          <div className={styles.outlineEmpty}>
-            Page thumbnails are not available in web view.
-          </div>
-        )}
+        {navTab === 'Pages' && <PagesTab />}
 
         {navTab === 'Results' && (
           <div className={styles.outlineEmpty}>

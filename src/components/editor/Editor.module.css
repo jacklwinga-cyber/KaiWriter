@@ -427,6 +427,77 @@
   border-radius: 8px;
 }
 
+.pageMarker {
+  position: absolute;
+  left: 0;
+  height: 0;
+}
+
+/* Print Layout: separate pages. The container is see-through; pages are drawn behind the text. */
+.editorContainerPaged {
+  background: transparent;
+  box-shadow: none;
+  isolation: isolate;
+}
+
+.pageLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.pageBox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--bg-paper);
+  box-shadow: var(--shadow-paper);
+}
+
+.pageMask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pageMargin,
+.pageGap,
+.pageChrome {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.pageMargin {
+  background: var(--bg-paper);
+}
+
+.pageGap {
+  background: var(--bg-primary);
+}
+
+.pageHeader,
+.pageFooter {
+  position: absolute;
+  left: var(--margin);
+  right: var(--margin);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pageHeader {
+  top: calc(var(--margin) / 2 - 8px);
+}
+
+.pageFooter {
+  bottom: calc(var(--margin) / 2 - 8px);
+}
+
 .pageHeaderPreview,
 .pageFooterPreview {
   position: absolute;
@@ -449,6 +520,8 @@
 
 @media print {
   .paginationLayer,
+  .pageLayer,
+  .pageMask,
   .pageBreak span {
     display: none;
   }
