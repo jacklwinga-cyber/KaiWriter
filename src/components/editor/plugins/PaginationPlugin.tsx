@@ -24,6 +24,25 @@ import styles from '../Editor.module.css';
 
 /** Space between pages in Print Layout, in CSS px. */
 export const PAGE_GAP = 24;
+/** Page borders sit 24 pt from the page edge, Word's default. */
+const PAGE_BORDER_INSET = 32;
+
+/** "DRAFT" across the page, or a washed-out picture, behind the text. */
+function PageWatermark({ watermark, width, height }: { watermark: NonNullable<PageSetup['watermark']>; width: number; height: number }) {
+  if (watermark.image) {
+    return <img className={styles.watermarkImage} src={watermark.image} alt="" style={{ maxWidth: width * 0.7, maxHeight: height * 0.7 }} />;
+  }
+  if (!watermark.text) return null;
+  const diagonal = watermark.layout !== 'horizontal';
+  // Sized so the text spans most of the page (or its diagonal).
+  const span = diagonal ? Math.hypot(width, height) * 0.7 : width * 0.75;
+  const fontSize = Math.min(160, span / Math.max(3, watermark.text.length * 0.62));
+  return (
+    <div className={styles.watermarkText} style={{ fontSize, color: watermark.color ?? '#c0c0c0', transform: `translate(-50%, -50%) rotate(${diagonal ? -Math.atan2(height, width) : 0}rad)` }}>
+      {watermark.text}
+    </div>
+  );
+}
 
 interface Layout {
   /** Print Layout: number of pages. Web Layout: where each page would start (for Go To and the status bar). */
@@ -31,6 +50,8 @@ interface Layout {
   guides: number[];
   /** Print Layout: areas to hide below a table row that continues on the next page (root coordinates). */
   masks: Array<{ top: number; height: number }>;
+  /** Line numbers: where each numbered line starts (root coordinates) and its number. */
+  lineNumbers: Array<{ top: number; height: number; n: number }>;
 }
 
 /** Lines of a paragraph, from its client rects, relative to its content box. */
@@ -60,6 +81,31 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
   return { lines: lines.map((l) => ({ top: l.top + contentTop, bottom: l.bottom + contentTop })), contentTop };
 }
 
+/** Where each line of text starts, relative to the root's top (tables and pictures aren't numbered, as in Word). */
+function textLines(root: HTMLElement, scale: number): Array<{ top: number; height: number }> {
+  const rootTop = root.getBoundingClientRect().top;
+  const tops: Array<{ top: number; height: number }> = [];
+  const range = document.createRange();
+  const blocks: Element[] = [];
+  for (const child of Array.from(root.children)) {
+    if (child.tagName === 'TABLE' || child.hasAttribute('data-page-break') || child.tagName === 'HR') continue;
+    if (child.tagName === 'UL' || child.tagName === 'OL') blocks.push(...Array.from(child.querySelectorAll('li')).filter((li) => !li.querySelector(':scope > ul, :scope > ol')));
+    else blocks.push(child);
+  }
+  for (const block of blocks) {
+    range.selectNodeContents(block);
+    const rects = Array.from(range.getClientRects()).filter((r) => r.height > 0 && r.width > 0).sort((a, b) => a.top - b.top);
+    let lastBottom = -Infinity;
+    for (const r of rects) {
+      const mid = (r.top + r.bottom) / 2;
+      if (mid < lastBottom) { lastBottom = Math.max(lastBottom, r.bottom); continue; }
+      tops.push({ top: (r.top - rootTop) / scale, height: r.height / scale });
+      lastBottom = r.bottom;
+    }
+  }
+  return tops;
+}
+
 /** A table's own rows (not those of tables inside it). */
 function tableRows(el: HTMLElement): HTMLElement[] {
   return Array.from(el.querySelectorAll<HTMLElement>(':scope > tr, :scope > tbody > tr'));
@@ -87,7 +133,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   const [editor] = useLexicalComposerContext();
   const viewMode = useEditorPreferencesOptional()?.viewMode ?? 'print';
   const paged = viewMode === 'print';
-  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [] });
+  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [], lineNumbers: [] });
   const setPageInfo = useEditorChromeOptional()?.setPageInfo;
   const box = pagePixels(pageSetup);
   const { height } = box;
@@ -95,6 +141,13 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   const contentHeight = height - box.top - box.bottom;
   const stride = height + PAGE_GAP;
   const scope = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const lineNumbering = pageSetup.lineNumbers;
+  const { pageColor, pageBorder, watermark } = pageSetup;
+  const lineNumberLayer = layout.lineNumbers.length > 0 && (
+    <div className={styles.lineNumbers} style={{ left: box.left - 40, top: margin }} aria-hidden="true">
+      {layout.lineNumbers.map((l, k) => <span key={k} style={{ top: l.top, height: l.height, lineHeight: `${l.height}px` }}>{l.n}</span>)}
+    </div>
+  );
 
   useEffect(() => {
     return mergeRegister(
@@ -117,6 +170,16 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
       ),
     );
   }, [editor]);
+
+  // Hyphenation changes how lines wrap, so it's in its own style sheet, on while measuring too.
+  const hyphenate = Boolean(pageSetup.hyphenation);
+  useEffect(() => {
+    if (!hyphenate) return;
+    const style = document.createElement('style');
+    style.textContent = `[data-kw-paged="${scope}"]{-webkit-hyphens:auto;hyphens:auto}`;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [hyphenate, scope]);
 
   useEffect(() => {
     const sheet = document.createElement('style');
@@ -274,12 +337,22 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         }
         if (next !== css) { css = next; sheet.textContent = css; }
         sheet.disabled = false;
+        const numbered: Array<{ top: number; height: number; n: number }> = [];
+        if (lineNumbering) {
+          let n = 0;
+          let page = 0;
+          for (const { top, height } of textLines(root, scale)) {
+            const p = paged ? Math.floor(top / stride) : 0;
+            if (lineNumbering === 'page' && p !== page) { page = p; n = 0; }
+            numbered.push({ top, height, n: ++n });
+          }
+        }
         pageCount = pages;
         lastWidth = root.offsetWidth;
         performance.measure('kw-paginate', 'kw-paginate-start');
         setPageInfo?.({ current: caretPage, total: pages });
-        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}`;
-        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks }); }
+        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}|${numbered.map((l) => `${l.top.toFixed(1)}:${l.n}`).join(',')}`;
+        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks, lineNumbers: numbered }); }
       });
     };
 
@@ -321,20 +394,22 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
       sheet.remove();
       editor.getRootElement()?.removeAttribute('data-kw-paged');
     };
-  }, [editor, paged, contentHeight, stride, margin, scope, setPageInfo]);
+  }, [editor, paged, contentHeight, stride, margin, scope, setPageInfo, lineNumbering, hyphenate]);
 
   if (paged) {
     const pages = Array.from({ length: layout.pages }, (_, k) => k);
     return (
       <>
-        <div className={styles.pageLayer} aria-hidden="true" data-page-count={layout.pages}>
+        <div className={styles.pageLayer} aria-hidden="true" data-page-count={layout.pages} style={pageColor ? ({ '--kw-page-color': pageColor } as React.CSSProperties) : undefined}>
           {pages.map((k) => (
-            <div key={k} className={styles.pageBox} data-page={k + 1} style={{ top: k * stride, height }} />
+            <div key={k} className={styles.pageBox} data-page={k + 1} style={{ top: k * stride, height }}>
+              {watermark && <PageWatermark watermark={watermark} width={box.width} height={height} />}
+            </div>
           ))}
         </div>
         {/* Above the text: the top and bottom margins of each page and the gaps between pages,
             so nothing shows there (a table row split across pages), with the headers and footers. */}
-        <div className={styles.pageMask} aria-hidden="true">
+        <div className={styles.pageMask} aria-hidden="true" style={pageColor ? ({ '--kw-page-color': pageColor } as React.CSSProperties) : undefined}>
           {layout.masks.map((m, k) => (
             <div key={`m${k}`} className={styles.pageMargin} style={{ top: m.top + margin, height: m.height }} />
           ))}
@@ -345,9 +420,18 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
               {k < layout.pages - 1 && <div className={styles.pageGap} style={{ top: k * stride + height, height: PAGE_GAP }} />}
               <div className={styles.pageChrome} style={{ top: k * stride, height }}>
                 <PageHeaderFooter pageSetup={pageSetup} page={k + 1} pages={layout.pages} title={title} box={box} />
+                {pageBorder && (
+                  <div className={styles.pageBorder} style={{
+                    inset: PAGE_BORDER_INSET,
+                    borderStyle: pageBorder.style === 'single' ? 'solid' : pageBorder.style,
+                    borderWidth: Math.max(pageBorder.style === 'double' ? 3 : 1, (pageBorder.width * 4) / 3 * (pageBorder.style === 'double' ? 3 : 1)),
+                    borderColor: pageBorder.color,
+                  }} />
+                )}
               </div>
             </div>
           ))}
+          {lineNumberLayer}
         </div>
       </>
     );
@@ -355,6 +439,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
 
   return (
     <div className={styles.paginationLayer} aria-hidden="true" data-page-count={layout.pages}>
+      {lineNumberLayer}
       <div data-page={1} style={{ position: 'absolute', top: 0 }} />
       {layout.guides.map((top, k) => (
         <div key={k} className={viewMode === 'web' ? styles.pageMarker : styles.pageGuide} data-page={k + 2} style={{ top }}>

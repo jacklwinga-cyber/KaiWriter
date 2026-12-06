@@ -31,6 +31,10 @@ import {
   PageNumber,
   PageOrientation,
   NumberFormat,
+  LineNumberRestartFormat,
+  PageBorderDisplay,
+  PageBorderOffsetFrom,
+  VerticalPositionAlign,
   Tab,
   TabStopType,
   InsertedTextRun,
@@ -51,7 +55,7 @@ import { hasBranding } from './branding';
 import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
-import { hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageSetup } from './pageSetup';
+import { hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageBorder, type PageSetup, type Watermark } from './pageSetup';
 
 /** Lexical text format bit flags */
 const F_BOLD = 1;
@@ -675,6 +679,91 @@ function headerFooterParagraphs(parts: HeaderFooterParts | undefined, title: str
   return out;
 }
 
+/** A picture watermark: the washed-out image floating behind the text, centred on the page. */
+function watermarkImageParagraph(src: string, contentWidthTwips: number): Paragraph | null {
+  const decoded = decodeDataUrl(src);
+  const type = decoded ? docxImageType(decoded.mime) : null;
+  if (!decoded || !type) return null;
+  const natural = imageDimensions(decoded.bytes);
+  const width = Math.round(contentWidthTwips / 15); // px
+  const height = natural && natural.width ? Math.round((natural.height / natural.width) * width) : width;
+  return new Paragraph({
+    children: [new ImageRun({
+      type, data: decoded.bytes, transformation: { width, height },
+      floating: {
+        horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, align: HorizontalPositionAlign.CENTER },
+        verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, align: VerticalPositionAlign.CENTER },
+        behindDocument: true,
+        allowOverlap: true,
+        wrap: { type: TextWrappingType.NONE },
+      },
+    })],
+  });
+}
+
+const BORDER_STYLES: Record<PageBorder['style'], (typeof BorderStyle)[keyof typeof BorderStyle]> = {
+  single: BorderStyle.SINGLE, double: BorderStyle.DOUBLE, dashed: BorderStyle.DASHED, dotted: BorderStyle.DOTTED,
+};
+
+/** Section page borders, 24 pt in from the page edge as Word sets them. */
+function pageBorders(border: PageBorder) {
+  // Word measures border width in eighths of a point (2–96).
+  const side = { style: BORDER_STYLES[border.style], size: Math.max(2, Math.min(96, Math.round(border.width * 8))), color: border.color.replace('#', '').toUpperCase(), space: 24 };
+  return {
+    pageBorders: { display: PageBorderDisplay.ALL_PAGES, offsetFrom: PageBorderOffsetFrom.PAGE },
+    pageBorderTop: side, pageBorderRight: side, pageBorderBottom: side, pageBorderLeft: side,
+  };
+}
+
+const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Word's own VML for a text watermark ("PowerPlusWaterMarkObject"), sized to the text width. */
+export function textWatermarkVml(watermark: Watermark, contentWidthPt: number, index: number): string {
+  const text = (watermark.text ?? '').trim();
+  const diagonal = watermark.layout !== 'horizontal';
+  const width = Math.round(contentWidthPt);
+  const height = Math.round(width / Math.max(2.5, text.length * 0.62));
+  const color = xmlEscape(watermark.color ?? '#c0c0c0');
+  return '<w:r><w:rPr><w:noProof/></w:rPr><w:pict>'
+    + '<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e">'
+    + '<v:formulas><v:f eqn="sum #0 0 10800"/><v:f eqn="prod #0 2 1"/><v:f eqn="sum 21600 0 @1"/><v:f eqn="sum 0 0 @2"/><v:f eqn="sum 21600 0 @3"/><v:f eqn="if @0 @3 0"/><v:f eqn="if @0 21600 @1"/><v:f eqn="if @0 0 @2"/><v:f eqn="if @0 @4 21600"/><v:f eqn="mid @5 @6"/><v:f eqn="mid @8 @5"/><v:f eqn="mid @7 @8"/><v:f eqn="mid @6 @7"/><v:f eqn="sum @6 0 @5"/></v:formulas>'
+    + '<v:path textpathok="t" o:connecttype="custom" o:connectlocs="@9,0;@10,10800;@11,21600;@12,10800" o:connectangles="270,180,90,0"/>'
+    + '<v:textpath on="t" fitshape="t"/><v:handles><v:h position="#0,bottomRight" xrange="6629,14971"/></v:handles><o:lock v:ext="edit" text="t" shapetype="t"/></v:shapetype>'
+    + `<v:shape id="PowerPlusWaterMarkObject${index}" o:spid="_x0000_s${2049 + index}" type="#_x0000_t136" `
+    + `style="position:absolute;margin-left:0;margin-top:0;width:${width}pt;height:${height}pt;${diagonal ? 'rotation:315;' : ''}z-index:-251657216;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" `
+    + `o:allowincell="f" fillcolor="${color}" stroked="f"><v:fill opacity=".5"/><v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="${xmlEscape(text)}"/></v:shape>`
+    + '</w:pict></w:r>';
+}
+
+const VML_NAMESPACES: Record<string, string> = {
+  'xmlns:v': 'urn:schemas-microsoft-com:vml',
+  'xmlns:o': 'urn:schemas-microsoft-com:office:office',
+};
+
+/** Put a text watermark into every header part of a finished .docx. */
+export async function addTextWatermark(blob: Blob, watermark: Watermark, contentWidthPt: number): Promise<Blob> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(blob);
+  const headers = Object.keys(zip.files).filter((name) => /^word\/header\d+\.xml$/.test(name)).sort();
+  let index = 0;
+  for (const name of headers) {
+    let xml = await zip.file(name)!.async('string');
+    const rootMatch = xml.match(/<w:hdr\b[^>]*>/);
+    if (!rootMatch) continue;
+    let root = rootMatch[0];
+    for (const [ns, uri] of Object.entries(VML_NAMESPACES)) {
+      if (!root.includes(`${ns}=`)) root = root.replace(/>$/, ` ${ns}="${uri}">`);
+    }
+    xml = xml.replace(rootMatch[0], root);
+    index += 1;
+    const run = textWatermarkVml(watermark, contentWidthPt, index);
+    const lastP = xml.lastIndexOf('</w:p>');
+    xml = lastP >= 0 ? xml.slice(0, lastP) + run + xml.slice(lastP) : xml.replace('</w:hdr>', `<w:p>${run}</w:p></w:hdr>`);
+    zip.file(name, xml);
+  }
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
 const NUMBER_FORMATS: Record<string, (typeof NumberFormat)[keyof typeof NumberFormat]> = {
   decimal: NumberFormat.DECIMAL,
   lowerRoman: NumberFormat.LOWER_ROMAN,
@@ -686,9 +775,14 @@ const NUMBER_FORMATS: Record<string, (typeof NumberFormat)[keyof typeof NumberFo
 /** Headers and footers for the section: default, first page and even pages, with branding added. */
 function buildHeadersFooters(setup: PageSetup, title: string, branding: DocumentBranding | null, contentWidthTwips: number) {
   const all = resolveHeaderFooters(setup);
+  const watermarkPicture = setup.watermark?.image ? watermarkImageParagraph(setup.watermark.image, contentWidthTwips) : null;
+  // Word keeps a watermark in the page header, so every header needs to exist when there is one.
+  const needsHeader = Boolean(setup.watermark?.text || watermarkPicture);
   const header = (parts?: HeaderFooterParts, withBrand = true) => {
     const paragraphs = headerFooterParagraphs(parts, title, contentWidthTwips);
     if (withBrand && branding && (branding.companyName || branding.logoDataUrl)) paragraphs.unshift(brandingHeaderParagraph(branding));
+    if (watermarkPicture) paragraphs.push(watermarkImageParagraph(setup.watermark!.image!, contentWidthTwips)!);
+    if (!paragraphs.length && needsHeader) paragraphs.push(new Paragraph(''));
     return paragraphs.length ? new Header({ children: paragraphs }) : undefined;
   };
   const footer = (parts?: HeaderFooterParts, withBrand = true) => {
@@ -701,7 +795,7 @@ function buildHeadersFooters(setup: PageSetup, title: string, branding: Document
     }
     return paragraphs.length ? new Footer({ children: paragraphs }) : undefined;
   };
-  const empty = () => ({ header: new Header({ children: [new Paragraph('')] }), footer: new Footer({ children: [new Paragraph('')] }) });
+  const empty = () => ({ header: header(undefined, false) ?? new Header({ children: [new Paragraph('')] }), footer: new Footer({ children: [new Paragraph('')] }) });
   const def = { header: header(all.default.header), footer: footer(all.default.footer) };
   // A first page with nothing set is blank (a cover page), as before.
   const first = setup.differentFirstPage
@@ -789,6 +883,8 @@ export async function lexicalToDocxBlob(
 
   const doc = new Document({
     title,
+    ...(setup.pageColor ? { background: { color: setup.pageColor.replace('#', '').toUpperCase() } } : {}),
+    ...(setup.hyphenation ? { hyphenation: { autoHyphenation: true } } : {}),
     evenAndOddHeaderAndFooters: Boolean(setup.differentOddEven),
     styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
     numbering: { config: listConfigs.map(numberingConfig) },
@@ -796,7 +892,9 @@ export async function lexicalToDocxBlob(
       {
         properties: {
           titlePage: Boolean(setup.differentFirstPage),
+          ...(setup.lineNumbers ? { lineNumbers: { countBy: 1, restart: setup.lineNumbers === 'page' ? LineNumberRestartFormat.NEW_PAGE : LineNumberRestartFormat.CONTINUOUS } } : {}),
           page: {
+            ...(setup.pageBorder ? { borders: pageBorders(setup.pageBorder) } : {}),
             size: {
               width: twips(inches.width),
               height: twips(inches.height),
@@ -822,5 +920,7 @@ export async function lexicalToDocxBlob(
     ],
   });
 
-  return Packer.toBlob(doc);
+  const blob = await Packer.toBlob(doc);
+  if (setup.watermark?.text && !setup.watermark.image) return addTextWatermark(blob, setup.watermark, (contentWidthTwips / 20));
+  return blob;
 }

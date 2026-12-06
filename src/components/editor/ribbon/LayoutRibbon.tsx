@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Palette, Lock, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { pageMargins, type Margins, type PageSetup } from '../../../lib/pageSetup';
+import { PageBackgroundMenus } from './PageBackgroundMenus';
 
 interface LayoutRibbonProps {
   pageSize: string;
@@ -130,6 +131,32 @@ export function LayoutRibbon({
           )}
         </div>
       </div>
+      {pageSetup && onPageSetupChange && (
+        <>
+          <div className={styles.compactRibbonGroup}>
+            <div className={styles.ribbonColumn}>
+              <label style={labelStyle} htmlFor="kw-line-numbers">Line Numbers</label>
+              <select id="kw-line-numbers" className={styles.toolbarSelect} value={pageSetup.lineNumbers ?? 'none'}
+                onChange={(e) => onPageSetupChange({ lineNumbers: e.target.value === 'none' ? undefined : e.target.value as 'continuous' | 'page' })}>
+                <option value="none">None</option>
+                <option value="continuous">Continuous</option>
+                <option value="page">Restart each page</option>
+              </select>
+            </div>
+            <div className={styles.ribbonColumn}>
+              <label style={labelStyle} htmlFor="kw-hyphenation">Hyphenation</label>
+              <select id="kw-hyphenation" className={styles.toolbarSelect} value={pageSetup.hyphenation ? 'auto' : 'none'}
+                onChange={(e) => onPageSetupChange({ hyphenation: e.target.value === 'auto' ? true : undefined })}>
+                <option value="none">None</option>
+                <option value="auto">Automatic</option>
+              </select>
+            </div>
+          </div>
+          <div className={styles.compactRibbonGroup}>
+            <PageBackgroundMenus pageSetup={pageSetup} onChange={onPageSetupChange} />
+          </div>
+        </>
+      )}
       <div className={styles.compactRibbonGroup} style={{ borderRight: 'none' }}>
         <div
           className={styles.largeToolBtn}

@@ -148,8 +148,21 @@ export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null>
     const start = Number(attr(pgNumType, 'start'));
     if (attr(pgNumType, 'start') !== null && Number.isFinite(start)) setup.pageNumberStart = start;
   }
+  const background = attr(childOf(doc.documentElement, 'background'), 'color');
+  if (background && /^[0-9a-f]{6}$/i.test(background) && background.toUpperCase() !== 'FFFFFF') setup.pageColor = `#${background.toUpperCase()}`;
+  const pgBorders = childOf(sectPr, 'pgBorders');
+  const top = childOf(pgBorders, 'top') ?? childOf(pgBorders, 'left');
+  if (top) {
+    const val = attr(top, 'val') ?? 'single';
+    const style = val === 'double' ? 'double' : /dash/i.test(val) ? 'dashed' : /dot/i.test(val) ? 'dotted' : val === 'none' || val === 'nil' ? null : 'single';
+    const color = attr(top, 'color');
+    if (style) setup.pageBorder = { style, width: Math.max(0.25, Number(attr(top, 'sz') ?? 4) / 8), color: color && /^[0-9a-f]{6}$/i.test(color) ? `#${color.toUpperCase()}` : '#000000' };
+  }
+  const lnNumType = childOf(sectPr, 'lnNumType');
+  if (lnNumType) setup.lineNumbers = attr(lnNumType, 'restart') === 'continuous' ? 'continuous' : attr(lnNumType, 'restart') === 'newPage' || !attr(lnNumType, 'restart') ? 'page' : 'continuous';
   setup.differentFirstPage = Boolean(childOf(sectPr, 'titlePg')) && attr(childOf(sectPr, 'titlePg'), 'val') !== '0' && attr(childOf(sectPr, 'titlePg'), 'val') !== 'false';
   const settingsXml = await zip.file('word/settings.xml')?.async('string');
+  if (settingsXml && /<w:autoHyphenation(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:autoHyphenation w:val="(0|false)"/.test(settingsXml)) setup.hyphenation = true;
   setup.differentOddEven = Boolean(settingsXml && /<w:evenAndOddHeaders(\s[^>]*)?\/?>/.test(settingsXml) && !/<w:evenAndOddHeaders w:val="(0|false)"/.test(settingsXml));
 
   // Header and footer parts, through the document's relationships.
@@ -167,7 +180,16 @@ export async function readDocxPageSetup(zip: ZipLike): Promise<PageSetup | null>
       const id = ref.getAttributeNS(R_NS, 'id') ?? ref.getAttribute('r:id') ?? '';
       const target = targets.get(id);
       const xml = target ? await zip.file(target)?.async('string') : undefined;
-      const parts = xml ? headerFooterPartsFromXml(xml) : undefined;
+      if (xml && where === 'header' && !setup.watermark) {
+        const mark = xml.match(/<v:textpath\b[^>]*\bstring="([^"]*)"/);
+        if (mark) {
+          const shape = xml.slice(0, mark.index).match(/<v:shape\b[^>]*>(?![\s\S]*<v:shape\b)/)?.[0] ?? '';
+          const fill = shape.match(/fillcolor="(#?[0-9a-f]{6}|[a-z]+)"/i)?.[1];
+          const text = mark[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+          setup.watermark = { text, layout: /rotation:\s*(315|-45)/.test(shape) ? 'diagonal' : 'horizontal', color: fill?.startsWith('#') ? fill : '#c0c0c0' };
+        }
+      }
+      const parts = xml ? headerFooterPartsFromXml(xml.replace(/<w:pict>[\s\S]*?<\/w:pict>/g, '')) : undefined;
       if (parts && sets[type]) sets[type][where] = parts;
     }
   }

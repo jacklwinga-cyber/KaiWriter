@@ -83,8 +83,8 @@ export interface PageSetup {
   pageColor?: string;
   pageBorder?: PageBorder;
   watermark?: Watermark;
-  /** Number the lines in the margin. */
-  lineNumbers?: boolean;
+  /** Number the lines in the margin: counting on through the document, or from 1 on each page. */
+  lineNumbers?: 'continuous' | 'page';
   /** Hyphenate words at line ends. */
   hyphenation?: boolean;
 }
@@ -136,6 +136,22 @@ export function normalizePageSetup(setup?: Partial<PageSetup> | null): PageSetup
     if (!Number.isFinite(n) || n < 0 || n > 9999) delete merged.pageNumberStart;
     else merged.pageNumberStart = n;
   }
+  const hex = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  if (merged.pageColor !== undefined && !hex(merged.pageColor)) delete merged.pageColor;
+  if (merged.pageBorder) {
+    const b = merged.pageBorder;
+    if (!['single', 'double', 'dashed', 'dotted'].includes(b.style)) delete merged.pageBorder;
+    else merged.pageBorder = { style: b.style, width: Math.min(6, Math.max(0.25, Number(b.width) || 1)), color: hex(b.color) ? b.color : '#000000' };
+  }
+  if (merged.watermark) {
+    const w = merged.watermark;
+    const text = typeof w.text === 'string' ? w.text.slice(0, 40) : undefined;
+    const image = typeof w.image === 'string' && w.image.startsWith('data:image/') ? w.image : undefined;
+    if (!text?.trim() && !image) delete merged.watermark;
+    else merged.watermark = { ...(image ? { image } : { text }), color: hex(w.color) ? w.color : undefined, layout: w.layout === 'horizontal' ? 'horizontal' : 'diagonal' };
+  }
+  if (merged.lineNumbers !== undefined && merged.lineNumbers !== 'continuous' && merged.lineNumbers !== 'page') delete merged.lineNumbers;
+  if (merged.hyphenation !== undefined) merged.hyphenation = merged.hyphenation === true ? true : undefined;
   return merged;
 }
 

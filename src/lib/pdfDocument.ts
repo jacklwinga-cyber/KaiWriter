@@ -619,6 +619,49 @@ function headerFooterHeight(parts: FilledParts): number {
   return (parts.left || parts.center || parts.right ? 11 : 0) + (parts.image ? parts.image.height * 0.75 + 3 : 0);
 }
 
+/** Word draws page borders 24 pt in from the page edge. */
+export const PAGE_BORDER_INSET_PT = 24;
+
+/** Page colour, page border and watermark, drawn behind each page's text. */
+export function pageBackground(setup: PageSetup, width: number, height: number, contentWidth: number): Pick<TDocumentDefinitions, 'background' | 'watermark'> {
+  const out: Pick<TDocumentDefinitions, 'background' | 'watermark'> = {};
+  const { pageColor, pageBorder, watermark } = setup;
+  const shapes: Array<Record<string, unknown>> = [];
+  if (pageColor) shapes.push({ type: 'rect', x: 0, y: 0, w: width, h: height, color: pageColor });
+  if (pageBorder) {
+    const inset = PAGE_BORDER_INSET_PT;
+    const dash = pageBorder.style === 'dashed' ? { length: 3 * pageBorder.width + 3 } : pageBorder.style === 'dotted' ? { length: pageBorder.width, space: pageBorder.width * 1.5 } : undefined;
+    const rect = (d: number, lineWidth: number) => ({ type: 'rect', x: inset + d, y: inset + d, w: width - 2 * (inset + d), h: height - 2 * (inset + d), lineWidth, lineColor: pageBorder.color, ...(dash ? { dash } : {}) });
+    if (pageBorder.style === 'double') {
+      const line = Math.max(0.5, pageBorder.width / 3);
+      shapes.push(rect(0, line), rect(pageBorder.width - line, line));
+    } else shapes.push(rect(0, pageBorder.width));
+  }
+  const behind: Content[] = [];
+  if (shapes.length) behind.push({ canvas: shapes, absolutePosition: { x: 0, y: 0 } } as unknown as Content);
+  if (watermark?.image) {
+    const size = imageDimensionsFromDataUrl(watermark.image);
+    const w = contentWidth;
+    const h = size ? (size.height / size.width) * w : w;
+    const fit = Math.min(1, (height * 0.8) / h);
+    behind.push({ image: watermark.image, width: w * fit, absolutePosition: { x: (width - w * fit) / 2, y: (height - h * fit) / 2 } } as Content);
+  }
+  if (behind.length) out.background = () => behind;
+  if (watermark?.text && !watermark.image) {
+    // Sized to fit across the page (pdfmake's own sizing can overrun the edges).
+    const horizontal = watermark.layout === 'horizontal';
+    const span = horizontal ? contentWidth : Math.hypot(width, height) * 0.7;
+    const fontSize = Math.round(Math.min(120, span / Math.max(1, watermark.text.length * 0.66)));
+    out.watermark = { text: watermark.text, color: watermark.color ?? '#c0c0c0', opacity: 0.5, bold: true, fontSize, ...(horizontal ? { angle: 0 } : {}) };
+  }
+  return out;
+}
+
+function imageDimensionsFromDataUrl(src: string): { width: number; height: number } | null {
+  const decoded = decodeDataUrl(src);
+  return decoded ? imageDimensions(decoded.bytes) : null;
+}
+
 export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOptions): TDocumentDefinitions {
   const setup = normalizePageSetup(options.pageSetup);
   const page = pagePoints(setup);
@@ -662,6 +705,7 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
     pageMargins: [page.left, page.top, page.right, page.bottom],
     header,
     footer,
+    ...pageBackground(setup, page.width, page.height, contentWidth),
     content: content.length ? content : [{ text: '' }],
     defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
   };
