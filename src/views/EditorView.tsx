@@ -10,6 +10,7 @@ import {
   exportFilename,
   lexicalToPlainText,
 } from '../lib/exportPlainText';
+import { CompareDialog } from '../components/editor/review/CompareDialog';
 import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal, HeaderFooterModal } from '../components/ui/Modals';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { MainLayout } from '../components/layout/MainLayout';
@@ -240,6 +241,7 @@ function EditorLayout({
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isBrandSettingsOpen, setIsBrandSettingsOpen] = useState(false);
   const [isHeaderFooterOpen, setIsHeaderFooterOpen] = useState(false);
   const trackChangesKey = `kaiwriter-track-changes:${documentId}`;
@@ -472,6 +474,7 @@ function EditorLayout({
               setLeftPane('comments');
               setIsLeftSidebarOpen(true);
             }}
+            onOpenCompare={() => setIsCompareOpen(true)}
             onOpenProofread={() => openWritingAssist('grammar', true)}
             onOpenWritingSuggestions={() => openWritingAssist('suggestions', true)}
             onOpenRewrite={() => openWritingAssist('rewrite', false)}
@@ -591,6 +594,18 @@ function EditorLayout({
         pageSetup={pageSetup}
         onSave={onPageSetupChange}
       />
+      {isCompareOpen && (
+        <CompareDialog
+          documentId={documentId}
+          documentName={documentName}
+          getContent={() => JSON.stringify(editor.getEditorState().toJSON())}
+          pageSetup={pageSetup}
+          author={user?.displayName ?? 'Guest'}
+          isPro={isPro}
+          onRequestUpgrade={() => { setIsCompareOpen(false); setIsUpgradeOpen(true); }}
+          onClose={() => setIsCompareOpen(false)}
+        />
+      )}
       <VersionHistoryModal
         isOpen={isVersionHistoryOpen}
         onClose={() => setIsVersionHistoryOpen(false)}
@@ -626,7 +641,13 @@ function EditorLayout({
   );
 }
 
+/** Each document gets a fresh load and editor (opening another document from inside one changes only the URL). */
 export function EditorView() {
+  const { id } = useParams<{ id: string }>();
+  return <DocumentEditorView key={id} />;
+}
+
+function DocumentEditorView() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const { user, isCloudAccount } = useAuth();

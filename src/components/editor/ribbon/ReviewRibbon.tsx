@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, WandSparkles, Zap, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight, CaseSensitive,
-  MessageSquarePlus, MessagesSquare,
+  MessageSquarePlus, MessagesSquare, GitCompare,
 } from 'lucide-react';
 import { useState } from 'react';
 import { AutoCorrectDialog } from '../autoformat/AutoCorrectDialog';
@@ -21,6 +21,7 @@ interface ReviewRibbonProps {
   liveProofreading?: boolean;
   onToggleLiveProofreading?: () => void;
   onShowComments?: () => void;
+  onCompare?: () => void;
 }
 
 export function ReviewRibbon({
@@ -34,6 +35,7 @@ export function ReviewRibbon({
   liveProofreading = false,
   onToggleLiveProofreading,
   onShowComments,
+  onCompare,
 }: ReviewRibbonProps) {
   const markup = useMarkupView();
   const [editor] = useLexicalComposerContext();
@@ -117,6 +119,16 @@ export function ReviewRibbon({
           {changeCount} change{changeCount === 1 ? '' : 's'}
         </span>
       </div>
+
+      {onCompare && (
+        <div className={styles.compactRibbonGroup}>
+          <button type="button" className={styles.largeToolBtn} onClick={onCompare}
+            title="Compare two versions of a document, or combine another reviser’s copy (shown as tracked changes)">
+            <GitCompare size={24} />
+            <span>Compare</span>
+          </button>
+        </div>
+      )}
 
       <div className={styles.compactRibbonGroup} style={{ borderRight: 'none' }}>
         <button type="button" className={styles.largeToolBtn} disabled={noChanges} title="Previous change"

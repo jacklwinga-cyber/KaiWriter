@@ -218,6 +218,13 @@ function paragraphMark(node: TrackedChange): LexicalNode | null {
 /** Join a paragraph with the one after it (the paragraph break goes). */
 function $joinWithNext(block: ElementNode): void {
   const next = block.getNextSibling();
+  // A whole paragraph that went: remove it, so the next keeps its own style.
+  if (block.getTextContentSize() === 0 && !block.getChildren().some((c) => !$isTextNode(c)) && (next || block.getPreviousSibling())) {
+    const parent = block.getParent();
+    block.remove();
+    if (parent && parent.getType() === 'list' && parent.getChildrenSize() === 0) parent.remove();
+    return;
+  }
   if (!$isElementNode(next) || next.isInline()) return;
   block.append(...next.getChildren());
   next.remove();

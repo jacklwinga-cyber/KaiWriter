@@ -21,6 +21,7 @@ export interface ToolbarPluginProps {
   onOpenStyles?: () => void;
   onOpenNavigation?: () => void;
   onOpenComments?: () => void;
+  onOpenCompare?: () => void;
   onOpenProofread?: () => void;
   onOpenWritingSuggestions?: () => void;
   onOpenRewrite?: () => void;
@@ -51,6 +52,7 @@ export function ToolbarPlugin({
   onOpenStyles,
   onOpenNavigation,
   onOpenComments,
+  onOpenCompare,
   onOpenProofread,
   onOpenWritingSuggestions,
   onOpenRewrite,
@@ -98,6 +100,7 @@ export function ToolbarPlugin({
           liveProofreading={liveProofreading}
           onToggleLiveProofreading={onToggleLiveProofreading}
           onShowComments={onOpenComments}
+          onCompare={onOpenCompare}
         />
       );
     case 'View':
