@@ -144,3 +144,10 @@
   .bookmark, .tocBar { display: none; }
   .crossRef { background: none; }
 }
+
+.tocTitle {
+  font-size: 1.35em;
+  font-weight: 600;
+  color: var(--brand-primary, #2f5496);
+  margin: 0 0 0.4em;
+}

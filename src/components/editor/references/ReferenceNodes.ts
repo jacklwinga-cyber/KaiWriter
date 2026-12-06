@@ -60,6 +60,8 @@ export class BookmarkNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return BOOKMARK_TYPE; }
   static clone(node: BookmarkNode): BookmarkNode { return new BookmarkNode(node.__name, node.__key); }
+  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
+  static importDOM(): null { return null; }
   constructor(name: string, key?: NodeKey) { super(key); this.__name = name; }
 
   static importJSON(json: SerializedBookmarkNode): BookmarkNode {
@@ -90,6 +92,8 @@ export class NoteNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return NOTE_TYPE; }
   static clone(node: NoteNode): NoteNode { return new NoteNode(node.__kind, node.__text, node.__noteId, node.__key); }
+  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
+  static importDOM(): null { return null; }
   constructor(kind: NoteKind = 'footnote', text = '', noteId = newReferenceId(), key?: NodeKey) {
     super(key);
     this.__kind = kind;
@@ -137,6 +141,8 @@ export class CaptionNumberNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return CAPTION_NUMBER_TYPE; }
   static clone(node: CaptionNumberNode): CaptionNumberNode { return new CaptionNumberNode(node.__label, node.__captionId, node.__key); }
+  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
+  static importDOM(): null { return null; }
   constructor(label: CaptionLabel = 'Figure', captionId = newReferenceId(), key?: NodeKey) {
     super(key);
     this.__label = label;
@@ -178,6 +184,8 @@ export class CrossRefNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return CROSS_REF_TYPE; }
   static clone(node: CrossRefNode): CrossRefNode { return new CrossRefNode(node.__target, node.__show, node.__cached, node.__key); }
+  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
+  static importDOM(): null { return null; }
   constructor(target: CrossRefTarget, show: CrossRefShow = 'text', cached = '', key?: NodeKey) {
     super(key);
     this.__target = target;
@@ -225,6 +233,8 @@ export class TocNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return TOC_TYPE; }
   static clone(node: TocNode): TocNode { return new TocNode(node.__levels, node.__entries, node.__key); }
+  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
+  static importDOM(): null { return null; }
   constructor(levels = 3, entries: TocEntry[] = [], key?: NodeKey) {
     super(key);
     this.__levels = levels;

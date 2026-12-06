@@ -28,6 +28,7 @@ import { blockStyleState, documentStylesState } from '../components/editor/style
 import { listStyleInfo } from '../components/editor/lists/listStyles';
 import { readDocxSections, markSectionBreaks, applySectionMarkers, type DocxSections } from './docxPageImport';
 import { markParagraphFormats, applyParagraphMarkers } from './docxParagraphImport';
+import { applyReferenceMarkers, markReferenceFields, markReferenceHtml } from './docxReferenceImport';
 import type { PageSetup } from './pageSetup';
 
 export class UnsupportedFileError extends Error {}
@@ -200,7 +201,8 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
       const zip = await JSZip.loadAsync(bytes);
       sections = await readDocxSections(zip);
       const documentXml = await zip.file('word/document.xml')?.async('string');
-      const withSections = documentXml ? markSectionBreaks(documentXml) : null;
+      const withFields = documentXml ? markReferenceFields(documentXml) : null;
+      const withSections = markSectionBreaks(withFields ?? documentXml ?? '') ?? withFields;
       const xml = withSections ?? documentXml;
       const withParagraphs = xml ? markParagraphFormats(xml) : null;
       const marked = withParagraphs ?? withSections;
@@ -213,7 +215,7 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     }
     const { html, warnings } = await docxToHtml(mammothBytes, styles.styleMap);
     const content = applySectionMarkers(
-      await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(htmlToEditorState(html, styles.saved)), bytes), bytes),
+      await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(applyReferenceMarkers(htmlToEditorState(markReferenceHtml(html), styles.saved))), bytes), bytes),
       sections?.breaks ?? [],
     );
     const pageSetup: PageSetup | undefined = sections?.pageSetup;

@@ -158,6 +158,7 @@ export function TocView({ nodeKey, entries }: { nodeKey: NodeKey; entries: TocEn
           </span>
         </div>
       )}
+      <div className={styles.tocTitle}>Contents</div>
       {entries.length === 0 && <p className={styles.tocEmpty}>No table of contents entries found. Add headings (Heading 1–3), then Update Table.</p>}
       {entries.map((e, i) => (
         <div

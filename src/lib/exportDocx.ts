@@ -275,6 +275,20 @@ function tocParagraphs(node: SerializedNode): Paragraph[] {
   return paragraphs;
 }
 
+/**
+ * Gives every bookmark its own id (the docx library numbers them all 1, which
+ * Word and LibreOffice read as one bookmark). Starts and ends nest, so each end
+ * closes the latest open start.
+ */
+export function renumberBookmarks(xml: string): string {
+  let next = 0;
+  const open: number[] = [];
+  return xml.replace(/<w:bookmark(Start|End)\b([^>]*?)w:id="[^"]*"([^>]*)\/>/g, (_m, which: string, before: string, after: string) => {
+    const id = which === 'Start' ? (open.push(++next), next) : (open.pop() ?? 0);
+    return `<w:bookmark${which}${before}w:id="${id}"${after}/>`;
+  });
+}
+
 /** Swaps the TOC marker runs for Word field characters (docx has no multi-paragraph field). */
 export function applyTocFields(xml: string): string {
   const run = (marker: string) => new RegExp(`<w:r>(?:(?!<w:r>)[\\s\\S])*?<w:t[^>]*>${marker}</w:t></w:r>`, 'g');
@@ -1126,7 +1140,7 @@ export async function lexicalToDocxBlob(
   });
 
   let blob = await Packer.toBlob(doc);
-  if (hasToc) blob = await rewriteDocumentXml(blob, applyTocFields);
+  blob = await rewriteDocumentXml(blob, (xml) => renumberBookmarks(hasToc ? applyTocFields(xml) : xml));
   if (setup.watermark?.text && !setup.watermark.image) return addTextWatermark(blob, setup.watermark, (contentWidthTwips / 20));
   return blob;
 }

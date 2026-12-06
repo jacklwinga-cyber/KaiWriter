@@ -46,6 +46,9 @@ export function ReferencesPlugin(): null {
   useEffect(() => {
     const refresh = () => editor.getEditorState().read(() => setReferenceIndex(editor, $buildIndex()));
     refresh();
+    // A table opened from Word has no page numbers yet: fill them in once the pages are laid out.
+    const needsPages = editor.getEditorState().read(() => $dfs().some(({ node }) => $isTocNode(node) && node.getEntries().some((e) => !e.page)));
+    const firstPages = needsPages ? window.setTimeout(() => editor.dispatchCommand(UPDATE_TOC_COMMAND, 'pages'), 1500) : 0;
     const pageOf = (key: string) => pageOfElement(editor, editor.getElementByKey(key)) ?? '';
 
     const insertInline = (node: LexicalNode) => {
@@ -62,6 +65,7 @@ export function ReferencesPlugin(): null {
     };
 
     return mergeRegister(
+      () => window.clearTimeout(firstPages),
       editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
         if (dirtyElements.size || dirtyLeaves.size) refresh();
       }),
