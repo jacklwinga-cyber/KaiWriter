@@ -362,6 +362,16 @@ function EditorLayout({
     downloadText(lexicalToPlainText(json), exportFilename(documentName, 'txt'));
   };
 
+  const handleExportMarkdown = async () => {
+    const { editorStateToMarkdown } = await import('../lib/markdownDocument');
+    downloadBlob(new Blob([editorStateToMarkdown(editor.getEditorState().toJSON())], { type: 'text/markdown;charset=utf-8' }), exportFilename(documentName, 'md'));
+  };
+
+  const handleExportHtml = async () => {
+    const { editorStateToHtml } = await import('../lib/markdownDocument');
+    downloadBlob(new Blob([editorStateToHtml(editor.getEditorState().toJSON(), documentName)], { type: 'text/html;charset=utf-8' }), exportFilename(documentName, 'html'));
+  };
+
   // Print and Export as PDF open the same dialog, with a preview of the PDF.
   const [printDialog, setPrintDialog] = useState<null | { mode: 'print' | 'export'; hasMarkup: boolean; comments: PdfComment[] }>(null);
   const openPrintDialog = async (mode: 'print' | 'export') => {
@@ -458,6 +468,8 @@ function EditorLayout({
         isPro={isPro}
         onExportDocx={() => void handleExportDocx()}
         onExportTxt={handleExportTxt}
+        onExportMarkdown={() => void handleExportMarkdown()}
+        onExportHtml={() => void handleExportHtml()}
         onExportPdf={() => void handleExportPdf()}
         onPrint={() => void openPrintDialog('print')}
         onRequestUpgrade={() => setIsUpgradeOpen(true)}

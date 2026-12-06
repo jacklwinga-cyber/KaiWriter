@@ -35,6 +35,8 @@ interface MainLayoutProps {
   isPro?: boolean;
   onExportDocx?: () => void;
   onExportTxt?: () => void;
+  onExportMarkdown?: () => void;
+  onExportHtml?: () => void;
   onExportPdf?: () => void;
   /** Print with a preview (defaults to the browser's print). */
   onPrint?: () => void;
@@ -63,6 +65,8 @@ export function MainLayout({
   isPro = false,
   onExportDocx,
   onExportTxt,
+  onExportMarkdown,
+  onExportHtml,
   onExportPdf,
   onPrint,
   onRequestUpgrade,
@@ -248,6 +252,12 @@ export function MainLayout({
                         >
                           <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportTxt?.(); }}>
                             Plain Text (.txt)
+                          </div>
+                          <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportMarkdown?.(); }}>
+                            Markdown (.md)
+                          </div>
+                          <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportHtml?.(); }}>
+                            Web Page (.html)
                           </div>
                           <div
                             className={styles.fileMenuItem}

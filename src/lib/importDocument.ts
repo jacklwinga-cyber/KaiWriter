@@ -253,7 +253,11 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
   if (extension === 'html' || extension === 'htm') {
     return { name, content: htmlToEditorState((await readFile(file, 'text')) as string), warnings: [] };
   }
-  if (['txt', 'text', 'md', 'markdown'].includes(extension)) {
+  if (extension === 'md' || extension === 'markdown') {
+    const { markdownToEditorState } = await import('./markdownDocument');
+    return { name, content: markdownToEditorState((await readFile(file, 'text')) as string), warnings: [] };
+  }
+  if (['txt', 'text'].includes(extension)) {
     return { name, content: htmlToEditorState(plainTextToHtml((await readFile(file, 'text')) as string)), warnings: [] };
   }
   if (extension === 'doc') {
