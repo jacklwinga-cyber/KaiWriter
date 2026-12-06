@@ -9,6 +9,8 @@ import { OnlinePictureDialog } from './OnlinePictureDialog';
 import { InsertTableMenu } from './InsertTableMenu';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { BookmarkDialog } from '../references/ReferenceDialogs';
+import { SymbolMenu } from '../insert/SymbolMenu';
+import { EquationMenu } from '../insert/EquationMenu';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
@@ -112,6 +114,11 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
         </div>
       </div>
 
+
+      <div className={styles.compactRibbonGroup}>
+        <EquationMenu />
+        <SymbolMenu />
+      </div>
 
       {isBookmarkOpen && <BookmarkDialog onClose={() => setIsBookmarkOpen(false)} />}
 

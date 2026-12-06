@@ -151,3 +151,30 @@
   color: var(--brand-primary, #2f5496);
   margin: 0 0 0.4em;
 }
+
+.equation {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.equation:hover,
+.equation:focus-visible {
+  background: color-mix(in srgb, var(--brand-primary, #6b46c1) 10%, transparent);
+  outline: none;
+}
+.equationEmpty {
+  color: var(--text-secondary, #777);
+  font-style: italic;
+  border: 1px dashed currentColor;
+  padding: 0 4px;
+}
+.equationPreview {
+  display: block;
+  margin-top: 8px;
+  min-height: 2.4em;
+  padding: 6px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 4px;
+  overflow-x: auto;
+  text-align: center;
+}

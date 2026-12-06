@@ -1,33 +1,15 @@
 /** Bookmark, Caption and Cross-reference dialogs, as in Word. */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getNodeByKey } from 'lexical';
 import { $isHeadingNode } from '@lexical/rich-text';
-import { X } from 'lucide-react';
+import { Shell } from '../dialogShell';
+import { button, field, primary } from '../dialogStyles';
 import { CAPTION_LABELS, normalizeBookmarkName, type CaptionLabel, type CrossRefShow, type CrossRefTarget } from '../../../lib/references';
 import { $ensureHeadingAnchor, $listHeadings } from '../links/linkUtils';
 import { targetKey, useReferenceIndex } from './referenceStore';
 import { goToNode } from './goTo';
 import { INSERT_BOOKMARK_COMMAND, INSERT_CAPTION_COMMAND, INSERT_CROSS_REF_COMMAND } from './ReferenceNodes';
-
-const field: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13 };
-const button: React.CSSProperties = { ...field, cursor: 'pointer' };
-const primary: React.CSSProperties = { ...button, background: 'var(--brand-primary)', color: '#fff', border: 0 };
-
-function Shell({ title, onClose, children, width = 380 }: { title: string; onClose: () => void; children: ReactNode; width?: number }) {
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-        style={{ width, maxWidth: '100%', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 12, padding: 20, boxShadow: '0 12px 40px rgba(0,0,0,0.3)', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}><X size={18} /></button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function BookmarkDialog({ onClose }: { onClose: () => void }) {
   const [editor] = useLexicalComposerContext();

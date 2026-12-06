@@ -9,6 +9,7 @@ import type { DocumentBranding } from './branding';
 import type { PageSetup } from './pageSetup';
 import { collectImageVariants, lexicalToPdfDefinition, type PdfComment } from './pdfDocument';
 import { needsPageLayout, samePages, type BlockPages } from './pdfReferences';
+import { renderEquationsForPdf } from './equationRender';
 
 type PdfMake = typeof import('pdfmake/build/pdfmake');
 const pdfMake: PdfMake = ((pdfMakeModule as unknown as { default?: PdfMake }).default ?? pdfMakeModule) as PdfMake;
@@ -65,11 +66,12 @@ export async function lexicalToPdfBlob(
   // Footnotes print on the page their mark lands on, and page numbers in the text are
   // known only after a layout: lay out again with what the last one found until nothing moves.
   const repeat = needsPageLayout(editorStateJson);
+  const equations = JSON.stringify(editorStateJson).includes('"type":"equation"') ? await renderEquationsForPdf(editorStateJson) : {};
   let blockPages: BlockPages = new Map();
   let buffer: unknown;
   for (let pass = 0; pass < 4; pass += 1) {
     const recorded: BlockPages = new Map();
-    const definition = lexicalToPdfDefinition(editorStateJson, { title, branding, pageSetup, images, ...extras, blockPages, ...(repeat ? { recordBlockPages: recorded } : {}) });
+    const definition = lexicalToPdfDefinition(editorStateJson, { title, branding, pageSetup, images, ...extras, equations, blockPages, ...(repeat ? { recordBlockPages: recorded } : {}) });
     buffer = await pdfMake.createPdf(definition).getBuffer();
     if (!repeat || samePages(blockPages, recorded)) break;
     blockPages = recorded;

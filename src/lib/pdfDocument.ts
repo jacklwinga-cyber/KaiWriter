@@ -32,6 +32,7 @@ import {
 } from './pageSetup';
 import { splitSections } from './sections';
 import { layoutTabRegions } from './pdfTabs';
+import { equationKey, type PdfEquation } from './equationRender';
 import {
   endnotesContent,
   footnoteBlock,
@@ -47,6 +48,9 @@ import {
 
 interface SerializedNode {
   type: string;
+  /** Equations. */
+  latex?: string;
+  display?: boolean;
   children?: SerializedNode[];
   text?: string;
   format?: number | string;
@@ -100,6 +104,8 @@ export interface PdfOptions {
   blockPages?: BlockPages;
   /** Filled with the pages each referenced block lands on in this layout. */
   recordBlockPages?: BlockPages;
+  /** Equations drawn for PDF (see equationRender), by equationKey. */
+  equations?: Record<string, PdfEquation>;
 }
 
 export interface PdfComment {
@@ -111,6 +117,7 @@ export interface PdfComment {
 
 /** Whether tracked changes are shown, while converting. */
 let pdfMarkup = false;
+let pdfEquations: Record<string, PdfEquation> = {};
 /** References of the document being converted (numbers, link targets, notes). */
 let pdfRefs: PdfReferences = prepareReferences(undefined);
 const MARKUP_INSERT = '#1f5fa8';
@@ -183,6 +190,13 @@ function alignment(format: SerializedNode['format']): 'left' | 'center' | 'right
 function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes ?? []) {
+    if (node.type === 'equation') {
+      // In a line of text: written with Unicode (pdfmake can't put pictures inside text).
+      const latex = typeof node.latex === 'string' ? node.latex : '';
+      const eq = pdfEquations[equationKey(latex, node.display === true)];
+      if (latex) out.push({ text: eq?.text ?? latex, italics: true, font: 'Roboto' } as Inline);
+      continue;
+    }
     const reference = referenceInline(pdfRefs, node);
     if (reference) {
       out.push(...(reference as unknown as Inline[]));
@@ -346,6 +360,8 @@ class Converter {
   private block(node: SerializedNode): Content | null {
     switch (node.type) {
       case 'paragraph': {
+        const drawn = this.equationBlock(node);
+        if (drawn) return drawn;
         if (node.children?.some((c) => c.type === 'image')) return this.paragraphWithImages(node);
         const tabbed = this.tabbedLine(node);
         if (tabbed) return withStyle(node, 'p', tabbed);
@@ -412,6 +428,21 @@ class Converter {
           : ({ stack: this.blocks(children) } as Content);
       }
     }
+  }
+
+  /** A paragraph holding only equations on their own line: drawn as vector pictures. */
+  private equationBlock(node: SerializedNode): Content | null {
+    const parts = (node.children ?? []).filter((c) => !(c.type === 'text' && !(c.text ?? '').trim()));
+    if (!parts.length || !parts.every((c) => c.type === 'equation' && c.display === true)) return null;
+    const drawn = parts.map((c) => pdfEquations[equationKey(c.latex ?? '', true)]);
+    if (drawn.some((d) => !d?.svg)) return null;
+    return {
+      stack: drawn.map((d) => {
+        const scale = Math.min(1, this.contentWidth / d!.width);
+        return { svg: d!.svg, width: d!.width * scale, height: d!.height * scale, alignment: 'center', margin: [0, 4, 0, 4] };
+      }),
+      margin: [0, 2, 0, 6],
+    } as unknown as Content;
   }
 
   private list(node: SerializedNode, depth = 0): Content {
@@ -802,6 +833,7 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const saved = parseSavedStyles(root?.$?.kwStyles);
   pdfStyles = { sheet: buildStyleSheet(saved), saved };
   pdfMarkup = Boolean(options.markup);
+  pdfEquations = options.equations ?? {};
   pdfRefs = prepareReferences(root as never, options.blockPages);
   const notes = [...endnotesContent(pdfRefs), ...commentsBlock(options.comments ?? [])];
   // Footnotes: room at the foot of every page for the most any page needs, then each page's own.

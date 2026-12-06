@@ -47,6 +47,7 @@ import {
   EndnoteReferenceRun,
   LeaderType,
 } from 'docx';
+import { mathmlToOmml } from './equations';
 import { crossRefText, emptyIndex, indexDocument, isCaptionLabel, normalizeTarget, normalizeTocEntries, type CrossRefShow, type ReferenceIndex } from './references';
 import type { DocumentBranding } from './branding';
 import { splitSections } from './sections';
@@ -88,6 +89,8 @@ interface SerializedNode {
   cached?: unknown;
   levels?: unknown;
   entries?: unknown;
+  latex?: unknown;
+  display?: unknown;
   author?: string;
   date?: number;
   children?: SerializedNode[];
@@ -181,6 +184,41 @@ export const refBookmark = {
   note: (id: string) => `_Refn_${id}`.slice(0, 40),
 };
 
+/** Word equations (OMML) for this export, by marker number. */
+let equationXml: string[] = [];
+let equationOmml = new Map<string, string>();
+export const EQUATION_MARK = 'KWMATH';
+
+/** Converts every equation in the document to Word's equation XML (KaTeX is loaded only when there are some). */
+async function prepareEquations(root: SerializedNode | undefined): Promise<Map<string, string>> {
+  const found: Array<{ latex: string; display: boolean }> = [];
+  const walk = (n: SerializedNode | undefined) => {
+    if (!n) return;
+    if (n.type === 'equation' && typeof n.latex === 'string' && n.latex.trim()) found.push({ latex: n.latex, display: n.display === true });
+    n.children?.forEach(walk);
+  };
+  walk(root);
+  const out = new Map<string, string>();
+  if (!found.length) return out;
+  const katex = (await import('katex')).default;
+  for (const { latex, display } of found) {
+    const key = `${display ? 'd' : 'i'}:${latex}`;
+    if (out.has(key)) continue;
+    try {
+      out.set(key, mathmlToOmml(katex.renderToString(latex, { output: 'mathml', throwOnError: false, strict: 'ignore', maxExpand: 1000 }), display));
+    } catch {
+      // Not valid LaTeX: written as text below.
+    }
+  }
+  return out;
+}
+
+/** Swaps equation markers for Word equations. */
+export function applyEquations(xml: string, equations: string[]): string {
+  if (!equations.length) return xml;
+  return xml.replace(new RegExp(`<w:r>(?:(?!<w:r>)[\\s\\S])*?<w:t[^>]*>${EQUATION_MARK}(\\d+)</w:t></w:r>`, 'g'), (whole, n: string) => equations[Number(n)] ?? whole);
+}
+
 /** A bookmark around runs; flattened so bookmarks can sit inside one another. */
 function bookmarked(name: string, children: ParagraphChild[]): ParagraphChild[] {
   const b = new Bookmark({ id: name, children });
@@ -245,6 +283,13 @@ function referenceRuns(child: SerializedNode): ParagraphChild[] | null {
     }
     case 'cross-ref':
       return crossRefRuns(child);
+    case 'equation': {
+      const latex = typeof child.latex === 'string' ? child.latex : '';
+      const omml = equationOmml.get(`${child.display === true ? 'd' : 'i'}:${latex}`);
+      if (!omml) return latex ? [new TextRun({ text: latex, font: 'Cambria Math' })] : [];
+      equationXml.push(omml);
+      return [new TextRun(`${EQUATION_MARK}${equationXml.length - 1}`)];
+    }
     default:
       return null;
   }
@@ -1061,6 +1106,8 @@ export async function lexicalToDocxBlob(
   figureNumber = 0;
   imageCounter = 0;
   refIndex = indexDocument(root);
+  equationOmml = await prepareEquations(root);
+  equationXml = [];
   footnoteBodies = {};
   endnoteBodies = {};
   footnoteCount = 0;
@@ -1140,7 +1187,7 @@ export async function lexicalToDocxBlob(
   });
 
   let blob = await Packer.toBlob(doc);
-  blob = await rewriteDocumentXml(blob, (xml) => renumberBookmarks(hasToc ? applyTocFields(xml) : xml));
+  blob = await rewriteDocumentXml(blob, (xml) => applyEquations(renumberBookmarks(hasToc ? applyTocFields(xml) : xml), equationXml));
   if (setup.watermark?.text && !setup.watermark.image) return addTextWatermark(blob, setup.watermark, (contentWidthTwips / 20));
   return blob;
 }
