@@ -386,6 +386,8 @@ function imageRun(node: SerializedNode): ImageRun | TextRun {
           horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
           verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
           wrap: { type: TextWrappingType.SQUARE, side: TextWrappingSide.BOTH_SIDES },
+          // Pictures that wrap text don't overlap each other (as on the page in the editor).
+          allowOverlap: false,
           margins: { left: gap, right: gap, top: 0, bottom: gap },
         },
       });
@@ -396,6 +398,7 @@ function imageRun(node: SerializedNode): ImageRun | TextRun {
           horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: horizontalAlign },
           verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
           wrap: { type: TextWrappingType.TOP_AND_BOTTOM },
+          allowOverlap: false,
           margins: { top: 0, bottom: gap },
         },
       });

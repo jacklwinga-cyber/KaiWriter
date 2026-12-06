@@ -23,6 +23,7 @@ import {
   type ImageLayout,
   type ImageRotation,
 } from './imageLayout';
+import { normalizeDrawing, type Drawing } from '../../../lib/drawings';
 
 const ImageComponent = React.lazy(() => import('./ImageComponent'));
 
@@ -47,6 +48,8 @@ export interface ImagePayload {
   caption?: string;
   /** Purely decorative: screen readers skip it (empty alt text). */
   decorative?: boolean;
+  /** A shape, text box or chart drawn as this picture (Insert tab); null for a photo. */
+  drawing?: Drawing | null;
 }
 
 export type SerializedImageNode = Spread<
@@ -65,6 +68,7 @@ export type SerializedImageNode = Spread<
     border?: ImageBorder | null;
     caption?: string;
     decorative?: boolean;
+    drawing?: Drawing;
     type: 'image';
     version: 1 | 2;
   },
@@ -86,6 +90,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   __border: ImageBorder | null;
   __caption: string;
   __decorative: boolean;
+  __drawing: Drawing | null;
 
   static getType(): string {
     return 'image';
@@ -100,14 +105,15 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     clone.__border = node.__border;
     clone.__caption = node.__caption;
     clone.__decorative = node.__decorative;
+    clone.__drawing = node.__drawing;
     return clone;
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
-    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative } =
+    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative, drawing } =
       serializedNode;
     return $createImageNode({
-      altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative,
+      altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative, drawing,
     });
   }
 
@@ -167,6 +173,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     this.__border = null;
     this.__caption = '';
     this.__decorative = false;
+    this.__drawing = null;
   }
 
   exportJSON(): SerializedImageNode {
@@ -184,6 +191,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       border: this.__border,
       caption: this.__caption,
       decorative: this.__decorative,
+      ...(this.__drawing ? { drawing: this.__drawing } : {}),
       type: 'image',
       version: 2,
     };
@@ -200,6 +208,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   getBorder(): ImageBorder | null { return this.getLatest().__border; }
   getCaption(): string { return this.getLatest().__caption; }
   isDecorative(): boolean { return this.getLatest().__decorative; }
+  getDrawing(): Drawing | null { return this.getLatest().__drawing; }
   getDimensions(): { width: 'inherit' | number; height: 'inherit' | number } {
     const n = this.getLatest();
     return { width: n.__width, height: n.__height };
@@ -257,6 +266,12 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     return wr;
   }
 
+  setDrawing(drawing: Drawing | null): this {
+    const wr = this.getWritable();
+    wr.__drawing = drawing ? normalizeDrawing(drawing) : null;
+    return wr;
+  }
+
   setCaption(caption: string): this {
     const wr = this.getWritable();
     wr.__caption = caption.trim().slice(0, 500);
@@ -304,6 +319,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
           border={this.__border}
           caption={this.__caption}
           decorative={this.__decorative}
+          drawing={this.__drawing}
         />
       </Suspense>
     );
@@ -326,6 +342,7 @@ export function $createImageNode({
   border,
   caption,
   decorative,
+  drawing,
   key,
 }: ImagePayload): ImageNode {
   const node = new ImageNode(src, altText, maxWidth, width, height, alignment, key);
@@ -336,6 +353,7 @@ export function $createImageNode({
   node.__border = normalizeBorder(border);
   node.__caption = typeof caption === 'string' ? caption.trim().slice(0, 500) : '';
   node.__decorative = Boolean(decorative);
+  node.__drawing = drawing ? normalizeDrawing(drawing) : null;
   return node;
 }
 

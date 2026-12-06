@@ -19,7 +19,7 @@ import {
   type LexicalCommand,
   type LexicalEditor,
 } from 'lexical';
-import { $createImageNode, type ImagePayload } from './nodes/ImageNode';
+import { $createImageNode, type ImageNode, type ImagePayload } from './nodes/ImageNode';
 import { ImageInsertError, isImageFile, prepareImageFile } from '../../lib/imageProcessing';
 import { isRemoteImageSrc, prepareRemoteImage, type RemoteFetchOptions } from '../../lib/remoteImages';
 import { $isImageNode } from './nodes/ImageNode';
@@ -87,7 +87,12 @@ export function $setCaretFromPoint(event: DragEvent): void {
  * the new image goes after it, as in Word, instead of replacing it.
  */
 export function $insertImage(payload: ImagePayload): boolean {
-  const imageNode = $createImageNode(payload);
+  $insertImageNode($createImageNode(payload));
+  return true;
+}
+
+/** Put a picture at the selection (after a selected picture, or at the caret). */
+export function $insertImageNode(imageNode: ImageNode): void {
   const selection = $getSelection();
   if ($isNodeSelection(selection)) {
     const nodes = selection.getNodes();
@@ -98,7 +103,7 @@ export function $insertImage(payload: ImagePayload): boolean {
         $wrapNodeInElement(imageNode, $createParagraphNode);
       }
       imageNode.selectNext();
-      return true;
+      return;
     }
   }
   if (!selection) {
@@ -109,7 +114,6 @@ export function $insertImage(payload: ImagePayload): boolean {
   if ($isRootOrShadowRoot(imageNode.getParentOrThrow())) {
     $wrapNodeInElement(imageNode, $createParagraphNode).selectEnd();
   }
-  return true;
 }
 
 

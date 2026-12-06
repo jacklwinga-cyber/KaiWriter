@@ -1,6 +1,7 @@
 import { ReferencesPlugin } from './references/ReferencesPlugin';
 import { SpecialCharactersPlugin } from './insert/SpecialCharactersPlugin';
 import { InsertPlugin } from './insert/InsertPlugin';
+import { DrawingPlugin } from './insert/DrawingPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
@@ -53,6 +54,7 @@ export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { p
         <ReferencesPlugin />
         <SpecialCharactersPlugin />
         <InsertPlugin />
+        <DrawingPlugin />
       </div>
     </div>
   );

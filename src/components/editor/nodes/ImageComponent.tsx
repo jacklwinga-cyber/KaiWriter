@@ -29,8 +29,10 @@ import type { NodeKey } from 'lexical';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Check, Crop, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Settings2, Square, X, MessageSquareText,
-  WrapText,
+  WrapText, Pencil,
 } from 'lucide-react';
+import type { Drawing } from '../../../lib/drawings';
+import { OPEN_DRAWING_DIALOG_COMMAND } from '../insert/drawingCommands';
 import { $isImageNode, type ImageNode } from './ImageNode';
 import {
   imageTransform,
@@ -210,7 +212,7 @@ function sameLayout(a: ImageLayout, b: Partial<ImageLayout>): boolean {
 
 export default function ImageComponent({
   src, altText, nodeKey, width, height, maxWidth,
-  layout, rotation, flipH, flipV, border, caption, decorative,
+  layout, rotation, flipH, flipV, border, caption, decorative, drawing = null,
 }: {
   altText: string;
   height: 'inherit' | number;
@@ -225,6 +227,7 @@ export default function ImageComponent({
   border: ImageBorder | null;
   caption: string;
   decorative: boolean;
+  drawing?: Drawing | null;
 }) {
   const [editor] = useLexicalComposerContext();
   const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
@@ -522,9 +525,15 @@ export default function ImageComponent({
             </span>
           )}
           <Divider />
-          <ToolbarBtn title="Crop" onClick={() => { setPanel(null); setCropMode(true); }}>
-            <Crop size={13} />
-          </ToolbarBtn>
+          {drawing ? (
+            <ToolbarBtn title={drawing.kind === 'chart' ? 'Edit chart data…' : 'Format shape…'} onClick={() => { setPanel(null); editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey); }}>
+              <Pencil size={13} /> <span style={{ fontSize: 11 }}>{drawing.kind === 'chart' ? 'Edit data' : 'Format'}</span>
+            </ToolbarBtn>
+          ) : (
+            <ToolbarBtn title="Crop" onClick={() => { setPanel(null); setCropMode(true); }}>
+              <Crop size={13} />
+            </ToolbarBtn>
+          )}
           <ToolbarBtn title="Border" active={panel === 'border' || Boolean(border)} onClick={() => setPanel(panel === 'border' ? null : 'border')}>
             <Square size={13} />
           </ToolbarBtn>
@@ -644,6 +653,7 @@ export default function ImageComponent({
           src={src}
           alt={decorative ? '' : altText}
           draggable={false}
+          onDoubleClick={drawing ? () => editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey) : undefined}
           onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           style={{
             ...imgStyle,

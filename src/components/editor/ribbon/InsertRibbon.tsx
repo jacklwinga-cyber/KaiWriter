@@ -12,6 +12,7 @@ import { BookmarkDialog } from '../references/ReferenceDialogs';
 import { SymbolMenu } from '../insert/SymbolMenu';
 import { EquationMenu } from '../insert/EquationMenu';
 import { DateTimeDialog } from '../insert/DateTimeDialog';
+import { DrawingMenus } from '../insert/DrawingMenus';
 import { INSERT_LINE_COMMAND } from '../insert/insertCommands';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
@@ -88,6 +89,10 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
           <FileSignature size={24} style={{ color: 'var(--accent-success)' }} />
           <span>Signature</span>
         </div>
+      </div>
+
+      <div className={styles.compactRibbonGroup}>
+        <DrawingMenus />
       </div>
 
       <div className={styles.compactRibbonGroup}>
