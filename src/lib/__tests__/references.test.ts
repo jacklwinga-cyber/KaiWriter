@@ -129,3 +129,37 @@ describe('Word import of references', () => {
     expect(out).toContain('<w:t>See </w:t>');
   });
 });
+
+describe('PDF references', () => {
+  const filler = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. '.repeat(6);
+  const children = [...refDoc.root.children];
+  for (let k = 0; k < 12; k += 1) children.push(p(t(`Para ${k}. ${filler}`), { type: 'note', version: 1, kind: 'footnote', noteId: `x${k}`, text: `Filler note ${k}` }));
+  const long = { root: { ...refDoc.root, children } };
+
+  it('lays out until footnote pages settle, then prints each on its page', async () => {
+    const { lexicalToPdfDefinition } = await import('../pdfDocument');
+    const { prepareReferences, footnotesByPage } = await import('../pdfReferences');
+    const pages = new Map([['kwref-1', [1]], ['kwref-2', [1, 2]]]);
+    const refs = prepareReferences(long.root as never, pages);
+    expect(refs.footnotes.map((n) => n.text).slice(0, 2)).toEqual(['First note', 'Second']);
+    // The note at the end of a paragraph over pages 1–2 goes on page 2.
+    expect([...footnotesByPage(refs)].map(([page, notes]) => [page, notes.map((n) => n.text)])).toEqual([[1, ['First note']], [2, ['Second']]]);
+    const recorded = new Map<string, number[]>();
+    const def = lexicalToPdfDefinition(long, { title: 'Refs', blockPages: pages, recordBlockPages: recorded });
+    expect(typeof def.pageBreakBefore).toBe('function');
+    const footer = (def.footer as (p: number, t: number) => unknown)(1, 3);
+    expect(JSON.stringify(footer)).toContain('First note');
+    const text = JSON.stringify(def.content);
+    expect(text).toContain('"text":"Contents"');
+    expect(text).toContain('An endnote');
+    expect(text).toContain('"text":"Figure 1"');
+  });
+
+  it('renders the PDF', async () => {
+    const { lexicalToPdfBlob } = await import('../exportPdf');
+    const blob = await lexicalToPdfBlob(long, 'Refs');
+    const raw = await new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as string); r.readAsBinaryString(blob); });
+    expect(raw.startsWith('%PDF')).toBe(true);
+    expect(raw).toMatch(/\/Type \/Pages[\s\S]*?\/Count 4/);
+  }, 60000);
+});

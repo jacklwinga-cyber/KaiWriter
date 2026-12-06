@@ -2,6 +2,39 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-06.
 
+## Phase 5: References
+
+| Item | Status | Evidence |
+|---|---|---|
+| References tab: Table of Contents (Heading 1–3, 1–2 or 1 only), Update Table (page numbers only, or the entire table), Insert Footnote (Ctrl/⌘+Alt+F), Insert Endnote (Ctrl/⌘+Alt+D), Next/Previous note, Convert all, Insert Caption, Cross-reference, Bookmark | **Done** | `ribbon/ReferencesRibbon.tsx`, `components/editor/references/`; browser smoke test with no console errors |
+| Table of contents from headings, with page numbers from the page layout; entries are links; "Update Table…" on the table itself; Remove | **Done** | `ReferencesPlugin.tsx` (`INSERT_TOC_COMMAND`, `UPDATE_TOC_COMMAND`); browser: "Introduction 1", "Methods 1" |
+| Footnotes and endnotes: numbered by document order (1, 2, 3; endnotes i, ii, iii); written in a pop-up at the mark; footnotes print at the foot of their page in Print Layout (room is kept so text never runs into them); endnotes after the text; convert one or all between kinds | **Done** | `NoteNode`, `PageNotes.tsx`, `lib/pagination.ts` (`FlowBlock.notes`); browser |
+| Captions (Figure, Table, Equation) numbered automatically; Insert Cross-reference to a heading, bookmark, caption (entire caption, label and number, number) or note, or the page it is on; refs stay current as numbers change; a deleted target shows "Error! Reference source not found." as in Word | **Done** | `CaptionNumberNode`, `CrossRefNode`, `lib/references.ts`; `references.test.ts` |
+| Bookmarks: Insert ▸ Bookmark (in Insert and References), name checks as Word's, list, Go To, Delete; a name reused moves the bookmark | **Done** | `BookmarkDialog`; browser |
+| Word export: a real TOC field (Word refreshes it on open), `SEQ` captions, `REF`/`PAGEREF`/`NOTEREF` cross-references with hidden `_Ref…` bookmarks, Word footnotes and endnotes, bookmarks; last results kept, so the file reads right before fields update | **Done** | `lib/exportDocx.ts`; tests read `document.xml`, `footnotes.xml`, `endnotes.xml`, `settings.xml`; LibreOffice render: "See Figure 1 and Introduction on page 1, note 2" |
+| Word import: TOC fields, SEQ, REF/PAGEREF/NOTEREF (from KaiWriter or from Word's own complex fields), footnotes, endnotes and bookmarks become KaiWriter references, tied to their targets | **Done** | `lib/docxReferenceImport.ts`; round-trip test (ids, targets, kinds kept); Word complex-field test |
+| PDF: footnotes at the foot of the page their mark is on, endnotes after the text, table of contents and "page N" references with real page numbers, caption and note numbers, links to targets | **Done** | `lib/pdfReferences.ts`, `exportPdf.ts`; `references.test.ts`; pages checked as images |
+| Citations and bibliography | **Not implemented** | Optional in the prompt; left for a later phase |
+
+Fixed on the way: Word export gave every bookmark the same id, so in Word only the first heading link or bookmark worked. Ids are now unique (`renumberBookmarks`).
+
+### Choices and trade-offs
+
+- **Numbers are never stored.** Footnote, endnote and caption numbers come from document order whenever they are shown (editor, Word, PDF), so moving or deleting one renumbers the rest, as in Word. Cross-references keep their last text so a Word file reads correctly before its fields update.
+- **Word fields.** The docx library has no multi-paragraph field, so the TOC is written with marker runs that are swapped for Word field characters after the file is built. The file asks Word to update fields when opened (`updateFields`): Word then shows "This document contains fields that may refer to other files. Do you want to update the fields in this document?". Answer Yes to refresh page numbers.
+- **Word import** follows the Phase 4 approach: fields become invisible markers before mammoth (which drops field results), and mammoth's footnote list and bookmarks become markers in its HTML. Markers turn into reference nodes in the editor state.
+- **PDF footnotes.** pdfmake draws footers during layout, and only says which page each block is on afterwards. So the PDF is laid out, then laid out again using the pages found, until they stop changing (at most four layouts, only for documents with footnotes, a TOC or page references). The same pages give the TOC and "page N" references their real numbers.
+  - Cost: export takes up to a few times longer for those documents. Every page keeps room at its foot for the most footnotes any page has.
+
+Phase 5 limitations:
+- **Note text** is plain text (line breaks kept); bold, italic or links inside a note are not.
+- **Bookmarks are points**, not ranges. A Word cross-reference showing a bookmark's text shows nothing after Word updates it. KaiWriter shows the bookmark's paragraph.
+- **On screen, endnotes** sit on the last page and can run past its foot if they are very long. **Footnotes in a paragraph split over two pages** show on the page where the paragraph starts. The PDF places them by where the mark is.
+- **Page numbers in references and the TOC** are physical page numbers in the PDF. They ignore section number formats such as i, ii, iii or "start at".
+- **Captions** have Figure, Table and Equation labels only: no custom labels, chapter numbers or Table of Figures.
+- **Spell-check marks** may appear beside note marks and cross-references.
+- **Not checked in Word itself:** the Word files are checked by reading their XML, importing them back and rendering them with LibreOffice.
+
 ## Phase 4: Page layout and print
 
 | Item | Status | Evidence |

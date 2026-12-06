@@ -32,6 +32,18 @@ import {
 } from './pageSetup';
 import { splitSections } from './sections';
 import { layoutTabRegions } from './pdfTabs';
+import {
+  endnotesContent,
+  footnoteBlock,
+  footnoteRoom,
+  footnotesByPage,
+  prepareReferences,
+  recordBlockPages,
+  type BlockPages,
+  referenceInline,
+  tocContent,
+  type PdfReferences,
+} from './pdfReferences';
 
 interface SerializedNode {
   type: string;
@@ -84,6 +96,10 @@ export interface PdfOptions {
   markup?: boolean;
   /** Comments to list at the end, under "Comments". */
   comments?: PdfComment[];
+  /** The pages each referenced block was on in the last layout, to place footnotes and print page numbers. */
+  blockPages?: BlockPages;
+  /** Filled with the pages each referenced block lands on in this layout. */
+  recordBlockPages?: BlockPages;
 }
 
 export interface PdfComment {
@@ -95,6 +111,8 @@ export interface PdfComment {
 
 /** Whether tracked changes are shown, while converting. */
 let pdfMarkup = false;
+/** References of the document being converted (numbers, link targets, notes). */
+let pdfRefs: PdfReferences = prepareReferences(undefined);
 const MARKUP_INSERT = '#1f5fa8';
 const MARKUP_DELETE = '#b42318';
 
@@ -165,6 +183,11 @@ function alignment(format: SerializedNode['format']): 'left' | 'center' | 'right
 function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes ?? []) {
+    const reference = referenceInline(pdfRefs, node);
+    if (reference) {
+      out.push(...(reference as unknown as Inline[]));
+      continue;
+    }
     switch (node.type) {
       case 'text': {
         const fmt = typeof node.format === 'number' ? node.format : 0;
@@ -312,6 +335,9 @@ class Converter {
       }
       if (node.type === 'section-break') continue;
       const block = this.block(node);
+      // An id for blocks that references point to (page numbers, links, footnote pages).
+      const id = pdfRefs.blockIds.get(node);
+      if (block && id && typeof block === 'object' && !('id' in block)) (block as { id?: string }).id = id;
       if (block) out.push(block);
     }
     return out;
@@ -369,6 +395,8 @@ class Converter {
         return this.table(node);
       case 'image':
         return this.image(node);
+      case 'toc':
+        return tocContent(pdfRefs, node);
       case 'horizontalrule':
         return {
           canvas: [{ type: 'line', x1: 0, y1: 0, x2: this.contentWidth, y2: 0, lineWidth: 0.5, lineColor: '#bbbbbb' }],
@@ -410,7 +438,8 @@ class Converter {
         continue;
       }
       const prefix = isCheck ? (item.checked ? '[x] ' : '[ ] ') : glyph ? `${glyph}  ` : '';
-      const text: Content = { text: [{ text: prefix } as Inline, ...inlineContent(inline)], ...(nested.length ? {} : counter) } as Content;
+      const itemId = pdfRefs.blockIds.get(item);
+      const text: Content = { text: [{ text: prefix } as Inline, ...inlineContent(inline)], ...(itemId ? { id: itemId } : {}), ...(nested.length ? {} : counter) } as Content;
       items.push(nested.length ? { stack: [text, ...nested.map((l) => this.list(l, depth + 1))], ...counter } as Content : text);
     }
     if (node.listType === 'number' && style) {
@@ -773,7 +802,12 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const saved = parseSavedStyles(root?.$?.kwStyles);
   pdfStyles = { sheet: buildStyleSheet(saved), saved };
   pdfMarkup = Boolean(options.markup);
-  const notes = commentsBlock(options.comments ?? []);
+  pdfRefs = prepareReferences(root as never, options.blockPages);
+  const notes = [...endnotesContent(pdfRefs), ...commentsBlock(options.comments ?? [])];
+  // Footnotes: room at the foot of every page for the most any page needs, then each page's own.
+  const byPage = footnotesByPage(pdfRefs);
+  const room = footnoteRoom(byPage, contentWidth, page.height);
+  const recordPages = options.recordBlockPages ? recordBlockPages(options.recordBlockPages) : undefined;
   const converter = new Converter(contentWidth, options.images ?? {});
   const branding = options.branding;
   const title = options.title;
@@ -813,13 +847,17 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
       return headerFooterBlock(parts, box.left, box.right, box.headerDistance);
     };
     const footer = (current: number, total: number): Content => {
+      const pageNotes = byPage.get(current);
+      const noteArea = pageNotes ? footnoteBlock(pageNotes, box.left, box.right, room) : null;
       const filled = headerFooterForPage(s, current, total, title, placeOf(section, s, current)).footer;
       const brandLine = branding?.headerText?.trim() ?? '';
-      if (!filled && !brandLine) return '';
+      if (!filled && !brandLine) return noteArea ?? '';
       const parts: FilledParts = filled ? { ...filled } : { left: '', center: '', right: '', image: undefined };
       if (brandLine) parts.left = [parts.left, brandLine].filter(Boolean).join(' · ');
       const top = Math.max(2, box.bottom - box.footerDistance - headerFooterHeight(parts));
-      return headerFooterBlock(parts, box.left, box.right, top);
+      // Below the footnotes' room, where the footer would be without footnotes.
+      const block = headerFooterBlock(parts, box.left, box.right, noteArea ? top : top + room);
+      return noteArea ? { stack: [noteArea, block] } as Content : block;
     };
     return { header, footer };
   };
@@ -831,9 +869,10 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
     return {
       info: { title },
       pageSize: { width: page.width, height: page.height },
-      pageMargins: [page.left, page.top, page.right, page.bottom],
+      pageMargins: [page.left, page.top, page.right, page.bottom + room],
       header,
       footer,
+      ...(recordPages ? { pageBreakBefore: recordPages } : {}),
       ...pageBackground(setup, page.width, page.height, contentWidth),
       content: content.length ? content : [{ text: '' }],
       defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },
@@ -867,7 +906,7 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
         section: { stack: open },
         pageSize: { width: box.width, height: box.height },
         pageOrientation: s.orientation === 'Landscape' ? 'landscape' : 'portrait',
-        pageMargins: [box.left, box.top, box.right, box.bottom],
+        pageMargins: [box.left, box.top, box.right, box.bottom + room],
         header,
         footer,
       } as unknown as Content);
@@ -880,9 +919,10 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   return {
     info: { title },
     pageSize: { width: page.width, height: page.height },
-    pageMargins: [page.left, page.top, page.right, page.bottom],
+    pageMargins: [page.left, page.top, page.right, page.bottom + room],
     header: first.header,
     footer: first.footer,
+    ...(recordPages ? { pageBreakBefore: recordPages } : {}),
     ...pageBackground(setup, page.width, page.height, contentWidth),
     content,
     defaultStyle: { font: 'Roboto', fontSize: BASE_FONT_SIZE, lineHeight: 1.25 },

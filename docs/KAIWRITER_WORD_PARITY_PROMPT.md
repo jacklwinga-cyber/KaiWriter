@@ -54,7 +54,8 @@ tests that prove it. Never call something done because it compiles.
 | File | New, open (.docx/.html/.txt), export DOCX (Pro), PDF, TXT, print, version history (local, 50 versions, **full copy each**), templates, merge fields | `MainLayout.tsx`, `lib/export*.ts`, `lib/versionStore.ts` |
 | DOCX export fidelity | Exports: headings, paragraphs, lists, tables (fixed widths), page breaks, header/footer/page numbers, page setup, tracked changes. Tables keep column widths, row heights, merged cells and shading. **Loses:** images (written as `[Image: alt]`), text colour/highlight/font/size, sub/superscript, paragraph spacing/indents/line height, hyperlinks (flattened to text), checklists, quote styling, table borders | `lib/exportDocx.ts` |
 | PDF export | Good: images, tables with spans, inline colours/fonts, headers/footers, page numbers | `lib/pdfDocument.ts` |
-| Not present at all | Footnotes/endnotes, table of contents, captions, cross-references, symbols, equations, text boxes/shapes, .odt/.rtf | none |
+| References | Phase 5 done: table of contents, footnotes/endnotes, captions, cross-references, bookmarks; Word both ways and PDF (citations not implemented) | `components/editor/references/`, `lib/references.ts` |
+| Not present at all | Symbols, equations, text boxes/shapes, citations/bibliography, .odt/.rtf | none |
 
 `@lexical/table` 0.45 already provides what Word-like tables need:
 - **Row and column editing:** `$insertTableRowAtSelection`, `$insertTableColumnAtSelection`, `$deleteTableRowAtSelection`, `$deleteTableColumnAtSelection`.
