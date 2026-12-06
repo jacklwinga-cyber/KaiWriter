@@ -8,6 +8,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import type { PageSetup } from '../../../lib/pageSetup';
+import { countDocuments, getDocument, listDocuments, saveDocument } from '../../../lib/documentStore';
+import { listVersions } from '../../../lib/versionStore';
+import { listComments, replaceCommentsForDocument } from '../../../lib/commentStore';
+import { createDocumentId } from '../../../lib/ids';
+import { FREE_DOCUMENT_LIMIT } from '../../../lib/stripe';
 
 type Mode = 'compare' | 'combine';
 type Source = { kind: 'version' | 'document'; id: string } | { kind: 'file'; file: File };
@@ -42,7 +47,6 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [{ listVersions }, { listDocuments }] = await Promise.all([import('../../../lib/versionStore'), import('../../../lib/documentStore')]);
       const [vs, ds] = await Promise.all([isPro ? listVersions(documentId) : Promise.resolve([]), listDocuments()]);
       if (!live) return;
       setVersions(vs.map((v) => ({ id: v.id, label: `${new Date(v.createdAt).toLocaleString()} · ${v.source === 'manual' ? 'Manual' : 'Auto'}` })));
@@ -59,10 +63,8 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
     setBusy(true);
     setError(null);
     try {
-      const store = await import('../../../lib/documentStore');
       if (!isPro) {
-        const { FREE_DOCUMENT_LIMIT } = await import('../../../lib/stripe');
-        if ((await store.countDocuments()) >= FREE_DOCUMENT_LIMIT) {
+        if ((await countDocuments()) >= FREE_DOCUMENT_LIMIT) {
           setError(`The result opens as a new document, and the free plan allows ${FREE_DOCUMENT_LIMIT}. Upgrade to Pro, or move a document to Trash, to compare.`);
           return;
         }
@@ -72,12 +74,11 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
         const { importDocumentFile } = await import('../../../lib/importDocument');
         other = (await importDocumentFile(source.file)).content;
       } else if (source.kind === 'version') {
-        const { listVersions } = await import('../../../lib/versionStore');
         const version = (await listVersions(documentId)).find((v) => v.id === source.id);
         if (!version) throw new Error('That version is no longer saved.');
         other = version.content;
       } else {
-        const doc = await store.getDocument(source.id);
+        const doc = await getDocument(source.id);
         if (!doc) throw new Error('That document is no longer available.');
         other = doc.content;
       }
@@ -88,11 +89,9 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
       const result = mode === 'combine'
         ? compareDocuments(current, other, { ...options, mode: 'combine' })
         : useOther ? compareDocuments(other, current, options) : compareDocuments(current, other, options);
-      const { createDocumentId } = await import('../../../lib/ids');
       const id = createDocumentId();
       const name = `${mode === 'combine' ? 'Combined' : 'Comparison'}: ${documentName || 'Untitled'}`;
       let content = result.content;
-      const { listComments, replaceCommentsForDocument } = await import('../../../lib/commentStore');
       let comments: Awaited<ReturnType<typeof listComments>> = [];
       let ids = new Map<string, string>();
       if (mode === 'combine') {
@@ -102,7 +101,7 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
         ids = new Map(comments.map((c) => [c.id, crypto.randomUUID()]));
         if (comments.length) content = remapCommentMarks(content, ids);
       }
-      await store.saveDocument({ id, name, content, lastModified: Date.now(), ...(pageSetup ? { pageSetup } : {}) });
+      await saveDocument({ id, name, content, lastModified: Date.now(), ...(pageSetup ? { pageSetup } : {}) });
       if (comments.length) {
         await replaceCommentsForDocument(id, comments.map((c) => ({ ...c, id: ids.get(c.id)!, documentId: id, parentId: c.parentId ? ids.get(c.parentId) ?? null : null })));
       }

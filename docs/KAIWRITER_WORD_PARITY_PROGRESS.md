@@ -2,6 +2,61 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-06.
 
+## Phase 7: Review and collaboration
+
+| Item | Status | Evidence |
+|---|---|---|
+| Comments on selected text (Review ▸ New Comment, Ctrl+Alt+M, or the word at the cursor): highlighted in the text, listed in the margin beside their text; replies, edit, resolve and reopen, delete (a thread or one reply) | **Done** | `components/editor/comments/`, `lib/commentThreads.ts`; `commentThreads.test.ts`; browser smoke test |
+| Existing document-level comments kept, listed as "Not attached to text" (also threads whose text was deleted); the Comments pane lists threads in document order | **Done** | `CommentsSidebarPlugin.tsx` (`orderThreads`) |
+| Comment sync through the existing `kaiwriter_comments` table; replies and quotes need the additive migration (two nullable columns) and fall back to the old columns until it is applied | **Done** (migration **not applied** to any live database) | `supabase/migrations/20261206120000_kaiwriter_comment_threads.sql`, `lib/cloudSync.ts` |
+| Comments in Word both ways: ranges, replies and resolved state (`comments.xml`, `commentsExtended.xml`) | **Done** | `lib/exportDocx.ts`, `lib/docxCommentImport.ts`; `comments.test.ts`; exported file read by LibreOffice |
+| Track changes: formatting (bold, italic, font, size, colour…; reject restores the old formatting), paragraph splits and joins (¶ marks), Shift+Enter line breaks, inserting and deleting pictures | **Done** | `trackChanges.ts`, `TrackChangesPlugin.tsx`, `TrackedChangeNodes.ts`; `trackChanges.test.ts`; browser smoke test |
+| Not tracked, with a notice: table rows, columns and merges (refused while tracking); paragraph formatting (said when Track Changes is turned on) | **Notice** | `table/useTableCommand.ts`, `EditorView.tsx` |
+| Tracked formatting and paragraph marks in Word (`w:rPrChange`, paragraph-mark `w:ins`/`w:del`) | **Done** | `exportDocx.ts`; `exportDocx.test.ts` |
+| Display for Review: Simple Markup, All Markup, No Markup, Original | **Done** | `review/markupView.ts`, `Editor.module.css`; screenshots checked |
+| Compare: this document with a saved version, another document or a file (Word, text, HTML); the result opens as a new document with tracked changes (words, whole paragraphs, formatting, list items, cells of same-shaped tables) | **Done** | `lib/compareDocuments.ts`, `review/CompareDialog.tsx`; `compareDocuments.test.ts`; browser smoke test |
+| Combine: another reviser's copy added to this document as tracked changes, keeping this document's own tracked changes and comments | **Done** | `compareDocuments(..., { mode: 'combine' })`; `compareDocuments.test.ts` |
+| Accessibility checker: missing alt text (pictures, charts, shapes), empty headings, skipped heading levels, tables without a header row, low contrast text; live pane, go to each finding, fixes for headings and header rows; the status bar indicator uses it | **Done** | `review/accessibility.ts`, `review/AccessibilityPlugin.tsx`; `accessibility.test.ts`; browser smoke test |
+| Real-time co-editing | **Future work** (out of scope for this phase) | See below |
+
+Fixed on the way:
+- Opening another document from inside the editor (File ▸ Open, or a comparison's "Open it") changed the address but kept showing the old document. Each document now gets a fresh editor.
+- Accepting the deletion of a whole paragraph merged the next paragraph into it (a heading after it became a paragraph, or the reverse). The empty paragraph is now removed instead.
+
+### Choices and trade-offs
+
+- **Comments are marks in the text** (`@lexical/mark`), named by the first comment's id. Comment text stays in the comments table, not in the document, so sync and permissions work as before.
+- **Paragraph breaks are tracked with an invisible ¶ marker** at the end of the paragraph. Accepting or rejecting it joins the paragraphs, as in Word.
+- **Compare and Combine run on this device.** Nothing is sent anywhere. The result is always a new document, so nothing existing is changed.
+  - Paragraphs are matched first (identical ones, then the most similar nearby), then compared word by word.
+  - Combine compares the other copy with this document's *original* text, as Word does when both copies came from the same original. So your own pending insertions are kept, not treated as missing from the other copy.
+- **Contrast** uses the WCAG 2 formula: 4.5:1, or 3:1 for text of 18 pt (14 pt bold) and up. It is checked against the text's highlight, then the table cell, then the page colour.
+
+Phase 7 limitations:
+- **Simple and No Markup** show a deleted paragraph break as two paragraphs (the join appears once it is accepted). **Original** shows the current formatting of formatted text, not the old formatting.
+- **Paragraph formatting is not tracked:** styles, alignment, indents, spacing and list type.
+- **Comparing:**
+  - Changes to images, equations and other objects show as a deletion plus an insertion.
+  - Table rows or columns that were added or removed are listed in a note, and the revised table is used.
+  - Compare results don't carry comments. Combine keeps this document's comments, but not the other copy's.
+  - Very large paragraphs (over roughly 2,000 words each side) are shown as replaced rather than compared word by word.
+- **Accessibility:**
+  - The checker doesn't yet check reading order of floating pictures, link text ("click here"), or language.
+  - Contrast is checked only for text with its own font colour (the default colour is assumed readable).
+- **Word files:** tracked changes are written to Word (text, formatting, paragraph marks) but not read back. Opening a Word file with tracked changes accepts them, as before (mammoth keeps insertions and drops deletions).
+- **Not checked in Word itself:** the Word files were checked by reading their XML and rendering them with LibreOffice.
+- **Supabase migration** `20261206120000_kaiwriter_comment_threads.sql` is additive (two nullable columns) and has **not** been applied to any live database. Until the owner applies it, replies sync as top-level comments, and the editor still shows them as threads on the device that made them.
+
+### Future work: real-time co-editing
+
+Not built in this phase. A likely route:
+- `@lexical/yjs` for the document;
+- Supabase Realtime (broadcast and presence) as the Yjs provider;
+- awareness for remote cursors;
+- version history snapshots taken from the shared document.
+
+It needs decisions about access control, storage of the shared document, and offline merges before it is started.
+
 ## Phase 6: Insert
 
 | Item | Status | Evidence |

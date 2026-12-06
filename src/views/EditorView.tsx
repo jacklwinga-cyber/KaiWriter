@@ -10,6 +10,7 @@ import {
   exportFilename,
   lexicalToPlainText,
 } from '../lib/exportPlainText';
+import { reportImageError as showEditorNotice } from '../components/editor/imageInsert';
 import { CompareDialog } from '../components/editor/review/CompareDialog';
 import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
 import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal, HeaderFooterModal } from '../components/ui/Modals';
@@ -257,6 +258,12 @@ function EditorLayout({
   const toggleTrackChanges = () => {
     const next = !trackChanges;
     setTrackChanges(next);
+    if (next) {
+      // Say plainly what is and isn't recorded.
+      showEditorNotice(
+        'Track Changes is on: typing, deleting, paragraph breaks, character formatting and pictures are tracked. Paragraph formatting (styles, alignment, indents, spacing) is not tracked, and table rows and columns can\u2019t be changed until it\u2019s off.',
+      );
+    }
     try {
       if (next) localStorage.setItem(trackChangesKey, '1');
       else localStorage.removeItem(trackChangesKey);
