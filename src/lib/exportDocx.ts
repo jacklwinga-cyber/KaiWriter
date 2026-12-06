@@ -284,6 +284,8 @@ function textRunsFromChildren(
       runs.push(imageRun(child));
     } else if (child.type === 'linebreak') {
       runs.push(new TextRun({ break: 1 }));
+    } else if (child.type === 'tab') {
+      runs.push(new TextRun({ ...runOptions(child), text: undefined, children: [new Tab()] }));
     } else if (child.type === 'tracked-insert' || child.type === 'tracked-delete') {
       runs.push(
         ...textRunsFromChildren(child.children, {

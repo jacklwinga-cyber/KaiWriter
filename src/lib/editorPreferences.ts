@@ -35,6 +35,8 @@ export interface EditorPreferences {
   disableSpellCheck: boolean;
   /** Offline proofreading as you type (underlines; nothing leaves the device). */
   liveProofreading: boolean;
+  /** Show the rulers in Print Layout. */
+  showRuler: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
@@ -44,6 +46,7 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   detectLanguageAutomatically: true,
   disableSpellCheck: false,
   liveProofreading: true,
+  showRuler: true,
 };
 
 export function loadEditorPreferences(): EditorPreferences {

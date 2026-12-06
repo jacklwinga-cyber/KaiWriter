@@ -146,8 +146,15 @@ export function docxParagraphLayout(fmt: ParagraphFormat, indentLevel = 0) {
   if (fmt.indentRight) indent.right = Math.round(fmt.indentRight * PX_TO_TWIP);
   if (fmt.firstLine > 0) indent.firstLine = Math.round(fmt.firstLine * PX_TO_TWIP);
   if (fmt.firstLine < 0) indent.hanging = Math.round(-fmt.firstLine * PX_TO_TWIP);
+  // Word measures tab stops from the left margin, as the ruler does.
+  const tabStops = (fmt.tabs ?? []).map((t) => ({
+    type: t.align,
+    position: Math.round(t.position * PX_TO_TWIP),
+    ...(t.leader && t.leader !== 'none' ? { leader: t.leader } : {}),
+  }));
   return {
     ...(Object.keys(spacing).length ? { spacing } : {}),
     ...(Object.keys(indent).length ? { indent } : {}),
+    ...(tabStops.length ? { tabStops } : {}),
   };
 }

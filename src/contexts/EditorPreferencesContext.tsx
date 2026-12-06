@@ -20,6 +20,7 @@ interface EditorPreferencesContextValue extends EditorPreferences {
   setDetectLanguageAutomatically: (value: boolean) => void;
   setDisableSpellCheck: (value: boolean) => void;
   setLiveProofreading: (value: boolean) => void;
+  setShowRuler: (value: boolean) => void;
 }
 
 const EditorPreferencesContext = createContext<EditorPreferencesContextValue | null>(null);
@@ -68,6 +69,10 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
     persist({ ...prefs, liveProofreading });
   }, [persist, prefs]);
 
+  const setShowRuler = useCallback((showRuler: boolean) => {
+    persist({ ...prefs, showRuler });
+  }, [persist, prefs]);
+
   const locale = getLocaleById(prefs.localeId);
 
   const value = useMemo(
@@ -84,6 +89,7 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
       setDetectLanguageAutomatically,
       setDisableSpellCheck,
       setLiveProofreading,
+      setShowRuler,
     }),
     [
       prefs,
@@ -98,6 +104,7 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
       setDetectLanguageAutomatically,
       setDisableSpellCheck,
       setLiveProofreading,
+      setShowRuler,
     ],
   );
 

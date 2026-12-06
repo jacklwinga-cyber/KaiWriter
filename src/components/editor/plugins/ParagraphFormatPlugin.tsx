@@ -20,10 +20,10 @@
 
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getNodeByKey, $isElementNode, ParagraphNode, type Klass, type LexicalNode } from 'lexical';
+import { $getNodeByKey, $getState, $isElementNode, $setState, ParagraphNode, type ElementNode, type Klass, type LexicalNode } from 'lexical';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { mergeRegister } from '@lexical/utils';
-import { $getBlockStyle } from '../paragraphStyleState';
+import { $getBlockStyle, paragraphStyleState } from '../paragraphStyleState';
 import { applyParagraphStyleToDOM, clearParagraphStyleOnDOM } from '../../../lib/paragraphFormat';
 
 export function ParagraphFormatPlugin(): null {
@@ -32,7 +32,19 @@ export function ParagraphFormatPlugin(): null {
   useEffect(() => {
     // Paragraphs, headings and quotes all take paragraph formatting.
     const klasses: Klass<LexicalNode>[] = [ParagraphNode, HeadingNode, QuoteNode];
-    return mergeRegister(...klasses.map((klass) => editor.registerMutationListener(
+    // Keep the element style and the saved format together: a saved document
+    // has only the saved one, and Enter copies only the style (so a new
+    // paragraph carries on the format, tab stops included, as in Word).
+    const sync = (node: ElementNode) => {
+      const style = node.getStyle();
+      const saved = $getState(node, paragraphStyleState);
+      if (style === saved) return;
+      if (saved && !style) node.setStyle(saved);
+      else $setState(node, paragraphStyleState, style);
+    };
+    return mergeRegister(
+      ...klasses.map((klass) => editor.registerNodeTransform(klass as Klass<ElementNode>, sync)),
+      ...klasses.map((klass) => editor.registerMutationListener(
       klass,
       (mutatedNodes) => {
         editor.read(() => {

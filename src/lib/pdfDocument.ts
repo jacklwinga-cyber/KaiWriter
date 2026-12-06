@@ -31,6 +31,7 @@ import {
   type PageSetup,
 } from './pageSetup';
 import { splitSections } from './sections';
+import { layoutTabRegions } from './pdfTabs';
 
 interface SerializedNode {
   type: string;
@@ -273,14 +274,17 @@ class Converter {
 
   private block(node: SerializedNode): Content | null {
     switch (node.type) {
-      case 'paragraph':
+      case 'paragraph': {
         if (node.children?.some((c) => c.type === 'image')) return this.paragraphWithImages(node);
+        const tabbed = this.tabbedLine(node);
+        if (tabbed) return withStyle(node, 'p', tabbed);
         return withStyle(node, 'p', {
           text: paragraphText(inlineContent(node.children)),
           alignment: alignment(node.format),
           margin: indentMargin(node, 6),
           ...paragraphExtras(node),
         });
+      }
       case 'heading': {
         const size = HEADING_SIZES[node.tag ?? 'h1'] ?? 16;
         return withStyle(node, (node.tag ?? 'h1') as StyleBlock, {
@@ -500,6 +504,39 @@ class Converter {
    * A square-wrapped picture goes beside the paragraph's text (text doesn't
    * continue around it into the next paragraph, unlike Word).
    */
+  /** A one-line paragraph with tabs, as columns at its tab stops (null: print it as text). */
+  private tabbedLine(node: SerializedNode): Record<string, unknown> | null {
+    const children = node.children ?? [];
+    if (!children.some((c) => c.type === 'tab') || children.some((c) => c.type === 'linebreak')) return null;
+    const pieces: SerializedNode[][] = [[]];
+    for (const c of children) {
+      if (c.type === 'tab') pieces.push([]);
+      else pieces[pieces.length - 1].push(c);
+    }
+    const fmt = blockFormat(node);
+    const margin = indentMargin(node, 6);
+    const textOf = (nodes: SerializedNode[]): string => nodes.map((n) => (n.type === 'tracked-delete' ? '' : (n.text ?? '') + textOf(n.children ?? []))).join('');
+    const sizes = children.map((c) => (parseInlineStyle(c.style) as { fontSize?: number }).fontSize).filter((n): n is number => typeof n === 'number');
+    const regions = layoutTabRegions(pieces.map((p) => textOf(p).length), fmt.tabs ?? [], {
+      offset: margin[0],
+      firstLine: fmt.firstLine > 0 ? fmt.firstLine * PX_TO_PT : 0,
+      width: this.contentWidth - margin[0] - margin[2],
+      fontSize: Math.max(BASE_FONT_SIZE, ...sizes),
+    });
+    if (!regions) return null;
+    const columns: Record<string, unknown>[] = [];
+    let at = 0;
+    for (const r of regions) {
+      if (r.start > at + 0.1) columns.push({ width: r.start - at, text: '' });
+      const text = r.leader ?? (r.piece !== undefined ? paragraphText(inlineContent(pieces[r.piece])) : '');
+      columns.push({ width: Math.max(1, r.end - Math.max(r.start, at)), text, alignment: r.align, ...(r.leader ? { color: '#444444' } : {}) });
+      at = r.end;
+    }
+    const { leadingIndent: _drop, ...extras } = paragraphExtras(node);
+    void _drop;
+    return { columns, columnGap: 0, margin, ...extras };
+  }
+
   private paragraphWithImages(node: SerializedNode): Content {
     const children = node.children ?? [];
     const images = children.filter((c) => c.type === 'image');

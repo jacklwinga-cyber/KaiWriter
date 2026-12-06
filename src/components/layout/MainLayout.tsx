@@ -14,6 +14,8 @@ const RIBBON_TABS = ['File', 'Home', 'Insert', 'Layout', 'Review', 'View'] as co
 
 interface MainLayoutProps {
   children: React.ReactNode;
+  /** A bar above the document that doesn't scroll with it (the ruler). */
+  editorTopBar?: React.ReactNode;
   toolbar?: React.ReactNode;
   activeTab?: string;
   onTabChange?: (tab: string) => void;
@@ -40,6 +42,7 @@ interface MainLayoutProps {
 
 export function MainLayout({
   children,
+  editorTopBar,
   toolbar,
   activeTab = 'Home',
   onTabChange,
@@ -270,8 +273,11 @@ export function MainLayout({
 
       <div className={styles.workspace}>
         {leftSidebar}
-        <div className={styles.editorScrollArea}>
-          {children}
+        <div className={styles.editorColumn}>
+          {editorTopBar}
+          <div className={styles.editorScrollArea} data-editor-scroll>
+            {children}
+          </div>
         </div>
         {rightSidebar}
       </div>

@@ -27,6 +27,7 @@ import type { SavedStyles } from './documentStyles';
 import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
 import { readDocxSections, markSectionBreaks, applySectionMarkers, type DocxSections } from './docxPageImport';
+import { markParagraphFormats, applyParagraphMarkers } from './docxParagraphImport';
 import type { PageSetup } from './pageSetup';
 
 export class UnsupportedFileError extends Error {}
@@ -199,7 +200,10 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
       const zip = await JSZip.loadAsync(bytes);
       sections = await readDocxSections(zip);
       const documentXml = await zip.file('word/document.xml')?.async('string');
-      const marked = documentXml ? markSectionBreaks(documentXml) : null;
+      const withSections = documentXml ? markSectionBreaks(documentXml) : null;
+      const xml = withSections ?? documentXml;
+      const withParagraphs = xml ? markParagraphFormats(xml) : null;
+      const marked = withParagraphs ?? withSections;
       if (marked) {
         zip.file('word/document.xml', marked);
         mammothBytes = await zip.generateAsync({ type: 'arraybuffer' });
@@ -209,7 +213,7 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     }
     const { html, warnings } = await docxToHtml(mammothBytes, styles.styleMap);
     const content = applySectionMarkers(
-      await applyDocxListFormats(await applyDocxTableProperties(htmlToEditorState(html, styles.saved), bytes), bytes),
+      await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(htmlToEditorState(html, styles.saved)), bytes), bytes),
       sections?.breaks ?? [],
     );
     const pageSetup: PageSetup | undefined = sections?.pageSetup;

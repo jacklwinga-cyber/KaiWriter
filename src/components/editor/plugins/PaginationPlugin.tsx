@@ -22,6 +22,7 @@ import { pagePlaces, sectionSetups } from '../../../lib/sections';
 import { useSections } from '../sections/useSections';
 import { computePageBreaks, flowPages, type FlowBlock, type LineBoxes } from '../../../lib/pagination';
 import { PageHeaderFooter } from './PageHeaderFooter';
+import { VerticalRuler } from '../ruler/VerticalRuler';
 import styles from '../Editor.module.css';
 
 /** Space between pages in Print Layout, in CSS px. */
@@ -143,7 +144,10 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   // Columns per section, as a key so the layout effect re-runs only when they change.
   const columnsKey = JSON.stringify(setups.map((s) => s.columns ?? null));
   const places = useMemo(() => pagePlaces(layout.pageSections, setups), [layout.pageSections, setups]);
-  const setPageInfo = useEditorChromeOptional()?.setPageInfo;
+  const chrome = useEditorChromeOptional();
+  const setPageInfo = chrome?.setPageInfo;
+  const currentPage = chrome?.pageInfo.current ?? 1;
+  const showRuler = useEditorPreferencesOptional()?.showRuler ?? false;
   const box = pagePixels(pageSetup);
   const { height } = box;
   const margin = box.top;
@@ -508,6 +512,15 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
             </div>
           ))}
           {lineNumberLayer}
+          {showRuler && (
+            <VerticalRuler
+              top={(Math.min(layout.pages, Math.max(1, currentPage)) - 1) * stride}
+              height={height}
+              marginTop={box.top}
+              marginBottom={box.bottom}
+              left={0}
+            />
+          )}
         </div>
       </>
     );

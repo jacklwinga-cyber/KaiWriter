@@ -1,4 +1,5 @@
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { Ruler } from '../components/editor/ruler/Ruler';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -229,7 +230,7 @@ function EditorLayout({
 }) {
   const [editor] = useLexicalComposerContext();
   const { isPro, accessToken, user } = useAuth();
-  const { zoom, viewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode } = useEditorPreferences();
+  const { zoom, viewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler } = useEditorPreferences();
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -464,6 +465,9 @@ function EditorLayout({
             }}
           />
         }
+        editorTopBar={viewMode === 'print' && showRuler ? (
+          <Ruler pageWidth={pagePixels(pageSetup).width} marginLeft={pagePixels(pageSetup).left} marginRight={pagePixels(pageSetup).right} />
+        ) : null}
         rightSidebar={isRightSidebarOpen && !isFocusMode ? <StylesSidebarPlugin onClose={() => setIsRightSidebarOpen(false)} /> : null}
         leftSidebar={leftSidebar}
         statusBar={(
