@@ -48,6 +48,7 @@ import {
   LeaderType,
 } from 'docx';
 import { mathmlToOmml } from './equations';
+import { formatWordDate, normalizeDatePicture } from './dateFormat';
 import { crossRefText, emptyIndex, indexDocument, isCaptionLabel, normalizeTarget, normalizeTocEntries, type CrossRefShow, type ReferenceIndex } from './references';
 import type { DocumentBranding } from './branding';
 import { splitSections } from './sections';
@@ -283,6 +284,10 @@ function referenceRuns(child: SerializedNode): ParagraphChild[] | null {
     }
     case 'cross-ref':
       return crossRefRuns(child);
+    case 'date-field': {
+      const picture = normalizeDatePicture(child.format);
+      return [new SimpleField(`DATE \\@ "${picture}"`, formatWordDate(new Date(), picture))];
+    }
     case 'equation': {
       const latex = typeof child.latex === 'string' ? child.latex : '';
       const omml = equationOmml.get(`${child.display === true ? 'd' : 'i'}:${latex}`);

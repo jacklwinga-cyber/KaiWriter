@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe, Link2, Bookmark } from 'lucide-react';
+import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe, Link2, Bookmark, CalendarClock, Minus } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { INSERT_IMAGE_COMMAND, insertImageFiles } from '../imageInsert';
 import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
@@ -11,12 +11,15 @@ import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { BookmarkDialog } from '../references/ReferenceDialogs';
 import { SymbolMenu } from '../insert/SymbolMenu';
 import { EquationMenu } from '../insert/EquationMenu';
+import { DateTimeDialog } from '../insert/DateTimeDialog';
+import { INSERT_LINE_COMMAND } from '../insert/insertCommands';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
   const [isOnlineOpen, setIsOnlineOpen] = useState(false);
   const [isBookmarkOpen, setIsBookmarkOpen] = useState(false);
+  const [isDateOpen, setIsDateOpen] = useState(false);
 
   // ── Hidden file input lives OUTSIDE the clickable button div so that the
   //    programmatic .click() it receives does NOT bubble back up to that div
@@ -119,6 +122,20 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
         <EquationMenu />
         <SymbolMenu />
       </div>
+
+      <div className={styles.compactRibbonGroup}>
+        <button type="button" className={styles.largeToolBtn} onClick={() => setIsDateOpen(true)} title="Insert today's date or the time"
+          style={{ border: 'none', background: 'transparent', color: 'inherit' }}>
+          <CalendarClock size={24} style={{ color: 'var(--brand-primary)' }} />
+          <span>Date &amp; Time</span>
+        </button>
+        <button type="button" className={styles.largeToolBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(INSERT_LINE_COMMAND, undefined)}
+          title="Insert a horizontal line" style={{ border: 'none', background: 'transparent', color: 'inherit' }}>
+          <Minus size={24} style={{ color: 'var(--brand-primary)' }} />
+          <span>Horizontal Line</span>
+        </button>
+      </div>
+      {isDateOpen && <DateTimeDialog onClose={() => setIsDateOpen(false)} />}
 
       {isBookmarkOpen && <BookmarkDialog onClose={() => setIsBookmarkOpen(false)} />}
 

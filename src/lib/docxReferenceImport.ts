@@ -9,6 +9,7 @@
  *     are tied to what their Word bookmarks point at.
  */
 import { ommlToLatex } from './equations';
+import { normalizeDatePicture } from './dateFormat';
 import { BOOKMARK_NAME, isCaptionLabel, newReferenceId, type CrossRefShow, type CrossRefTarget, type TocEntry } from './references';
 
 const MARK = '\u2063';
@@ -25,6 +26,8 @@ const runTexts = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w
 /** The marker for a field KaiWriter understands; null for any other field. */
 function fieldMarker(instruction: string, cached: string): string | null {
   const instr = instruction.trim();
+  const date = /^(DATE|TIME)\b/i.exec(instr);
+  if (date) return markerRun('date', /\\@\s*"([^"]*)"/.exec(instr)?.[1] ?? (date[1].toUpperCase() === 'TIME' ? 'h:mm AM/PM' : 'M/d/yyyy'), cached);
   const seq = /^SEQ\s+("?)([^\s"\\]+)\1/i.exec(instr);
   if (seq) return markerRun('seq', seq[2], cached);
   const ref = /^(REF|PAGEREF|NOTEREF)\s+([^\s\\]+)/i.exec(instr);
@@ -190,6 +193,9 @@ export function applyReferenceMarkers(stateJson: string): string {
         for (const n of pending) hidden.get(n)!.target = { kind: 'caption', id };
         pending.length = 0;
         holder.children![i] = { type: 'caption-number', version: 1, label: a, captionId: id };
+      } else if (kind === 'date') {
+        // Word's picture when KaiWriter can show it, else the date as last shown.
+        holder.children![i] = normalizeDatePicture(a) === a ? { type: 'date-field', version: 1, format: a } : textNode(c, b);
       } else if (kind === 'eq') {
         holder.children![i] = { type: 'equation', version: 1, latex: a.slice(0, 4000), display: b === '1' };
       } else if (kind === 'ref' || kind === 'pageref' || kind === 'noteref') {

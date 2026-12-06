@@ -33,6 +33,7 @@ import {
 import { splitSections } from './sections';
 import { layoutTabRegions } from './pdfTabs';
 import { equationKey, type PdfEquation } from './equationRender';
+import { formatWordDate, normalizeDatePicture } from './dateFormat';
 import {
   endnotesContent,
   footnoteBlock,
@@ -190,6 +191,10 @@ function alignment(format: SerializedNode['format']): 'left' | 'center' | 'right
 function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes ?? []) {
+    if (node.type === 'date-field') {
+      out.push({ text: formatWordDate(new Date(), normalizeDatePicture((node as { format?: unknown }).format)) } as Inline);
+      continue;
+    }
     if (node.type === 'equation') {
       // In a line of text: written with Unicode (pdfmake can't put pictures inside text).
       const latex = typeof node.latex === 'string' ? node.latex : '';
