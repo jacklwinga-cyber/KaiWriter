@@ -1,11 +1,14 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, WandSparkles, Zap, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight, CaseSensitive,
+  MessageSquarePlus, MessagesSquare,
 } from 'lucide-react';
 import { useState } from 'react';
 import { AutoCorrectDialog } from '../autoformat/AutoCorrectDialog';
 import styles from '../../layout/MainLayout.module.css';
 import { ACCEPT_CHANGE_COMMAND, NAVIGATE_CHANGE_COMMAND, REJECT_CHANGE_COMMAND } from '../trackChanges';
+import { NEW_COMMENT_COMMAND } from '../comments/commentCommands';
+import { MARKUP_VIEWS, setMarkupView, useMarkupView, type MarkupView } from '../review/markupView';
 
 interface ReviewRibbonProps {
   onProofread?: () => void;
@@ -17,6 +20,7 @@ interface ReviewRibbonProps {
   changeCount?: number;
   liveProofreading?: boolean;
   onToggleLiveProofreading?: () => void;
+  onShowComments?: () => void;
 }
 
 export function ReviewRibbon({
@@ -29,7 +33,9 @@ export function ReviewRibbon({
   changeCount = 0,
   liveProofreading = false,
   onToggleLiveProofreading,
+  onShowComments,
 }: ReviewRibbonProps) {
+  const markup = useMarkupView();
   const [editor] = useLexicalComposerContext();
   const noChanges = changeCount === 0;
   const [autoCorrectOpen, setAutoCorrectOpen] = useState(false);
@@ -77,6 +83,20 @@ export function ReviewRibbon({
       </div>
 
       <div className={styles.compactRibbonGroup}>
+        <button type="button" className={styles.largeToolBtn} onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined)} title="Comment on the selected text (Ctrl+Alt+M)">
+          <MessageSquarePlus size={24} />
+          <span>New Comment</span>
+        </button>
+        {onShowComments && (
+          <button type="button" className={styles.largeToolBtn} onClick={onShowComments} title="List every comment in the document">
+            <MessagesSquare size={24} />
+            <span>Show Comments</span>
+          </button>
+        )}
+      </div>
+
+      <div className={styles.compactRibbonGroup}>
         <button
           type="button"
           className={styles.largeToolBtn}
@@ -88,7 +108,12 @@ export function ReviewRibbon({
           <FileDiff size={24} />
           <span>Track Changes{trackChanges ? ': On' : ''}</span>
         </button>
-        <span style={{ alignSelf: 'center', fontSize: '11px', color: 'var(--text-secondary)', minWidth: '64px', textAlign: 'center' }}>
+        <span style={{ alignSelf: 'center', display: 'flex', flexDirection: 'column', gap: 4, fontSize: '11px', color: 'var(--text-secondary)', minWidth: '64px', textAlign: 'center' }}>
+          <select aria-label="Display for Review" title="Display for Review: how changes and comments show" value={markup}
+            onChange={(e) => setMarkupView(e.target.value as MarkupView)}
+            style={{ fontSize: 12, padding: '2px 4px', borderRadius: 4, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+            {MARKUP_VIEWS.map((v) => <option key={v.view} value={v.view}>{v.label}</option>)}
+          </select>
           {changeCount} change{changeCount === 1 ? '' : 's'}
         </span>
       </div>

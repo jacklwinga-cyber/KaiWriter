@@ -5,6 +5,7 @@
  */
 import {
   $applyNodeReplacement,
+  DecoratorNode,
   ElementNode,
   type DOMConversionMap,
   type DOMConversionOutput,
@@ -177,6 +178,141 @@ export function $isTrackedDeleteNode(node: LexicalNode | null | undefined): node
   return node instanceof TrackedDeleteNode;
 }
 
-export function $isTrackedChangeNode(node: LexicalNode | null | undefined): node is TrackedInsertNode | TrackedDeleteNode {
-  return $isTrackedInsertNode(node) || $isTrackedDeleteNode(node);
+export function $isTrackedChangeNode(node: LexicalNode | null | undefined): node is TrackedInsertNode | TrackedDeleteNode | TrackedFormatNode {
+  return $isTrackedInsertNode(node) || $isTrackedDeleteNode(node) || $isTrackedFormatNode(node);
+}
+
+// ── Formatting changes ────────────────────────────────────────────────────
+
+export interface FormatChangeInfo extends ChangeInfo {
+  /** The text's formatting before the change (Lexical format bits and CSS style). */
+  oldFormat: number;
+  oldStyle: string;
+}
+
+export type SerializedTrackedFormatNode = Spread<FormatChangeInfo, SerializedElementNode>;
+
+/** Text whose formatting was changed while tracking: rejecting puts the old formatting back. */
+export class TrackedFormatNode extends TrackedChangeNode {
+  declare readonly __changeKind: 'format';
+  __oldFormat: number;
+  __oldStyle: string;
+
+  static getType(): string {
+    return 'tracked-format';
+  }
+
+  constructor(info: FormatChangeInfo, key?: NodeKey) {
+    super(info, key);
+    this.__oldFormat = info.oldFormat;
+    this.__oldStyle = info.oldStyle;
+  }
+
+  static clone(node: TrackedFormatNode): TrackedFormatNode {
+    return new TrackedFormatNode({ author: node.__author, date: node.__date, oldFormat: node.__oldFormat, oldStyle: node.__oldStyle }, node.__key);
+  }
+
+  static importDOM(): DOMConversionMap | null {
+    return null; // pasted formatting changes become plain formatted text
+  }
+
+  static importJSON(json: SerializedTrackedFormatNode): TrackedFormatNode {
+    return $createTrackedFormatNode({ author: json.author, date: json.date, oldFormat: json.oldFormat ?? 0, oldStyle: json.oldStyle ?? '' }).updateFromJSON(json);
+  }
+
+  exportJSON(): SerializedTrackedFormatNode {
+    return { ...super.exportJSON(), oldFormat: this.__oldFormat, oldStyle: this.__oldStyle };
+  }
+
+  getOld(): { format: number; style: string } {
+    const self = this.getLatest();
+    return { format: self.__oldFormat, style: self.__oldStyle };
+  }
+
+  createDOM(config: EditorConfig): HTMLElement {
+    const element = document.createElement('span');
+    element.className = config.theme.trackedFormat ?? 'kw-tracked-format';
+    element.title = `Formatted by ${this.__author || 'Unknown'} · ${new Date(this.__date).toLocaleString()}`;
+    return element;
+  }
+
+  exportDOM(): DOMExportOutput {
+    return { element: document.createElement('span') };
+  }
+}
+
+export function $createTrackedFormatNode(info: FormatChangeInfo): TrackedFormatNode {
+  return $applyNodeReplacement(new TrackedFormatNode(info));
+}
+
+export function $isTrackedFormatNode(node: LexicalNode | null | undefined): node is TrackedFormatNode {
+  return node instanceof TrackedFormatNode;
+}
+
+// ── Paragraph marks ───────────────────────────────────────────────────────
+
+/**
+ * The end of a paragraph, shown (as ¶) only where a tracked change split or
+ * joined paragraphs: in a tracked insertion it marks a new paragraph break, in
+ * a tracked deletion a break that goes when the change is accepted.
+ */
+export class ParagraphMarkNode extends DecoratorNode<null> {
+  static getType(): string {
+    return 'para-mark';
+  }
+
+  static clone(node: ParagraphMarkNode): ParagraphMarkNode {
+    return new ParagraphMarkNode(node.__key);
+  }
+
+  static importDOM(): DOMConversionMap | null {
+    return null;
+  }
+
+  static importJSON(): ParagraphMarkNode {
+    return $createParagraphMarkNode();
+  }
+
+  exportJSON() {
+    return { type: 'para-mark', version: 1 };
+  }
+
+  createDOM(): HTMLElement {
+    const element = document.createElement('span');
+    element.className = 'kw-para-mark';
+    element.setAttribute('aria-label', 'paragraph mark');
+    return element;
+  }
+
+  updateDOM(): false {
+    return false;
+  }
+
+  exportDOM(): DOMExportOutput {
+    return { element: null };
+  }
+
+  getTextContent(): string {
+    return '';
+  }
+
+  isInline(): true {
+    return true;
+  }
+
+  isKeyboardSelectable(): false {
+    return false;
+  }
+
+  decorate(): null {
+    return null;
+  }
+}
+
+export function $createParagraphMarkNode(): ParagraphMarkNode {
+  return $applyNodeReplacement(new ParagraphMarkNode());
+}
+
+export function $isParagraphMarkNode(node: LexicalNode | null | undefined): node is ParagraphMarkNode {
+  return node instanceof ParagraphMarkNode;
 }

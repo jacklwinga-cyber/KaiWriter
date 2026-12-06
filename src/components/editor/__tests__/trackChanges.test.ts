@@ -8,6 +8,7 @@ import {
   $isRangeSelection,
   $setSelection,
   createEditor,
+  type ElementNode,
   type LexicalEditor,
   type TextNode,
 } from 'lexical';
@@ -15,8 +16,12 @@ import { EDITOR_NODES } from '../nodes/editorNodes';
 import {
   $acceptChange,
   $getAllChanges,
+  $insertTrackedLineBreak,
+  $insertTrackedParagraph,
   $insertTrackedText,
+  $markParagraphJoin,
   $markRangeDeleted,
+  $trackFormatChange,
   $rejectChange,
 } from '../trackChanges';
 
@@ -133,5 +138,87 @@ describe('track changes', () => {
     const copy = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
     copy.setEditorState(copy.parseEditorState(json));
     expect(markup(copy)).toBe('Hi[+!+]');
+  });
+});
+
+describe('track changes: formatting and paragraph breaks', () => {
+  type J = { type: string; text?: string; format?: number; children?: J[] };
+  const blocks = (editor: LexicalEditor) => (editor.getEditorState().toJSON() as unknown as { root: { children: J[] } }).root.children;
+  const flat = (n: J): string => {
+    if (n.type === 'para-mark') return '¶';
+    const inner = (n.children ?? []).map(flat).join('') + (n.text ?? '');
+    if (n.type === 'tracked-insert') return `[+${inner}+]`;
+    if (n.type === 'tracked-delete') return `[-${inner}-]`;
+    if (n.type === 'tracked-format') return `[~${inner}~]`;
+    return inner;
+  };
+  const view = (editor: LexicalEditor) => blocks(editor).map(flat).join(' | ');
+
+  it('records a formatting change and restores the old format on reject', () => {
+    const { editor, key } = setup('Make this bold');
+    run(editor, () => {
+      const s = select(key, 5, 9);
+      $trackFormatChange(s, ME);
+      s.formatText('bold');
+    });
+    expect(view(editor)).toBe('Make [~this~] bold');
+    const copy = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    copy.setEditorState(copy.parseEditorState(JSON.stringify(editor.getEditorState().toJSON())));
+    run(copy, () => $getAllChanges().forEach($acceptChange));
+    expect(view(copy)).toBe('Make this bold');
+    expect(blocks(copy)[0].children!.find((c) => c.text === 'this')?.format).toBe(1);
+    run(editor, () => $getAllChanges().forEach($rejectChange));
+    expect(view(editor)).toBe('Make this bold');
+    expect(blocks(editor)[0].children!.every((c) => !c.format)).toBe(true);
+  });
+
+  it('marks a new paragraph break; reject joins the paragraphs again', () => {
+    const { editor, key } = setup('FirstSecond');
+    run(editor, () => $insertTrackedParagraph(select(key, 5), ME));
+    expect(view(editor)).toBe('First[+¶+] | Second');
+    const copy = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    copy.setEditorState(copy.parseEditorState(JSON.stringify(editor.getEditorState().toJSON())));
+    run(copy, () => $getAllChanges().forEach($acceptChange));
+    expect(view(copy)).toBe('First | Second');
+    run(editor, () => $getAllChanges().forEach($rejectChange));
+    expect(view(editor)).toBe('FirstSecond');
+  });
+
+  it('marks a joined paragraph break deleted; accept joins, reject keeps the break', () => {
+    const editor = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    run(editor, () => {
+      $getRoot().append($createParagraphNode().append($createTextNode('One')), $createParagraphNode().append($createTextNode('Two')));
+    });
+    run(editor, () => $markParagraphJoin($getRoot().getFirstChild() as ElementNode, ME));
+    expect(view(editor)).toBe('One[-¶-] | Two');
+    const copy = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    copy.setEditorState(copy.parseEditorState(JSON.stringify(editor.getEditorState().toJSON())));
+    run(copy, () => $getAllChanges().forEach($acceptChange));
+    expect(view(copy)).toBe('OneTwo');
+    run(editor, () => $getAllChanges().forEach($rejectChange));
+    expect(view(editor)).toBe('One | Two');
+  });
+
+  it('joining a break you just added removes it outright', () => {
+    const { editor, key } = setup('AB');
+    run(editor, () => $insertTrackedParagraph(select(key, 1), ME));
+    run(editor, () => $markParagraphJoin($getRoot().getFirstChild() as ElementNode, ME));
+    expect(view(editor)).toBe('AB');
+    expect($getAllChangesCount(editor)).toBe(0);
+  });
+});
+
+function $getAllChangesCount(editor: LexicalEditor): number {
+  return editor.getEditorState().read(() => $getAllChanges().length);
+}
+
+describe('track changes: line breaks', () => {
+  it('wraps a new line break in an insertion; reject removes it', () => {
+    const { editor, key } = setup('AB');
+    run(editor, () => $insertTrackedLineBreak(select(key, 1), ME));
+    const types = () => editor.getEditorState().read(() => $getAllChanges().map((c) => c.getChildren().map((n) => n.getType()).join()));
+    expect(types()).toEqual(['linebreak']);
+    run(editor, () => $getAllChanges().forEach($rejectChange));
+    expect(markup(editor)).toBe('AB');
   });
 });

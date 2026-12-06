@@ -621,6 +621,76 @@
   text-decoration-color: #ff8a80;
 }
 
+/* Formatting changed while tracking: a dotted purple underline (All Markup only). */
+:global(.kw-tracked-format) {
+  text-decoration: underline dotted #7b4fb8;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+/* A paragraph break added or removed while tracking. */
+:global(.kw-para-mark)::after {
+  content: '¶';
+  font-size: 0.9em;
+  padding-left: 1px;
+}
+
+/* Pictures inside a change: a coloured frame instead of text decoration. */
+:global(.kw-tracked-insert) img {
+  outline: 2px solid #1a7f37;
+}
+
+:global(.kw-tracked-delete) img {
+  outline: 2px solid #c62828;
+  opacity: 0.55;
+}
+
+/* ── Display for Review ─────────────────────────────────────────────────────
+   simple: as if every change were accepted, with a red bar beside changed lines
+   none: as if every change were accepted
+   original: as before any change (new formatting still shows: see the docs) */
+
+[data-markup='simple'] :global(.kw-tracked-delete),
+[data-markup='none'] :global(.kw-tracked-delete),
+[data-markup='original'] :global(.kw-tracked-insert),
+[data-markup='simple'] :global(.kw-para-mark),
+[data-markup='none'] :global(.kw-para-mark),
+[data-markup='original'] :global(.kw-para-mark) {
+  display: none;
+}
+
+[data-markup='simple'] :global(.kw-tracked-insert),
+[data-markup='none'] :global(.kw-tracked-insert),
+[data-markup='original'] :global(.kw-tracked-delete),
+[data-markup='simple'] :global(.kw-tracked-format),
+[data-markup='none'] :global(.kw-tracked-format),
+[data-markup='original'] :global(.kw-tracked-format) {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+}
+
+[data-markup='simple'] :global(.kw-tracked-insert) img,
+[data-markup='none'] :global(.kw-tracked-insert) img,
+[data-markup='original'] :global(.kw-tracked-delete) img {
+  outline: none;
+  opacity: 1;
+}
+
+[data-markup='simple'] :is(p, h1, h2, h3, h4, h5, h6, blockquote):has(:global(.kw-tracked-insert), :global(.kw-tracked-delete), :global(.kw-tracked-format)) {
+  position: relative;
+}
+
+[data-markup='simple'] :is(p, h1, h2, h3, h4, h5, h6, blockquote):has(:global(.kw-tracked-insert), :global(.kw-tracked-delete), :global(.kw-tracked-format))::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #d14343;
+}
+
 /* ── Live proofreading card ───────────────────────────────────────────────── */
 
 .liveCard {

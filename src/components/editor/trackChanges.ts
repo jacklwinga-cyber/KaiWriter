@@ -5,15 +5,20 @@
  * text is wrapped in a TrackedDeleteNode instead of being removed. Deleting
  * text that is itself a pending insertion just removes it, as in Word.
  *
- * Paragraph structure (Enter, joining paragraphs) and formatting changes are
- * not tracked.
+ * Formatting changes wrap the text in a TrackedFormatNode that remembers the
+ * old formatting. A new paragraph break (Enter) or a removed one (joining
+ * paragraphs) is a ParagraphMarkNode at the end of the first paragraph,
+ * inside a tracked insertion or deletion. Pictures and other inline objects
+ * are tracked like text. Table structure is not tracked (refused while on).
  */
 import { $dfs, $findMatchingParent } from '@lexical/utils';
 import {
+  $createLineBreakNode,
   $createRangeSelection,
   $createTextNode,
   $getSelection,
   $isElementNode,
+  $isDecoratorNode,
   $isLineBreakNode,
   $isRangeSelection,
   $isTextNode,
@@ -25,17 +30,36 @@ import {
   type RangeSelection,
 } from 'lexical';
 import {
+  $createParagraphMarkNode,
   $createTrackedDeleteNode,
+  $createTrackedFormatNode,
   $createTrackedInsertNode,
+  $isParagraphMarkNode,
   $isTrackedChangeNode,
   $isTrackedDeleteNode,
+  $isTrackedFormatNode,
   $isTrackedInsertNode,
   type ChangeInfo,
   type TrackedDeleteNode,
+  type TrackedFormatNode,
   type TrackedInsertNode,
 } from './nodes/TrackedChangeNodes';
 
-export type TrackedChange = TrackedInsertNode | TrackedDeleteNode;
+export type TrackedChange = TrackedInsertNode | TrackedDeleteNode | TrackedFormatNode;
+
+/** Who is tracking right now (set by the Track Changes plugin); null while tracking is off. */
+let tracking: (() => ChangeInfo) | null = null;
+export function setTrackingInfo(info: (() => ChangeInfo) | null): void {
+  tracking = info;
+}
+export function isTracking(): boolean {
+  return tracking !== null;
+}
+
+/** Inline content a deletion can hold: text, line breaks, pictures and other inline objects (not paragraph marks). */
+function isDeletableLeaf(n: LexicalNode): boolean {
+  return $isTextNode(n) || $isLineBreakNode(n) || ($isDecoratorNode(n) && n.isInline() && !$isParagraphMarkNode(n));
+}
 
 function trackedAncestor(node: LexicalNode): TrackedChange | null {
   return $findMatchingParent(node, $isTrackedChangeNode) as TrackedChange | null;
@@ -52,7 +76,7 @@ function blockOf(node: LexicalNode): ElementNode | null {
  */
 export function $markRangeDeleted(selection: RangeSelection, info: ChangeInfo, collapseToStart: boolean): void {
   if (selection.isCollapsed()) return;
-  const leaves = selection.extract().filter((n) => $isTextNode(n) || $isLineBreakNode(n));
+  const leaves = selection.extract().filter(isDeletableLeaf);
   const deleteNodes: TrackedDeleteNode[] = [];
 
   for (const leaf of leaves) {
@@ -167,11 +191,14 @@ export function $deleteTracked(
     const anchorBlock = blockOf(selection.anchor.getNode());
     const focusBlock = blockOf(selection.focus.getNode());
     if (anchorBlock !== focusBlock) {
+      // Joining two paragraphs: mark the first one's paragraph mark deleted.
       const point = selection.focus;
       const moved = $createRangeSelection();
       moved.anchor.set(point.key, point.offset, point.type);
       moved.focus.set(point.key, point.offset, point.type);
       $setSelection(moved);
+      const first = isBackward ? focusBlock : anchorBlock;
+      if (first && anchorBlock && focusBlock) $markParagraphJoin(first, info);
       return;
     }
   }
@@ -183,14 +210,134 @@ function unwrap(node: TrackedChange): void {
   node.remove();
 }
 
+/** The paragraph mark a change holds, if it is a paragraph break change. */
+function paragraphMark(node: TrackedChange): LexicalNode | null {
+  return node.getChildren().find($isParagraphMarkNode) ?? null;
+}
+
+/** Join a paragraph with the one after it (the paragraph break goes). */
+function $joinWithNext(block: ElementNode): void {
+  const next = block.getNextSibling();
+  if (!$isElementNode(next) || next.isInline()) return;
+  block.append(...next.getChildren());
+  next.remove();
+}
+
+/** A paragraph break inserted while tracking: Enter splits the paragraph and marks the new break. */
+export function $insertTrackedParagraph(selection: RangeSelection, info: ChangeInfo): void {
+  if (!selection.isCollapsed()) {
+    $markRangeDeleted(selection, info, false);
+    const next = $getSelection();
+    if (!$isRangeSelection(next)) return;
+    selection = next;
+  }
+  // Never split inside deleted text: continue after it.
+  const change = trackedAncestor(selection.anchor.getNode());
+  if ($isTrackedDeleteNode(change)) {
+    change.selectNext(0, 0);
+    const next = $getSelection();
+    if (!$isRangeSelection(next)) return;
+    selection = next;
+  }
+  const before = blockOf(selection.anchor.getNode());
+  selection.insertParagraph();
+  if (!before || !before.isAttached()) return;
+  const mark = $createTrackedInsertNode(info);
+  mark.append($createParagraphMarkNode());
+  before.append(mark);
+}
+
+/** A line break (Shift+Enter) inserted while tracking. */
+export function $insertTrackedLineBreak(selection: RangeSelection, info: ChangeInfo): void {
+  if (!selection.isCollapsed()) {
+    $markRangeDeleted(selection, info, false);
+    const next = $getSelection();
+    if (!$isRangeSelection(next)) return;
+    selection = next;
+  }
+  const change = trackedAncestor(selection.anchor.getNode());
+  if ($isTrackedInsertNode(change)) {
+    // Typing inside our own insertion: the break joins it.
+    selection.insertLineBreak();
+    return;
+  }
+  if ($isTrackedDeleteNode(change)) {
+    change.selectNext(0, 0);
+    const next = $getSelection();
+    if (!$isRangeSelection(next)) return;
+    selection = next;
+  }
+  const ins = $createTrackedInsertNode(info);
+  const br = $createLineBreakNode();
+  ins.append(br);
+  selection.insertNodes([ins]);
+  br.selectNext(0, 0);
+}
+
+/** Joining a paragraph with the next while tracking: its break is marked deleted (or, if it was our own new break, removed). */
+export function $markParagraphJoin(block: ElementNode, info: ChangeInfo): void {
+  const last = block.getLastChild();
+  if (($isTrackedInsertNode(last) || $isTrackedDeleteNode(last)) && paragraphMark(last)) {
+    if ($isTrackedInsertNode(last)) {
+      // Undoing a break we added ourselves: just join.
+      last.remove();
+      $joinWithNext(block);
+    }
+    return; // already marked deleted
+  }
+  const del = $createTrackedDeleteNode(info);
+  del.append($createParagraphMarkNode());
+  block.append(del);
+}
+
+/**
+ * Formatting is about to change on the selection: wrap the selected text in
+ * format changes that remember its current formatting. Text that is already
+ * a tracked insertion, deletion or formatting change is left as it is.
+ */
+export function $trackFormatChange(selection: RangeSelection, info: ChangeInfo): void {
+  if (selection.isCollapsed()) return;
+  for (const node of selection.extract()) {
+    if (!$isTextNode(node) || trackedAncestor(node)) continue;
+    const change = $createTrackedFormatNode({ ...info, oldFormat: node.getFormat(), oldStyle: node.getStyle() });
+    node.insertBefore(change);
+    change.append(node);
+  }
+}
+
+/** Call before a formatting change: records it when tracking is on. */
+export function $beforeFormatChange(selection: RangeSelection): void {
+  if (tracking) $trackFormatChange(selection, tracking());
+}
+
 export function $acceptChange(node: TrackedChange): void {
-  if ($isTrackedInsertNode(node)) unwrap(node);
-  else node.remove();
+  const mark = paragraphMark(node);
+  if (mark) {
+    const block = blockOf(node);
+    node.remove();
+    if (block && $isTrackedDeleteNode(node)) $joinWithNext(block);
+    return;
+  }
+  if ($isTrackedDeleteNode(node)) node.remove();
+  else unwrap(node);
 }
 
 export function $rejectChange(node: TrackedChange): void {
+  const mark = paragraphMark(node);
+  if (mark) {
+    const block = blockOf(node);
+    node.remove();
+    if (block && $isTrackedInsertNode(node)) $joinWithNext(block);
+    return;
+  }
   if ($isTrackedInsertNode(node)) node.remove();
-  else unwrap(node);
+  else if ($isTrackedFormatNode(node)) {
+    const old = node.getOld();
+    for (const child of node.getChildren()) {
+      if ($isTextNode(child)) { child.setFormat(old.format); child.setStyle(old.style); }
+    }
+    unwrap(node);
+  } else unwrap(node);
 }
 
 /** All pending changes, in document order. */

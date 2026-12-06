@@ -85,6 +85,9 @@ const F_HIGHLIGHT = 128;
 interface SerializedNode {
   /** Comment marks: the threads this text belongs to. */
   ids?: string[];
+  /** Tracked formatting changes: the formatting before. */
+  oldFormat?: number;
+  oldStyle?: string;
   type: string;
   /** Reference nodes (bookmark, note, caption-number, cross-ref, toc). */
   name?: unknown;
@@ -561,6 +564,14 @@ function unplacedCommentRuns(): ParagraphChild[] {
   return out;
 }
 
+/** A paragraph break added or removed while tracking: Word marks the paragraph mark itself. */
+function paragraphMarkRevision(node: SerializedNode): { run?: { insertion?: { id: number; author: string; date: string }; deletion?: { id: number; author: string; date: string } } } {
+  const last = node.children?.[node.children.length - 1];
+  if (!last || (last.type !== 'tracked-insert' && last.type !== 'tracked-delete') || !last.children?.some((c) => c.type === 'para-mark')) return {};
+  const change = { id: ++revisionId, author: last.author || 'Unknown', date: new Date(last.date ?? Date.now()).toISOString() };
+  return { run: last.type === 'tracked-insert' ? { insertion: change } : { deletion: change } };
+}
+
 /** Text runs for a block's inline children; tracked changes become Word revisions. */
 function textRunsFromChildren(
   children: SerializedNode[] | undefined,
@@ -581,7 +592,11 @@ function textRunsFromChildren(
     } else if (child.type === 'image') {
       runs.push(imageRun(child));
     } else if (child.type === 'linebreak') {
-      runs.push(new TextRun({ break: 1 }));
+      if (!revision) runs.push(new TextRun({ break: 1 }));
+      else {
+        const options = { break: 1, id: ++revisionId, author: revision.author, date: revision.date };
+        runs.push(revision.kind === 'insert' ? new InsertedTextRun(options) : new DeletedTextRun(options));
+      }
     } else if (child.type === 'tab') {
       runs.push(new TextRun({ ...runOptions(child), text: undefined, children: [new Tab()] }));
     } else if (child.type === 'tracked-insert' || child.type === 'tracked-delete') {
@@ -601,6 +616,15 @@ function textRunsFromChildren(
       if (child.url.startsWith('#')) runs.push(new InternalHyperlink({ anchor: wordBookmarkName(child.url.slice(1)), children: linkRuns }));
       else if (/^(https?:|mailto:|tel:)/i.test(child.url)) runs.push(new ExternalHyperlink({ link: child.url, children: linkRuns }));
       else runs.push(...linkRuns);
+    } else if (child.type === 'tracked-format') {
+      // Word records the old formatting on each run (a formatting revision).
+      const change = { author: child.author || 'Unknown', date: new Date(child.date ?? Date.now()).toISOString() };
+      for (const inner of child.children ?? []) {
+        if (inner.type !== 'text') { runs.push(...textRunsFromChildren([inner], revision)); continue; }
+        const { text: _old, ...before } = runOptions({ ...inner, format: child.oldFormat ?? 0, style: child.oldStyle ?? '' });
+        void _old;
+        runs.push(new TextRun({ ...runOptions(inner), revision: { id: ++revisionId, ...change, ...before } }));
+      }
     } else if (child.type === 'mark') {
       runs.push(...commentRuns(child, child.children?.length ? textRunsFromChildren(child.children, revision) : []));
     } else if (child.children?.length) {
@@ -716,6 +740,7 @@ function convertListItems(list: SerializedNode, ctx: ListContext, level = 0): Pa
           alignment: alignmentFromFormat(item.format),
           ...(layout.spacing ? { spacing: layout.spacing } : {}),
           numbering: { reference: ctx.reference, level: lvl },
+          ...paragraphMarkRevision(blockChildren[0] ?? item),
         }),
       );
     }
@@ -753,6 +778,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
           children: captionRuns(node),
           alignment: alignmentFromFormat(node.format),
           ...layoutOf(node),
+          ...paragraphMarkRevision(node),
         }),
         ...captionParagraphs(node.children),
       ];
@@ -767,6 +793,7 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
           children: anchor ? [new Bookmark({ id: wordBookmarkName(anchor), children: runs })] : runs,
           alignment: alignmentFromFormat(node.format),
           ...layoutOf(node),
+          ...paragraphMarkRevision(node),
         }),
       ];
     }

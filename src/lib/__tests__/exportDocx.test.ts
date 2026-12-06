@@ -78,4 +78,28 @@ describe('lexicalToDocxBlob', () => {
     expect(xml).toMatch(/<w:ins [^>]*w:author="Ana"[\s\S]*?>dog<\/w:t>/);
     expect(xml).toContain(' see more');
   });
+  it('writes formatting changes and paragraph breaks as Word revisions', async () => {
+    const mark = (type: string) => ({ type, author: 'Ana', date: 0, children: [{ type: 'para-mark' }] });
+    const doc = {
+      root: {
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', text: 'Plain ', format: 0 },
+              { type: 'tracked-format', author: 'Ana', date: 0, oldFormat: 0, oldStyle: '', children: [{ type: 'text', text: 'bold now', format: 1 }] },
+              mark('tracked-insert'),
+            ],
+          },
+          { type: 'paragraph', children: [{ type: 'text', text: 'Joined', format: 0 }, mark('tracked-delete')] },
+          { type: 'paragraph', children: [{ type: 'text', text: 'End', format: 0 }] },
+        ],
+      },
+    };
+    const xml = await documentXml(await lexicalToDocxBlob(doc, 'Doc'));
+    expect(xml).toMatch(/<w:rPrChange [^>]*w:author="Ana"/);
+    expect(xml).toMatch(/<w:pPr>[\s\S]*?<w:rPr>\s*<w:ins [^>]*w:author="Ana"[\s\S]*?Plain/);
+    expect(xml).toMatch(/<w:pPr>[\s\S]*?<w:rPr>\s*<w:del [^>]*w:author="Ana"[\s\S]*?Joined/);
+    expect(xml).not.toContain('para-mark');
+  });
 });

@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { $beforeFormatChange } from '../trackChanges';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SELECTION_CHANGE_COMMAND,
@@ -257,7 +258,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const applyStyleText = useCallback((s: Record<string, string>) => {
     editor.update(() => {
       const selection = $getSelection();
-      if ($isRangeSelection(selection)) $patchStyleText(selection, s);
+      if ($isRangeSelection(selection)) { $beforeFormatChange(selection); $patchStyleText(selection, s); }
     });
   }, [editor]);
 

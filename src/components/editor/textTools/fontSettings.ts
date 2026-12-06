@@ -1,5 +1,6 @@
 /** Read and apply the Font dialog's settings on the selection (inside an editor read/update). */
 import { $getSelection, $isRangeSelection, $isTextNode, createCommand, type LexicalCommand, type RangeSelection, type TextFormatType, type TextNode } from 'lexical';
+import { $beforeFormatChange } from '../trackChanges';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
 import { fontSizeInPoints } from '../../../lib/fontList';
 import type { FontSettings } from './FontDialog';
@@ -51,6 +52,7 @@ export function $readFontSettings(): FontSettings | null {
 export function $applyFontSettings(s: FontSettings, before: FontSettings): void {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return;
+  $beforeFormatChange(selection);
   // Only change what was changed in the dialog (mixed selections keep their other formatting).
   const formats: Array<[TextFormatType, keyof FontSettings]> = [
     ['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strikethrough', 'strikethrough'],

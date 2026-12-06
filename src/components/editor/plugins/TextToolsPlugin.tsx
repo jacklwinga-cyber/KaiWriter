@@ -1,5 +1,6 @@
 /** Change Case (Shift+F3), Grow/Shrink Font (Ctrl+] / Ctrl+[) and Format Painter. */
 import { useEffect, useRef, useState } from 'react';
+import { $beforeFormatChange } from '../trackChanges';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import { $getSelection, $isRangeSelection, $setSelection, COMMAND_PRIORITY_HIGH, type BaseSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND, KEY_ESCAPE_COMMAND } from 'lexical';
@@ -89,6 +90,7 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
           if (!$isRangeSelection(selection)) return false;
           event.preventDefault();
           const current = fontSizeInPoints($getSelectionStyleValueForProperty(selection, 'font-size', '16px')) ?? 12;
+          $beforeFormatChange(selection);
           $patchStyleText(selection, { 'font-size': `${stepFontSize(String(current), grow ? 1 : -1)}pt` });
           return true;
         }

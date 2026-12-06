@@ -8,7 +8,7 @@ import { PageBreakNode } from './PageBreakNode';
 import { ColumnBreakNode, SectionBreakNode } from './SectionBreakNode';
 import { MarkNode } from '@lexical/mark';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
-import { TrackedDeleteNode, TrackedInsertNode } from './TrackedChangeNodes';
+import { ParagraphMarkNode, TrackedDeleteNode, TrackedFormatNode, TrackedInsertNode } from './TrackedChangeNodes';
 import { EquationNode } from '../insert/EquationNode';
 import { DateFieldNode } from '../insert/DateFieldNode';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../references/ReferenceNodes';
@@ -17,7 +17,7 @@ import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from
 export const EDITOR_NODES: Array<Klass<LexicalNode>> = [
   HeadingNode, QuoteNode, ListNode, ListItemNode,
   LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode, SectionBreakNode, ColumnBreakNode, HorizontalRuleNode,
-  TrackedInsertNode, TrackedDeleteNode,
+  TrackedInsertNode, TrackedDeleteNode, TrackedFormatNode, ParagraphMarkNode,
   BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
   EquationNode, DateFieldNode,
   MarkNode,

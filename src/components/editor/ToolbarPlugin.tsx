@@ -97,6 +97,7 @@ export function ToolbarPlugin({
           changeCount={changeCount}
           liveProofreading={liveProofreading}
           onToggleLiveProofreading={onToggleLiveProofreading}
+          onShowComments={onOpenComments}
         />
       );
     case 'View':

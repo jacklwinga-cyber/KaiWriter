@@ -4,8 +4,17 @@ import { copyToClipboard } from '@lexical/clipboard';
 import { mergeRegister } from '@lexical/utils';
 import {
   $addUpdateTag,
+  $getNodeByKey,
   $getSelection,
+  $isDecoratorNode,
+  $isNodeSelection,
   $isRangeSelection,
+  COMMAND_PRIORITY_CRITICAL,
+  FORMAT_TEXT_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
+  KEY_BACKSPACE_COMMAND,
+  KEY_DELETE_COMMAND,
   HISTORY_MERGE_TAG,
   BEFORE_INPUT_COMMAND,
   COMMAND_PRIORITY_EDITOR,
@@ -24,8 +33,12 @@ import {
   $findAdjacentChange,
   $getAllChanges,
   $getChangesAtSelection,
+  $insertTrackedLineBreak,
+  $insertTrackedParagraph,
   $insertTrackedText,
   $markRangeDeleted,
+  $trackFormatChange,
+  setTrackingInfo,
   $rejectChange,
   $selectChange,
   ACCEPT_CHANGE_COMMAND,
@@ -34,6 +47,12 @@ import {
   type ChangeTarget,
   type TrackedChange,
 } from '../trackChanges';
+import { $findMatchingParent } from '@lexical/utils';
+import { ImageNode } from '../nodes/ImageNode';
+import {
+  $createTrackedDeleteNode, $createTrackedInsertNode, $isParagraphMarkNode, $isTrackedChangeNode, $isTrackedInsertNode,
+} from '../nodes/TrackedChangeNodes';
+import { useMarkupView } from '../review/markupView';
 
 interface TrackChangesPluginProps {
   /** Record edits as tracked changes. Accept/reject work either way. */
@@ -56,7 +75,17 @@ export function TrackChangesPlugin({ enabled, author, onChangeCount }: TrackChan
   const settings = useRef({ enabled, author });
   useEffect(() => {
     settings.current = { enabled, author };
+    // Formatting applied from the ribbon and dialogs asks the same question.
+    setTrackingInfo(enabled ? () => ({ author: settings.current.author, date: Date.now() }) : null);
   }, [enabled, author]);
+  useEffect(() => () => setTrackingInfo(null), []);
+
+  // Display for Review: the editor shows changes (and comments) as chosen.
+  const markup = useMarkupView();
+  useEffect(() => editor.registerRootListener((root, prev) => {
+    prev?.removeAttribute('data-markup');
+    root?.setAttribute('data-markup', markup);
+  }), [editor, markup]);
 
   // Tracked editing: only while enabled.
   useEffect(() => {
@@ -86,6 +115,65 @@ export function TrackChangesPlugin({ enabled, author, onChangeCount }: TrackChan
     };
 
     return mergeRegister(
+      // Enter: the new paragraph break is a tracked change.
+      editor.registerCommand(INSERT_PARAGRAPH_COMMAND, () => {
+        if (!tracking()) return false;
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection)) return false;
+        lastInsertAt = 0;
+        $insertTrackedParagraph(selection, info());
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
+      // Shift+Enter: the new line break is a tracked insertion.
+      editor.registerCommand(INSERT_LINE_BREAK_COMMAND, () => {
+        if (!tracking()) return false;
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection)) return false;
+        lastInsertAt = 0;
+        $insertTrackedLineBreak(selection, info());
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
+      // Bold, italic, underline…: the old formatting is remembered (then the format is applied as usual).
+      editor.registerCommand(FORMAT_TEXT_COMMAND, () => {
+        if (!tracking()) return false;
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) $trackFormatChange(selection, info());
+        return false;
+      }, COMMAND_PRIORITY_CRITICAL),
+      // A selected picture (or other object) deleted while tracking: marked deleted, not removed.
+      ...[KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND].map((command) => editor.registerCommand(command, (event: KeyboardEvent | null) => {
+        if (!tracking()) return false;
+        const selection = $getSelection();
+        if (!$isNodeSelection(selection)) return false;
+        const objects = selection.getNodes().filter((n) => $isDecoratorNode(n) && n.isInline() && !$isParagraphMarkNode(n));
+        if (!objects.length) return false;
+        event?.preventDefault();
+        for (const node of objects) {
+          const change = $findMatchingParent(node, $isTrackedChangeNode);
+          if ($isTrackedInsertNode(change)) { node.remove(); if (change.getChildrenSize() === 0) change.remove(); continue; }
+          if (change) continue; // already deleted
+          const del = $createTrackedDeleteNode(info());
+          node.insertBefore(del);
+          del.append(node);
+        }
+        return true;
+      }, COMMAND_PRIORITY_HIGH)),
+      // A picture added while tracking (inserted, pasted, dropped) is a tracked insertion.
+      editor.registerMutationListener(ImageNode, (mutations, { updateTags }) => {
+        if (!tracking() || updateTags.has('historic') || updateTags.has('collaboration')) return;
+        const created = [...mutations].filter(([, m]) => m === 'created').map(([k]) => k);
+        if (!created.length) return;
+        editor.update(() => {
+          $addUpdateTag(HISTORY_MERGE_TAG);
+          for (const key of created) {
+            const node = $getNodeByKey(key);
+            if (!node || $findMatchingParent(node, $isTrackedChangeNode) || !node.getParent()) continue;
+            const ins = $createTrackedInsertNode(info());
+            node.insertBefore(ins);
+            ins.append(node);
+          }
+        });
+      }, { skipInitialization: true }),
       editor.registerCommand(
         BEFORE_INPUT_COMMAND,
         (event) => {
