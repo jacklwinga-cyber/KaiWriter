@@ -269,6 +269,12 @@ export function $setDesign(design: Partial<TableDesign>): void {
   if (design.headerRow !== undefined) $markHeaderRow(ctx.table, design.headerRow);
 }
 
+/** Give a table a header row (its first row's cells become header cells). */
+export function $giveTableHeaderRow(table: TableNode): void {
+  $setTableDesign(table, { headerRow: true });
+  $markHeaderRow(table, true);
+}
+
 /** Keep the first row's cells marked as header cells (th) when the header row option changes. */
 function $markHeaderRow(table: TableNode, on: boolean): void {
   const first = table.getFirstChild();

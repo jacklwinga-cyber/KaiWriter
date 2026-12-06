@@ -11,6 +11,7 @@ import {
   lexicalToPlainText,
 } from '../lib/exportPlainText';
 import { CompareDialog } from '../components/editor/review/CompareDialog';
+import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
 import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal, HeaderFooterModal } from '../components/ui/Modals';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { MainLayout } from '../components/layout/MainLayout';
@@ -559,6 +560,7 @@ function EditorLayout({
       <DocumentSavePlugin documentId={documentId} documentName={documentName} templateId={templateId} isPro={isPro} branding={branding} />
       <TrackChangesPlugin enabled={trackChanges} author={user?.displayName || 'Guest'} onChangeCount={setChangeCount} />
       <CommentsPlugin documentId={documentId} author={user?.displayName || 'Guest'} userId={user?.id ?? null} />
+      <AccessibilityPlugin pageColor={pageSetup.pageColor} />
       <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table')} />
       <LiveProofreadPlugin
         // Paused while the Review panel shows its own (fuller) results.

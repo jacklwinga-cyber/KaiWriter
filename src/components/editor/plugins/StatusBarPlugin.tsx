@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot } from 'lexical';
+import { $checkAccessibility } from '../review/accessibility';
+import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import {
-  CheckCircle, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
+  CheckCircle, TriangleAlert, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { LanguageModal } from '../../ui/LanguageModal';
@@ -31,7 +33,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
   const [wordCount, setWordCount] = useState(0);
   const pageInfo = useEditorChromeOptional()?.pageInfo ?? { current: 1, total: 1 };
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [accessibility, setAccessibility] = useState<'good' | 'review'>('good');
+  const [accessibility, setAccessibility] = useState<'good' | 'review' | number>('good');
   const sliderRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -41,11 +43,10 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
         const words = textContent.trim().split(/\s+/).filter((word) => word.length > 0);
         setWordCount(words.length);
 
-        const rootEl = editor.getRootElement();
-
+        // Template placeholders first, then the accessibility checker's findings.
         const hasPlaceholder = /\[[^\]]{2,}\]/.test(textContent);
-        const hasHeading = rootEl?.querySelector('h1,h2,h3');
-        setAccessibility(hasHeading && !hasPlaceholder ? 'good' : hasPlaceholder ? 'review' : 'good');
+        const issues = hasPlaceholder ? 0 : $checkAccessibility().length;
+        setAccessibility(hasPlaceholder ? 'review' : issues ? issues : 'good');
       });
     };
 
@@ -62,12 +63,13 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
           <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
             {localeLabel}
           </button>
-          <div className={styles.statusMeta}>
-            <CheckCircle size={14} />
+          <button type="button" className={`${styles.statusMeta} ${styles.statusBtn}`} onClick={() => setAccessibilityPaneOpen(true)}
+            title="Check Accessibility (Review tab)">
+            {accessibility === 'good' ? <CheckCircle size={14} /> : <TriangleAlert size={14} />}
             <span>
-              Accessibility: {accessibility === 'good' ? 'Good to go' : 'Review placeholders'}
+              Accessibility: {accessibility === 'good' ? 'Good to go' : accessibility === 'review' ? 'Review placeholders' : `${accessibility} issue${accessibility === 1 ? '' : 's'}`}
             </span>
-          </div>
+          </button>
           {disableSpellCheck && <span className={styles.statusMuted}>Proofing off</span>}
         </div>
 

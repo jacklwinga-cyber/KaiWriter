@@ -1,13 +1,14 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, WandSparkles, Zap, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight, CaseSensitive,
-  MessageSquarePlus, MessagesSquare, GitCompare,
+  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility,
 } from 'lucide-react';
 import { useState } from 'react';
 import { AutoCorrectDialog } from '../autoformat/AutoCorrectDialog';
 import styles from '../../layout/MainLayout.module.css';
 import { ACCEPT_CHANGE_COMMAND, NAVIGATE_CHANGE_COMMAND, REJECT_CHANGE_COMMAND } from '../trackChanges';
 import { NEW_COMMENT_COMMAND } from '../comments/commentCommands';
+import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import { MARKUP_VIEWS, setMarkupView, useMarkupView, type MarkupView } from '../review/markupView';
 
 interface ReviewRibbonProps {
@@ -80,6 +81,11 @@ export function ReviewRibbon({
           title="Choose what changes automatically as you type (smart quotes, dashes, lists, corrections)">
           <CaseSensitive size={24} />
           <span>AutoCorrect</span>
+        </button>
+        <button type="button" className={styles.largeToolBtn} onClick={() => setAccessibilityPaneOpen(true)}
+          title="Check for things that make the document hard to read or use with a screen reader">
+          <Accessibility size={24} />
+          <span>Check Accessibility</span>
         </button>
         {autoCorrectOpen && <AutoCorrectDialog onClose={() => setAutoCorrectOpen(false)} />}
       </div>
