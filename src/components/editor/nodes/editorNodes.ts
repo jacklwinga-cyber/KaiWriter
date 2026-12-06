@@ -6,6 +6,7 @@ import { AutoLinkNode, LinkNode } from '@lexical/link';
 import { ImageNode } from './ImageNode';
 import { PageBreakNode } from './PageBreakNode';
 import { ColumnBreakNode, SectionBreakNode } from './SectionBreakNode';
+import { MarkNode } from '@lexical/mark';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import { TrackedDeleteNode, TrackedInsertNode } from './TrackedChangeNodes';
 import { EquationNode } from '../insert/EquationNode';
@@ -19,4 +20,5 @@ export const EDITOR_NODES: Array<Klass<LexicalNode>> = [
   TrackedInsertNode, TrackedDeleteNode,
   BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
   EquationNode, DateFieldNode,
+  MarkNode,
 ];

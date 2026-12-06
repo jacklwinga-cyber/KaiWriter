@@ -32,6 +32,7 @@ import { LiveProofreadPlugin } from '../components/editor/plugins/LiveProofreadP
 import { KeyboardShortcutsPlugin } from '../components/editor/plugins/KeyboardShortcutsPlugin';
 import { EditorChromeProvider, useEditorChrome } from '../contexts/EditorChromeContext';
 import { CommentsSidebarPlugin } from '../components/editor/plugins/CommentsSidebarPlugin';
+import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
 import { WritingAssistSidebarPlugin, type AssistTab } from '../components/editor/plugins/WritingAssistSidebarPlugin';
 import { BrandHeader } from '../components/editor/BrandHeader';
 import type { DocumentBranding } from '../lib/branding';
@@ -47,6 +48,7 @@ import {
 import { getPlainTextFromEditor } from '../lib/plainTextMap';
 import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName, updateDocumentPageSetup } from '../lib/documentStore';
 import editorStyles from '../components/editor/Editor.module.css';
+import commentStyles from '../components/editor/comments/comments.module.css';
 import { DOCUMENT_UPDATED_EVENT, type DocumentUpdatedDetail } from '../lib/syncOutbox';
 import { normalizePageSetup, pagePixels, type PageSetup } from '../lib/pageSetup';
 import type { PdfComment } from '../lib/pdfDocument';
@@ -58,6 +60,7 @@ import {
 } from '../lib/recoveryStore';
 
 const editorTheme = {
+  mark: commentStyles.commentMark,
   paragraph: editorStyles.paragraph,
   quote: editorStyles.quote,
   code: editorStyles.code,
@@ -337,7 +340,10 @@ function EditorLayout({
     }
     const { lexicalToDocxBlob } = await import('../lib/exportDocx');
     const json = editor.getEditorState().toJSON();
-    const blob = await lexicalToDocxBlob(json, documentName, branding, pageSetup);
+    const { listComments } = await import('../lib/commentStore');
+    // Comments go into the Word file as Word comments (with replies and resolved state).
+    const comments = await listComments(documentId).catch(() => []);
+    const blob = await lexicalToDocxBlob(json, documentName, branding, pageSetup, { comments });
     downloadBlob(blob, exportFilename(documentName, 'docx'));
   };
 
@@ -549,6 +555,7 @@ function EditorLayout({
       </MainLayout>
       <DocumentSavePlugin documentId={documentId} documentName={documentName} templateId={templateId} isPro={isPro} branding={branding} />
       <TrackChangesPlugin enabled={trackChanges} author={user?.displayName || 'Guest'} onChangeCount={setChangeCount} />
+      <CommentsPlugin documentId={documentId} author={user?.displayName || 'Guest'} userId={user?.id ?? null} />
       <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table')} />
       <LiveProofreadPlugin
         // Paused while the Review panel shows its own (fuller) results.

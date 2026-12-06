@@ -642,6 +642,8 @@ function rowToComment(row: {
   body: string;
   resolved: boolean;
   created_at: string;
+  parent_id?: string | null;
+  quote?: string | null;
 }): DocumentComment {
   return {
     id: row.id,
@@ -650,23 +652,32 @@ function rowToComment(row: {
     body: row.body,
     resolved: row.resolved,
     createdAt: new Date(row.created_at).getTime(),
+    ...(row.parent_id ? { parentId: row.parent_id } : {}),
+    ...(row.quote ? { quote: row.quote } : {}),
   };
+}
+
+/** True when the database predates the comment thread columns (migration not applied yet). */
+function missingThreadColumns(message: string): boolean {
+  return /parent_id|quote/.test(message) && /column|schema cache/i.test(message);
 }
 
 export async function fetchCloudComments(userId: string, documentId: string): Promise<DocumentComment[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabase();
-  const { data, error } = await supabase
+  const query = (columns: string) => supabase
     .from('kaiwriter_comments')
-    .select('id, document_id, author_name, body, resolved, created_at')
+    .select(columns)
     .eq('user_id', userId)
     .eq('document_id', documentId)
     .order('created_at', { ascending: false });
+  let { data, error } = await query('id, document_id, author_name, body, resolved, created_at, parent_id, quote');
+  if (error && missingThreadColumns(error.message)) ({ data, error } = await query('id, document_id, author_name, body, resolved, created_at'));
   if (error) {
     console.error('Cloud comments fetch failed:', error.message);
     return [];
   }
-  return (data ?? []).map(rowToComment);
+  return ((data ?? []) as unknown as Parameters<typeof rowToComment>[0][]).map(rowToComment);
 }
 
 export async function syncCommentsToCloud(userId: string, documentId: string): Promise<void> {
@@ -686,17 +697,22 @@ export async function syncCommentsToCloud(userId: string, documentId: string): P
 
   if (local.length === 0) return;
 
-  const { error } = await supabase.from('kaiwriter_comments').insert(
-    local.map((c) => ({
-      id: c.id,
-      user_id: userId,
-      document_id: c.documentId,
-      author_name: c.authorName,
-      body: c.body,
-      resolved: c.resolved,
-      created_at: new Date(c.createdAt).toISOString(),
-    })),
-  );
+  const rows = local.map((c) => ({
+    id: c.id,
+    user_id: userId,
+    document_id: c.documentId,
+    author_name: c.authorName,
+    body: c.body,
+    resolved: c.resolved,
+    created_at: new Date(c.createdAt).toISOString(),
+    parent_id: c.parentId ?? null,
+    quote: c.quote ?? null,
+  }));
+  let { error } = await supabase.from('kaiwriter_comments').insert(rows);
+  // Before the thread columns exist: keep the comments, without reply links and quotes.
+  if (error && missingThreadColumns(error.message)) {
+    ({ error } = await supabase.from('kaiwriter_comments').insert(rows.map((r) => ({ id: r.id, user_id: r.user_id, document_id: r.document_id, author_name: r.author_name, body: r.body, resolved: r.resolved, created_at: r.created_at }))));
+  }
   if (error) console.error('Cloud comments push failed:', error.message);
 }
 

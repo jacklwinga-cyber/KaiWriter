@@ -29,6 +29,7 @@ import { listStyleInfo } from '../components/editor/lists/listStyles';
 import { readDocxSections, markSectionBreaks, applySectionMarkers, type DocxSections } from './docxPageImport';
 import { markParagraphFormats, applyParagraphMarkers } from './docxParagraphImport';
 import { applyReferenceMarkers, markReferenceFields, markReferenceHtml } from './docxReferenceImport';
+import { applyCommentMarkers, markComments, readWordComments, type ImportedComment } from './docxCommentImport';
 import type { PageSetup } from './pageSetup';
 
 export class UnsupportedFileError extends Error {}
@@ -41,6 +42,8 @@ export interface ImportedDocument {
   warnings: string[];
   /** Word files: paper, margins, headers and footers. */
   pageSetup?: PageSetup;
+  /** Word files: comment threads (their text is marked in `content`). */
+  comments?: ImportedComment[];
 }
 
 // mammoth drops underline unless asked, and only maps Word page breaks when told to.
@@ -196,12 +199,16 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
     // Sections: their settings, and markers so mammoth keeps where the breaks are.
     let sections: DocxSections | null = null;
     let mammothBytes = bytes;
+    let wordComments: ReturnType<typeof readWordComments> = [];
     try {
       const JSZip = (await import('jszip')).default;
       const zip = await JSZip.loadAsync(bytes);
       sections = await readDocxSections(zip);
       const documentXml = await zip.file('word/document.xml')?.async('string');
-      const withFields = documentXml ? markReferenceFields(documentXml) : null;
+      const commentsXml = await zip.file('word/comments.xml')?.async('string');
+      if (commentsXml) wordComments = readWordComments(commentsXml, (await zip.file('word/commentsExtended.xml')?.async('string')) ?? null);
+      const withComments = documentXml && wordComments.length ? markComments(documentXml) : null;
+      const withFields = (withComments ?? documentXml) ? markReferenceFields(withComments ?? documentXml!) ?? withComments : null;
       const withSections = markSectionBreaks(withFields ?? documentXml ?? '') ?? withFields;
       const xml = withSections ?? documentXml;
       const withParagraphs = xml ? markParagraphFormats(xml) : null;
@@ -214,12 +221,13 @@ export async function importDocumentFile(file: File): Promise<ImportedDocument> 
       // Page setup is extra: open the document with the defaults.
     }
     const { html, warnings } = await docxToHtml(mammothBytes, styles.styleMap);
+    const withComments = applyCommentMarkers(htmlToEditorState(markReferenceHtml(html), styles.saved), wordComments);
     const content = applySectionMarkers(
-      await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(applyReferenceMarkers(htmlToEditorState(markReferenceHtml(html), styles.saved))), bytes), bytes),
+      await applyDocxListFormats(await applyDocxTableProperties(applyParagraphMarkers(applyReferenceMarkers(withComments.content)), bytes), bytes),
       sections?.breaks ?? [],
     );
     const pageSetup: PageSetup | undefined = sections?.pageSetup;
-    return { name, content, warnings, pageSetup };
+    return { name, content, warnings, pageSetup, ...(withComments.comments.length ? { comments: withComments.comments } : {}) };
   }
   if (extension === 'html' || extension === 'htm') {
     return { name, content: htmlToEditorState((await readFile(file, 'text')) as string), warnings: [] };

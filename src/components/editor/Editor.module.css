@@ -8,6 +8,7 @@
   outline: none;
 }
 
+
 .editorInner {
   padding: var(--page-padding, 96px); /* Dynamic margins */
   min-height: inherit;
@@ -168,6 +169,11 @@
   flex-shrink: 0;
 }
 
+/* Room for the comment margin to the right of the page (the pair stays centred). */
+.pageStack:has(> [data-comments]) {
+  margin-right: 278px;
+}
+
 .recoveryBanner {
   display: flex;
   align-items: center;
@@ -243,6 +249,7 @@
   width: 100%;
   display: flex;
   justify-content: center;
+  justify-content: safe center;
   transform: scale(var(--editor-zoom, 1));
   transform-origin: top center;
   transition: transform 0.15s ease;

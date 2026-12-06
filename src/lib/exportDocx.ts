@@ -46,8 +46,13 @@ import {
   FootnoteReferenceRun,
   EndnoteReferenceRun,
   LeaderType,
+  CommentRangeStart,
+  CommentRangeEnd,
+  CommentReference,
 } from 'docx';
 import { mathmlToOmml } from './equations';
+import type { DocumentComment } from './commentStore';
+import { buildThreads } from './commentThreads';
 import { formatWordDate, normalizeDatePicture } from './dateFormat';
 import { crossRefText, emptyIndex, indexDocument, isCaptionLabel, normalizeTarget, normalizeTocEntries, type CrossRefShow, type ReferenceIndex } from './references';
 import type { DocumentBranding } from './branding';
@@ -78,6 +83,8 @@ const F_SUPERSCRIPT = 64;
 const F_HIGHLIGHT = 128;
 
 interface SerializedNode {
+  /** Comment marks: the threads this text belongs to. */
+  ids?: string[];
   type: string;
   /** Reference nodes (bookmark, note, caption-number, cross-ref, toc). */
   name?: unknown;
@@ -474,6 +481,86 @@ function layoutOf(node: SerializedNode, withIndentLevel = true) {
   return docxParagraphLayout(blockFormat(node), withIndentLevel ? node.indent ?? 0 : 0);
 }
 
+// ── Comments ───────────────────────────────────────────────────────────────
+
+interface ExportComments {
+  /** Word comment ids for each thread (its first comment, then its replies), by the thread's id. */
+  threads: Map<string, number[]>;
+  /** How many marks each thread still has to come; the range ends after the last. */
+  remaining: Map<string, number>;
+  started: Set<string>;
+  /** Threads not tied to any text: placed at the very start of the document. */
+  unplaced: string[];
+  options: Array<{ id: number; author: string; initials: string; date: Date; children: Paragraph[]; parentId?: number; resolved?: boolean }>;
+}
+let exportComments: ExportComments | null = null;
+
+function prepareComments(root: SerializedNode | undefined, comments: DocumentComment[]): ExportComments | null {
+  if (!comments.length) return null;
+  const remaining = new Map<string, number>();
+  const walk = (n: SerializedNode) => {
+    if (n.type === 'mark') for (const id of n.ids ?? []) remaining.set(id, (remaining.get(id) ?? 0) + 1);
+    n.children?.forEach(walk);
+  };
+  if (root) walk(root);
+  const out: ExportComments = { threads: new Map(), remaining, started: new Set(), unplaced: [], options: [] };
+  let next = 0;
+  for (const t of buildThreads(comments)) {
+    const ids: number[] = [];
+    for (const c of [t.root, ...t.replies]) {
+      const id = next++;
+      ids.push(id);
+      const name = c.authorName || 'KaiWriter';
+      out.options.push({
+        id,
+        author: name,
+        initials: name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 3).toUpperCase() || 'K',
+        date: new Date(c.createdAt),
+        children: (c.body || ' ').split('\n').map((line) => new Paragraph({ children: [new TextRun(line)] })),
+        ...(c === t.root ? (t.root.resolved ? { resolved: true } : {}) : { parentId: ids[0], ...(t.root.resolved ? { resolved: true } : {}) }),
+      });
+    }
+    out.threads.set(t.root.id, ids);
+    if (!remaining.has(t.root.id)) out.unplaced.push(t.root.id);
+  }
+  return out;
+}
+
+const commentEnd = (ids: number[]): ParagraphChild[] => [
+  ...ids.map((id) => new CommentRangeEnd(id)),
+  ...ids.map((id) => new TextRun({ children: [new CommentReference(id)] })),
+];
+
+/** A commented span: the comment's range starts at its first mark and ends after its last. */
+function commentRuns(child: SerializedNode, inner: ParagraphChild[]): ParagraphChild[] {
+  const c = exportComments;
+  if (!c) return inner;
+  const ids = (child.ids ?? []).filter((id) => c.threads.has(id));
+  const before: ParagraphChild[] = [];
+  const after: ParagraphChild[] = [];
+  for (const id of ids) {
+    const wordIds = c.threads.get(id)!;
+    if (!c.started.has(id)) { c.started.add(id); before.push(...wordIds.map((w) => new CommentRangeStart(w))); }
+    const left = (c.remaining.get(id) ?? 1) - 1;
+    c.remaining.set(id, left);
+    if (left === 0) after.push(...commentEnd(wordIds));
+  }
+  return [...before, ...inner, ...after];
+}
+
+/** Comments on the whole document: a point at the start of the first paragraph. */
+function unplacedCommentRuns(): ParagraphChild[] {
+  const c = exportComments;
+  if (!c?.unplaced.length) return [];
+  const out: ParagraphChild[] = [];
+  for (const id of c.unplaced) {
+    const wordIds = c.threads.get(id)!;
+    out.push(...wordIds.map((w) => new CommentRangeStart(w)), ...commentEnd(wordIds));
+  }
+  c.unplaced = [];
+  return out;
+}
+
 /** Text runs for a block's inline children; tracked changes become Word revisions. */
 function textRunsFromChildren(
   children: SerializedNode[] | undefined,
@@ -481,7 +568,7 @@ function textRunsFromChildren(
 ): ParagraphChild[] {
   if (!children?.length) return [new TextRun('')];
 
-  const runs: ParagraphChild[] = [];
+  const runs: ParagraphChild[] = [...unplacedCommentRuns()];
   for (const child of children) {
     const refs = referenceRuns(child);
     if (refs) { runs.push(...refs); continue; }
@@ -514,6 +601,8 @@ function textRunsFromChildren(
       if (child.url.startsWith('#')) runs.push(new InternalHyperlink({ anchor: wordBookmarkName(child.url.slice(1)), children: linkRuns }));
       else if (/^(https?:|mailto:|tel:)/i.test(child.url)) runs.push(new ExternalHyperlink({ link: child.url, children: linkRuns }));
       else runs.push(...linkRuns);
+    } else if (child.type === 'mark') {
+      runs.push(...commentRuns(child, child.children?.length ? textRunsFromChildren(child.children, revision) : []));
     } else if (child.children?.length) {
       runs.push(...textRunsFromChildren(child.children, revision)); // other inline wrappers
     }
@@ -1105,6 +1194,7 @@ export async function lexicalToDocxBlob(
   title = 'Document',
   branding?: DocumentBranding | null,
   pageSetup?: PageSetup | null,
+  extras: { comments?: DocumentComment[] } = {},
 ): Promise<Blob> {
   const setup = normalizePageSetup(pageSetup);
   const twips = (value: number) => Math.round(value * 1440);
@@ -1121,6 +1211,7 @@ export async function lexicalToDocxBlob(
   footnoteCount = 0;
   endnoteCount = 0;
   listConfigs = [];
+  exportComments = prepareComments(root, extras.comments ?? []);
   const real0 = pageInches(setup);
   const contentWidthTwips = twips(real0.width - real0.left - real0.right);
 
@@ -1189,6 +1280,7 @@ export async function lexicalToDocxBlob(
     numbering: { config: listConfigs.map(numberingConfig) },
     ...(footnoteCount ? { footnotes: footnoteBodies } : {}),
     ...(endnoteCount ? { endnotes: endnoteBodies } : {}),
+    ...(exportComments ? { comments: { children: exportComments.options } } : {}),
     // Fields (TOC, cross-references, captions) are refreshed when Word opens the file.
     ...(hasFields ? { features: { updateFields: true } } : {}),
     sections,
