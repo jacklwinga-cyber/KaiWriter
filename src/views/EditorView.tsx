@@ -1,7 +1,7 @@
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { Ruler } from '../components/editor/ruler/Ruler';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthProvider';
 import {
@@ -49,6 +49,8 @@ import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName,
 import editorStyles from '../components/editor/Editor.module.css';
 import { DOCUMENT_UPDATED_EVENT, type DocumentUpdatedDetail } from '../lib/syncOutbox';
 import { normalizePageSetup, pagePixels, type PageSetup } from '../lib/pageSetup';
+import type { PdfComment } from '../lib/pdfDocument';
+import { PrintDialog, type PrintOptions } from '../components/editor/print/PrintDialog';
 import {
   clearRecoverySnapshot,
   hasNewerRecovery,
@@ -231,7 +233,7 @@ function EditorLayout({
   const [editor] = useLexicalComposerContext();
   const { isPro, accessToken, user } = useAuth();
   const { zoom, viewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler } = useEditorPreferences();
-  const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
+  const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus, pageInfo } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
@@ -344,20 +346,41 @@ function EditorLayout({
     downloadText(lexicalToPlainText(json), exportFilename(documentName, 'txt'));
   };
 
-  const handleExportPdf = async () => {
-    setSaveStatus('saving');
+  // Print and Export as PDF open the same dialog, with a preview of the PDF.
+  const [printDialog, setPrintDialog] = useState<null | { mode: 'print' | 'export'; hasMarkup: boolean; comments: PdfComment[] }>(null);
+  const openPrintDialog = async (mode: 'print' | 'export') => {
+    const json = JSON.stringify(editor.getEditorState().toJSON());
+    let comments: PdfComment[] = [];
     try {
-      const { lexicalToPdfBlob } = await import('../lib/exportPdf');
-      const json = editor.getEditorState().toJSON();
-      const blob = await lexicalToPdfBlob(json, documentName, branding, pageSetup);
-      downloadBlob(blob, exportFilename(documentName, 'pdf'));
-    } catch (err) {
-      console.error('[KaiWriter] PDF export failed:', err);
-      window.alert('Sorry, the PDF could not be created. Try File ▸ Print and choose "Save as PDF" instead.');
-    } finally {
-      setSaveStatus('saved');
+      const { listComments } = await import('../lib/commentStore');
+      comments = (await listComments(documentId)).filter((c) => !c.resolved).sort((a, b) => a.createdAt - b.createdAt);
+    } catch {
+      // Comments are optional here.
     }
+    setPrintDialog({ mode, hasMarkup: /"type":"tracked-(insert|delete)"/.test(json), comments });
   };
+  const handleExportPdf = () => openPrintDialog('export');
+  const printComments = printDialog?.comments;
+  const makePrintPdf = useCallback(async (options: PrintOptions) => {
+    const { lexicalToPdfBlob } = await import('../lib/exportPdf');
+    return lexicalToPdfBlob(editor.getEditorState().toJSON(), documentName, branding, pageSetup, {
+      markup: options.markup,
+      comments: options.comments ? printComments ?? [] : [],
+    });
+  }, [editor, documentName, branding, pageSetup, printComments]);
+  const openPrintRef = useRef(openPrintDialog);
+  useEffect(() => { openPrintRef.current = openPrintDialog; });
+  useEffect(() => {
+    // Ctrl/Cmd+P: KaiWriter's print, with its preview (the browser's would print the screen).
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        void openPrintRef.current('print');
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   const handleRestoreFromCrash = () => {
     if (!recoveryContent) return;
@@ -420,6 +443,7 @@ function EditorLayout({
         onExportDocx={() => void handleExportDocx()}
         onExportTxt={handleExportTxt}
         onExportPdf={() => void handleExportPdf()}
+        onPrint={() => void openPrintDialog('print')}
         onRequestUpgrade={() => setIsUpgradeOpen(true)}
         onOpenVersionHistory={() => setIsVersionHistoryOpen(true)}
         toolbar={
@@ -542,6 +566,17 @@ function EditorLayout({
         onProofread={() => openWritingAssist('grammar', true)}
         onRewrite={() => openWritingAssist('rewrite', false)}
       />
+      {printDialog && (
+        <PrintDialog
+          mode={printDialog.mode}
+          makePdf={makePrintPdf}
+          currentPage={pageInfo.current}
+          hasMarkup={printDialog.hasMarkup}
+          commentCount={printDialog.comments.length}
+          onExport={(blob) => downloadBlob(blob, exportFilename(documentName, 'pdf'))}
+          onClose={() => setPrintDialog(null)}
+        />
+      )}
       <ProUpgradeModal isOpen={isUpgradeOpen} onClose={() => setIsUpgradeOpen(false)} />
       <HeaderFooterModal
         isOpen={isHeaderFooterOpen}

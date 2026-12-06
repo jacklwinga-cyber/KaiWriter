@@ -7,7 +7,7 @@ import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import robotoFonts from 'pdfmake/build/fonts/Roboto';
 import type { DocumentBranding } from './branding';
 import type { PageSetup } from './pageSetup';
-import { collectImageVariants, lexicalToPdfDefinition } from './pdfDocument';
+import { collectImageVariants, lexicalToPdfDefinition, type PdfComment } from './pdfDocument';
 
 type PdfMake = typeof import('pdfmake/build/pdfmake');
 const pdfMake: PdfMake = ((pdfMakeModule as unknown as { default?: PdfMake }).default ?? pdfMakeModule) as PdfMake;
@@ -55,12 +55,13 @@ export async function lexicalToPdfBlob(
   title: string,
   branding?: DocumentBranding | null,
   pageSetup?: PageSetup | null,
+  extras: { markup?: boolean; comments?: PdfComment[] } = {},
 ): Promise<Blob> {
   const variants = collectImageVariants(editorStateJson);
   const resolved = await Promise.all(variants.map(toEmbeddableImage));
   const images = Object.fromEntries(variants.map((v, i) => [v.key, resolved[i]]));
 
-  const definition = lexicalToPdfDefinition(editorStateJson, { title, branding, pageSetup, images });
+  const definition = lexicalToPdfDefinition(editorStateJson, { title, branding, pageSetup, images, ...extras });
   const buffer = await pdfMake.createPdf(definition).getBuffer();
   return new Blob([buffer as unknown as BlobPart], { type: 'application/pdf' });
 }

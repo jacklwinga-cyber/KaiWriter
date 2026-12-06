@@ -80,6 +80,47 @@ export interface PdfOptions {
    * Missing or null entries are replaced by their alt text.
    */
   images?: Record<string, string | null>;
+  /** Show tracked changes (insertions underlined, deletions struck through) instead of the final text. */
+  markup?: boolean;
+  /** Comments to list at the end, under "Comments". */
+  comments?: PdfComment[];
+}
+
+export interface PdfComment {
+  authorName: string;
+  body: string;
+  createdAt: number;
+  resolved?: boolean;
+}
+
+/** Whether tracked changes are shown, while converting. */
+let pdfMarkup = false;
+const MARKUP_INSERT = '#1f5fa8';
+const MARKUP_DELETE = '#b42318';
+
+/** Inlines drawn as a tracked change. */
+function asMarkup(inlines: Inline[], kind: 'insert' | 'delete'): Inline[] {
+  return inlines.map((i) => ({
+    ...(i as object),
+    color: kind === 'insert' ? MARKUP_INSERT : MARKUP_DELETE,
+    decoration: kind === 'insert' ? 'underline' : 'lineThrough',
+  }) as Inline);
+}
+
+/** The comments, listed after the document. */
+function commentsBlock(comments: PdfComment[]): Content[] {
+  if (!comments.length) return [];
+  return [
+    { text: 'Comments', fontSize: 14, bold: true, pageBreak: 'before', margin: [0, 0, 0, 8] },
+    ...comments.map((c, k) => ({
+      text: [
+        { text: `${k + 1}. ${c.authorName || 'Unknown'}`, bold: true },
+        { text: ` · ${new Date(c.createdAt).toLocaleString()}${c.resolved ? ' · resolved' : ''}\n`, color: '#555555', fontSize: 9 },
+        { text: c.body },
+      ],
+      margin: [0, 0, 0, 8],
+    })),
+  ] as unknown as Content[];
 }
 
 const F_BOLD = 1;
@@ -160,7 +201,11 @@ function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inli
         out.push(...inlineContent(node.children, node.url ?? link));
         break;
       case 'tracked-delete':
-        // Deleted text pending review is not part of the document's current text.
+        // Deleted text pending review is not part of the document's current text, unless markup is shown.
+        if (pdfMarkup) out.push(...asMarkup(inlineContent(node.children, link), 'delete'));
+        break;
+      case 'tracked-insert':
+        out.push(...(pdfMarkup ? asMarkup(inlineContent(node.children, link), 'insert') : inlineContent(node.children, link)));
         break;
       default:
         if (node.children) out.push(...inlineContent(node.children, link));
@@ -727,6 +772,8 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
   const root = (editorStateJson as { root?: SerializedNode }).root;
   const saved = parseSavedStyles(root?.$?.kwStyles);
   pdfStyles = { sheet: buildStyleSheet(saved), saved };
+  pdfMarkup = Boolean(options.markup);
+  const notes = commentsBlock(options.comments ?? []);
   const converter = new Converter(contentWidth, options.images ?? {});
   const branding = options.branding;
   const title = options.title;
@@ -779,7 +826,7 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
 
   if (sections.length === 1 && !(setup.columns && setup.columns.count > 1)) {
     // One section: as before.
-    const content = converter.blocks(root?.children);
+    const content = [...converter.blocks(root?.children), ...notes];
     const { header, footer } = headerFooterFns(0, setup);
     return {
       info: { title },
@@ -828,6 +875,7 @@ export function lexicalToPdfDefinition(editorStateJson: unknown, options: PdfOpt
       open.push(...body);
     }
   });
+  (open as Content[] | null)?.push(...notes);
   const first = headerFooterFns(0, setup);
   return {
     info: { title },

@@ -36,6 +36,8 @@ interface MainLayoutProps {
   onExportDocx?: () => void;
   onExportTxt?: () => void;
   onExportPdf?: () => void;
+  /** Print with a preview (defaults to the browser's print). */
+  onPrint?: () => void;
   onRequestUpgrade?: () => void;
   onOpenVersionHistory?: () => void;
 }
@@ -62,6 +64,7 @@ export function MainLayout({
   onExportDocx,
   onExportTxt,
   onExportPdf,
+  onPrint,
   onRequestUpgrade,
   onOpenVersionHistory,
 }: MainLayoutProps) {
@@ -219,7 +222,7 @@ export function MainLayout({
                     </div>
                     <div className={styles.fileMenuDivider} />
                     <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); onExportPdf?.() ?? window.print(); }}>Export as PDF…</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); window.print(); }}>Print…</div>
+                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); if (onPrint) onPrint(); else window.print(); }}>Print…</div>
                     <div
                       className={styles.fileMenuItem}
                       onMouseEnter={() => setShowExportMenu(true)}
