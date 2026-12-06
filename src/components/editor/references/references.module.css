@@ -1,0 +1,146 @@
+.bookmark {
+  display: inline-block;
+  width: 3px;
+  height: 0.9em;
+  margin: 0 1px;
+  vertical-align: -0.1em;
+  border: 1px solid #9aa0a6;
+  border-right: 0;
+  opacity: 0.7;
+  cursor: default;
+}
+
+.noteMark,
+.crossRef {
+  cursor: pointer;
+}
+
+.noteMark {
+  font-size: 0.7em;
+  vertical-align: super;
+  line-height: 0;
+  color: var(--brand-primary, #5b3cc4);
+  padding: 0 1px;
+}
+
+.noteMark:focus-visible,
+.crossRef:focus-visible {
+  outline: 2px solid var(--brand-primary, #5b3cc4);
+}
+
+.crossRef {
+  background: rgba(127, 127, 127, 0.14);
+  border-radius: 2px;
+}
+
+.missing {
+  color: #b42318;
+}
+
+.notePopover {
+  position: absolute;
+  z-index: 50;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-surface, #fff);
+  color: var(--text-primary, #111);
+  border: 1px solid var(--border-color, #ddd);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  font-size: 13px;
+  line-height: 1.4;
+  text-indent: 0;
+  font-weight: normal;
+  font-style: normal;
+  white-space: normal;
+}
+
+.notePopover textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 70px;
+  resize: vertical;
+  font: inherit;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #ccc);
+  background: var(--bg-primary, #fff);
+  color: inherit;
+}
+
+.notePopover button,
+.tocBar button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #ccc);
+  background: var(--bg-primary, #fff);
+  color: inherit;
+  cursor: pointer;
+}
+
+.toc {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 4px 0;
+  border-radius: 4px;
+}
+
+.toc:hover,
+.toc:focus-within {
+  outline: 1px dashed var(--border-color, #bbb);
+}
+
+.tocBar {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  display: none;
+  gap: 6px;
+}
+
+.toc:hover .tocBar,
+.toc:focus-within .tocBar {
+  display: flex;
+}
+
+.tocEntry {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  cursor: pointer;
+  padding: 1px 0;
+}
+
+.tocEntry:hover .tocText {
+  text-decoration: underline;
+}
+
+.tocLeader {
+  flex: 1;
+  border-bottom: 1px dotted currentColor;
+  opacity: 0.6;
+  transform: translateY(-0.25em);
+  min-width: 12px;
+}
+
+.tocEmpty {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+:global([data-kw-flash]) {
+  animation: kwFlash 1.2s ease-out;
+}
+
+@keyframes kwFlash {
+  0% { background: rgba(255, 210, 60, 0.6); }
+  100% { background: transparent; }
+}
+
+@media print {
+  .bookmark, .tocBar { display: none; }
+  .crossRef { background: none; }
+}

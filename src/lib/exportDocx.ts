@@ -43,7 +43,11 @@ import {
   InsertedTextRun,
   DeletedTextRun,
   type ParagraphChild,
+  FootnoteReferenceRun,
+  EndnoteReferenceRun,
+  LeaderType,
 } from 'docx';
+import { crossRefText, emptyIndex, indexDocument, isCaptionLabel, normalizeTarget, normalizeTocEntries, type CrossRefShow, type ReferenceIndex } from './references';
 import type { DocumentBranding } from './branding';
 import { splitSections } from './sections';
 import { docxColumnWidths, PX_TO_TWIPS, storedRowHeight } from './tableLayout';
@@ -73,6 +77,17 @@ const F_HIGHLIGHT = 128;
 
 interface SerializedNode {
   type: string;
+  /** Reference nodes (bookmark, note, caption-number, cross-ref, toc). */
+  name?: unknown;
+  noteId?: unknown;
+  kind?: unknown;
+  label?: unknown;
+  captionId?: unknown;
+  target?: unknown;
+  show?: unknown;
+  cached?: unknown;
+  levels?: unknown;
+  entries?: unknown;
   author?: string;
   date?: number;
   children?: SerializedNode[];
@@ -142,6 +157,133 @@ let revisionId = 0;
 /** Word bookmark names allow letters, digits and underscores only. */
 function wordBookmarkName(anchor: string): string {
   return anchor.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 40);
+}
+
+// ── References (Phase 5): bookmarks, notes, captions, cross-references, TOC ──
+
+/** Numbers and texts of the document being exported. */
+let refIndex: ReferenceIndex = emptyIndex();
+let footnoteBodies: Record<number, { children: Paragraph[] }> = {};
+let endnoteBodies: Record<number, { children: Paragraph[] }> = {};
+let footnoteCount = 0;
+let endnoteCount = 0;
+/** Width of the text area in twips (for the TOC's right-aligned page numbers). */
+let textWidthTwips = 9360;
+
+/** Marker runs swapped for a real TOC field once the file is built. */
+export const TOC_BEGIN_MARK = 'KWTOCBEGIN';
+export const TOC_END_MARK = 'KWTOCEND';
+
+/** Hidden Word bookmarks that fields point to. */
+export const refBookmark = {
+  captionNumber: (id: string) => `_Refcn_${id}`.slice(0, 40),
+  captionText: (id: string) => `_Refct_${id}`.slice(0, 40),
+  note: (id: string) => `_Refn_${id}`.slice(0, 40),
+};
+
+/** A bookmark around runs; flattened so bookmarks can sit inside one another. */
+function bookmarked(name: string, children: ParagraphChild[]): ParagraphChild[] {
+  const b = new Bookmark({ id: name, children });
+  return [b.start, ...b.children, b.end] as unknown as ParagraphChild[];
+}
+
+/** A note's body: one paragraph per line, starting with its reference mark. */
+function noteBody(kind: 'footnote' | 'endnote', text: string): Paragraph[] {
+  const lines = text.split(/\r?\n/);
+  return lines.map((line, i) => new Paragraph({
+    style: kind === 'footnote' ? 'FootnoteText' : 'EndnoteText',
+    children: [new TextRun(i === 0 ? ` ${line}` : line)],
+  }));
+}
+
+/** The field and cached text for a cross-reference. */
+function crossRefRuns(node: SerializedNode): ParagraphChild[] {
+  const target = normalizeTarget(node.target);
+  const show = (node.show as CrossRefShow | undefined) ?? 'text';
+  const cached = typeof node.cached === 'string' ? node.cached : '';
+  if (!target) return [new TextRun(cached)];
+  let bookmark: string;
+  switch (target.kind) {
+    case 'heading': bookmark = wordBookmarkName(target.id); break;
+    case 'bookmark': bookmark = target.id; break;
+    case 'caption': bookmark = show === 'text' ? refBookmark.captionText(target.id) : refBookmark.captionNumber(target.id); break;
+    case 'note': bookmark = refBookmark.note(target.id); break;
+  }
+  if (show === 'page') return [new SimpleField(`PAGEREF ${bookmark} \\h`, cached || '1')];
+  const live = crossRefText(refIndex, target, show) ?? cached;
+  if (target.kind === 'note') return [new SimpleField(`NOTEREF ${bookmark} \\h`, live)];
+  if (target.kind === 'caption' && show === 'labelNumber') {
+    const caption = refIndex.captions.get(target.id);
+    const number = caption ? String(caption.number) : live.replace(/^\D+/, '');
+    return [new TextRun(`${caption?.label ?? live.replace(/\s*\d+$/, '')} `), new SimpleField(`REF ${bookmark} \\h`, number)];
+  }
+  return [new SimpleField(`REF ${bookmark} \\h`, live)];
+}
+
+/** Inline reference nodes as Word runs (null when the node is not one). */
+function referenceRuns(child: SerializedNode): ParagraphChild[] | null {
+  switch (child.type) {
+    case 'bookmark':
+      return typeof child.name === 'string' ? bookmarked(child.name, []) : [];
+    case 'note': {
+      const id = typeof child.noteId === 'string' ? child.noteId : '';
+      const text = typeof child.text === 'string' ? child.text : '';
+      if (child.kind === 'endnote') {
+        const n = ++endnoteCount;
+        endnoteBodies[n] = { children: noteBody('endnote', text) };
+        return bookmarked(refBookmark.note(id), [new EndnoteReferenceRun(n) as unknown as ParagraphChild]);
+      }
+      const n = ++footnoteCount;
+      footnoteBodies[n] = { children: noteBody('footnote', text) };
+      return bookmarked(refBookmark.note(id), [new FootnoteReferenceRun(n)]);
+    }
+    case 'caption-number': {
+      const id = typeof child.captionId === 'string' ? child.captionId : '';
+      const label = isCaptionLabel(child.label) ? child.label : 'Figure';
+      const number = refIndex.captions.get(id)?.number ?? 1;
+      return bookmarked(refBookmark.captionNumber(id), [new SimpleField(`SEQ ${label} \\* ARABIC`, String(number))]);
+    }
+    case 'cross-ref':
+      return crossRefRuns(child);
+    default:
+      return null;
+  }
+}
+
+/** A table of contents: a real TOC field (Word refreshes it), with the entries as its last result. */
+function tocParagraphs(node: SerializedNode): Paragraph[] {
+  const levels = Math.min(9, Math.max(1, Number(node.levels) || 3));
+  const entries = normalizeTocEntries(node.entries);
+  const tabStops = [{ type: TabStopType.RIGHT, position: Math.max(1440, textWidthTwips - 10), leader: LeaderType.DOT }];
+  const paragraphs = [
+    new Paragraph({ style: 'TOCHeading', children: [new TextRun({ text: 'Contents', bold: true, size: 32, color: '2F5496' })], spacing: { after: 120 } }),
+  ];
+  const body = entries.length ? entries : [{ level: 1, text: 'No table of contents entries found.', anchor: null, page: '' }];
+  body.forEach((e, i) => {
+    const runs: ParagraphChild[] = [new TextRun(e.text)];
+    if (e.page || e.anchor) {
+      runs.push(new TextRun({ children: [new Tab()] }));
+      runs.push(e.anchor ? new SimpleField(`PAGEREF ${wordBookmarkName(e.anchor)} \\h`, e.page || '1') : new TextRun(e.page));
+    }
+    const children: ParagraphChild[] = [
+      ...(i === 0 ? [new TextRun(`${TOC_BEGIN_MARK}${levels}`)] : []),
+      ...(e.anchor ? [new InternalHyperlink({ anchor: wordBookmarkName(e.anchor), children: runs })] : runs),
+      ...(i === body.length - 1 ? [new TextRun(TOC_END_MARK)] : []),
+    ];
+    paragraphs.push(new Paragraph({ style: `TOC${Math.min(9, e.level)}`, tabStops, indent: { left: (e.level - 1) * 220 }, spacing: { after: 100 }, children }));
+  });
+  return paragraphs;
+}
+
+/** Swaps the TOC marker runs for Word field characters (docx has no multi-paragraph field). */
+export function applyTocFields(xml: string): string {
+  const run = (marker: string) => new RegExp(`<w:r>(?:(?!<w:r>)[\\s\\S])*?<w:t[^>]*>${marker}</w:t></w:r>`, 'g');
+  return xml
+    .replace(run(`${TOC_BEGIN_MARK}(\\d)`), (_m, levels: string) =>
+      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>'
+      + `<w:r><w:instrText xml:space="preserve"> TOC \\o "1-${levels}" \\h \\z \\u </w:instrText></w:r>`
+      + '<w:r><w:fldChar w:fldCharType="separate"/></w:r>')
+    .replace(run(TOC_END_MARK), '<w:r><w:fldChar w:fldCharType="end"/></w:r>');
 }
 
 /** A picture as a Word drawing: size, rotation, flip, alt text, border and text wrapping. */
@@ -274,6 +416,8 @@ function textRunsFromChildren(
 
   const runs: ParagraphChild[] = [];
   for (const child of children) {
+    const refs = referenceRuns(child);
+    if (refs) { runs.push(...refs); continue; }
     if (child.type === 'text') {
       if (!revision) runs.push(new TextRun(runOptions(child)));
       else {
@@ -437,13 +581,20 @@ function styleOf(node: SerializedNode): { style?: string } {
   return typeof node.$?.kwStyle === 'string' ? { style: node.$.kwStyle } : {};
 }
 
+/** A paragraph's runs; a caption is bookmarked whole so "Entire caption" references work in Word. */
+function captionRuns(node: SerializedNode): ParagraphChild[] {
+  const runs = textRunsFromChildren(node.children);
+  const number = node.children?.find((c) => c.type === 'caption-number');
+  return number && typeof number.captionId === 'string' ? bookmarked(refBookmark.captionText(number.captionId), runs) : runs;
+}
+
 function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
   switch (node.type) {
     case 'paragraph':
       return [
         new Paragraph({
           ...styleOf(node),
-          children: textRunsFromChildren(node.children),
+          children: captionRuns(node),
           alignment: alignmentFromFormat(node.format),
           ...layoutOf(node),
         }),
@@ -502,6 +653,9 @@ function convertBlock(node: SerializedNode): (Paragraph | Table)[] {
 
     case 'image':
       return [new Paragraph({ children: [imageRun(node)] }), ...captionParagraphs([node])];
+
+    case 'toc':
+      return tocParagraphs(node);
 
     default:
       if (node.children?.length) {
@@ -751,6 +905,16 @@ const VML_NAMESPACES: Record<string, string> = {
 };
 
 /** Put a text watermark into every header part of a finished .docx. */
+/** Edits word/document.xml inside a built .docx. */
+async function rewriteDocumentXml(blob: Blob, edit: (xml: string) => string): Promise<Blob> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(blob);
+  const file = zip.file('word/document.xml');
+  if (!file) return blob;
+  zip.file('word/document.xml', edit(await file.async('string')));
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
 export async function addTextWatermark(blob: Blob, watermark: Watermark, contentWidthPt: number): Promise<Blob> {
   const JSZip = (await import('jszip')).default;
   const zip = await JSZip.loadAsync(blob);
@@ -882,6 +1046,11 @@ export async function lexicalToDocxBlob(
   exportImages = await prepareDocxImages(root);
   figureNumber = 0;
   imageCounter = 0;
+  refIndex = indexDocument(root);
+  footnoteBodies = {};
+  endnoteBodies = {};
+  footnoteCount = 0;
+  endnoteCount = 0;
   listConfigs = [];
   const real0 = pageInches(setup);
   const contentWidthTwips = twips(real0.width - real0.left - real0.right);
@@ -895,6 +1064,7 @@ export async function lexicalToDocxBlob(
     const textTwips = twips(real.width - real.left - real.right);
     const cols = columnWidths(s.columns, textTwips, 1440);
     pageWidthPx = Math.round((Math.max(...cols.widths) / 1440) * 96);
+    textWidthTwips = Math.round(Math.max(...cols.widths));
     const blocks = section.blocks.flatMap(convertBlock);
     const { headers, footers } = section.ownHeaders ? buildHeadersFooters(s, title, brand, textTwips) : { headers: undefined, footers: undefined };
     const columns = s.columns && s.columns.count > 1 ? {
@@ -939,6 +1109,8 @@ export async function lexicalToDocxBlob(
     };
   });
 
+  const hasToc = (root?.children ?? []).some((c) => (c as SerializedNode).type === 'toc');
+  const hasFields = hasToc || refIndex.captions.size > 0 || JSON.stringify(root ?? {}).includes('"type":"cross-ref"');
   const doc = new Document({
     title,
     ...(setup.pageColor ? { background: { color: setup.pageColor.replace('#', '').toUpperCase() } } : {}),
@@ -946,10 +1118,15 @@ export async function lexicalToDocxBlob(
     evenAndOddHeaderAndFooters: Boolean(setup.differentOddEven),
     styles: docxStyles(parseSavedStyles(root?.$?.kwStyles)) as IStylesOptions,
     numbering: { config: listConfigs.map(numberingConfig) },
+    ...(footnoteCount ? { footnotes: footnoteBodies } : {}),
+    ...(endnoteCount ? { endnotes: endnoteBodies } : {}),
+    // Fields (TOC, cross-references, captions) are refreshed when Word opens the file.
+    ...(hasFields ? { features: { updateFields: true } } : {}),
     sections,
   });
 
-  const blob = await Packer.toBlob(doc);
+  let blob = await Packer.toBlob(doc);
+  if (hasToc) blob = await rewriteDocumentXml(blob, applyTocFields);
   if (setup.watermark?.text && !setup.watermark.image) return addTextWatermark(blob, setup.watermark, (contentWidthTwips / 20));
   return blob;
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe, Link2 } from 'lucide-react';
+import { Image as ImageIcon, FileSignature, SeparatorHorizontal, PanelTop, Hash, Globe, Link2, Bookmark } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { INSERT_IMAGE_COMMAND, insertImageFiles } from '../imageInsert';
 import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
@@ -8,11 +8,13 @@ import { SignatureModal } from '../../ui/Modals';
 import { OnlinePictureDialog } from './OnlinePictureDialog';
 import { InsertTableMenu } from './InsertTableMenu';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
+import { BookmarkDialog } from '../references/ReferenceDialogs';
 
 export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () => void }) {
   const [editor] = useLexicalComposerContext();
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
   const [isOnlineOpen, setIsOnlineOpen] = useState(false);
+  const [isBookmarkOpen, setIsBookmarkOpen] = useState(false);
 
   // ── Hidden file input lives OUTSIDE the clickable button div so that the
   //    programmatic .click() it receives does NOT bubble back up to that div
@@ -84,6 +86,14 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
       </div>
 
       <div className={styles.compactRibbonGroup}>
+        <button type="button" className={styles.largeToolBtn} onClick={() => setIsBookmarkOpen(true)} title="Name a place in the document to link or go to"
+          style={{ border: 'none', background: 'transparent', color: 'inherit' }}>
+          <Bookmark size={24} style={{ color: 'var(--brand-primary)' }} />
+          <span>Bookmark</span>
+        </button>
+      </div>
+
+      <div className={styles.compactRibbonGroup}>
         <div
           className={styles.largeToolBtn}
           onClick={() => editor.dispatchCommand(INSERT_PAGE_BREAK_COMMAND, undefined)}
@@ -102,6 +112,8 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
         </div>
       </div>
 
+
+      {isBookmarkOpen && <BookmarkDialog onClose={() => setIsBookmarkOpen(false)} />}
 
       {isOnlineOpen && (
         <OnlinePictureDialog

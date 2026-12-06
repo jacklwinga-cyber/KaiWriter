@@ -8,10 +8,12 @@ import { PageBreakNode } from './PageBreakNode';
 import { ColumnBreakNode, SectionBreakNode } from './SectionBreakNode';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import { TrackedDeleteNode, TrackedInsertNode } from './TrackedChangeNodes';
+import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../references/ReferenceNodes';
 
 /** Every node type a KaiWriter document can contain. */
 export const EDITOR_NODES: Array<Klass<LexicalNode>> = [
   HeadingNode, QuoteNode, ListNode, ListItemNode,
   LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode, SectionBreakNode, ColumnBreakNode, HorizontalRuleNode,
   TrackedInsertNode, TrackedDeleteNode,
+  BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
 ];

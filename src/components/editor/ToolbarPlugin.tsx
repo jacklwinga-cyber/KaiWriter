@@ -5,6 +5,7 @@ import { useCurrentSectionSetup } from './sections/useSections';
 import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
+import { ReferencesRibbon } from './ribbon/ReferencesRibbon';
 import type { PageSetup } from '../../lib/pageSetup';
 
 export interface ToolbarPluginProps {
@@ -82,6 +83,8 @@ export function ToolbarPlugin({
           onRequestUpgrade={onRequestUpgrade}
         />
       );
+    case 'References':
+      return <ReferencesRibbon />;
     case 'Review':
       return (
         <ReviewRibbon

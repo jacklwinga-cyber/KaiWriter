@@ -1,0 +1,136 @@
+/**
+ * References: keeps the reference index up to date, and inserts bookmarks,
+ * footnotes and endnotes, captions, cross-references and tables of contents.
+ */
+import { useEffect } from 'react';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $dfs, $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $getSelection,
+  $insertNodes,
+  $isElementNode,
+  $isRangeSelection,
+  $isNodeSelection,
+  $setState,
+  COMMAND_PRIORITY_EDITOR,
+  COMMAND_PRIORITY_NORMAL,
+  KEY_DOWN_COMMAND,
+  type LexicalNode,
+} from 'lexical';
+import { blockStyleState } from '../styles/styleState';
+import { pageOfElement, setReferenceIndex } from './referenceStore';
+import { $buildIndex, $tocEntries } from './referenceIndex';
+import { notesToOpen } from './goTo';
+import {
+  $createBookmarkNode,
+  $createCaptionNumberNode,
+  $createCrossRefNode,
+  $createNoteNode,
+  $createTocNode,
+  $isBookmarkNode,
+  $isTocNode,
+  INSERT_BOOKMARK_COMMAND,
+  INSERT_CAPTION_COMMAND,
+  INSERT_CROSS_REF_COMMAND,
+  INSERT_NOTE_COMMAND,
+  INSERT_TOC_COMMAND,
+  UPDATE_TOC_COMMAND,
+} from './ReferenceNodes';
+
+export function ReferencesPlugin(): null {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    const refresh = () => editor.getEditorState().read(() => setReferenceIndex(editor, $buildIndex()));
+    refresh();
+    const pageOf = (key: string) => pageOfElement(editor, editor.getElementByKey(key)) ?? '';
+
+    const insertInline = (node: LexicalNode) => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        // Like Word: the mark goes after the selected text.
+        const end = selection.isBackward() ? selection.anchor : selection.focus;
+        selection.anchor.set(end.key, end.offset, end.type);
+        selection.focus.set(end.key, end.offset, end.type);
+        $insertNodes([node]);
+        return true;
+      }
+      return false;
+    };
+
+    return mergeRegister(
+      editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+        if (dirtyElements.size || dirtyLeaves.size) refresh();
+      }),
+      editor.registerCommand(INSERT_BOOKMARK_COMMAND, (name) => {
+        // A name in use moves to the new place (as in Word).
+        for (const { node } of $dfs()) if ($isBookmarkNode(node) && node.getName() === name) node.remove();
+        return insertInline($createBookmarkNode(name));
+      }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(INSERT_NOTE_COMMAND, (kind) => {
+        const note = $createNoteNode(kind);
+        notesToOpen.add(note.getNoteId());
+        return insertInline(note);
+      }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(INSERT_CROSS_REF_COMMAND, ({ target, show }) => insertInline($createCrossRefNode(target, show)), COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(INSERT_CAPTION_COMMAND, ({ label, text, below }) => {
+        const selection = $getSelection();
+        const anchorNode = $isRangeSelection(selection) ? selection.anchor.getNode() : $isNodeSelection(selection) ? selection.getNodes()[0] : null;
+        let block: LexicalNode | null = anchorNode;
+        while (block && block.getParent() && block.getParent() !== $getRoot()) block = block.getParent();
+        const caption = $createParagraphNode();
+        $setState(caption, blockStyleState, 'Caption');
+        caption.append($createTextNode(`${label} `), $createCaptionNumberNode(label));
+        if (text.trim()) caption.append($createTextNode(`: ${text.trim()}`));
+        if (block) {
+          if (below) block.insertAfter(caption); else block.insertBefore(caption);
+        } else $getRoot().append(caption);
+        caption.selectEnd();
+        return true;
+      }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(INSERT_TOC_COMMAND, ({ levels }) => {
+        const toc = $createTocNode(levels, $tocEntries(levels, pageOf));
+        const selection = $getSelection();
+        // At the start of a block: put the table above it (rather than splitting it).
+        if ($isRangeSelection(selection) && selection.isCollapsed() && selection.anchor.offset === 0) {
+          let block: LexicalNode | null = selection.anchor.getNode();
+          while (block && block.getParent() && block.getParent() !== $getRoot()) block = block.getParent();
+          const first = block && $isElementNode(block) ? block.getFirstDescendant() : null;
+          const atStart = block && (block.getTextContent() === '' || !first || first.getKey() === selection.anchor.key || block.getKey() === selection.anchor.key);
+          if (block && atStart) { block.insertBefore(toc); return true; }
+        }
+        $insertNodeToNearestRoot(toc);
+        // Pages settle after the table itself is laid out: refresh the numbers then.
+        window.setTimeout(() => editor.dispatchCommand(UPDATE_TOC_COMMAND, 'pages'), 1500);
+        return true;
+      }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(UPDATE_TOC_COMMAND, (mode) => {
+        for (const { node } of $dfs()) {
+          if (!$isTocNode(node)) continue;
+          if (mode === 'all') node.setEntries($tocEntries(node.getLevels(), pageOf));
+          else {
+            const fresh = $tocEntries(9, pageOf);
+            node.setEntries(node.getEntries().map((e) => {
+              const match = fresh.find((f) => (e.anchor && f.anchor === e.anchor) || f.text === e.text);
+              return match ? { ...e, anchor: e.anchor ?? match.anchor, page: match.page } : e;
+            }));
+          }
+        }
+        return true;
+      }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(KEY_DOWN_COMMAND, (event) => {
+        if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey) return false;
+        const key = event.key.toLowerCase();
+        const code = event.code;
+        if (key === 'f' || code === 'KeyF') { event.preventDefault(); return editor.dispatchCommand(INSERT_NOTE_COMMAND, 'footnote'); }
+        if (key === 'd' || code === 'KeyD') { event.preventDefault(); return editor.dispatchCommand(INSERT_NOTE_COMMAND, 'endnote'); }
+        return false;
+      }, COMMAND_PRIORITY_NORMAL),
+    );
+  }, [editor]);
+
+  return null;
+}

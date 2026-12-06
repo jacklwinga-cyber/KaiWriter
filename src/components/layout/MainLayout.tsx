@@ -10,7 +10,7 @@ import { FREE_DOCUMENT_LIMIT } from '../../lib/stripe';
 import { useOpenDocumentFile } from '../../hooks/useOpenDocumentFile';
 import type { SaveStatus, SyncStatus } from '../../contexts/EditorChromeContext';
 
-const RIBBON_TABS = ['File', 'Home', 'Insert', 'Layout', 'Review', 'View'] as const;
+const RIBBON_TABS = ['File', 'Home', 'Insert', 'Layout', 'References', 'Review', 'View'] as const;
 
 interface MainLayoutProps {
   children: React.ReactNode;

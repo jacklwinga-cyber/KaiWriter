@@ -10,14 +10,17 @@
  *
  * Also handles Insert ▸ Page Break and Ctrl/Cmd+Enter.
  */
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
 import { COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_LOW, KEY_ENTER_COMMAND, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
 import { useEditorPreferencesOptional } from '../../../contexts/EditorPreferencesContext';
 import { $createPageBreakNode, INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
-import { columnWidths, pagePixels, type PageSetup } from '../../../lib/pageSetup';
+import { columnWidths, formatPageNumber, pagePixels, type PageSetup } from '../../../lib/pageSetup';
+import { getReferenceIndex, setPageLocator } from '../references/referenceStore';
+import { noteHeight, NOTE_SEPARATOR } from '../references/noteMeasure';
+import { PageNotes, type NotePlacement } from '../references/PageNotes';
 import { pagePlaces, sectionSetups } from '../../../lib/sections';
 import { useSections } from '../sections/useSections';
 import { computePageBreaks, flowPages, type FlowBlock, type LineBoxes } from '../../../lib/pagination';
@@ -57,6 +60,8 @@ interface Layout {
   lineNumbers: Array<{ top: number; height: number; n: number }>;
   /** The section each page belongs to. */
   pageSections: number[];
+  /** Footnotes at the foot of pages, endnotes after the text (layer coordinates). */
+  notes: NotePlacement[];
 }
 
 /** Lines of a paragraph, from its client rects, relative to its content box. */
@@ -138,12 +143,21 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   const [editor] = useLexicalComposerContext();
   const viewMode = useEditorPreferencesOptional()?.viewMode ?? 'print';
   const paged = viewMode === 'print';
-  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [], lineNumbers: [], pageSections: [0] });
+  const [layout, setLayout] = useState<Layout>({ pages: 1, guides: [], masks: [], lineNumbers: [], pageSections: [0], notes: [] });
   const { breaks } = useSections();
   const setups = useMemo(() => sectionSetups(pageSetup, breaks), [pageSetup, breaks]);
   // Columns per section, as a key so the layout effect re-runs only when they change.
   const columnsKey = JSON.stringify(setups.map((s) => s.columns ?? null));
   const places = useMemo(() => pagePlaces(layout.pageSections, setups), [layout.pageSections, setups]);
+  // The number shown on page k (for cross-references and the table of contents).
+  const pageLabel = useRef<(k: number) => string>((k) => String(k + 1));
+  useEffect(() => {
+    pageLabel.current = (k: number) => {
+      const place = places[Math.min(k, places.length - 1)];
+      const setup = setups[layout.pageSections[k] ?? 0] ?? pageSetup;
+      return place ? formatPageNumber(place.number, setup.pageNumberFormat) : String(k + 1);
+    };
+  }, [places, setups, layout.pageSections, pageSetup]);
   const chrome = useEditorChromeOptional();
   const setPageInfo = chrome?.setPageInfo;
   const currentPage = chrome?.pageInfo.current ?? 1;
@@ -315,6 +329,30 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
           return measured.lines;
         };
 
+        // Footnotes: each block keeps room at the foot of its page for the notes it refers to.
+        const refIndex = getReferenceIndex(editor);
+        const rootStyle = getComputedStyle(root);
+        const textWidth = root.clientWidth - parseFloat(rootStyle.paddingLeft) - parseFloat(rootStyle.paddingRight);
+        const heightOf = (id: string) => noteHeight(refIndex.notes.get(id)?.text ?? '', textWidth, rootStyle.fontFamily);
+        const footIds: string[][] = [];
+        const endIds: string[] = [];
+        units.forEach(({ start, end }, u) => {
+          const ids: string[] = [];
+          for (let k = start; k <= end; k++) {
+            children[k].querySelectorAll('[data-note]').forEach((el) => {
+              const id = el.getAttribute('data-note') ?? '';
+              if (refIndex.notes.get(id)?.kind === 'endnote') endIds.push(id);
+              else if (refIndex.notes.has(id)) ids.push(id);
+            });
+          }
+          footIds.push(ids);
+          const h = ids.reduce((sum, id) => sum + heightOf(id), 0);
+          if (h) blocks[u].notes = h;
+        });
+        const endHeight = endIds.length ? 28 + endIds.reduce((sum, id) => sum + heightOf(id), 0) : 0;
+        if (endHeight && blocks.length) blocks[blocks.length - 1].notes = (blocks[blocks.length - 1].notes ?? 0) + endHeight;
+        const notePlacements: NotePlacement[] = [];
+
         let pages: number;
         let guides: number[];
         const masks: Array<{ top: number; height: number }> = [];
@@ -326,7 +364,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
           : null;
         let next = '';
         if (paged) {
-          const flow = flowPages(blocks, contentHeight, stride, getLines);
+          const flow = flowPages(blocks, contentHeight, stride, getLines, NOTE_SEPARATOR);
           pages = flow.pages;
           const sel = (i: number) => `[data-kw-paged="${scope}"] > :nth-child(${i + 1})`;
           const rules: string[] = [];
@@ -399,6 +437,21 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
             caretPage = idx >= 0 ? flow.blockPages[idx] : pages;
           }
           guides = Array.from({ length: pages - 1 }, (_, k) => (k + 1) * stride);
+          const perPage = new Map<number, string[]>();
+          footIds.forEach((ids, u) => {
+            if (!ids.length) return;
+            const p = flow.blockPages[u] - 1;
+            perPage.set(p, [...(perPage.get(p) ?? []), ...ids]);
+          });
+          for (const [p, ids] of perPage) {
+            const h = NOTE_SEPARATOR + ids.reduce((sum, id) => sum + heightOf(id), 0);
+            notePlacements.push({ kind: 'footnote', ids, top: p * stride + margin + contentHeight - h });
+          }
+          if (endIds.length && blocks.length) {
+            const u = blocks.length - 1;
+            const gaps = (flow.splits.get(u) ?? []).reduce((sum, sp) => sum + sp.gap, 0);
+            notePlacements.push({ kind: 'endnote', ids: endIds, top: flow.blockTops[u] + (blocks[u].bottom - blocks[u].top) + gaps + margin + 4 });
+          }
           for (let u = 0; u < units.length; u++) {
             const p = flow.blockPages[u] - 1;
             if (pageSections[p] === undefined) pageSections[p] = childSection[units[u].start];
@@ -409,6 +462,15 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
           guides = breaks.map((y) => y + margin);
           if (caretY !== null) caretPage = 1 + breaks.filter((y) => y <= caretY + 1).length;
           webBreaks = breaks;
+          // Web Layout: the notes follow the text.
+          const allFoot = footIds.flat();
+          if ((allFoot.length || endIds.length) && blocks.length) {
+            let top = blocks[blocks.length - 1].bottom + margin + 16;
+            const extra = (allFoot.length ? NOTE_SEPARATOR + allFoot.reduce((sum, id) => sum + heightOf(id), 0) : 0) + endHeight + 24;
+            if (allFoot.length) { notePlacements.push({ kind: 'footnote', ids: allFoot, top }); top += NOTE_SEPARATOR + allFoot.reduce((sum, id) => sum + heightOf(id), 0); }
+            if (endIds.length) notePlacements.push({ kind: 'endnote', ids: endIds, top });
+            next = `[data-kw-paged="${scope}"]{padding-bottom:${(parseFloat(rootStyle.paddingBottom) + extra).toFixed(1)}px !important}`;
+          }
         }
         if (next !== css) { css = next; sheet.textContent = css; }
         sheet.disabled = false;
@@ -430,8 +492,17 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
         lastWidth = root.offsetWidth;
         performance.measure('kw-paginate', 'kw-paginate-start');
         setPageInfo?.({ current: caretPage, total: pages });
-        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}|${numbered.map((l) => `${l.top.toFixed(1)}:${l.n}`).join(',')}|${pageSections.join(',')}`;
-        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks, lineNumbers: numbered, pageSections: [...pageSections] }); }
+        const key = `${pages}|${guides.map((g) => g.toFixed(1)).join(',')}|${masks.map((m) => `${m.top.toFixed(1)}:${m.height.toFixed(1)}`).join(',')}|${numbered.map((l) => `${l.top.toFixed(1)}:${l.n}`).join(',')}|${pageSections.join(',')}|${notePlacements.map((n) => `${n.kind}${n.top.toFixed(1)}:${n.ids.join('.')}`).join(',')}`;
+        if (key !== lastKey) { lastKey = key; setLayout({ pages, guides, masks, lineNumbers: numbered, pageSections: [...pageSections], notes: notePlacements }); }
+        setPageLocator(editor, (el) => {
+          const r = editor.getRootElement();
+          if (!r) return null;
+          const rr = r.getBoundingClientRect();
+          const sc = r.offsetWidth ? rr.width / r.offsetWidth : 1;
+          const y = (el.getBoundingClientRect().top - rr.top) / (sc || 1);
+          const k = paged ? Math.max(0, Math.floor(y / stride)) : webBreaks.filter((b) => b <= y + 1).length;
+          return pageLabel.current(k);
+        });
       });
     };
 
@@ -465,6 +536,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
       editor.registerCommand(SELECTION_CHANGE_COMMAND, () => { requestAnimationFrame(updateCaretPage); return false; }, COMMAND_PRIORITY_LOW),
     );
     return () => {
+      setPageLocator(editor, null);
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       observer?.disconnect();
@@ -512,6 +584,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
             </div>
           ))}
           {lineNumberLayer}
+          <PageNotes placements={layout.notes} left={box.left} width={box.width - box.left - box.right} />
           {showRuler && (
             <VerticalRuler
               top={(Math.min(layout.pages, Math.max(1, currentPage)) - 1) * stride}
@@ -529,6 +602,7 @@ export function PaginationPlugin({ pageSetup, title }: { pageSetup: PageSetup; t
   return (
     <div className={styles.paginationLayer} aria-hidden="true" data-page-count={layout.pages}>
       {lineNumberLayer}
+      <PageNotes placements={layout.notes} left={box.left} width={box.width - box.left - box.right} />
       <div data-page={1} style={{ position: 'absolute', top: 0 }} />
       {layout.guides.map((top, k) => (
         <div key={k} className={viewMode === 'web' ? styles.pageMarker : styles.pageGuide} data-page={k + 2} style={{ top }}>

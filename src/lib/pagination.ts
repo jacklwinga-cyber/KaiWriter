@@ -39,6 +39,8 @@ export interface FlowBlock {
   splittable?: boolean;
   /** Fewest lines (or items) left on either page when splitting: 2 for widow and orphan control. */
   minPerPage?: number;
+  /** Room its footnotes need at the bottom of the page it starts on. */
+  notes?: number;
 }
 
 /** Where the lines of a block are, relative to the block's top, in the continuous layout. */
@@ -71,7 +73,15 @@ export function flowPages(
   contentHeight: number,
   stride: number,
   getLines: (index: number) => LineBoxes | null = () => null,
+  /** Extra room on a page that has footnotes (the separator line). */
+  noteSeparator = 0,
 ): PageFlow {
+  // Room taken by footnotes on each page.
+  const noteRoom: number[] = [];
+  const roomOn = (p: number, extra = 0) => {
+    const used = (noteRoom[p] ?? 0) + extra;
+    return used > 0 ? used + noteSeparator : 0;
+  };
   const pushes = new Map<number, number>();
   const splits = new Map<number, Array<{ at: number; gap: number }>>();
   const blockPages: number[] = [];
@@ -91,7 +101,7 @@ export function flowPages(
     // A block that would start in the gap between pages, or after a manual break, starts on the next page.
     let target = -1;
     if (forceNewPageAfter >= 0 && page <= forceNewPageAfter) target = (forceNewPageAfter + 1) * stride;
-    else if (top > page * stride + C - eps && i > 0) target = (page + 1) * stride;
+    else if (top > page * stride + C - roomOn(page) - eps && i > 0) target = (page + 1) * stride;
     if (target > top && i > 0) {
       const push = target - top;
       pushes.set(i, (pushes.get(i) ?? 0) + push);
@@ -102,7 +112,7 @@ export function flowPages(
     forceNewPageAfter = -1;
     const height = block.bottom - block.top;
     let bottom = top + height;
-    const pageBottom = page * stride + C;
+    const pageBottom = page * stride + C - roomOn(page, block.notes ?? 0);
 
     if (bottom > pageBottom + eps && top > page * stride + eps && !block.isPageBreak) {
       // Doesn't fit. Split a paragraph between lines, if two lines fit here and two go over.
@@ -158,6 +168,7 @@ export function flowPages(
     }
     placedTop[i] = top;
     blockPages[i] = page + 1;
+    if (block.notes) noteRoom[page] = (noteRoom[page] ?? 0) + block.notes;
     if (block.isPageBreak) forceNewPageAfter = page;
     end = Math.max(end, bottom);
   }
