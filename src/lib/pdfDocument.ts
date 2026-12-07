@@ -46,6 +46,7 @@ import {
   tocContent,
   type PdfReferences,
 } from './pdfReferences';
+import { formatDateTime } from './dateFormat';
 
 interface SerializedNode {
   type: string;
@@ -142,7 +143,7 @@ function commentsBlock(comments: PdfComment[]): Content[] {
     ...comments.map((c, k) => ({
       text: [
         { text: `${k + 1}. ${c.authorName || 'Unknown'}`, bold: true },
-        { text: ` · ${new Date(c.createdAt).toLocaleString()}${c.resolved ? ' · resolved' : ''}\n`, color: '#555555', fontSize: 9 },
+        { text: ` · ${formatDateTime(c.createdAt)}${c.resolved ? ' · resolved' : ''}\n`, color: '#555555', fontSize: 9 },
         { text: c.body },
       ],
       margin: [0, 0, 0, 8],

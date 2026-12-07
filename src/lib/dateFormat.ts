@@ -3,25 +3,36 @@
  * field), so a format reads the same in KaiWriter and in Word.
  */
 
-/** Word's Date and Time formats (English). */
+/**
+ * Word's Date and Time formats, UK English first: KaiWriter's default is the
+ * UK date, day/month/year (dd/MM/yyyy), with 24-hour times. US formats are
+ * still offered (and documents that use them keep them).
+ */
+export const UK_DATE = 'dd/MM/yyyy';
+export const UK_DATE_TIME = 'dd/MM/yyyy HH:mm';
+
 export const DATE_FORMATS = [
+  UK_DATE,
+  'dddd, d MMMM yyyy',
+  'd MMMM yyyy',
+  'dd/MM/yy',
+  'yyyy-MM-dd',
+  'd-MMM-yy',
+  'dd.MM.yyyy',
+  'd MMM. yy',
+  'MMMM yyyy',
+  'MMM-yy',
+  UK_DATE_TIME,
+  'dd/MM/yyyy HH:mm:ss',
+  'HH:mm',
+  'HH:mm:ss',
+  'h:mm am/pm',
+  'h:mm:ss am/pm',
+  // US
   'M/d/yyyy',
   'dddd, MMMM d, yyyy',
   'MMMM d, yyyy',
-  'M/d/yy',
-  'yyyy-MM-dd',
-  'd-MMM-yy',
-  'M.d.yyyy',
-  'MMM. d, yy',
-  'd MMMM yyyy',
-  'MMMM yy',
-  'MMM-yy',
   'M/d/yyyy h:mm AM/PM',
-  'M/d/yyyy h:mm:ss AM/PM',
-  'h:mm AM/PM',
-  'h:mm:ss AM/PM',
-  'HH:mm',
-  'HH:mm:ss',
 ];
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -68,3 +79,9 @@ export function normalizeDatePicture(v: unknown): string {
 
 /** Whether a picture shows a time (so the field changes within a day). */
 export const showsTime = (picture: string) => /[Hhms]/.test(picture.replace(/'[^']*'/g, '').replace(/MMMM|MMM/g, ''));
+
+/** A date the UK way, as shown everywhere in KaiWriter: 06/12/2026. */
+export const formatDate = (value: Date | number | string) => formatWordDate(new Date(value), UK_DATE);
+
+/** A date and 24-hour time the UK way: 06/12/2026 14:05. */
+export const formatDateTime = (value: Date | number | string) => formatWordDate(new Date(value), UK_DATE_TIME);

@@ -13,6 +13,7 @@ import { listVersions } from '../../../lib/versionStore';
 import { listComments, replaceCommentsForDocument } from '../../../lib/commentStore';
 import { createDocumentId } from '../../../lib/ids';
 import { FREE_DOCUMENT_LIMIT } from '../../../lib/stripe';
+import { formatDateTime } from '../../../lib/dateFormat';
 
 type Mode = 'compare' | 'combine';
 type Source = { kind: 'version' | 'document'; id: string } | { kind: 'file'; file: File };
@@ -49,7 +50,7 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
     void (async () => {
       const [vs, ds] = await Promise.all([isPro ? listVersions(documentId) : Promise.resolve([]), listDocuments()]);
       if (!live) return;
-      setVersions(vs.map((v) => ({ id: v.id, label: `${new Date(v.createdAt).toLocaleString()} · ${v.source === 'manual' ? 'Manual' : 'Auto'}` })));
+      setVersions(vs.map((v) => ({ id: v.id, label: `${formatDateTime(v.createdAt)} · ${v.source === 'manual' ? 'Manual' : 'Auto'}` })));
       setDocuments(ds.filter((d) => d.id !== documentId && !d.deletedAt).map((d) => ({ id: d.id, label: d.name || 'Untitled' })));
     })();
     return () => { live = false; };

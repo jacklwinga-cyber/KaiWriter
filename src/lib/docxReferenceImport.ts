@@ -9,7 +9,7 @@
  *     are tied to what their Word bookmarks point at.
  */
 import { ommlToLatex } from './equations';
-import { normalizeDatePicture } from './dateFormat';
+import { UK_DATE, normalizeDatePicture } from './dateFormat';
 import { BOOKMARK_NAME, isCaptionLabel, newReferenceId, type CrossRefShow, type CrossRefTarget, type TocEntry } from './references';
 
 const MARK = '\u2063';
@@ -27,7 +27,7 @@ const runTexts = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w
 function fieldMarker(instruction: string, cached: string): string | null {
   const instr = instruction.trim();
   const date = /^(DATE|TIME)\b/i.exec(instr);
-  if (date) return markerRun('date', /\\@\s*"([^"]*)"/.exec(instr)?.[1] ?? (date[1].toUpperCase() === 'TIME' ? 'h:mm AM/PM' : 'M/d/yyyy'), cached);
+  if (date) return markerRun('date', /\\@\s*"([^"]*)"/.exec(instr)?.[1] ?? (date[1].toUpperCase() === 'TIME' ? 'HH:mm' : UK_DATE), cached);
   const seq = /^SEQ\s+("?)([^\s"\\]+)\1/i.exec(instr);
   if (seq) return markerRun('seq', seq[2], cached);
   const ref = /^(REF|PAGEREF|NOTEREF)\s+([^\s\\]+)/i.exec(instr);

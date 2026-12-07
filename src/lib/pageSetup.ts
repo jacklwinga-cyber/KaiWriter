@@ -9,6 +9,7 @@
  * when the richer settings are saved, so older app versions show something
  * close.
  */
+import { formatDate } from './dateFormat';
 
 export type PageSizeName = 'Letter' | 'A4' | 'Legal' | 'A5' | 'Executive';
 export type Orientation = 'Portrait' | 'Landscape';
@@ -307,7 +308,7 @@ export interface HeaderFooterContext {
 
 /** Replace {page}, {pages}, {title} and {date} in header/footer text. */
 export function fillHeaderFooterText(text: string, ctx: HeaderFooterContext): string {
-  const date = (ctx.date ?? new Date()).toLocaleDateString();
+  const date = formatDate(ctx.date ?? new Date());
   return text
     .replace(/\{page\}/gi, ctx.pageLabel ?? String(ctx.page))
     .replace(/\{pages\}/gi, String(ctx.pages))

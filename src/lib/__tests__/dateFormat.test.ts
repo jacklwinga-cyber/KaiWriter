@@ -17,8 +17,8 @@ describe('Word date-time pictures', () => {
 
   it('checks pictures and tells times apart', () => {
     expect(normalizeDatePicture('dddd, MMMM d')).toBe('dddd, MMMM d');
-    expect(normalizeDatePicture('<script>')).toBe('M/d/yyyy');
-    expect(normalizeDatePicture(3)).toBe('M/d/yyyy');
+    expect(normalizeDatePicture('<script>')).toBe('dd/MM/yyyy');
+    expect(normalizeDatePicture(3)).toBe('dd/MM/yyyy');
     expect(showsTime('MMMM d, yyyy')).toBe(false);
     expect(showsTime('h:mm AM/PM')).toBe(true);
   });
@@ -43,5 +43,16 @@ describe('date fields in Word files', () => {
     const r = (inner: string) => `<w:r>${inner}</w:r>`;
     const marked = markReferenceFields(`<w:body><w:p>${r('<w:fldChar w:fldCharType="begin"/>')}${r('<w:instrText> TIME \\@ "HH:mm" </w:instrText>')}${r('<w:fldChar w:fldCharType="separate"/>')}${r('<w:t>09:30</w:t>')}${r('<w:fldChar w:fldCharType="end"/>')}</w:p></w:body>`);
     expect(marked).toContain('KWR|date|HH%3Amm|09%3A30');
+  });
+});
+
+describe('UK dates by default', async () => {
+  const { DATE_FORMATS, formatDate, formatDateTime } = await import('../dateFormat');
+  it('uses day/month/year and a 24-hour clock', () => {
+    const when = new Date(2026, 11, 6, 14, 5, 9);
+    expect(DATE_FORMATS[0]).toBe('dd/MM/yyyy');
+    expect(formatDate(when)).toBe('06/12/2026');
+    expect(formatDateTime(when)).toBe('06/12/2026 14:05');
+    expect(formatDate(new Date(2026, 0, 31))).toBe('31/01/2026');
   });
 });

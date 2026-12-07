@@ -71,6 +71,7 @@ import { blockFormat, docxParagraphLayout, runFormat } from './textFormatting';
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { listLevels, numberItems, type ListLevel } from '../components/editor/lists/listStyles';
 import { columnWidths, hasParts, normalizePageSetup, pageInches, resolveHeaderFooters, type HeaderFooterParts, type PageBorder, type PageSetup, type Watermark } from './pageSetup';
+import { formatDate } from './dateFormat';
 
 /** Lexical text format bit flags */
 const F_BOLD = 1;
@@ -987,7 +988,7 @@ function headerFooterRuns(text: string, title: string): TextRun[] {
       case '{page}': return new TextRun({ children: [PageNumber.CURRENT], size: 18 });
       case '{pages}': return new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18 });
       case '{title}': return new TextRun({ text: title, size: 18 });
-      case '{date}': return new TextRun({ text: new Date().toLocaleDateString(), size: 18 });
+      case '{date}': return new TextRun({ text: formatDate(new Date()), size: 18 });
       default: return new TextRun({ text: part, size: 18 });
     }
   });

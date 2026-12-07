@@ -5,10 +5,11 @@ import type { DocumentComment } from '../../../lib/commentStore';
 import type { CommentThread } from '../../../lib/commentThreads';
 import type { CommentActions } from './useCommentThreads';
 import styles from './comments.module.css';
+import { formatDate, formatDateTime, formatWordDate } from '../../../lib/dateFormat';
 
 function when(t: number): string {
   const d = new Date(t);
-  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toDateString() === new Date().toDateString() ? formatWordDate(d, 'HH:mm') : formatDate(d);
 }
 
 function Entry({ comment, thread, actions, isRoot }: { comment: DocumentComment; thread: CommentThread; actions: CommentActions; isRoot: boolean }) {
@@ -19,7 +20,7 @@ function Entry({ comment, thread, actions, isRoot }: { comment: DocumentComment;
       <div className={styles.entryHead}>
         <span className={styles.avatar} aria-hidden="true">{(comment.authorName || '?').slice(0, 1).toUpperCase()}</span>
         <strong>{comment.authorName}</strong>
-        <span className={styles.time} title={new Date(comment.createdAt).toLocaleString()}>{when(comment.createdAt)}</span>
+        <span className={styles.time} title={formatDateTime(comment.createdAt)}>{when(comment.createdAt)}</span>
         <span style={{ position: 'relative', marginLeft: 'auto' }}>
           <button type="button" className={styles.iconBtn} aria-label="More comment actions" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}>
             <MoreHorizontal size={14} />

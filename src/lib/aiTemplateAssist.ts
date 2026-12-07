@@ -3,6 +3,7 @@ import { $createTextNode, $getRoot, $isParagraphNode } from 'lexical';
 import { $createImageNode } from '../components/editor/nodes/ImageNode';
 import { extractBracketTokens } from './mergeFields';
 import { getPlainTextFromEditor } from './plainTextMap';
+import { formatDate } from './dateFormat';
 
 export interface TemplateAssistImage {
   placeholder: string;
@@ -38,7 +39,7 @@ function localAssistFallback(
     '[Client Name]': 'Client Name',
     '[Your Name]': 'Your Name',
     '[Your Company]': 'Your Company',
-    '[Date]': new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+    '[Date]': formatDate(new Date()),
   };
 
   const isStoryboard = templateId === 'storyboard' || plainText.toLowerCase().includes('storyboard');

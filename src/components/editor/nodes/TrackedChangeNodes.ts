@@ -16,6 +16,7 @@ import {
   type SerializedElementNode,
   type Spread,
 } from 'lexical';
+import { formatDateTime } from '../../../lib/dateFormat';
 
 export interface ChangeInfo {
   author: string;
@@ -26,7 +27,7 @@ export interface ChangeInfo {
 export type SerializedTrackedChangeNode = Spread<ChangeInfo, SerializedElementNode>;
 
 function describe(kind: 'Inserted' | 'Deleted', info: ChangeInfo): string {
-  const when = new Date(info.date).toLocaleString();
+  const when = formatDateTime(info.date);
   return `${kind} by ${info.author || 'Unknown'} · ${when}`;
 }
 
@@ -232,7 +233,7 @@ export class TrackedFormatNode extends TrackedChangeNode {
   createDOM(config: EditorConfig): HTMLElement {
     const element = document.createElement('span');
     element.className = config.theme.trackedFormat ?? 'kw-tracked-format';
-    element.title = `Formatted by ${this.__author || 'Unknown'} · ${new Date(this.__date).toLocaleString()}`;
+    element.title = `Formatted by ${this.__author || 'Unknown'} · ${formatDateTime(this.__date)}`;
     return element;
   }
 

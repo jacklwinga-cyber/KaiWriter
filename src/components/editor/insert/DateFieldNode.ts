@@ -9,7 +9,7 @@ import {
   type SerializedLexicalNode,
   type Spread,
 } from 'lexical';
-import { formatWordDate, normalizeDatePicture } from '../../../lib/dateFormat';
+import { UK_DATE, formatWordDate, normalizeDatePicture } from '../../../lib/dateFormat';
 import { DateFieldView } from './DateFieldView';
 
 export const DATE_FIELD_TYPE = 'date-field';
@@ -25,7 +25,7 @@ export class DateFieldNode extends DecoratorNode<ReactNode> {
   static importDOM(): null { return null; }
   static importJSON(json: SerializedDateFieldNode): DateFieldNode { return $createDateFieldNode(normalizeDatePicture(json.format)); }
 
-  constructor(format = 'M/d/yyyy', key?: NodeKey) {
+  constructor(format = UK_DATE, key?: NodeKey) {
     super(key);
     this.__format = format;
   }

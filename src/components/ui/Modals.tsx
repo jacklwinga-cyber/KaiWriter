@@ -31,6 +31,7 @@ import type { DocumentBranding } from '../../lib/branding';
 import { DEFAULT_BRAND_COLOR } from '../../lib/branding';
 import { CONFIRM_PHRASE } from '../../../supabase/functions/_shared/accountCore';
 import { stopCloudSync } from '../../lib/cloudSync';
+import { formatDateTime } from '../../lib/dateFormat';
 
 /** Loaded on demand: the export reads every store, which the rest of this file doesn't need. */
 const loadAccountData = () => import('../../lib/accountData');
@@ -842,7 +843,7 @@ export function VersionHistoryModal({
   };
 
   const handleDelete = (version: DocumentVersion) => {
-    if (!window.confirm(`Delete the version from ${new Date(version.createdAt).toLocaleString()}? This can't be undone.`)) return;
+    if (!window.confirm(`Delete the version from ${formatDateTime(version.createdAt)}? This can't be undone.`)) return;
     void (async () => {
       await deleteVersion(version.id);
       setVersions(await listVersions(documentId));
@@ -859,7 +860,7 @@ export function VersionHistoryModal({
   };
 
   const handleRestore = (version: DocumentVersion) => {
-    if (!window.confirm(`Restore "${version.name}" from ${new Date(version.createdAt).toLocaleString()}? Current changes will be saved as a new version.`)) return;
+    if (!window.confirm(`Restore "${version.name}" from ${formatDateTime(version.createdAt)}? Current changes will be saved as a new version.`)) return;
     void (async () => {
       await saveVersion(documentId, documentName, currentContent, 'manual');
       onRestore(version.content);
@@ -919,7 +920,7 @@ export function VersionHistoryModal({
                     <div>
                       <div style={{ fontWeight: 500 }}>{v.name}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        {new Date(v.createdAt).toLocaleString()} · {v.source === 'manual' ? 'Manual' : 'Auto'}
+                        {formatDateTime(v.createdAt)} · {v.source === 'manual' ? 'Manual' : 'Auto'}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '6px' }}>
@@ -932,7 +933,7 @@ export function VersionHistoryModal({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Delete version from ${new Date(v.createdAt).toLocaleString()}`}
+                        aria-label={`Delete version from ${formatDateTime(v.createdAt)}`}
                         style={{ ...actionBtnStyle, padding: '6px 8px', display: 'flex', alignItems: 'center' }}
                         onClick={() => handleDelete(v)}
                       >

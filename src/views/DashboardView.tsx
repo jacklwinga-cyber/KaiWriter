@@ -35,6 +35,7 @@ import { FREE_DOCUMENT_LIMIT } from '../lib/stripe';
 import { getKaiHubOrigin } from '../lib/site';
 import { useAuth } from '../contexts/AuthProvider';
 import { SearchPalette, useSearchPalette } from '../components/ui/SearchPalette';
+import { formatDate } from '../lib/dateFormat';
 
 type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder';
 
@@ -876,7 +877,7 @@ export function DashboardView() {
                         </div>
                       </div>
                       <span className={styles.templateName} style={{ opacity: 0.6 }}>{doc.name}</span>
-                      <span className={styles.templateDesc}>Deleted {new Date(doc.deletedAt ?? 0).toLocaleDateString()}</span>
+                      <span className={styles.templateDesc}>Deleted {formatDate(doc.deletedAt ?? 0)}</span>
                     </div>
                   ))}
                 </div>
@@ -938,7 +939,7 @@ export function DashboardView() {
                       </div>
                       <span className={styles.templateName}>{doc.name}</span>
                       <span className={styles.templateDesc}>
-                        {new Date(doc.lastModified).toLocaleDateString()}
+                        {formatDate(doc.lastModified)}
                       </span>
                     </div>
                   ))}
