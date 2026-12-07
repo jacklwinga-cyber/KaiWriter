@@ -1,3 +1,5 @@
+import { $getSelection, $isNodeSelection } from 'lexical';
+import { $isImageNode } from '../components/editor/nodes/ImageNode';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { Ruler } from '../components/editor/ruler/Ruler';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -98,6 +100,7 @@ const editorTheme = {
   image: editorStyles.image,
   hr: editorStyles.hr,
   hrSelected: editorStyles.hrSelected,
+  tab: editorStyles.tab,
 };
 
 
@@ -244,7 +247,7 @@ function EditorLayout({
 }) {
   const [editor] = useLexicalComposerContext();
   const { isPro, accessToken, user } = useAuth();
-  const { zoom, viewMode, setViewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler } = useEditorPreferences();
+  const { zoom, viewMode, setViewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler, showFormattingMarks, showGridlines, setShowFormattingMarks, setShowGridlines } = useEditorPreferences();
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus, pageInfo } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -287,10 +290,25 @@ function EditorLayout({
   const [writingAssistTab, setWritingAssistTab] = useState<AssistTab>('grammar');
   const [writingAssistAutoRun, setWritingAssistAutoRun] = useState(false);
 
-  // The Table tab is offered while the cursor is in a table (and stays while it's open).
-  const [inTable, setInTable] = useState(false);
+  // Read Mode is for reading, as in Word: typing is off until "Edit Document".
   useEffect(() => {
-    const read = () => setInTable(editor.read(() => $tableContext() !== null));
+    editor.setEditable(viewMode !== 'read');
+    return () => editor.setEditable(true);
+  }, [editor, viewMode]);
+
+  // The Table tab is offered while the cursor is in a table (and stays while it's open);
+  // the Picture Format tab while a picture is selected.
+  const [inTable, setInTable] = useState(false);
+  const [pictureKey, setPictureKey] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => {
+      setInTable(editor.read(() => $tableContext() !== null));
+      setPictureKey(editor.read(() => {
+        const selection = $getSelection();
+        const nodes = $isNodeSelection(selection) ? selection.getNodes() : [];
+        return nodes.length === 1 && $isImageNode(nodes[0]) ? nodes[0].getKey() : null;
+      }));
+    };
     read();
     // Braces matter: Lexical treats a listener's return value as a cleanup function.
     return editor.registerUpdateListener(() => { read(); });
@@ -406,6 +424,8 @@ function EditorLayout({
     { label: 'Read mode', keywords: 'reading view', run: () => setViewMode('read') },
     { label: 'Print layout', keywords: 'pages view', run: () => setViewMode('print') },
     { label: 'Web layout', keywords: 'view', run: () => setViewMode('web') },
+    { label: 'Show or hide formatting marks', keywords: 'paragraph marks pilcrow ¶ nonprinting characters', run: () => setShowFormattingMarks(!showFormattingMarks) },
+    { label: 'Show or hide table gridlines', keywords: 'view gridlines borders', run: () => setShowGridlines(!showGridlines) },
     { label: 'Version history', keywords: 'restore previous', run: () => (isPro ? setIsVersionHistoryOpen(true) : setIsUpgradeOpen(true)) },
   ];
 
@@ -493,7 +513,10 @@ function EditorLayout({
       <MainLayout
         activeTab={activeTab}
         onTabChange={onTabChange}
-        contextTabs={inTable || activeTab === 'Table' ? ['Table'] : []}
+        contextTabs={[
+          ...(inTable || activeTab === 'Table' ? ['Table'] : []),
+          ...(pictureKey || activeTab === 'Picture Format' ? ['Picture Format'] : []),
+        ]}
         documentName={documentName}
         onNameChange={onNameChange}
         canUndo={canUndo}
@@ -515,6 +538,7 @@ function EditorLayout({
         toolbar={
           <ToolbarPlugin
             activeTab={activeTab}
+            pictureKey={pictureKey}
             pageSize={pageSize}
             setPageSize={setPageSize}
             orientation={orientation}
@@ -556,7 +580,12 @@ function EditorLayout({
             }}
           />
         }
-        editorTopBar={viewMode === 'print' && showRuler ? (
+        editorTopBar={viewMode === 'read' ? (
+          <div className={editorStyles.readBanner} role="status">
+            <span>Read Mode: the document can’t be changed here.</span>
+            <button type="button" onClick={() => setViewMode('print')}>Edit Document</button>
+          </div>
+        ) : viewMode === 'print' && showRuler ? (
           <Ruler pageWidth={pagePixels(pageSetup).width} marginLeft={pagePixels(pageSetup).left} marginRight={pagePixels(pageSetup).right} />
         ) : null}
         rightSidebar={isRightSidebarOpen && !isFocusMode ? <StylesSidebarPlugin onClose={() => setIsRightSidebarOpen(false)} /> : null}
@@ -575,7 +604,7 @@ function EditorLayout({
         )}
       >
         <div
-          className={`${editorStyles.editorScrollInner} ${viewMode === 'web' ? editorStyles.editorScrollInnerWeb : ''} ${viewMode === 'read' ? editorStyles.editorScrollInnerRead : ''}`}
+          className={`${editorStyles.editorScrollInner} ${viewMode === 'web' ? editorStyles.editorScrollInnerWeb : ''} ${viewMode === 'read' ? editorStyles.editorScrollInnerRead : ''} ${showFormattingMarks ? editorStyles.showMarks : ''} ${showGridlines ? editorStyles.showGridlines : ''}`}
           style={{
             '--page-width': pageWidth,
             '--page-min-height': pageHeight,

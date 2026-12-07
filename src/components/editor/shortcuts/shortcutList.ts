@@ -55,6 +55,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Ctrl+P', label: 'Print', group: 'File and view' },
   { keys: 'Alt+Q', label: 'Tell me what you want to do', group: 'File and view' },
   { keys: 'Ctrl+/', label: 'Keyboard shortcuts (this list)', group: 'File and view' },
+  { keys: 'Ctrl+Shift+8', label: 'Show or hide formatting marks (¶)', group: 'File and view' },
 ];
 
 export function shortcutKeysFor(s: ShortcutInfo, apple: boolean): string {

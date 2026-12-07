@@ -259,7 +259,7 @@
   width: min(920px, 100%);
 }
 
-.editorScrollInnerRead :global(.editorInput) {
+.editorScrollInnerRead .editorInput {
   font-size: 18px;
   line-height: 1.65;
 }
@@ -766,4 +766,52 @@
 .hrSelected {
   outline: 2px solid var(--brand-primary, #6c63ff);
   outline-offset: 2px;
+}
+
+/* ── View ▸ Formatting marks (¶) and table gridlines: on screen only ── */
+.tab { position: relative; }
+.showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after {
+  content: '¶';
+  color: var(--formatting-mark-color, #6b8fb8);
+  font-weight: normal;
+  font-style: normal;
+  text-decoration: none;
+  margin-left: 1px;
+  user-select: none;
+  pointer-events: none;
+}
+.showMarks .editorInput li:has(> ul, > ol)::after { content: none; }
+.showMarks .tab::before {
+  content: '→';
+  position: absolute;
+  left: 0;
+  color: var(--formatting-mark-color, #6b8fb8);
+  user-select: none;
+  pointer-events: none;
+}
+.showGridlines .editorInput :is(td, th) {
+  outline: 1px dashed var(--gridline-color, rgba(91, 141, 212, 0.55));
+  outline-offset: -1px;
+}
+@media print {
+  .showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after,
+  .showMarks .tab::before { content: none; }
+  .showGridlines .editorInput :is(td, th) { outline: none; }
+}
+@media (forced-colors: active) {
+  .showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after,
+  .showMarks .tab::before { color: GrayText; }
+  .showGridlines .editorInput :is(td, th) { outline-color: GrayText; }
+}
+
+/* Read Mode banner */
+.readBanner {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 6px 12px; font-size: 13px;
+  background: var(--bg-surface); color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+.readBanner button {
+  padding: 4px 12px; border-radius: 6px; border: 1px solid var(--border-color);
+  background: var(--bg-primary); color: var(--text-primary); font: inherit; cursor: pointer;
 }

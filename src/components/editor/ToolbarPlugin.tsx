@@ -2,6 +2,7 @@ import { HomeRibbon } from './ribbon/HomeRibbon';
 import { InsertRibbon } from './ribbon/InsertRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { useCurrentSectionSetup } from './sections/useSections';
+import { PictureRibbon } from './ribbon/PictureRibbon';
 import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
@@ -10,6 +11,8 @@ import type { PageSetup } from '../../lib/pageSetup';
 
 export interface ToolbarPluginProps {
   activeTab?: string;
+  /** The selected picture, for the Picture Format tab. */
+  pictureKey?: string | null;
   pageSize?: string;
   setPageSize?: (s: string) => void;
   orientation?: string;
@@ -41,6 +44,7 @@ export interface ToolbarPluginProps {
 
 export function ToolbarPlugin({
   activeTab = 'Home',
+  pictureKey = null,
   pageSize = 'Letter',
   setPageSize = () => {},
   orientation = 'Portrait',
@@ -72,6 +76,8 @@ export function ToolbarPlugin({
   switch (activeTab) {
     case 'Table':
       return <TableRibbon trackChanges={trackChanges} />;
+    case 'Picture Format':
+      return <PictureRibbon imageKey={pictureKey} />;
     case 'Insert':
       return <InsertRibbon onOpenHeaderFooter={onOpenHeaderFooter} />;
     case 'Layout':
