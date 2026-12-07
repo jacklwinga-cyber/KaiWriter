@@ -1,5 +1,5 @@
 /** Layout ▸ Page Background: page colour, page borders and watermark, as on Word's Design tab. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Droplet, Square, Stamp } from 'lucide-react';
 import type { PageBorder, PageSetup, Watermark } from '../../../lib/pageSetup';
 import { prepareImageFile } from '../../../lib/imageProcessing';
@@ -36,6 +36,15 @@ export function Dropdown({ label, icon, children, active, small, title }: {
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Keep the panel on screen: shift it left when it would run off the right edge.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    el.style.left = '0px';
+    const overflow = el.getBoundingClientRect().right - (window.innerWidth - 8);
+    if (overflow > 0) el.style.left = `${-overflow}px`;
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -61,7 +70,7 @@ export function Dropdown({ label, icon, children, active, small, title }: {
           <span>{label} <ChevronDown size={10} /></span>
         </button>
       )}
-      {open && <div role="dialog" aria-label={label} style={panelStyle}>{children(() => setOpen(false))}</div>}
+      {open && <div ref={panel} role="dialog" aria-label={label} style={panelStyle}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }

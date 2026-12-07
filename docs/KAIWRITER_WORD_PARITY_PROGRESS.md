@@ -2,6 +2,50 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-07.
 
+## Phase 10: Insert tab like Word's
+
+"Checked in Chromium" means a Playwright script drove the dev build in headless Chromium on a cloud VM. Nothing here was opened in Microsoft Word, on a Mac, or with a screen reader.
+
+The Insert tab is now laid out in Word's groups: **Pages**, **Tables**, **Illustrations**, **Links**, **Comments**, **Header & Footer**, **Text** and **Symbols**. Less-used commands are small stacked buttons, as in Word. At 1440 px wide the whole tab fits (checked in Chromium).
+
+| Item | Status | Evidence |
+|---|---|---|
+| **Cover Page ▾**: four designs (Classic, Banded, Sideline, Minimal). A dialog asks for title, subtitle, author and date (today, DD/MM/YYYY). The cover goes before page 1 with a page break. Inserting another cover replaces the first. **Remove Current Cover Page** takes it out | **Done** (checked in Chromium: insert, replace, remove) | `insert/coverPage.ts`, `insert/InsertExtras.tsx` |
+| **Blank Page**: a whole empty page at the cursor | **Done** (checked in Chromium) | `InsertExtras.tsx`; also in Tell me |
+| **Table ▾ ▸ Draw Table**: drag a rectangle on the page to get a table that size, about one column per 3 cm and one row per 0.75 cm. Rows and columns are then added or split with the Table Layout tab | **Done** (checked in Chromium: a 3 × 3 table, 361 px wide). Word draws each line separately; this draws the outline only | `InsertExtras.tsx` (`DrawTableOverlay`), `ribbon/InsertTableMenu.tsx` |
+| **Pictures ▾**: This Device…, Online Pictures… | **Done** (existing features, regrouped) | `ribbon/InsertRibbon.tsx` |
+| **Shapes ▾**: 40 shapes in Word's groups, with **Recently Used Shapes** (kept in this browser). The groups are Lines (line, arrow, double arrow); Rectangles; Basic Shapes (diamond, parallelogram, trapezoid, pentagon, hexagon, octagon, cross, heart, lightning bolt, can and more); Block Arrows (right, left, up, down, left-right, chevron, pentagon arrow); Flowchart; Stars (4, 5, 6, 8 points); Callouts (rectangle, rounded and oval speech bubbles). Shapes can have a **shadow** | **Done** (checked in Chromium; every shape is checked by unit tests to be well-formed SVG drawn inside its box) | `lib/shapeGeometry.ts`, `lib/drawings.ts`, `insert/DrawingMenus.tsx`; `insertParity.test.ts` |
+| **Icons**: about 150 line icons in 15 groups (People, Business, Analytics, Money, Communication, Travel, Technology…), searchable and in any colour; several can be inserted at once. They are inserted as pictures with alt text. The icons ship with the app, so this works offline | **Done** (checked in Chromium) | `insert/IconsDialog.tsx`, `insert/iconSet.ts` (Lucide icons, ISC licence, loaded only when the dialog opens) |
+| **SmartArt ▾**: List, Process, Cycle, Hierarchy, Relationship (Venn), Matrix, Pyramid, Timeline. The text is typed one item per line; Tab indents a sub-item (a child box in a Hierarchy). Choose the layout and colour, and change them later with **Edit** | **Done** (checked in Chromium; every layout unit-tested) | `lib/smartArt.ts`, `DrawingDialog.tsx` |
+| **Chart ▾** and **Screenshot**. Screenshot asks the browser which window, tab or screen to capture and inserts one frame as a picture | Chart: **Done** (Phase 6). Screenshot: **Done**, but **not tested**: headless Chromium has no screen to share | `InsertExtras.tsx` (`ScreenshotButton`) |
+| **Links**: Link, Bookmark, Cross-reference | **Done** (existing dialogs; Cross-reference is now also on the Insert tab) | `ribbon/InsertRibbon.tsx` |
+| **Comment** | **Done** (existing command, now on the Insert tab) | |
+| **Header, Footer, Page Number** | **Done**: each opens the Header & Footer dialog (Phase 4). Word's galleries of ready-made headers are not copied | |
+| **Text Box ▾**: Simple, Sidebar, Banded and Quote | **Done** (checked in Chromium) | `DrawingMenus.tsx` |
+| **WordArt ▾**: six styles (fill, outline, shadow). The text shrinks to fit its box. Format WordArt changes the style, colours, size and alignment | **Done** (checked in Chromium) | `lib/drawings.ts` (`wordArtText`) |
+| **Drop Cap ▾**: None, Dropped, In Margin | **Done** in the editor (checked in Chromium). **Word and PDF get a normal first letter**; see below | `lib/paragraphFormat.ts` (`--kw-drop-cap`), `Editor.module.css` |
+| Signature, Date & Time, Horizontal Line, Equation ▾, Symbol ▾, Emoji | **Done** (existing, regrouped) | |
+| Tell me: Insert SmartArt, Insert WordArt, Insert blank page | **Done** | `shortcuts/TellMe.tsx` |
+| **Not done**: Stock Images, Online Video and 3D Models | These need an outside licensed service or a 3D viewer. Ask before adding a paid or third-party service | |
+
+### Choices and trade-offs
+
+- **Shapes, SmartArt and WordArt are pictures that remember what they are.** As in Phase 6, each is drawn as SVG from a saved description, so it stays editable here and reaches Word and PDF as a picture. In Word they are not editable shapes or SmartArt. That would need DrawingML and SmartArt XML; ask if Word-editable diagrams matter.
+- **Drop caps are not exported.** Word stores a drop cap as a separate framed paragraph. Exporting it needs that conversion, so for now Word and PDF show the paragraph with a normal first letter.
+- **Cover pages use fixed text colours,** as Word's do. They are designed for a white page, so in the dark page theme the grey author and date lines look dim on screen.
+- **The Insert tab is packed tighter** than the other tabs so that it fits at 1440 px. At narrower widths it still runs off the right edge. Word collapses groups into single buttons there; that responsive behaviour is not built yet.
+
+## Tables, ribbon and dates (after Phase 9)
+
+| Item | Status | Evidence |
+|---|---|---|
+| New tables use Word's **Table Grid** look: black 1 pt borders and **no bold header**. Tables made earlier keep their bold header row | **Done** (checked in Chromium) | `table/tableDesign.ts`; `tables.test.ts` |
+| Word's table handles. **Top left**: click to select the whole table; drag to move it above or below another paragraph. **Bottom right**: drag to resize the whole table (Shift keeps its shape). Undo works for both | **Done** (checked in Chromium, including undo and reload) | `plugins/TableHandlesPlugin.tsx`, `lib/tableLayout.ts` (`scaleTable`) |
+| Gridlines on tables without borders are now dashed per side, so they no longer draw over real borders | **Fixed** | `table/tableDom.ts`, `Editor.module.css` |
+| Ribbon tabs as in Word: File, Home, Insert, **Design** (styles and themes, page colour, borders, watermark), **Layout** (Margins, Orientation, Size, Columns, Breaks, Line Numbers, Hyphenation, and paragraph indent and spacing in cm and pt), References, Review, View. In a table, the **Table Design** and **Table Layout** tabs appear | **Done** (checked in Chromium) | `ribbon/DesignRibbon.tsx`, `ribbon/LayoutRibbon.tsx`, `ribbon/ParagraphSpacingGroup.tsx`, `ribbon/TableRibbon.tsx` |
+| **UK dates (DD/MM/YYYY) by default** everywhere: comments, tracked changes, version history, dashboard, templates, merge fields, Date & Time fields, the `{date}` header and footer field, and Word and PDF export. The Date & Time dialog lists UK formats first. US formats can still be chosen there | **Done** | `lib/dateFormat.ts` (`UK_DATE`, `formatDate`, `formatDateTime`); `dateFormat.test.ts` |
+| The proofing language is still **English (United States)** (status bar, spelling) | **Not changed**; ask if it should become English (UK) | |
+
 ## Phase 9: Keyboard shortcuts and UI polish
 
 "Checked in Chromium" means a Playwright script drove the dev build in headless Chromium on a cloud VM. Nothing here was checked in Microsoft Word, on a real Mac, or with a screen reader.

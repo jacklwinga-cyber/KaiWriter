@@ -120,7 +120,7 @@ export function $checkAccessibility(pageColor?: string): AccessibilityIssue[] {
     if ($isImageNode(node)) {
       const json = node.exportJSON();
       if (!json.decorative && !json.altText?.trim()) {
-        const what = json.drawing ? (json.drawing.kind === 'chart' ? 'A chart' : 'A shape or text box') : 'A picture';
+        const what = json.drawing ? (json.drawing.kind === 'chart' ? 'A chart' : json.drawing.kind === 'smartart' ? 'A SmartArt diagram' : 'A shape or text box') : 'A picture';
         issues.push({
           id: `alt-text:${node.getKey()}`, rule: 'alt-text', severity: 'error', key: node.getKey(),
           title: `${what} has no alt text`,

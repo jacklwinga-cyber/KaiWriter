@@ -541,8 +541,8 @@ export default function ImageComponent({
           )}
           <Divider />
           {drawing ? (
-            <ToolbarBtn title={drawing.kind === 'chart' ? 'Edit chart data…' : 'Format shape…'} onClick={() => { setPanel(null); editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey); }}>
-              <Pencil size={13} /> <span style={{ fontSize: 11 }}>{drawing.kind === 'chart' ? 'Edit data' : 'Format'}</span>
+            <ToolbarBtn title={drawing.kind === 'chart' ? 'Edit chart data…' : drawing.kind === 'smartart' ? 'Edit SmartArt text and layout…' : 'Format shape…'} onClick={() => { setPanel(null); editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey); }}>
+              <Pencil size={13} /> <span style={{ fontSize: 11 }}>{drawing.kind === 'chart' ? 'Edit data' : drawing.kind === 'smartart' ? 'Edit' : 'Format'}</span>
             </ToolbarBtn>
           ) : (
             <ToolbarBtn title="Crop" onClick={() => { setPanel(null); setCropMode(true); }}>

@@ -823,3 +823,14 @@
   padding: 4px 12px; border-radius: 6px; border: 1px solid var(--border-color);
   background: var(--bg-primary); color: var(--text-primary); font: inherit; cursor: pointer;
 }
+
+/* Insert ▸ Drop Cap: the first letter spans about three lines (or sits in the margin). */
+.editorInput [data-kw-drop-cap]::first-letter {
+  float: left;
+  font-size: 3.6em;
+  line-height: 0.82;
+  padding: 0.06em 0.08em 0 0;
+}
+.editorInput [data-kw-drop-cap='margin']::first-letter {
+  margin-left: -0.75em;
+}

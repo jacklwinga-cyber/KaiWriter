@@ -5,7 +5,19 @@
  * The description stays in the document, so it can be edited again.
  */
 
-export type ShapeKind = 'rect' | 'roundRect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'textbox';
+import { FONT, esc, measureText, wrapLines, type Measure } from './drawingText';
+import { shapeGeometry } from './shapeGeometry';
+import { normalizeSmartArt, smartArtAltText, smartArtBody, type SmartArtDrawing } from './smartArt';
+
+export type { SmartArtDrawing, SmartArtLayout } from './smartArt';
+export { SMART_ART_LAYOUTS, defaultSmartArt } from './smartArt';
+export type ShapeKind =
+  | 'rect' | 'roundRect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'doubleArrow' | 'textbox' | 'wordart'
+  | 'rightTriangle' | 'diamond' | 'parallelogram' | 'trapezoid' | 'pentagon' | 'hexagon' | 'octagon' | 'cross' | 'heart' | 'lightning' | 'can'
+  | 'rightArrow' | 'leftArrow' | 'upArrow' | 'downArrow' | 'leftRightArrow' | 'chevron' | 'homePlate'
+  | 'flowTerminator' | 'flowPredefined' | 'flowDocument' | 'flowManualInput' | 'flowOffPage' | 'flowMerge'
+  | 'star4' | 'star5' | 'star6' | 'star8'
+  | 'calloutRect' | 'calloutRound' | 'calloutOval';
 export type ChartKind = 'column' | 'bar' | 'line' | 'pie';
 export type TextAlign = 'left' | 'center' | 'right';
 
@@ -22,6 +34,8 @@ export interface ShapeDrawing {
   fontSize: number;
   bold: boolean;
   align: TextAlign;
+  /** A soft shadow under the shape (or WordArt text). */
+  shadow?: boolean;
 }
 
 export interface ChartSeries { name: string; values: number[] }
@@ -33,17 +47,75 @@ export interface ChartDrawing {
   series: ChartSeries[];
 }
 
-export type Drawing = ShapeDrawing | ChartDrawing;
+export type Drawing = ShapeDrawing | ChartDrawing | SmartArtDrawing;
 
 export const SHAPE_KINDS: Array<{ shape: ShapeKind; label: string }> = [
   { shape: 'textbox', label: 'Text Box' },
+  { shape: 'wordart', label: 'WordArt' },
+  { shape: 'line', label: 'Line' },
+  { shape: 'arrow', label: 'Arrow' },
+  { shape: 'doubleArrow', label: 'Double Arrow' },
   { shape: 'rect', label: 'Rectangle' },
   { shape: 'roundRect', label: 'Rounded Rectangle' },
   { shape: 'ellipse', label: 'Oval' },
   { shape: 'triangle', label: 'Triangle' },
-  { shape: 'line', label: 'Line' },
-  { shape: 'arrow', label: 'Arrow' },
+  { shape: 'rightTriangle', label: 'Right Triangle' },
+  { shape: 'diamond', label: 'Diamond' },
+  { shape: 'parallelogram', label: 'Parallelogram' },
+  { shape: 'trapezoid', label: 'Trapezoid' },
+  { shape: 'pentagon', label: 'Pentagon' },
+  { shape: 'hexagon', label: 'Hexagon' },
+  { shape: 'octagon', label: 'Octagon' },
+  { shape: 'cross', label: 'Cross' },
+  { shape: 'heart', label: 'Heart' },
+  { shape: 'lightning', label: 'Lightning Bolt' },
+  { shape: 'can', label: 'Can' },
+  { shape: 'rightArrow', label: 'Right Arrow' },
+  { shape: 'leftArrow', label: 'Left Arrow' },
+  { shape: 'upArrow', label: 'Up Arrow' },
+  { shape: 'downArrow', label: 'Down Arrow' },
+  { shape: 'leftRightArrow', label: 'Left-Right Arrow' },
+  { shape: 'chevron', label: 'Chevron' },
+  { shape: 'homePlate', label: 'Pentagon Arrow' },
+  { shape: 'flowTerminator', label: 'Flowchart: Terminator' },
+  { shape: 'flowPredefined', label: 'Flowchart: Predefined Process' },
+  { shape: 'flowDocument', label: 'Flowchart: Document' },
+  { shape: 'flowManualInput', label: 'Flowchart: Manual Input' },
+  { shape: 'flowOffPage', label: 'Flowchart: Off-page Connector' },
+  { shape: 'flowMerge', label: 'Flowchart: Merge' },
+  { shape: 'star4', label: '4-Point Star' },
+  { shape: 'star5', label: '5-Point Star' },
+  { shape: 'star6', label: '6-Point Star' },
+  { shape: 'star8', label: '8-Point Star' },
+  { shape: 'calloutRect', label: 'Speech Bubble: Rectangle' },
+  { shape: 'calloutRound', label: 'Speech Bubble: Rounded' },
+  { shape: 'calloutOval', label: 'Speech Bubble: Oval' },
 ];
+
+/** The Shapes gallery, grouped as in Word. A shape may appear in more than one group. */
+export const SHAPE_CATEGORIES: Array<{ name: string; shapes: ShapeKind[] }> = [
+  { name: 'Lines', shapes: ['line', 'arrow', 'doubleArrow'] },
+  { name: 'Rectangles', shapes: ['rect', 'roundRect'] },
+  { name: 'Basic Shapes', shapes: ['textbox', 'ellipse', 'triangle', 'rightTriangle', 'diamond', 'parallelogram', 'trapezoid', 'pentagon', 'hexagon', 'octagon', 'cross', 'heart', 'lightning', 'can'] },
+  { name: 'Block Arrows', shapes: ['rightArrow', 'leftArrow', 'upArrow', 'downArrow', 'leftRightArrow', 'chevron', 'homePlate'] },
+  { name: 'Flowchart', shapes: ['rect', 'roundRect', 'diamond', 'parallelogram', 'flowPredefined', 'flowDocument', 'flowTerminator', 'flowManualInput', 'ellipse', 'flowOffPage', 'flowMerge', 'can'] },
+  { name: 'Stars', shapes: ['star4', 'star5', 'star6', 'star8'] },
+  { name: 'Callouts', shapes: ['calloutRect', 'calloutRound', 'calloutOval'] },
+];
+
+/** Shapes drawn as a line (no fill, no text). */
+export const isLineShape = (shape: ShapeKind) => shape === 'line' || shape === 'arrow' || shape === 'doubleArrow';
+
+/** WordArt styles: text fill, outline and shadow. */
+export const WORDART_STYLES: Array<{ label: string; textColor: string; stroke: string | null; shadow: boolean }> = [
+  { label: 'Fill: Blue', textColor: '#4472C4', stroke: null, shadow: false },
+  { label: 'Fill: Black, shadow', textColor: '#262626', stroke: null, shadow: true },
+  { label: 'Fill: White, outline: Blue', textColor: '#FFFFFF', stroke: '#4472C4', shadow: true },
+  { label: 'Fill: Orange, outline: Dark orange', textColor: '#ED7D31', stroke: '#843C0C', shadow: false },
+  { label: 'Fill: Gold, outline: Brown', textColor: '#FFC000', stroke: '#7F6000', shadow: true },
+  { label: 'Outline: Black', textColor: '#FFFFFF', stroke: '#000000', shadow: false },
+];
+
 export const CHART_KINDS: Array<{ chart: ChartKind; label: string }> = [
   { chart: 'column', label: 'Column' },
   { chart: 'bar', label: 'Bar' },
@@ -53,7 +125,6 @@ export const CHART_KINDS: Array<{ chart: ChartKind; label: string }> = [
 
 /** Office's default chart colours. */
 export const CHART_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
-const FONT = 'Arial, Helvetica, sans-serif';
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const color = (v: unknown, fallback: string | null): string | null => (v === null ? null : typeof v === 'string' && COLOR.test(v) ? v : fallback);
@@ -61,7 +132,11 @@ const clamp = (v: unknown, min: number, max: number, fallback: number) => (typeo
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 export function defaultShape(shape: ShapeKind): ShapeDrawing {
-  const lineLike = shape === 'line' || shape === 'arrow';
+  const lineLike = isLineShape(shape);
+  if (shape === 'wordart') {
+    const style = WORDART_STYLES[0];
+    return { kind: 'shape', shape, fill: null, stroke: style.stroke, strokeWidth: 1, text: 'Your text here', textColor: style.textColor, fontSize: 40, bold: true, align: 'center', shadow: style.shadow };
+  }
   return {
     kind: 'shape',
     shape,
@@ -77,9 +152,13 @@ export function defaultShape(shape: ShapeKind): ShapeDrawing {
 }
 
 export function defaultShapeSize(shape: ShapeKind): { width: number; height: number } {
-  if (shape === 'line' || shape === 'arrow') return { width: 200, height: 24 };
+  if (isLineShape(shape)) return { width: 200, height: 24 };
   if (shape === 'textbox') return { width: 240, height: 96 };
-  return { width: 160, height: shape === 'ellipse' || shape === 'triangle' ? 120 : 100 };
+  if (shape === 'wordart') return { width: 360, height: 72 };
+  if (shape.startsWith('star') || shape === 'heart' || shape === 'cross' || shape === 'octagon' || shape === 'pentagon') return { width: 120, height: 120 };
+  if (shape === 'upArrow' || shape === 'downArrow' || shape === 'can' || shape === 'lightning') return { width: 90, height: 140 };
+  if (shape.startsWith('callout')) return { width: 200, height: 120 };
+  return { width: 160, height: shape === 'ellipse' || shape === 'triangle' || shape === 'diamond' ? 120 : 100 };
 }
 
 export function defaultChart(chart: ChartKind = 'column'): ChartDrawing {
@@ -111,11 +190,13 @@ export function normalizeDrawing(v: unknown): Drawing | null {
       strokeWidth: clamp(d.strokeWidth, 0, 20, base.strokeWidth),
       text: str(d.text, 2000),
       textColor: color(d.textColor, base.textColor) ?? base.textColor,
-      fontSize: clamp(d.fontSize, 6, 72, 14),
+      fontSize: clamp(d.fontSize, 6, shape === 'wordart' ? 144 : 72, base.fontSize),
       bold: d.bold === true,
       align: d.align === 'left' || d.align === 'right' || d.align === 'center' ? d.align : base.align,
+      ...(d.shadow === true ? { shadow: true } : {}),
     };
   }
+  if (d.kind === 'smartart') return normalizeSmartArt(d);
   if (d.kind === 'chart') {
     const chart = CHART_KINDS.some((k) => k.chart === d.chart) ? (d.chart as ChartKind) : 'column';
     const categories = Array.isArray(d.categories) ? d.categories.slice(0, 24).map((c) => str(c, 60)) : [];
@@ -134,6 +215,7 @@ export function normalizeDrawing(v: unknown): Drawing | null {
 
 /** Words for screen readers, and the picture's alt text in Word and PDF. */
 export function drawingAltText(d: Drawing): string {
+  if (d.kind === 'smartart') return smartArtAltText(d);
   if (d.kind === 'chart') {
     const label = CHART_KINDS.find((k) => k.chart === d.chart)?.label ?? 'Chart';
     return `${label} chart${d.title ? `: ${d.title}` : ''}. ${d.series.map((s) => `${s.name}: ${d.categories.map((c, i) => `${c} ${s.values[i]}`).join(', ')}`).join('; ')}`.slice(0, 900);
@@ -144,42 +226,7 @@ export function drawingAltText(d: Drawing): string {
 
 // ── Drawing ─────────────────────────────────────────────────────────────
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-export type Measure = (text: string, fontSize: number, bold: boolean) => number;
-
-/** Text width in px: measured with a canvas in the browser, estimated elsewhere. */
-export const measureText: Measure = (() => {
-  let ctx: CanvasRenderingContext2D | null | undefined;
-  return (text: string, fontSize: number, bold: boolean) => {
-    if (ctx === undefined) {
-      try { ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null; } catch { ctx = null; }
-    }
-    if (ctx) {
-      ctx.font = `${bold ? 'bold ' : ''}${fontSize}px ${FONT}`;
-      return ctx.measureText(text).width;
-    }
-    return text.length * fontSize * (bold ? 0.58 : 0.53);
-  };
-})();
-
-/** Text broken into lines no wider than `width`. */
-export function wrapLines(text: string, width: number, fontSize: number, bold: boolean, measure: Measure = measureText): string[] {
-  const out: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(/(\s+)/)) {
-      const next = line + word;
-      if (line && word.trim() && measure(next, fontSize, bold) > width) {
-        out.push(line.trimEnd());
-        line = word;
-      } else line = next;
-    }
-    out.push(line.trimEnd());
-  }
-  return out;
-}
-
+export { measureText, wrapLines, type Measure } from './drawingText';
 function textBlock(d: ShapeDrawing, x: number, y: number, w: number, h: number, measure: Measure, top: boolean): string {
   if (!d.text.trim()) return '';
   const lines = wrapLines(d.text, Math.max(10, w), d.fontSize, d.bold, measure);
@@ -192,19 +239,38 @@ function textBlock(d: ShapeDrawing, x: number, y: number, w: number, h: number, 
   return `<text font-family="${FONT}" font-size="${d.fontSize}" ${d.bold ? 'font-weight="bold" ' : ''}fill="${d.textColor}" text-anchor="${anchor}" xml:space="preserve">${spans}</text>`;
 }
 
+const SHADOW = '<defs><filter id="kw-shadow" x="-10%" y="-10%" width="130%" height="140%"><feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/></filter></defs>';
+
 function shapeBody(d: ShapeDrawing, w: number, h: number, measure: Measure): string {
+  const body = shapeOutline(d, w, h, measure);
+  return d.shadow ? `${SHADOW}<g filter="url(#kw-shadow)">${body}</g>` : body;
+}
+
+function shapeOutline(d: ShapeDrawing, w: number, h: number, measure: Measure): string {
   const sw = d.stroke ? d.strokeWidth : 0;
   const i = sw / 2;
   const paint = `fill="${d.fill ?? 'none'}" stroke="${d.stroke ?? 'none'}" stroke-width="${sw}"`;
+  const geometry = shapeGeometry(d.shape, w, h, sw);
+  if (geometry) {
+    const [tx, ty, tw, th] = geometry.text;
+    const extra = geometry.extra && d.stroke ? `<path d="${geometry.extra}" fill="none" stroke="${d.stroke}" stroke-width="${sw}"/>` : '';
+    return `<path d="${geometry.d}" ${paint} stroke-linejoin="round"/>${extra}${tw > 0 ? textBlock(d, tx, ty, tw, th, measure, false) : ''}`;
+  }
   switch (d.shape) {
     case 'line':
-    case 'arrow': {
+    case 'arrow':
+    case 'doubleArrow': {
       const y = h / 2;
       const head = Math.max(6, sw * 4);
-      const end = d.shape === 'arrow' ? w - i - head : w - i;
-      const arrow = d.shape === 'arrow' ? `<polygon points="${w - i},${y} ${w - i - head},${y - head / 2} ${w - i - head},${y + head / 2}" fill="${d.stroke ?? '#000000'}"/>` : '';
-      return `<line x1="${i}" y1="${y}" x2="${end}" y2="${y}" stroke="${d.stroke ?? '#000000'}" stroke-width="${Math.max(sw, 0.5)}"/>${arrow}`;
+      const color = d.stroke ?? '#000000';
+      const end = d.shape === 'line' ? w - i : w - i - head;
+      const start = d.shape === 'doubleArrow' ? i + head : i;
+      const right = d.shape !== 'line' ? `<polygon points="${w - i},${y} ${w - i - head},${y - head / 2} ${w - i - head},${y + head / 2}" fill="${color}"/>` : '';
+      const left = d.shape === 'doubleArrow' ? `<polygon points="${i},${y} ${i + head},${y - head / 2} ${i + head},${y + head / 2}" fill="${color}"/>` : '';
+      return `<line x1="${start}" y1="${y}" x2="${end}" y2="${y}" stroke="${color}" stroke-width="${Math.max(sw, 0.5)}"/>${right}${left}`;
     }
+    case 'wordart':
+      return wordArtText(d, w, h, measure);
     case 'ellipse':
       return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${Math.max(0, w / 2 - i)}" ry="${Math.max(0, h / 2 - i)}" ${paint}/>${textBlock(d, w * 0.15, h * 0.15, w * 0.7, h * 0.7, measure, false)}`;
     case 'triangle':
@@ -216,6 +282,24 @@ function shapeBody(d: ShapeDrawing, w: number, h: number, measure: Measure): str
     default:
       return `<rect x="${i}" y="${i}" width="${Math.max(0, w - sw)}" height="${Math.max(0, h - sw)}" ${paint}/>${textBlock(d, 8, 6, w - 16, h - 12, measure, false)}`;
   }
+}
+
+/** WordArt: large text with a fill and outline, shrunk to fit its box. */
+function wordArtText(d: ShapeDrawing, w: number, h: number, measure: Measure): string {
+  const text = d.text.trim() ? d.text : ' ';
+  let size = d.fontSize;
+  let lines = wrapLines(text, w - 8, size, d.bold, measure);
+  while (size > 8 && (lines.length * size * 1.15 > h || lines.some((l) => measure(l, size, d.bold) > w - 4))) {
+    size = Math.max(8, Math.floor(size * 0.9));
+    lines = wrapLines(text, w - 8, size, d.bold, measure);
+  }
+  const lineH = size * 1.15;
+  const startY = (h - lines.length * lineH) / 2 + size * 0.92;
+  const anchor = d.align === 'left' ? 'start' : d.align === 'right' ? 'end' : 'middle';
+  const tx = d.align === 'left' ? 4 : d.align === 'right' ? w - 4 : w / 2;
+  const outline = d.stroke ? ` stroke="${d.stroke}" stroke-width="${Math.max(0.5, d.strokeWidth)}" stroke-linejoin="round" paint-order="stroke"` : '';
+  const spans = lines.map((l, k) => `<tspan x="${tx.toFixed(1)}" y="${(startY + k * lineH).toFixed(1)}">${esc(l) || ' '}</tspan>`).join('');
+  return `<text font-family="${FONT}" font-size="${size}" ${d.bold ? 'font-weight="bold" ' : ''}fill="${d.textColor}"${outline} text-anchor="${anchor}" xml:space="preserve">${spans}</text>`;
 }
 
 /** A "nice" axis: 0 (or the lowest value) to a round maximum, in about five steps. */
@@ -326,7 +410,7 @@ function chartBody(d: ChartDrawing, w: number, h: number): string {
 export function drawingSvg(d: Drawing, width: number, height: number, measure: Measure = measureText): string {
   const w = Math.max(4, Math.round(width));
   const h = Math.max(4, Math.round(height));
-  const body = d.kind === 'chart' ? chartBody(d, w, h) : shapeBody(d, w, h, measure);
+  const body = d.kind === 'chart' ? chartBody(d, w, h) : d.kind === 'smartart' ? smartArtBody(d, w, h, measure) : shapeBody(d, w, h, measure);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 }
 

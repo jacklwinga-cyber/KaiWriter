@@ -55,7 +55,7 @@ tests that prove it. Never call something done because it compiles.
 | DOCX fidelity | Phase 8 done: an 18-file round-trip corpus with a fidelity table in `docs/KAIWRITER_WORD_PARITY_PROGRESS.md`. Both ways: styles, character and paragraph formatting, lists, tables, pictures (size and wrapping), links, sections, headers/footers, footnotes, TOC, comments, tracked changes, columns. **Loses:** picture cropping, paragraph borders | `lib/exportDocx.ts`, `lib/importDocument.ts`, `lib/docx*Import.ts` |
 | PDF export | Good: images, tables with spans, inline colours/fonts, headers/footers, page numbers | `lib/pdfDocument.ts` |
 | References | Phase 5 done: table of contents, footnotes/endnotes, captions, cross-references, bookmarks; Word both ways and PDF (citations not implemented) | `components/editor/references/`, `lib/references.ts` |
-| Insert | Phase 6 done: symbols, emoji, special characters, equations (Word OMML, PDF SVG), date & time fields, horizontal line, shapes, text boxes, charts (as pictures in Word/PDF); embedded objects not implemented | `components/editor/insert/`, `lib/drawings.ts`, `lib/equations.ts` |
+| Insert | Phase 6 and Phase 10 done: Word's Insert tab groups; cover pages, blank page, Draw Table, 40 shapes in Word's groups, icons, SmartArt (8 layouts), WordArt, drop caps, screenshot, text box styles; symbols, emoji, equations (Word OMML, PDF SVG), date & time fields, charts. Shapes, SmartArt and WordArt reach Word/PDF as pictures; drop caps are not exported; stock images, video and 3D models not implemented | `components/editor/insert/`, `lib/drawings.ts`, `lib/equations.ts` |
 | Not present at all | Citations/bibliography, embedded objects, .odt/.rtf, picture cropping from Word, paragraph borders | none |
 
 `@lexical/table` 0.45 already provides what Word-like tables need:
@@ -387,6 +387,17 @@ inside the document. That copy is then repeated in every version-history snapsho
   gridlines for tables without borders.
 - Accessibility of the editor itself: every ribbon control keyboard reachable with a
   visible focus ring, screen-reader labels, high-contrast theme check.
+
+### Phase 10: Insert tab parity
+
+- Lay out the Insert tab in Word's groups: Pages, Tables, Illustrations, Links, Comments,
+  Header & Footer, Text, Symbols.
+- Pages: Cover Page gallery (insert, replace, remove), Blank Page, Page Break.
+- Table: Draw Table, next to the grid, Insert Table… and Convert Text to Table.
+- Illustrations: Pictures (device, online), a categorised Shapes gallery with Recently Used,
+  Icons, SmartArt, Chart, Screenshot.
+- Text: Text Box styles, WordArt, Drop Cap, Signature, Date & Time.
+- Stock images, online video and 3D models need outside services: ask first.
 
 ## Definition of done (for each feature)
 

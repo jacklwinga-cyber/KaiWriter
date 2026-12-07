@@ -29,7 +29,11 @@ export interface ParagraphFormat {
   lineHeight: number;
   /** Tab stops, left to right (none: Word's default stops every half inch). */
   tabs?: TabStop[];
+  /** Insert ▸ Drop Cap: a large first letter, dropped into the text or in the margin. */
+  dropCap?: DropCap;
 }
+
+export type DropCap = 'dropped' | 'margin';
 
 export type TabAlign = 'left' | 'center' | 'right' | 'decimal';
 export type TabLeader = 'none' | 'dot' | 'hyphen' | 'underscore';
@@ -153,6 +157,10 @@ export function buildParagraphStyle(
     if (fmt.tabs.length) map['--kw-tabs'] = serializeTabs(normalizeTabs(fmt.tabs));
     else delete map['--kw-tabs'];
   }
+  if ('dropCap' in fmt) {
+    if (fmt.dropCap) map['--kw-drop-cap'] = fmt.dropCap;
+    else delete map['--kw-drop-cap'];
+  }
 
   return Object.entries(map)
     .map(([k, v]) => `${k}: ${v}`)
@@ -170,6 +178,7 @@ export function parseParagraphStyle(css: string): ParagraphFormat {
     spaceAfter:  parsePx(map['margin-bottom']),
     lineHeight:  parsePx(map['line-height']),
     ...(map['--kw-tabs'] ? { tabs: parseTabs(map['--kw-tabs']) } : {}),
+    ...(map['--kw-drop-cap'] === 'dropped' || map['--kw-drop-cap'] === 'margin' ? { dropCap: map['--kw-drop-cap'] } : {}),
   };
 }
 
@@ -195,6 +204,8 @@ export function applyParagraphStyleToDOM(
   dom.style.marginRight  = fmt.indentRight ? `${fmt.indentRight}px` : '';
   dom.style.textIndent   = fmt.firstLine   ? `${fmt.firstLine}px`   : '';
   dom.style.lineHeight   = fmt.lineHeight  ? String(fmt.lineHeight) : '';
+  if (fmt.dropCap) dom.dataset.kwDropCap = fmt.dropCap;
+  else delete dom.dataset.kwDropCap;
 }
 
 /**
@@ -204,6 +215,7 @@ export function clearParagraphStyleOnDOM(dom: HTMLElement): void {
   for (const prop of PARA_PROPS) {
     dom.style.removeProperty(prop);
   }
+  delete dom.dataset.kwDropCap;
 }
 
 /** Returns true if all ParagraphFormat values are zero (no custom formatting). */
@@ -215,6 +227,7 @@ export function isParagraphFormatEmpty(fmt: ParagraphFormat): boolean {
     fmt.spaceBefore === 0 &&
     fmt.spaceAfter  === 0 &&
     fmt.lineHeight  === 0 &&
-    !fmt.tabs?.length
+    !fmt.tabs?.length &&
+    !fmt.dropCap
   );
 }

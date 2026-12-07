@@ -1,4 +1,4 @@
-/** Insert ▸ Table: a hover grid (up to 10 × 8), Insert Table…, and Convert Text to Table. */
+/** Insert ▸ Table: a hover grid (up to 10 × 8), Insert Table…, Draw Table and Convert Text to Table. */
 import { useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $insertNodeToNearestRoot } from '@lexical/utils';
@@ -6,6 +6,7 @@ import { Table as TableIcon } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { $convertTextToTable, $createDesignedTable } from '../table/tableActions';
 import { reportImageError as showEditorNotice } from '../imageInsert';
+import { DrawTableOverlay } from '../insert/InsertExtras';
 
 const GRID_COLS = 10;
 const GRID_ROWS = 8;
@@ -15,6 +16,7 @@ export function InsertTableMenu() {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [dialog, setDialog] = useState(false);
+  const [drawing, setDrawing] = useState(false);
 
   const insert = (rows: number, cols: number, headerRow = true) => {
     editor.update(() => {
@@ -86,11 +88,13 @@ export function InsertTableMenu() {
             </div>
             <div style={{ height: 1, background: 'var(--border-color)', margin: '8px 0' }} />
             <button type="button" role="menuitem" onClick={() => { setOpen(false); setDialog(true); }} style={menuItem}>Insert Table…</button>
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); setDrawing(true); }} style={menuItem} title="Drag a rectangle on the page to make a table that size">Draw Table</button>
             <button type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={convert} style={menuItem}>Convert Text to Table</button>
           </div>
         </>
       )}
       {dialog && <InsertTableDialog onClose={() => setDialog(false)} onInsert={insert} />}
+      {drawing && <DrawTableOverlay onDone={() => setDrawing(false)} />}
     </div>
   );
 }

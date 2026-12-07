@@ -671,3 +671,19 @@
 /* Ribbon drop-downs and the navigation search box show keyboard focus too. */
 .toolbarSelect:focus-visible { outline: 2px solid var(--focus-ring, #2563eb); outline-offset: 1px; }
 .searchBox:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #2563eb); }
+
+.smallRibbonBtn:hover {
+  background-color: var(--bg-hover) !important;
+}
+
+/* Busy tabs (Insert) pack their groups closer, as Word does when space is short. */
+.denseRibbon {
+  padding: 0 8px;
+}
+.denseRibbon .compactRibbonGroup {
+  padding: 4px 6px;
+  gap: 2px;
+}
+.denseRibbon .largeToolBtn {
+  padding: 6px 7px;
+}

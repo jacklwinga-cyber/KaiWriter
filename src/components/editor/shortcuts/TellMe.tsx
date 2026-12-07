@@ -4,16 +4,18 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { FORMAT_TEXT_COMMAND, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical';
+import { $createParagraphNode, FORMAT_TEXT_COMMAND, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical';
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, INSERT_CHECK_LIST_COMMAND } from '@lexical/list';
 import { $insertNodeToNearestRoot } from '@lexical/utils';
 import { Search } from 'lucide-react';
 import { isApplePlatform } from '../../../lib/platform';
 import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
-import { INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
+import { $createPageBreakNode, INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
 import { INSERT_COLUMN_BREAK_COMMAND, INSERT_SECTION_BREAK_COMMAND } from '../nodes/SectionBreakNode';
 import { INSERT_NOTE_COMMAND, INSERT_TOC_COMMAND, UPDATE_TOC_COMMAND } from '../references/ReferenceNodes';
+import { INSERT_DRAWING_COMMAND } from '../insert/drawingCommands';
+import { defaultShape, defaultShapeSize, defaultSmartArt } from '../../../lib/drawings';
 import { NEW_COMMENT_COMMAND } from '../comments/commentCommands';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { INSERT_LINE_COMMAND } from '../insert/insertCommands';
@@ -60,6 +62,9 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Insert column break', run: cmd(INSERT_COLUMN_BREAK_COMMAND) },
     { label: 'Insert section break (next page)', run: cmd(INSERT_SECTION_BREAK_COMMAND, 'nextPage') },
     { label: 'Insert section break (continuous)', run: cmd(INSERT_SECTION_BREAK_COMMAND, 'continuous') },
+    { label: 'Insert SmartArt', keywords: 'diagram org chart hierarchy process cycle', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultSmartArt('process'), width: 480, height: 260, edit: true }) },
+    { label: 'Insert WordArt', keywords: 'decorative text title', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultShape('wordart'), ...defaultShapeSize('wordart'), edit: true }) },
+    { label: 'Insert blank page', keywords: 'empty new page', run: upd(() => { const p = $createParagraphNode(); $insertNodeToNearestRoot($createPageBreakNode()).insertAfter(p); p.insertAfter($createPageBreakNode()); p.selectStart(); }) },
     { label: 'Insert horizontal line', keywords: 'rule divider separator', run: cmd(INSERT_LINE_COMMAND) },
     { label: 'Insert link', keywords: 'hyperlink url web address', run: cmd(OPEN_LINK_DIALOG_COMMAND) },
     { label: 'Insert footnote', keywords: 'note reference', run: cmd(INSERT_NOTE_COMMAND, 'footnote') },
