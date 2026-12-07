@@ -50,7 +50,7 @@ export function extractBracketTokens(content: string): string[] {
 }
 
 function formatToday(): string {
-  return new Date().toLocaleDateString(undefined, {
+  return new Date().toLocaleDateString('en-GB', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

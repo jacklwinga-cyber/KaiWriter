@@ -1,3 +1,5 @@
+import { $tableContext } from '../components/editor/table/tableActions';
+import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
 import {PREPARE_APP_UPDATE,type AppUpdatePreparation} from '../lib/prepareAppUpdate';
 import {useDocumentShare} from '../lib/useDocumentShare';
@@ -232,6 +234,13 @@ function EditorLayout({
 }) {
   const [editor] = useLexicalComposerContext();
   const { isPro, accessToken } = useAuth();
+  // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
+  const [inTable, setInTable] = useState(false);
+  useEffect(() => {
+    const read = () => { setInTable(editor.read(() => $tableContext() !== null)); };
+    read();
+    return editor.registerUpdateListener(() => { read(); });
+  }, [editor]);
   const { zoom, viewMode } = useEditorPreferences();
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
@@ -438,6 +447,7 @@ function EditorLayout({
       <MainLayout
         readOnly={readOnly}
         activeTab={activeTab}
+        contextTabs={inTable || activeTab === 'Table Design' || activeTab === 'Table Layout' ? ['Table Design', 'Table Layout'] : []}
         onTabChange={onTabChange}
         documentName={documentName}
         onNameChange={onNameChange}
@@ -551,6 +561,7 @@ function EditorLayout({
             <BrandHeader branding={branding} />
             {layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
             <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} />
+            <TableDesignPlugin trackChanges={false} onOpenTableTab={() => onTabChange('Table Layout')} />
             {(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers appear in Word export</span>}</div>}
           </div>
         </div>

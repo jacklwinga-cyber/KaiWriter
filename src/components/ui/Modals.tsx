@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../lib/dateFormat';
 import { LOCAL_ONLY, LOCAL_WORKSPACE_KEY, localWorkspaces, preferredLocalWorkspace } from '../../lib/deploymentMode';
 import {version as appVersion} from '../../../package.json';
 import React, { useState, useEffect } from 'react';
@@ -645,7 +646,7 @@ export function VersionHistoryModal({
     finally{setSaving(false);}
   };
   const handleRestore=(version:DocumentVersion)=>{
-    if(saving||!window.confirm(`Restore "${version.name}" from ${new Date(version.createdAt).toLocaleString()}? Current changes will be saved as a new version.`))return;
+    if(saving||!window.confirm(`Restore "${version.name}" from ${formatDateTime(new Date(version.createdAt))}? Current changes will be saved as a new version.`))return;
     setSaving(true);setHistoryError('');
     void (async()=>{
       try{await saveVersion(documentId,documentName,currentContent,'manual');await onRestore(version.content);onClose();}
@@ -703,7 +704,7 @@ export function VersionHistoryModal({
                     <div>
                       <div style={{ fontWeight: 500 }}>{v.name}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        {new Date(v.createdAt).toLocaleString()} · {v.source === 'manual' ? 'Manual' : 'Auto'}
+                        {formatDateTime(new Date(v.createdAt))} · {v.source === 'manual' ? 'Manual' : 'Auto'}
                       </div>
                     </div>
                     <button

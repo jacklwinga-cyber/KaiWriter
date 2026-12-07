@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/dateFormat';
 import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
@@ -903,7 +904,7 @@ export function DashboardView() {
                         </div>
                       </div>
                       <span className={styles.templateName} style={{ opacity: 0.6 }}>{doc.name}</span>
-                      <span className={styles.templateDesc}>Deleted {new Date(doc.deletedAt ?? 0).toLocaleDateString()}</span>
+                      <span className={styles.templateDesc}>Deleted {formatDate(new Date(doc.deletedAt ?? 0))}</span>
                     </div>
                   ))}
                 </div>
@@ -965,7 +966,7 @@ export function DashboardView() {
                       </div>
                       <span className={styles.templateName}>{doc.name}</span>
                       <span className={styles.templateDesc}>
-                        {new Date(doc.lastModified).toLocaleDateString()}
+                        {formatDate(new Date(doc.lastModified))}
                       </span>
                     </div>
                   ))}

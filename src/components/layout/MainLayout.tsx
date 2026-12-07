@@ -1,6 +1,6 @@
 import {ResizablePanel} from './ResizablePanel';
 import { dispatchFileAction } from '../../lib/useFileActions';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
 import { User, ChevronLeft, Undo, Redo, Printer, Download, Share2 } from 'lucide-react';
@@ -16,6 +16,8 @@ interface MainLayoutProps {
   readOnly?: boolean;
   toolbar?: React.ReactNode;
   activeTab?: string;
+  /** Extra tabs shown while relevant (Table Design and Table Layout while the cursor is in a table). */
+  contextTabs?: string[];
   onTabChange?: (tab: string) => void;
   rightSidebar?: React.ReactNode;
   leftSidebar?: React.ReactNode;
@@ -47,6 +49,7 @@ export function MainLayout({
   readOnly=false,
   toolbar,
   activeTab = 'Home',
+  contextTabs = [],
   onTabChange,
   rightSidebar,
   leftSidebar,
@@ -83,6 +86,18 @@ export function MainLayout({
     setIsProfileOpen(true);
   };
 
+  // When the tab strip has to scroll (Table Design and Table Layout added), keep the active tab, or the new tabs, in view.
+  const tabStrip = useRef<HTMLDivElement>(null);
+  const crowded = contextTabs.length > 0;
+  useEffect(() => {
+    const strip = tabStrip.current;
+    if (!strip || !crowded) return;
+    // Show the table tabs at the end, but never scroll the active tab out of view.
+    const active = [...strip.querySelectorAll('button')].find((b) => b.textContent === activeTab);
+    const activeLeft = active ? active.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft : Infinity;
+    strip.scrollLeft = Math.min(activeLeft, strip.scrollWidth - strip.clientWidth);
+  }, [crowded, activeTab, contextTabs]);
+
   return (
     <div className={styles.appContainer}>
       <LegacyPinProBanner onSignIn={() => openAccount('signin')} />
@@ -110,13 +125,13 @@ export function MainLayout({
           </div>
         </div>
 
-        <div className={styles.ribbonTabs}>
-          {RIBBON_TABS.map((tab) => (
+        <div ref={tabStrip} className={`${styles.ribbonTabs} ${contextTabs.length ? styles.tabsCrowded : ''}`}>
+          {[...RIBBON_TABS, ...contextTabs].map((tab) => (
             <div key={tab} style={{ position: 'relative' }}>
               <button
                 type="button"
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
-                style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : {}}
+                style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : contextTabs.includes(tab) ? { color: 'var(--accent-primary)', fontWeight: 600 } : {}}
                 onClick={() => {
                   if (tab === 'File') setIsFileMenuOpen(!isFileMenuOpen);
                   else {

@@ -15,7 +15,9 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { ImagesPlugin } from './plugins/ImagesPlugin';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
-import { TableContextMenuPlugin } from './plugins/TableContextMenuPlugin';
+import { TableCellResizerPlugin } from './plugins/TableCellResizerPlugin';
+import { TableHandlesPlugin } from './plugins/TableHandlesPlugin';
+import { EditorNoticePlugin } from './plugins/EditorNoticePlugin';
 
 import styles from './Editor.module.css';
 
@@ -45,7 +47,9 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <TablePlugin />
         <ImagesPlugin />
         <ParagraphFormatPlugin /><RevisionDisplayPlugin/>
-        <TableContextMenuPlugin />
+        <TableCellResizerPlugin />
+        <TableHandlesPlugin />
+        <EditorNoticePlugin />
       </div>
     </div>
   );

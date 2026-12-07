@@ -89,6 +89,11 @@
 }
 
 /* Optional: resize handle styles if we add resizing later */
+/* Once columns have been resized, the table is as wide as its columns (as in Word). */
+.table:has(> colgroup > col[style*="width"]) {
+  width: auto;
+}
+
 .tableCell.resizing,
 .tableCellHeader.resizing {
   background-color: var(--accent-light);

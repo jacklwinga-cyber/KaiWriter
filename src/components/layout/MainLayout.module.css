@@ -719,3 +719,10 @@
 .saveAction:hover,.shareAction:hover{filter:brightness(1.15)}
 .shareAction:disabled{opacity:.6;cursor:wait}
 .saveAction:focus-visible,.shareAction:focus-visible{outline:2px solid white;outline-offset:3px}
+
+/* With Table Design and Table Layout showing, tighten the tabs so they don't run under the document name. */
+.titleBar>.ribbonTabs.tabsCrowded .tab{padding:10px 6px}
+.titleBar>.ribbonTabs.tabsCrowded{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.titleBar>.ribbonTabs.tabsCrowded::-webkit-scrollbar{display:none}
+/* Fixed (at its natural place under File) so the scrolling tab strip doesn't clip the File menu. */
+.titleBar>.ribbonTabs.tabsCrowded .fileDropdown{position:fixed;top:auto;left:auto}

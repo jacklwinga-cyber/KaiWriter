@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../lib/dateFormat';
 import { useEffect, useState, useCallback } from 'react';
 import { MessageSquare, X, Check } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
@@ -129,7 +130,7 @@ export function CommentsSidebarPlugin({
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
               <strong style={{ fontSize: '12px' }}>{comment.authorName}</strong>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                {new Date(comment.createdAt).toLocaleString()}
+                {formatDateTime(new Date(comment.createdAt))}
               </span>
             </div>
             <p style={{ margin: '0 0 8px', fontSize: '13px', lineHeight: 1.4 }}>{comment.body}</p>

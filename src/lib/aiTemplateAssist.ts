@@ -32,7 +32,7 @@ function localAssistFallback(
     '[Client Name]': 'Client Name',
     '[Your Name]': 'Your Name',
     '[Your Company]': 'Your Company',
-    '[Date]': new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+    '[Date]': new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' }),
   };
 
   const isStoryboard = templateId === 'storyboard' || plainText.toLowerCase().includes('storyboard');

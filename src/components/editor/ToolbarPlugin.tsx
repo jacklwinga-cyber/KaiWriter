@@ -7,6 +7,7 @@ import { InsertRibbon } from './ribbon/InsertRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
+import { TableRibbon } from './ribbon/TableRibbon';
 
 export interface ToolbarPluginProps {
   activeTab?: string;branding?:DocumentBranding;documentName?:string;
@@ -50,6 +51,10 @@ export function ToolbarPlugin({
   onToggleFocus,
 }: ToolbarPluginProps) {
   const standard=()=>{switch (activeTab) {
+    case 'Table Design':
+      return <TableRibbon part="design" />;
+    case 'Table Layout':
+      return <TableRibbon part="layout" />;
     case 'Mathematics':
       return <MathematicsRibbon/>;
     case 'Insert':

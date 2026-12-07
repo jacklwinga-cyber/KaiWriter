@@ -1,0 +1,178 @@
+/**
+ * Drag table borders to resize, as in Word:
+ * - an inner column border moves between its two columns (the table keeps its width);
+ * - the right edge of the last column changes that column, and so the table width;
+ * - the bottom edge of a row sets the row's height.
+ *
+ * Widths and heights are stored on the table (TableNode colWidths, TableRowNode
+ * height), so they are saved, synced, undoable and exported.
+ */
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import {
+  $computeTableMap,
+  $getTableNodeFromLexicalNodeOrThrow,
+  $isTableCellNode,
+  $isTableRowNode,
+  type TableCellNode,
+} from '@lexical/table';
+import { $getNearestNodeFromDOMNode, type LexicalEditor } from 'lexical';
+import { useEffect } from 'react';
+import { MIN_ROW_HEIGHT, resizeColumns } from '../../../lib/tableLayout';
+
+/** How close (px) the pointer must be to a border to grab it. */
+const GRAB_DISTANCE = 4;
+
+type Edge = { kind: 'column' | 'row'; cell: HTMLTableCellElement };
+
+function cellAt(target: EventTarget | null, root: HTMLElement): HTMLTableCellElement | null {
+  if (!(target instanceof Element)) return null;
+  const cell = target.closest('td, th');
+  return cell instanceof HTMLTableCellElement && root.contains(cell) ? cell : null;
+}
+
+/** The border under the pointer, if any (left/top borders count as the previous cell's). */
+function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
+  const cell = cellAt(event.target, root);
+  if (!cell) return null;
+  const rect = cell.getBoundingClientRect();
+  if (Math.abs(event.clientX - rect.right) <= GRAB_DISTANCE) return { kind: 'column', cell };
+  if (Math.abs(event.clientY - rect.bottom) <= GRAB_DISTANCE) return { kind: 'row', cell };
+  if (event.clientX - rect.left <= GRAB_DISTANCE && cell.previousElementSibling instanceof HTMLTableCellElement) {
+    return { kind: 'column', cell: cell.previousElementSibling };
+  }
+  return null;
+}
+
+/** Current rendered width of every column, in unscaled CSS px. */
+function $measureColumns(editor: LexicalEditor, cellNode: TableCellNode): number[] {
+  const table = $getTableNodeFromLexicalNodeOrThrow(cellNode);
+  const stored = table.getColWidths();
+  const columnCount = table.getColumnCount();
+  if (stored && stored.length === columnCount && stored.every((w) => w > 0)) return stored.slice();
+  const [map] = $computeTableMap(table, cellNode, cellNode);
+  const tableElement = editor.getElementByKey(table.getKey());
+  const tableWidth = tableElement?.querySelector('table')?.offsetWidth ?? tableElement?.offsetWidth ?? 600;
+  const widths: number[] = [];
+  for (let col = 0; col < columnCount; col += 1) {
+    // Prefer a cell that spans only this column.
+    let width = 0;
+    for (const row of map) {
+      const entry = row[col];
+      if (entry && entry.cell.getColSpan() === 1) {
+        width = editor.getElementByKey(entry.cell.getKey())?.offsetWidth ?? 0;
+        if (width) break;
+      }
+    }
+    widths.push(width || tableWidth / columnCount);
+  }
+  return widths;
+}
+
+export function TableCellResizerPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    let cleanupRoot: (() => void) | null = null;
+
+    const attach = (root: HTMLElement) => {
+      let drag: null | {
+        edge: Edge;
+        startX: number;
+        startY: number;
+        scale: number;
+        guide: HTMLDivElement;
+      } = null;
+
+      const onHover = (event: PointerEvent) => {
+        if (drag || event.buttons) return;
+        const edge = edgeAt(event, root);
+        root.style.cursor = edge ? (edge.kind === 'column' ? 'col-resize' : 'row-resize') : '';
+      };
+
+      const onDown = (event: PointerEvent) => {
+        if (event.button !== 0 || !editor.isEditable()) return;
+        const edge = edgeAt(event, root);
+        if (!edge) return;
+        // Don't start a text or cell selection.
+        event.preventDefault();
+        event.stopPropagation();
+        const tableEl = edge.cell.closest('table') as HTMLTableElement;
+        const tableRect = tableEl.getBoundingClientRect();
+        const scale = tableEl.offsetWidth ? tableRect.width / tableEl.offsetWidth : 1; // zoom
+        const cellRect = edge.cell.getBoundingClientRect();
+        const guide = document.createElement('div');
+        guide.setAttribute('data-table-resize-guide', edge.kind);
+        Object.assign(guide.style, edge.kind === 'column'
+          ? { left: `${event.clientX}px`, top: `${tableRect.top}px`, width: '0', height: `${tableRect.height}px`, borderLeft: '2px dashed var(--brand-primary, #6d28d9)' }
+          : { left: `${tableRect.left}px`, top: `${cellRect.bottom}px`, width: `${tableRect.width}px`, height: '0', borderTop: '2px dashed var(--brand-primary, #6d28d9)' });
+        Object.assign(guide.style, { position: 'fixed', zIndex: '1000', pointerEvents: 'none' });
+        document.body.appendChild(guide);
+        drag = { edge, startX: event.clientX, startY: event.clientY, scale: scale || 1, guide };
+        document.body.style.cursor = edge.kind === 'column' ? 'col-resize' : 'row-resize';
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp, { once: true });
+      };
+
+      const onMove = (event: PointerEvent) => {
+        if (!drag) return;
+        if (drag.edge.kind === 'column') drag.guide.style.left = `${event.clientX}px`;
+        else drag.guide.style.top = `${drag.edge.cell.getBoundingClientRect().bottom + (event.clientY - drag.startY)}px`;
+      };
+
+      const onUp = (event: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove);
+        if (!drag) return;
+        const { edge, startX, startY, scale, guide } = drag;
+        drag = null;
+        guide.remove();
+        document.body.style.cursor = '';
+        root.style.cursor = '';
+        const delta = edge.kind === 'column' ? (event.clientX - startX) / scale : (event.clientY - startY) / scale;
+        if (Math.abs(delta) < 1) return;
+
+        editor.update(() => {
+          const cellNode = $getNearestNodeFromDOMNode(edge.cell);
+          if (!$isTableCellNode(cellNode)) return;
+          const table = $getTableNodeFromLexicalNodeOrThrow(cellNode);
+          const [, cellMap] = $computeTableMap(table, cellNode, cellNode);
+          if (edge.kind === 'column') {
+            const widths = $measureColumns(editor, cellNode);
+            const index = cellMap.startColumn + cellNode.getColSpan() - 1;
+            // A table can't grow wider than the page's text area.
+            const pad = getComputedStyle(root);
+            const textWidth = root.clientWidth - parseFloat(pad.paddingLeft || '0') - parseFloat(pad.paddingRight || '0');
+            const maxTotal = textWidth > 0 ? textWidth : Infinity;
+            table.setColWidths(resizeColumns(widths, index, delta, maxTotal));
+          } else {
+            const rowIndex = cellMap.startRow + cellNode.getRowSpan() - 1;
+            const row = table.getChildren()[rowIndex];
+            if (!$isTableRowNode(row)) return;
+            const rowEl = editor.getElementByKey(row.getKey());
+            const current = rowEl?.offsetHeight ?? row.getHeight() ?? MIN_ROW_HEIGHT;
+            row.setHeight(Math.max(MIN_ROW_HEIGHT, Math.round(current + delta)));
+          }
+        });
+      };
+
+      root.addEventListener('pointermove', onHover);
+      root.addEventListener('pointerdown', onDown, true);
+      return () => {
+        root.removeEventListener('pointermove', onHover);
+        root.removeEventListener('pointerdown', onDown, true);
+        window.removeEventListener('pointermove', onMove);
+        root.style.cursor = '';
+      };
+    };
+
+    const unregister = editor.registerRootListener((root) => {
+      cleanupRoot?.();
+      cleanupRoot = root ? attach(root) : null;
+    });
+    return () => {
+      unregister();
+      cleanupRoot?.();
+    };
+  }, [editor]);
+
+  return null;
+}
