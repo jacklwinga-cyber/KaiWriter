@@ -64,3 +64,25 @@ export function resizeColumns(widths: number[], index: number, delta: number, ma
   }
   return next;
 }
+
+/**
+ * Column widths and row heights after dragging a table's bottom-right corner
+ * (as in Word): everything scales by the same factors, widths never total more
+ * than `maxTotal`, and nothing goes below the minimum sizes.
+ */
+export function scaleTable(
+  widths: number[],
+  heights: number[],
+  scaleX: number,
+  scaleY: number,
+  maxTotal = Infinity,
+): { widths: number[]; heights: number[] } {
+  const total = widths.reduce((a, b) => a + b, 0);
+  let sx = Math.max(scaleX, 0.05);
+  if (total * sx > maxTotal) sx = maxTotal / total;
+  const sy = Math.max(scaleY, 0.05);
+  return {
+    widths: widths.map((w) => Math.max(MIN_COLUMN_WIDTH, Math.round(w * sx))),
+    heights: heights.map((h) => Math.max(MIN_ROW_HEIGHT, Math.round(h * sy))),
+  };
+}

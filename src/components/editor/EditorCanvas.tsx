@@ -13,6 +13,7 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { ImagesPlugin } from './plugins/ImagesPlugin';
 import { TableCellResizerPlugin } from './plugins/TableCellResizerPlugin';
+import { TableHandlesPlugin } from './plugins/TableHandlesPlugin';
 import { LinksPlugin } from './plugins/LinksPlugin';
 import { normalizeLinkUrl } from './links/linkUtils';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
@@ -46,6 +47,7 @@ export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { p
         <LinksPlugin />
         <TablePlugin />
         <TableCellResizerPlugin />
+        <TableHandlesPlugin />
         <ImagesPlugin />
         <ParagraphFormatPlugin />
         <PaginationPlugin pageSetup={pageSetup} title={title} />

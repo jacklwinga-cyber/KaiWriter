@@ -71,12 +71,14 @@ interface StylePreset {
 const line = (width: number, color: string): BorderSide => ({ width, color, style: 'solid' });
 
 export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
+  // As in Word: thin black lines on every cell and no other formatting (the
+  // Header Row / First Column options change nothing in this style).
   grid: {
     label: 'Table Grid',
-    grid: line(1, '#404040'),
-    header: { bold: true },
-    total: { bold: true },
-    firstColumnBold: true,
+    grid: line(1, '#000000'),
+    header: { bold: false },
+    total: { bold: false },
+    firstColumnBold: false,
   },
   plain: {
     label: 'Plain',
@@ -293,6 +295,8 @@ export function cellLook(
     if (d.bandedColumns && pos.col % 2 === 0 && !d.bandedRows) fill = preset.band;
   }
   if ((inFirstCol || inLastCol) && preset.firstColumnBold) bold = true;
+  // Tables made before designs existed keep their bold header cells.
+  if (!design && inHeader) bold = true;
 
   const grid = preset.grid;
   const outer = preset.outer ?? grid;

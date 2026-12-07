@@ -47,9 +47,10 @@ import { lexicalToPdfDefinition } from '../pdfDocument';
 const pos = (row: number, col: number, rows = 4, cols = 3) => ({ row, col, rowSpan: 1, colSpan: 1, rows, cols });
 
 describe('cellLook (table styles)', () => {
-  it('Table Grid: borders everywhere, bold header', () => {
+  it('Table Grid: thin black borders everywhere and nothing else, as in Word', () => {
     const look = cellLook({ ...DEFAULT_DESIGN, bandedRows: false }, pos(0, 1), {});
-    expect(look.bold).toBe(true);
+    expect(look.bold).toBe(false);
+    expect(look.borders.top?.color).toBe('#000000');
     expect(look.fill).toBeNull();
     expect(Object.values(look.borders).every((b) => b && b.width === 1)).toBe(true);
   });
@@ -66,7 +67,7 @@ describe('cellLook (table styles)', () => {
     const total = cellLook({ ...DEFAULT_DESIGN, style: 'banded-blue', totalRow: true }, pos(3, 1), {});
     expect(total.bold).toBe(true);
     expect(total.borders.top?.width).toBe(2);
-    expect(cellLook({ ...DEFAULT_DESIGN, firstColumn: true, headerRow: false }, pos(2, 0), {}).bold).toBe(true);
+    expect(cellLook({ ...DEFAULT_DESIGN, style: 'grid-light', firstColumn: true, headerRow: false }, pos(2, 0), {}).bold).toBe(true);
     expect(Object.values(cellLook({ ...DEFAULT_DESIGN, style: 'plain' }, pos(1, 1), {}).borders).every((b) => b === null)).toBe(true);
     const lines = cellLook({ ...DEFAULT_DESIGN, style: 'lines' }, pos(2, 1), {});
     expect(lines.borders.left).toBeNull();
@@ -305,5 +306,14 @@ describe('opening Word tables', () => {
     expect(rows[0].children[0]).toMatchObject({ colSpan: 2, backgroundColor: '#ffd966' });
     expect(rows[0].children[1]).toMatchObject({ rowSpan: 2, verticalAlign: 'bottom' });
     expect(rows[1].children[1]).toMatchObject({ verticalAlign: 'middle' });
+  });
+});
+
+describe('scaleTable (corner handle)', async () => {
+  const { scaleTable, MIN_COLUMN_WIDTH, MIN_ROW_HEIGHT } = await import('../tableLayout');
+  it('scales widths and heights, keeps within the text width and the minimums', () => {
+    expect(scaleTable([100, 200], [40, 40], 1.5, 0.5)).toEqual({ widths: [150, 300], heights: [MIN_ROW_HEIGHT, MIN_ROW_HEIGHT] });
+    expect(scaleTable([100, 200], [40], 3, 1, 600).widths).toEqual([200, 400]);
+    expect(scaleTable([100, 200], [40], 0.01, 1).widths.every((w) => w >= MIN_COLUMN_WIDTH)).toBe(true);
   });
 });

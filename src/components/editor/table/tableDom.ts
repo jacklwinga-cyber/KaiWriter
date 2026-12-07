@@ -121,6 +121,10 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
     el.style.borderRight = borderCss(look.borders.right);
     el.style.borderBottom = borderCss(look.borders.bottom);
     el.style.borderLeft = borderCss(look.borders.left);
+    // Sides with no border get View ▸ Gridlines (dashed, on screen only).
+    const open = (['top', 'right', 'bottom', 'left'] as const).filter((side) => borderCss(look.borders[side]) === 'none').map((side) => side[0]).join(' ');
+    if (open) el.setAttribute('data-kw-gridlines', open);
+    else el.removeAttribute('data-kw-gridlines');
   }));
 }
 
