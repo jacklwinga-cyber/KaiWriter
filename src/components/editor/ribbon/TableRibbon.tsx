@@ -1,5 +1,5 @@
 /**
- * The Table tab (shown while the cursor is in a table): design (styles,
+ * The Table Design and Table Layout tabs (shown while the cursor is in a table): design (styles,
  * style options, shading, borders) and layout (rows and columns, merge,
  * size, alignment, sort, header repeat).
  */
@@ -11,6 +11,7 @@ import {
   Columns3, Combine, Rows3, SplitSquareHorizontal, Trash2, PaintBucket, Grid3x3,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
+import { Dropdown } from './PageBackgroundMenus';
 import {
   $applyBorders,
   $setCellSize,
@@ -76,7 +77,8 @@ function StylePreview({ id, design }: { id: TableStyleId; design: TableDesign })
   );
 }
 
-export function TableRibbon({ trackChanges = false }: { trackChanges?: boolean }) {
+/** Word's two table tabs: Table Design (options, styles, shading, borders) and Table Layout (rows, columns, merge, size, alignment, data). */
+export function TableRibbon({ trackChanges = false, part = 'design' }: { trackChanges?: boolean; part?: 'design' | 'layout' }) {
   const [editor] = useLexicalComposerContext();
   const runCommand = useTableCommand(trackChanges);
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -130,6 +132,21 @@ export function TableRibbon({ trackChanges = false }: { trackChanges?: boolean }
 
   return (
     <div className={styles.ribbonToolbar} style={{ alignItems: 'stretch', gap: 6, overflowX: 'auto' }}>
+      {part === 'design' && (
+        <>
+      {/* Style options */}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Table style options" style={{ display: 'grid', gridTemplateColumns: 'auto auto', columnGap: 10, rowGap: 2, alignContent: 'center' }}>
+        {([
+          ['headerRow', 'Header row'], ['firstColumn', 'First column'],
+          ['totalRow', 'Total row'], ['lastColumn', 'Last column'],
+          ['bandedRows', 'Banded rows'], ['bandedColumns', 'Banded columns'],
+        ] as const).map(([key, label]) => (
+          <label key={key} style={small}>
+            <input type="checkbox" checked={design[key]} onChange={(e) => setOption(key, e.target.checked)} /> {label}
+          </label>
+        ))}
+      </div>
+
       {/* Table styles */}
       <div className={styles.compactRibbonGroup} role="group" aria-label="Table styles" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
         {TABLE_STYLE_IDS.map((id) => (
@@ -148,53 +165,58 @@ export function TableRibbon({ trackChanges = false }: { trackChanges?: boolean }
         ))}
       </div>
 
-      {/* Style options */}
-      <div className={styles.compactRibbonGroup} role="group" aria-label="Table style options" style={{ display: 'grid', gridTemplateColumns: 'auto auto', columnGap: 10, rowGap: 2, alignContent: 'center' }}>
-        {([
-          ['headerRow', 'Header row'], ['firstColumn', 'First column'],
-          ['totalRow', 'Total row'], ['lastColumn', 'Last column'],
-          ['bandedRows', 'Banded rows'], ['bandedColumns', 'Banded columns'],
-        ] as const).map(([key, label]) => (
-          <label key={key} style={small}>
-            <input type="checkbox" checked={design[key]} onChange={(e) => setOption(key, e.target.checked)} /> {label}
-          </label>
-        ))}
+      {/* Shading and borders, laid out as in Word */}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Shading" style={{ alignItems: 'center' }}>
+        <Dropdown label="Shading" icon={<PaintBucket size={24} />} title="Fill the selected cells with a colour">
+          {(close) => (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 20px)', gap: 4, padding: 4 }} aria-label="Shading colours">
+              {SHADES.map((c) => (
+                <button key={c} type="button" title={`Shading ${c}`} aria-label={`Shading ${c}`} onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { update(() => $setShading(c)); close(); }}
+                  style={{ width: 20, height: 20, padding: 0, background: c, border: '1px solid #999', borderRadius: 2, cursor: 'pointer' }} />
+              ))}
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { update(() => $setShading(null)); close(); }}
+                style={{ gridColumn: '1 / -1', padding: '4px 6px', border: '1px solid var(--border-color)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12 }}>
+                No Colour
+              </button>
+            </div>
+          )}
+        </Dropdown>
       </div>
-
-      {/* Shading and borders */}
-      <div className={styles.compactRibbonGroup} role="group" aria-label="Shading and borders" style={{ display: 'flex', flexDirection: 'column', gap: 4, justifyContent: 'center' }}>
-        <div style={{ display: 'flex', gap: 2, alignItems: 'center' }} aria-label="Cell shading">
-          <PaintBucket size={13} aria-hidden />
-          {SHADES.map((c) => (
-            <button key={c} type="button" title={`Shading ${c}`} aria-label={`Shading ${c}`} onMouseDown={(e) => e.preventDefault()}
-              onClick={() => update(() => $setShading(c))}
-              style={{ width: 14, height: 14, padding: 0, background: c, border: '1px solid #999', borderRadius: 2, cursor: 'pointer' }} />
-          ))}
-          {btn('None', () => update(() => $setShading(null)), undefined, 'No shading')}
-        </div>
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <Grid3x3 size={13} aria-hidden />
-          <select aria-label="Border style" value={border.style} onChange={(e) => setBorder({ ...border, style: e.target.value as BorderStyle })} style={{ fontSize: 11 }}>
-            {(['solid', 'dashed', 'dotted', 'double'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Borders" style={{ alignItems: 'center', gap: 8 }}>
+        <div className={styles.ribbonColumn} style={{ gap: 4 }}>
+          <select aria-label="Line style" title="Line style" value={border.style} onChange={(e) => setBorder({ ...border, style: e.target.value as BorderStyle })}
+            style={{ width: 130, fontSize: 12 }}>
+            {([['solid', '────── Solid'], ['dashed', '– – – – Dashed'], ['dotted', '·········· Dotted'], ['double', '══════ Double']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <select aria-label="Border width" value={border.width} onChange={(e) => setBorder({ ...border, width: Number(e.target.value) })} style={{ fontSize: 11 }}>
-            {[1, 2, 3, 4, 6].map((w) => <option key={w} value={w}>{w} px</option>)}
-          </select>
-          <input aria-label="Border colour" type="color" value={border.color} onChange={(e) => setBorder({ ...border, color: e.target.value })} style={{ width: 24, height: 18, padding: 0, border: 'none' }} />
-          <select aria-label="Apply borders" value="" onChange={(e) => { if (e.target.value) applyBorder(e.target.value as BorderPreset); }} style={{ fontSize: 11 }}>
-            <option value="">Borders…</option>
-            <option value="all">All borders</option>
-            <option value="outside">Outside borders</option>
-            <option value="inside">Inside borders</option>
-            <option value="top">Top border</option>
-            <option value="bottom">Bottom border</option>
-            <option value="left">Left border</option>
-            <option value="right">Right border</option>
-            <option value="none">No border (use table style)</option>
+          <select aria-label="Line weight" title="Line weight" value={border.width} onChange={(e) => setBorder({ ...border, width: Number(e.target.value) })}
+            style={{ width: 130, fontSize: 12 }}>
+            {([[1, '¾ pt'], [2, '1½ pt'], [3, '2¼ pt'], [4, '3 pt'], [6, '4½ pt']] as const).map(([w, l]) => <option key={w} value={w}>{l}</option>)}
           </select>
         </div>
+        <label className={styles.largeToolBtn} title="Pen colour for borders" style={{ cursor: 'pointer' }}>
+          <input aria-label="Pen colour" type="color" value={border.color} onChange={(e) => setBorder({ ...border, color: e.target.value })}
+            style={{ width: 26, height: 22, padding: 0, border: '1px solid var(--border-color)', background: 'transparent', cursor: 'pointer' }} />
+          <span>Pen Colour</span>
+        </label>
+        <Dropdown label="Borders" icon={<Grid3x3 size={24} />} title="Apply the line style, weight and pen colour to the selected cells">
+          {(close) => (
+            <div role="menu" aria-label="Borders">
+              {([['all', 'All Borders'], ['outside', 'Outside Borders'], ['inside', 'Inside Borders'], ['top', 'Top Border'], ['bottom', 'Bottom Border'], ['left', 'Left Border'], ['right', 'Right Border'], ['none', 'No Border (use the table style)']] as const).map(([v, l]) => (
+                <button key={v} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { applyBorder(v as BorderPreset); close(); }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 8px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+        </Dropdown>
       </div>
 
+        </>
+      )}
+      {part === 'layout' && (
+        <>
       {/* Rows and columns */}
       <div className={styles.compactRibbonGroup} role="group" aria-label="Rows and columns" style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: 2, alignContent: 'center' }}>
         {btn('Insert above', () => runCommand('insertRowAbove'), <Rows3 size={13} />, 'Insert row above')}
@@ -262,6 +284,8 @@ export function TableRibbon({ trackChanges = false }: { trackChanges?: boolean }
           /> Keep this row on one page
         </label>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { InsertRibbon } from './ribbon/InsertRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { useCurrentSectionSetup } from './sections/useSections';
 import { PictureRibbon } from './ribbon/PictureRibbon';
+import { DesignRibbon } from './ribbon/DesignRibbon';
 import { TableRibbon } from './ribbon/TableRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
@@ -74,12 +75,19 @@ export function ToolbarPlugin({
   onToggleFocus,
 }: ToolbarPluginProps) {
   switch (activeTab) {
-    case 'Table':
-      return <TableRibbon trackChanges={trackChanges} />;
+    case 'Table Design':
+      return <TableRibbon trackChanges={trackChanges} part="design" />;
+    case 'Table Layout':
+      return <TableRibbon trackChanges={trackChanges} part="layout" />;
     case 'Picture Format':
       return <PictureRibbon imageKey={pictureKey} />;
     case 'Insert':
       return <InsertRibbon onOpenHeaderFooter={onOpenHeaderFooter} />;
+    case 'Design':
+      return (
+        <DesignRibbon pageSetup={pageSetup} onPageSetupChange={onPageSetupChange} onOpenBranding={onOpenBranding}
+          onOpenStyles={onOpenStyles} isPro={isPro} onRequestUpgrade={onRequestUpgrade} />
+      );
     case 'Layout':
       return (
         <SectionLayoutRibbon

@@ -21,6 +21,14 @@ function $tableOf(node: ReturnType<typeof $getNearestNodeFromDOMNode>): TableNod
   return ($isTableNode(node) ? node : $findMatchingParent(node, $isTableNode)) as TableNode | null;
 }
 
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if (overflowY === 'auto' || overflowY === 'scroll') return p;
+  }
+  return null;
+}
+
 export function TableHandlesPlugin() {
   const [editor] = useLexicalComposerContext();
   const [box, setBox] = useState<Box | null>(null);
@@ -44,6 +52,10 @@ export function TableHandlesPlugin() {
         const table = el?.tagName === 'TABLE' ? el : el?.querySelector('table');
         if (!key || !table) { setBox(null); return; }
         const r = table.getBoundingClientRect();
+        // Hidden while the table is scrolled out of the document area (under the ribbon or ruler).
+        const scroller = scrollParent(table);
+        const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+        if (r.bottom < view.top || r.top - 18 < view.top || r.top > view.bottom) { setBox(null); return; }
         setBox((b) => (b && b.key === key && b.left === r.left && b.top === r.top && b.right === r.right && b.bottom === r.bottom
           ? b : { key, left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
       });

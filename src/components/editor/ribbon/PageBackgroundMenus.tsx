@@ -25,7 +25,15 @@ const fieldStyle: React.CSSProperties = {
   padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13,
 };
 
-export function Dropdown({ label, icon, children, active }: { label: string; icon: React.ReactNode; active?: boolean; children: (close: () => void) => React.ReactNode }) {
+export function Dropdown({ label, icon, children, active, small, title }: {
+  label: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  /** A small inline button (icon, label and arrow on one line), as Word's Line Numbers and Hyphenation. */
+  small?: boolean;
+  title?: string;
+  children: (close: () => void) => React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,11 +46,21 @@ export function Dropdown({ label, icon, children, active }: { label: string; ico
   }, [open]);
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active}
-        onClick={() => setOpen((o) => !o)} style={{ border: 'none', background: active ? 'var(--bg-hover)' : 'transparent', color: 'inherit' }}>
-        {icon}
-        <span>{label} <ChevronDown size={10} /></span>
-      </button>
+      {small ? (
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title}
+          onClick={() => setOpen((o) => !o)}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {icon}
+          <span>{label}</span>
+          <ChevronDown size={10} aria-hidden />
+        </button>
+      ) : (
+        <button type="button" className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title}
+          onClick={() => setOpen((o) => !o)} style={{ border: 'none', background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit' }}>
+          {icon}
+          <span>{label} <ChevronDown size={10} /></span>
+        </button>
+      )}
       {open && <div role="dialog" aria-label={label} style={panelStyle}>{children(() => setOpen(false))}</div>}
     </div>
   );

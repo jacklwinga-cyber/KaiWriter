@@ -296,7 +296,7 @@ function EditorLayout({
     return () => editor.setEditable(true);
   }, [editor, viewMode]);
 
-  // The Table tab is offered while the cursor is in a table (and stays while it's open);
+  // The Table Design and Table Layout tabs are offered while the cursor is in a table (and stay while open);
   // the Picture Format tab while a picture is selected.
   const [inTable, setInTable] = useState(false);
   const [pictureKey, setPictureKey] = useState<string | null>(null);
@@ -419,7 +419,8 @@ function EditorLayout({
     { label: 'Rewrite', keywords: 'paraphrase ai', run: () => openWritingAssist('rewrite', false) },
     { label: 'Header and footer', keywords: 'page numbers', run: () => setIsHeaderFooterOpen(true) },
     { label: 'Insert picture', keywords: 'image photo', run: () => onTabChange('Insert') },
-    { label: 'Page setup', keywords: 'margins orientation size paper layout', run: () => onTabChange('Layout') },
+    { label: 'Page setup', keywords: 'margins orientation size paper layout indent spacing', run: () => onTabChange('Layout') },
+    { label: 'Page colour, watermark and page borders', keywords: 'design background color watermark border branding', run: () => onTabChange('Design') },
     { label: 'Focus mode', keywords: 'distraction free', run: toggleFocus },
     { label: 'Read mode', keywords: 'reading view', run: () => setViewMode('read') },
     { label: 'Print layout', keywords: 'pages view', run: () => setViewMode('print') },
@@ -514,7 +515,7 @@ function EditorLayout({
         activeTab={activeTab}
         onTabChange={onTabChange}
         contextTabs={[
-          ...(inTable || activeTab === 'Table' ? ['Table'] : []),
+          ...(inTable || activeTab === 'Table Design' || activeTab === 'Table Layout' ? ['Table Design', 'Table Layout'] : []),
           ...(pictureKey || activeTab === 'Picture Format' ? ['Picture Format'] : []),
         ]}
         documentName={documentName}
@@ -647,7 +648,7 @@ function EditorLayout({
       <TrackChangesPlugin enabled={trackChanges} author={user?.displayName || 'Guest'} onChangeCount={setChangeCount} />
       <CommentsPlugin documentId={documentId} author={user?.displayName || 'Guest'} userId={user?.id ?? null} />
       <AccessibilityPlugin pageColor={pageSetup.pageColor} />
-      <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table')} />
+      <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table Layout')} />
       <LiveProofreadPlugin
         // Paused while the Review panel shows its own (fuller) results.
         enabled={liveProofreading && !disableSpellCheck && !(leftPane === 'writing' && isLeftSidebarOpen && !isFocusMode)}

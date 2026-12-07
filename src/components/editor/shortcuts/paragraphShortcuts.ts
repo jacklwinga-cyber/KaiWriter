@@ -12,7 +12,7 @@ import { buildParagraphStyle } from '../../../lib/paragraphFormat';
 import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
 
 /** The paragraphs (or list items) the selection touches. */
-function $selectedBlocks(): ElementNode[] {
+export function $selectedBlocks(): ElementNode[] {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return [];
   const seen = new Map<string, ElementNode>();
