@@ -140,6 +140,7 @@ interface SerializedNode {
   style?: string;
   verticalAlign?: string;
   url?: string;
+  isUnlinked?: boolean;
 }
 
 /** Text colour and boldness a table style gives the cell being written (runs inherit it). */
@@ -608,7 +609,7 @@ function textRunsFromChildren(
           date: new Date(child.date ?? Date.now()).toISOString(),
         }),
       );
-    } else if ((child.type === 'link' || child.type === 'autolink') && child.url) {
+    } else if ((child.type === 'link' || child.type === 'autolink') && child.url && !child.isUnlinked) {
       // Real Word hyperlinks: web/email addresses, or a bookmark (heading) in this document.
       const saved = cellRunDefaults;
       // Word's Hyperlink character style gives the blue underline, so it isn't

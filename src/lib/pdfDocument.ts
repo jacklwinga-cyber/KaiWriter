@@ -62,6 +62,7 @@ interface SerializedNode {
   checked?: boolean;
   indent?: number;
   url?: string;
+  isUnlinked?: boolean;
   src?: string;
   altText?: string;
   width?: number | 'inherit';
@@ -240,7 +241,7 @@ function inlineContent(nodes: SerializedNode[] | undefined, link?: string): Inli
         break;
       case 'link':
       case 'autolink':
-        out.push(...inlineContent(node.children, node.url ?? link));
+        out.push(...inlineContent(node.children, node.isUnlinked ? link : node.url ?? link));
         break;
       case 'tracked-delete':
         // Deleted text pending review is not part of the document's current text, unless markup is shown.

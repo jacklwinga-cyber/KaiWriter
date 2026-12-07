@@ -1,5 +1,5 @@
 /** Adding, editing and removing links (run inside editor.update()). */
-import { $createLinkNode, $isLinkNode, $toggleLink, type LinkNode } from '@lexical/link';
+import { $createLinkNode, $isAutoLinkNode, $isLinkNode, $toggleLink, type LinkNode } from '@lexical/link';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $findMatchingParent } from '@lexical/utils';
 import {
@@ -20,7 +20,8 @@ export interface LinkTarget {
 }
 
 export function $linkAt(node: LexicalNode | null | undefined): LinkNode | null {
-  return node ? ($findMatchingParent(node, $isLinkNode) as LinkNode | null) : null;
+  // A typed address whose link was removed stays an (unlinked) auto-link node, so it isn't re-linked.
+  return node ? ($findMatchingParent(node, (n) => $isLinkNode(n) && !($isAutoLinkNode(n) && n.getIsUnlinked())) as LinkNode | null) : null;
 }
 
 /** The link the selection is in (both ends in the same link), if any. */
@@ -95,6 +96,12 @@ export function $removeLink(): boolean {
       return true;
     }
     return false;
+  }
+  if ($isAutoLinkNode(link)) {
+    // Unwrapping a typed address would only be linked again as it's edited; Lexical's way is to mark it unlinked.
+    link.setIsUnlinked(true);
+    link.selectEnd();
+    return true;
   }
   const children = link.getChildren();
   for (const child of children) link.insertBefore(child);

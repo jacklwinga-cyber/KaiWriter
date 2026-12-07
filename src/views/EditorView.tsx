@@ -34,6 +34,8 @@ import { $tableContext } from '../components/editor/table/tableActions';
 import { LiveProofreadPlugin } from '../components/editor/plugins/LiveProofreadPlugin';
 import { KeyboardShortcutsPlugin } from '../components/editor/plugins/KeyboardShortcutsPlugin';
 import { WordShortcutsPlugin } from '../components/editor/shortcuts/WordShortcutsPlugin';
+import { MiniToolbarPlugin } from '../components/editor/plugins/MiniToolbarPlugin';
+import { ContextMenuPlugin } from '../components/editor/plugins/ContextMenuPlugin';
 import { ShortcutsDialog } from '../components/editor/shortcuts/ShortcutsDialog';
 import { TellMe } from '../components/editor/shortcuts/TellMe';
 import { setTellMeOpen, type TellMeAction } from '../components/editor/shortcuts/tellMeState';
@@ -630,6 +632,8 @@ function EditorLayout({
       <StylesPlugin />
       <TextToolsPlugin trackChanges={trackChanges} />
       <WordShortcutsPlugin />
+      <MiniToolbarPlugin />
+      <ContextMenuPlugin />
       <ShortcutsDialog />
       <TellMe actions={tellMeActions} />
       <KeyboardShortcutsPlugin

@@ -34,6 +34,7 @@ import {
 import type { Drawing } from '../../../lib/drawings';
 import { OPEN_DRAWING_DIALOG_COMMAND } from '../insert/drawingCommands';
 import { $isImageNode, type ImageNode } from './ImageNode';
+import { OPEN_IMAGE_PANEL_EVENT } from './imagePanelEvent';
 import {
   imageTransform,
   rotate,
@@ -294,6 +295,18 @@ export default function ImageComponent({
     editor.registerCommand(KEY_DELETE_COMMAND,   onDelete,  COMMAND_PRIORITY_LOW),
     editor.registerCommand(KEY_BACKSPACE_COMMAND, onDelete, COMMAND_PRIORITY_LOW),
   ), [editor, onClick, onDelete]);
+
+  // The right-click menu opens a panel ("Alt text and size…", "Wrap text").
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const { key, panel: which } = (e as CustomEvent<{ key: NodeKey; panel: 'wrap' | 'picture' }>).detail;
+      if (key !== nodeKey) return;
+      setSelected(true);
+      setPanel(which);
+    };
+    window.addEventListener(OPEN_IMAGE_PANEL_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_IMAGE_PANEL_EVENT, onOpen);
+  }, [nodeKey, setSelected]);
 
   // Panels belong to the selected picture; they close when it's deselected.
   const panel = isSelected ? openPanel : null;
