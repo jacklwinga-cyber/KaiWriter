@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './MainLayout.module.css';
 import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
@@ -90,6 +90,27 @@ export function MainLayout({
   const [profileDefaultView, setProfileDefaultView] = useState<'main' | 'signin'>('main');
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const fileMenuRef = useRef<HTMLDivElement>(null);
+  const fileTabRef = useRef<HTMLButtonElement>(null);
+  // The File menu works from the keyboard: focus goes to its first item; arrows, Home/End and Escape.
+  useEffect(() => {
+    if (isFileMenuOpen) fileMenuRef.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+  }, [isFileMenuOpen]);
+  const onFileMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(fileMenuRef.current?.querySelectorAll<HTMLElement>(':scope > [role=menuitem], :scope > div > [role=menuitem]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(items.length - 1);
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      setIsFileMenuOpen(false);
+      setShowExportMenu(false);
+      if (e.key === 'Escape') fileTabRef.current?.focus();
+    }
+  };
 
   const saveLabel =
     saveStatus === 'saving'   ? 'Saving…' :
@@ -109,7 +130,7 @@ export function MainLayout({
       <LegacyPinProBanner onSignIn={() => openAccount('signin')} />
       <div className={styles.titleBar}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div className={styles.windowControls}>
+          <div className={styles.windowControls} aria-hidden="true">
             <div className={`${styles.windowControl} ${styles.close}`} />
             <div className={`${styles.windowControl} ${styles.minimize}`} />
             <div className={`${styles.windowControl} ${styles.maximize}`} />
@@ -170,12 +191,12 @@ export function MainLayout({
           <button type="button" className={styles.iconButton} onClick={() => onExportPdf?.() ?? window.print()} title="Export to PDF">
             <Printer size={16} />
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }} onClick={() => openAccount()}>
+          <button type="button" title="Account" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', border: 0, background: 'transparent', color: 'inherit', font: 'inherit', padding: '2px 4px', borderRadius: 6 }} onClick={() => openAccount()}>
             <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: '#fff', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <User size={16} style={{ color: 'var(--brand-primary)' }} />
+              <User size={16} style={{ color: 'var(--brand-primary)' }} aria-hidden />
             </div>
             <span style={{ fontSize: '12px' }}>{user?.displayName ?? 'Guest'}</span>
-          </div>
+          </button>
           <button type="button" className={styles.iconButton} onClick={() => setIsSettingsOpen(true)} title="Settings">
             <Settings size={16} />
           </button>
@@ -188,6 +209,10 @@ export function MainLayout({
             <div key={tab} style={{ position: 'relative' }}>
               <button
                 type="button"
+                ref={tab === 'File' ? fileTabRef : undefined}
+                aria-haspopup={tab === 'File' ? 'menu' : undefined}
+                aria-expanded={tab === 'File' ? isFileMenuOpen : undefined}
+                aria-pressed={tab === 'File' ? undefined : activeTab === tab}
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
                 style={tab === 'File'
                   ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' }
@@ -206,13 +231,15 @@ export function MainLayout({
               {tab === 'File' && isFileMenuOpen && (
                 <>
                   <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setIsFileMenuOpen(false)} />
-                  <div className={styles.fileDropdown}>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate(`/doc/${createDocumentId()}`); }}>New Document</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>New from Template…</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); void openFile.open(); }}>Open…</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>Open Recent…</div>
-                    <div className={styles.fileMenuDivider} />
-                    <div
+                  <div className={styles.fileDropdown} role="menu" aria-label="File" ref={fileMenuRef} onKeyDown={onFileMenuKey}>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate(`/doc/${createDocumentId()}`); }}>New Document</button>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>New from Template…</button>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); void openFile.open(); }}>Open…</button>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>Open Recent…</button>
+                    <div className={styles.fileMenuDivider} role="separator" />
+                    <button
+                      type="button"
+                      role="menuitem"
                       className={styles.fileMenuItem}
                       onClick={() => {
                         setIsFileMenuOpen(false);
@@ -221,26 +248,45 @@ export function MainLayout({
                       }}
                       style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
-                      <History size={14} /> Version History
-                      {!isPro && <Lock size={12} style={{ marginLeft: 'auto', opacity: 0.7 }} />}
-                    </div>
-                    <div className={styles.fileMenuDivider} />
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>
-                      <X size={14} style={{ marginRight: '8px' }} /> Close
-                    </div>
-                    <div className={styles.fileMenuDivider} />
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); onExportPdf?.() ?? window.print(); }}>Export as PDF…</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); if (onPrint) onPrint(); else window.print(); }}>Print…</div>
-                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShortcutsDialogOpen(true); }}>Keyboard Shortcuts</div>
+                      <History size={14} aria-hidden /> Version History
+                      {!isPro && <Lock size={12} style={{ marginLeft: 'auto', opacity: 0.7 }} aria-label="Pro" />}
+                    </button>
+                    <div className={styles.fileMenuDivider} role="separator" />
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); navigate('/app'); }}>
+                      <X size={14} style={{ marginRight: '8px' }} aria-hidden /> Close
+                    </button>
+                    <div className={styles.fileMenuDivider} role="separator" />
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); onExportPdf?.() ?? window.print(); }}>Export as PDF…</button>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); if (onPrint) onPrint(); else window.print(); }}>Print…</button>
+                    <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShortcutsDialogOpen(true); }}>Keyboard Shortcuts</button>
                     <div
-                      className={styles.fileMenuItem}
+                      style={{ position: 'relative' }}
                       onMouseEnter={() => setShowExportMenu(true)}
                       onMouseLeave={() => setShowExportMenu(false)}
-                      style={{ position: 'relative' }}
                     >
-                      Export as… <ChevronRight size={14} style={{ marginLeft: 'auto' }} />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        aria-haspopup="menu"
+                        aria-expanded={showExportMenu}
+                        className={styles.fileMenuItem}
+                        onClick={() => setShowExportMenu(!showExportMenu)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowRight') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowExportMenu(true);
+                            const button = e.currentTarget;
+                            setTimeout(() => (button.nextElementSibling?.querySelector('[role=menuitem]') as HTMLElement | null)?.focus(), 0);
+                          }
+                        }}
+                      >
+                        Export as… <ChevronRight size={14} style={{ marginLeft: 'auto' }} aria-hidden />
+                      </button>
                       {showExportMenu && (
                         <div
+                          role="menu"
+                          aria-label="Export as"
                           style={{
                             position: 'absolute',
                             top: 0,
@@ -252,19 +298,27 @@ export function MainLayout({
                             minWidth: '200px',
                             boxShadow: 'var(--shadow-dropdown)',
                           }}
-                          onMouseEnter={() => setShowExportMenu(true)}
-                          onMouseLeave={() => setShowExportMenu(false)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setShowExportMenu(false);
+                              (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
+                            }
+                          }}
                         >
-                          <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportTxt?.(); }}>
+                          <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportTxt?.(); }}>
                             Plain Text (.txt)
-                          </div>
-                          <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportMarkdown?.(); }}>
+                          </button>
+                          <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportMarkdown?.(); }}>
                             Markdown (.md)
-                          </div>
-                          <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportHtml?.(); }}>
+                          </button>
+                          <button type="button" role="menuitem" className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShowExportMenu(false); onExportHtml?.(); }}>
                             Web Page (.html)
-                          </div>
-                          <div
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
                             className={styles.fileMenuItem}
                             onClick={() => {
                               setIsFileMenuOpen(false);
@@ -275,8 +329,8 @@ export function MainLayout({
                             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                           >
                             Word Document (.docx)
-                            {!isPro && <Lock size={12} style={{ marginLeft: 'auto', opacity: 0.7 }} />}
-                          </div>
+                            {!isPro && <Lock size={12} style={{ marginLeft: 'auto', opacity: 0.7 }} aria-label="Pro" />}
+                          </button>
                         </div>
                       )}
                     </div>

@@ -28,7 +28,6 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  cursor: pointer;
 }
 
 .close { background-color: #ff5f56; }
@@ -417,6 +416,10 @@
 }
 
 .navTab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
   padding: 8px 12px;
   font-size: 12px;
   color: var(--text-secondary);
@@ -598,6 +601,11 @@
 }
 
 .fileMenuItem {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
   padding: 8px 16px;
   font-size: 13px;
   color: var(--text-primary);
@@ -607,7 +615,8 @@
   user-select: none;
 }
 
-.fileMenuItem:hover {
+.fileMenuItem:hover,
+.fileMenuItem:focus-visible {
   background-color: var(--bg-hover);
 }
 
@@ -658,3 +667,7 @@
   margin-bottom: 8px;
   opacity: 0.4;
 }
+
+/* Ribbon drop-downs and the navigation search box show keyboard focus too. */
+.toolbarSelect:focus-visible { outline: 2px solid var(--focus-ring, #2563eb); outline-offset: 1px; }
+.searchBox:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #2563eb); }

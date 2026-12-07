@@ -255,12 +255,10 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
     <div className={styles.navigationPane}>
       <div className={styles.paneHeader}>
         <span>Navigation</span>
-        <X
-          size={16}
-          color="var(--text-secondary)"
-          style={{ cursor: 'pointer' }}
-          onClick={onClose}
-        />
+        <button type="button" aria-label="Close the Navigation pane" title="Close" onClick={onClose}
+          style={{ display: 'flex', padding: 2, border: 0, borderRadius: 4, background: 'transparent', cursor: 'pointer' }}>
+          <X size={16} color="var(--text-secondary)" aria-hidden />
+        </button>
       </div>
 
       <div className={styles.paneContent}>
@@ -275,15 +273,18 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
           />
         </div>
 
-        <div className={styles.navTabs}>
+        <div className={styles.navTabs} role="tablist" aria-label="Navigation">
           {(['Headings', 'Pages', 'Results'] as const).map(tab => (
-            <div
+            <button
+              type="button"
+              role="tab"
+              aria-selected={navTab === tab}
               key={tab}
               className={`${styles.navTab} ${navTab === tab ? styles.navTabActive : ''}`}
               onClick={() => setNavTab(tab)}
             >
               {tab}
-            </div>
+            </button>
           ))}
         </div>
 

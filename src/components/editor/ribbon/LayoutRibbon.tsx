@@ -178,7 +178,7 @@ export function LayoutRibbon({
         </>
       )}
       <div className={styles.compactRibbonGroup} style={{ borderRight: 'none' }}>
-        <div
+        <button type="button"
           className={styles.largeToolBtn}
           title="Document branding"
           onClick={() => (isPro ? onOpenBranding?.() : onRequestUpgrade?.())}
@@ -187,7 +187,7 @@ export function LayoutRibbon({
           <Palette size={24} />
           <span>Branding</span>
           {!isPro && <Lock size={10} style={{ position: 'absolute', top: 8, right: 8, opacity: 0.7 }} />}
-        </div>
+        </button>
       </div>
       {customOpen && pageSetup && onPageSetupChange && (
         <CustomMarginsDialog

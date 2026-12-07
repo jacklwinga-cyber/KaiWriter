@@ -695,10 +695,10 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             );
           })}
         </div>
-        <div className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
+        <button type="button" className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
           <Brush size={20} style={{ color: 'var(--brand-primary)' }} />
           <span style={{ fontSize: '9px' }}>Styles</span>
-        </div>
+        </button>
       </div>
 
       {/* ── Editing: Find, Replace, Go To ─────────────────────────────── */}

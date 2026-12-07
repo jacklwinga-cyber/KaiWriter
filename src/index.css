@@ -186,3 +186,16 @@ a:hover {
 @counter-style kw-arrow { system: cyclic; symbols: "\27A2"; suffix: " "; }
 @counter-style kw-check { system: cyclic; symbols: "\2713"; suffix: " "; }
 @counter-style kw-diamond { system: cyclic; symbols: "\25C6"; suffix: " "; }
+
+/* Keyboard focus is always visible on controls (ribbon, menus, dialogs, panes). */
+:where(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=menuitem], [role=option]):focus-visible {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 2px;
+}
+/* High-contrast (forced colours) mode: use the system's colours for focus and selection state. */
+@media (forced-colors: active) {
+  :where(button, a[href], input, select, textarea, [role=menuitem], [role=option]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+  [aria-pressed="true"], [aria-expanded="true"] { outline: 1px solid Highlight; }
+}

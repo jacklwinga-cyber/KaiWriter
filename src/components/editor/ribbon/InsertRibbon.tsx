@@ -85,10 +85,10 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
           <span>Link</span>
         </button>
 
-        <div className={styles.largeToolBtn} onClick={() => setIsSignatureOpen(true)} title="Draw or type a signature">
+        <button type="button" className={styles.largeToolBtn} onClick={() => setIsSignatureOpen(true)} title="Draw or type a signature">
           <FileSignature size={24} style={{ color: 'var(--accent-success)' }} />
           <span>Signature</span>
-        </div>
+        </button>
       </div>
 
       <div className={styles.compactRibbonGroup}>
@@ -104,22 +104,22 @@ export function InsertRibbon({ onOpenHeaderFooter }: { onOpenHeaderFooter?: () =
       </div>
 
       <div className={styles.compactRibbonGroup}>
-        <div
+        <button type="button"
           className={styles.largeToolBtn}
           onClick={() => editor.dispatchCommand(INSERT_PAGE_BREAK_COMMAND, undefined)}
           title="Start the next content on a new page (Ctrl+Enter)"
         >
           <SeparatorHorizontal size={24} style={{ color: 'var(--brand-primary)' }} />
           <span>Page Break</span>
-        </div>
-        <div className={styles.largeToolBtn} onClick={onOpenHeaderFooter} title="Edit the header and footer">
+        </button>
+        <button type="button" className={styles.largeToolBtn} onClick={onOpenHeaderFooter} title="Edit the header and footer">
           <PanelTop size={24} style={{ color: 'var(--brand-primary)' }} />
           <span>Header &amp; Footer</span>
-        </div>
-        <div className={styles.largeToolBtn} onClick={onOpenHeaderFooter} title="Add page numbers">
+        </button>
+        <button type="button" className={styles.largeToolBtn} onClick={onOpenHeaderFooter} title="Add page numbers">
           <Hash size={24} style={{ color: 'var(--brand-primary)' }} />
           <span>Page Number</span>
-        </div>
+        </button>
       </div>
 
 

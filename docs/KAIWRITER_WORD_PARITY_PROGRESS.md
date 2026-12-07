@@ -2,6 +2,39 @@
 
 Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-07.
 
+## Phase 9: Keyboard shortcuts and UI polish
+
+"Checked in Chromium" means a Playwright script drove the dev build in headless Chromium on a cloud VM. Nothing here was checked in Microsoft Word, on a real Mac, or with a screen reader.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Word shortcuts: Ctrl+B/I/U, Ctrl+E/L/R/J, Ctrl+1/2/5, Ctrl+Shift+> / <, Ctrl+] / [, Ctrl+K, Ctrl+Shift+N, Ctrl+Alt+1/2/3, Ctrl+Enter, Ctrl+Shift+Enter, Shift+F3, Ctrl+F/H/G, Ctrl+P, F7, Ctrl+Alt+M, Ctrl+Alt+F, Ctrl+D, Ctrl+Shift+8 | **Done** (checked in Chromium) | `shortcuts/WordShortcutsPlugin.tsx`, `shortcutList.ts`; `wordShortcuts.test.ts` |
+| Mac keys: Cmd for Ctrl, Option for Alt, Cmd+Shift+Z for redo | **Done** (Mac key mapping unit-tested; not run on a Mac) | `lib/platform.ts`, `shortcutKeysFor` |
+| Keyboard Shortcuts dialog with search (Ctrl+/, or File ▸ Keyboard Shortcuts) | **Done** (checked in Chromium) | `shortcuts/ShortcutsDialog.tsx` |
+| Ctrl+Z / Ctrl+Y still undo and redo the document after clicking a ribbon button | **Done** (checked in Chromium) | `WordShortcutsPlugin.tsx` |
+| "Tell me what you want to do" (Alt+Q, or the box after the ribbon tabs): about 60 commands | **Done** (checked in Chromium) | `shortcuts/TellMe.tsx` |
+| Mini toolbar after a mouse selection: font, size, grow/shrink, bold, italic, underline, font colour, highlight, styles. It hides when you type, scroll or click away, and does not appear for keyboard selections | **Done** (checked in Chromium) | `plugins/MiniToolbarPlugin.tsx` |
+| Right-click menus. **Text:** cut, copy, paste, paste as text, link, font, new comment. **Links:** edit, open, copy, remove. **Commented text:** show comment. **Pictures:** alt text and size, wrap text, delete. **Tables** keep their own menu. Shift+right-click gives the browser's menu, with spelling suggestions | **Done** (checked in Chromium, including undo) | `plugins/ContextMenuPlugin.tsx` |
+| "Remove link" on a typed web address now sticks: before, the address was linked again straight away. Removed links are plain text in Word and PDF | **Fixed** | `links/linkActions.ts`; unit test |
+| Contextual tabs: **Table** (Phase 2) and a new **Picture Format** tab (wrap, rotate, flip, crop or edit shape/chart, border, alt text and size, caption, delete) | **Done** (checked in Chromium) | `ribbon/PictureRibbon.tsx` |
+| Header & Footer contextual tab | **Not done**: headers and footers are edited in a dialog (Phase 4) | |
+| Quick Access Toolbar: AutoSave, undo, redo and save status in the title bar | **Already present** | `MainLayout.tsx` |
+| View tab. **Read Mode** is now read-only, with an "Edit Document" bar. **Print Layout** and **Web Layout**. **Formatting marks** (¶ and tab arrows; also Ctrl+Shift+8). **Gridlines** for tables without borders. Zoom | **Done** (checked in Chromium; settings kept after reload) | `ribbon/ViewRibbon.tsx`, `Editor.module.css` |
+| Side-by-side view (optional) | **Not done** | |
+| Keyboard access: every ribbon control, the File menu (arrows, Home/End, Esc, → into Export as), the Navigation pane tabs and its close button, and the account button are real buttons. A visible focus ring everywhere; high-contrast (forced colours) styles | **Done** (checked in Chromium, including forced colours) | `index.css`, `MainLayout.tsx` |
+
+### Choices and trade-offs
+
+- **Some browsers keep some keys.** In a normal Chrome or Edge window, Ctrl+1–8 switch tabs and Ctrl+Shift+N opens a new window, so the page may never see them. (Headless Chromium passed them through, so the shortcuts are tested; a real browser window was not.) The Keyboard Shortcuts dialog marks these keys, and the same commands are on the ribbon and in Tell me.
+- **Formatting marks show ¶ and tabs, not spaces.** Word also shows each space as a dot. Here that would mean changing the document's DOM on every key, so spaces are left as they are. The marks and gridlines are screen-only: they are never printed or exported.
+- **Read Mode keeps the page layout and makes the text larger.** It does not repaginate into columns like Word's Read Mode. Its larger text had never applied (the stylesheet selector didn't match); that is fixed.
+- **The browser's own right-click menu has the spelling suggestions,** so it stays one Shift+right-click away rather than being copied.
+
+Phase 9 limitations:
+- **Not tested with a screen reader** (NVDA, JAWS or VoiceOver). Controls have names and roles, and the File menu and right-click menus follow the menu pattern, but this needs a real screen-reader pass.
+- **No Playwright suite in the repo yet.** The browser checks are scripts run against the dev server. Adding `@playwright/test` and moving them into CI is a separate piece of work.
+- **Already there before Phase 9:** reloading a document that contains a picture logs a React development warning ("flushSync was called from inside a lifecycle method"). It also happens on the commit before Phase 9, and the document loads normally.
+
 ## Phase 8: File format fidelity
 
 | Item | Status | Evidence |
