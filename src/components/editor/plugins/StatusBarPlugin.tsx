@@ -51,7 +51,15 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
     };
 
     updateStats();
-    return editor.registerUpdateListener(() => updateStats());
+    // Counting words and checking accessibility read the whole document: do it
+    // when typing pauses, not on every keystroke (long documents typed slowly).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+      if (!dirtyElements.size && !dirtyLeaves.size) return;
+      clearTimeout(timer);
+      timer = setTimeout(updateStats, 300);
+    });
+    return () => { clearTimeout(timer); stop(); };
   }, [editor]);
 
   return (

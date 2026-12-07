@@ -1,6 +1,84 @@
 # KaiWriter: Word parity progress
 
-Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-06.
+Tracks the phases in `docs/KAIWRITER_WORD_PARITY_PROMPT.md`. Last updated: 2026-12-07.
+
+## Phase 8: File format fidelity
+
+| Item | Status | Evidence |
+|---|---|---|
+| Fidelity corpus: 18 small Word files, made by `scripts/generate-docx-fixtures.mjs` with the `docx` library | **Done** | `src/lib/__tests__/fixtures/docx/` |
+| Round-trip test for each file: import, check the content, export to Word, import again, check again (and the text is unchanged) | **Done** | `docxFidelity.test.ts` (20 tests) |
+| The exported files open in LibreOffice (all 18 converted to PDF; six checked by eye) | **Done** | LibreOffice headless; Word itself not available here |
+| Markdown: open `.md` files with their formatting; File ▸ Export as ▸ Markdown (.md) | **Done** | `lib/markdownDocument.ts`; `markdownDocument.test.ts`; browser smoke test |
+| File ▸ Export as ▸ Web Page (.html): a standalone page with a small stylesheet | **Done** | `lib/markdownDocument.ts` (`editorStateToHtml`); browser smoke test |
+| Large document: 199 pages, 100 pictures. Opens, scrolls, saves and exports within the times below | **Measured** | `scripts/generate-large-docx.mjs`; production build in Chromium |
+| `.odt` import/export, `.rtf` import (optional) | **Not done** | |
+| "Save a copy as .docx" for free users | **Owner decision** (still Pro-only; not changed) | `MainLayout.tsx`, `EditorView.tsx` |
+
+### Fidelity report
+
+✓ = kept, ✗ = lost. **Import** is opening the Word file; **Export** is KaiWriter's Word file read back in. Each row is checked by `docxFidelity.test.ts`.
+
+| Feature | Import | Export | Notes |
+|---|---|---|---|
+| Title, Heading 1–3 | ✓ | ✓ | |
+| Custom paragraph styles (with their look) | ✓ | ✓ | |
+| Quote style | ✓ | ✓ | Its look now comes from the Quote style, not direct formatting |
+| Paragraph alignment | ✓ | ✓ | New in this phase (import) |
+| Bold, italic, underline, strikethrough, subscript, superscript | ✓ | ✓ | |
+| Font, size, colour, highlight, small caps, all caps, character spacing | ✓ | ✓ | New in this phase (import) |
+| Multilevel numbered and bulleted lists | ✓ | ✓ | The top level keeps its numbering format; deeper levels use the default sequence (1, a, i) |
+| Tables: column widths, merged cells (across and down), shading | ✓ | ✓ | |
+| Table header row | ✓ | ✓ | Export fixed in this phase (it came back as bold text) |
+| Inline pictures: alt text, size | ✓ | ✓ | Size new in this phase (import); spaces next to a picture no longer lost |
+| Floating pictures (square, top and bottom, behind, in front; left/right/centre) | ✓ | ✓ | New in this phase (import) |
+| Cropped pictures | ✗ | ✗ | Shown uncropped, squeezed to the cropped size |
+| Hyperlinks: web addresses and links to headings (bookmarks) | ✓ | ✓ | Export now uses Word's Hyperlink style instead of direct blue underline |
+| Headers and footers, different per section | ✓ | ✓ | |
+| Page numbers: start at, "Page X of Y" | ✓ | ✓ | |
+| Footnotes | ✓ | ✓ | |
+| Table of contents | ✓ | ✓ | Import fixed for TOC fields whose parts share one run |
+| Comments with replies | ✓ | ✓ | |
+| Tracked changes: insertions, deletions, formatting, paragraph marks (author and date) | ✓ | ✓ | New in this phase (import); they used to be accepted on opening |
+| Columns | ✓ | ✓ | |
+| Section breaks: next page, continuous, orientation | ✓ | ✓ | |
+| Page breaks, and "page break before" | ✓ | ✓ | "Page break before" becomes a page break |
+| Paragraph spacing before/after, line spacing, indents | ✓ | ✓ | Spacing and line spacing new in this phase (import) |
+| Paragraph borders | ✗ | ✗ | KaiWriter has no paragraph borders; the text is kept |
+
+### Large document
+
+A Word file with 199 pages, 100 different pictures (about 55 KB each) and headings and lists throughout (`node scripts/generate-large-docx.mjs`, 5.6 MB). Measured on 2026-12-07 with the production build (`vite build` + `vite preview`) in headless Chromium, in this cloud container (no GPU). Run twice; ranges show both runs.
+
+| Step | Time |
+|---|---|
+| Open (File ▸ Open → document saved and editor shown) | 2.5–2.6 s |
+| All 199 pages laid out | 2.6–2.7 s from choosing the file |
+| Scroll top to bottom (251,000 px in 400 px steps) | 60 fps: frame median 17 ms, 95th percentile 19 ms, worst 42 ms |
+| Typing at the top: key to next paint | median 32–40 ms, 95th percentile 190–200 ms |
+| Save on this device ("Saved" shown) | 0.9 s after the last key (0.8 s of it is the pause before autosave) |
+| Export Markdown / web page | 0.4 s / 0.5 s |
+| Export PDF (dialog opened → file saved) | 3.6–4.0 s |
+| Export Word (Pro only, so timed in Node with the same code) | 1.7 s; 6.7 MB file |
+| Cloud sync | **Not measured**: no Supabase project is reachable from this container |
+
+Fixed on the way:
+- Every keystroke serialized the whole document for autosave (about 20 ms with 8 MB of pictures), and the status bar recounted words and re-ran the accessibility check. Autosave now serializes only when it saves, and the status bar waits for a 0.3 s pause. Typing went from a median of 72 ms to 32 ms per key.
+
+Still slow: the 95th percentile (about 0.2 s) is the page layout re-flowing all 199 pages while you type.
+
+### Choices and trade-offs
+
+- **Word import keeps more than mammoth does.** Before mammoth runs, invisible markers are added to the Word XML for what it drops: paragraph format, run format, tracked changes, picture size and layout. They are swapped for real formatting after conversion. The test checks that no marker is ever left in a document.
+- **Fixtures are generated, not hand-made.** The script is committed, so the corpus can be rebuilt and extended. Real Word files would be a useful addition: they have quirks the `docx` library doesn't produce.
+- **Markdown and web page export are free**, like plain text. Tracked changes are exported as if accepted, and comments are left out.
+- **Markdown keeps** headings, bold, italic, strikethrough, inline code, links, pictures, quotes, lists, check lists, horizontal lines and tables. **It drops** page layout, fonts, colours, alignment, comments, footnotes and merged cells; Markdown has no form for them.
+
+Phase 8 limitations:
+- **Not checked in Microsoft Word itself.** Files were checked by re-importing them and by rendering them with LibreOffice.
+- **Not supported:** cropped pictures and paragraph borders (see the table above).
+- **Pictures are still stored inside the document** (8.2 MB of JSON for the large document). Every save writes and uploads the whole document. Storing pictures as separate files is the fix, but it changes storage and sync, so it needs the owner's go-ahead.
+- **`.odt` and `.rtf`** were optional and are not done.
 
 ## Phase 7: Review and collaboration
 
@@ -43,7 +121,7 @@ Phase 7 limitations:
 - **Accessibility:**
   - The checker doesn't yet check reading order of floating pictures, link text ("click here"), or language.
   - Contrast is checked only for text with its own font colour (the default colour is assumed readable).
-- **Word files:** tracked changes are written to Word (text, formatting, paragraph marks) but not read back. Opening a Word file with tracked changes accepts them, as before (mammoth keeps insertions and drops deletions).
+- **Word files:** tracked changes are written to Word (text, formatting, paragraph marks). Reading them back was added in Phase 8.
 - **Not checked in Word itself:** the Word files were checked by reading their XML and rendering them with LibreOffice.
 - **Supabase migration** `20261206120000_kaiwriter_comment_threads.sql` is additive (two nullable columns) and has **not** been applied to any live database. Until the owner applies it, replies sync as top-level comments, and the editor still shows them as threads on the device that made them.
 
