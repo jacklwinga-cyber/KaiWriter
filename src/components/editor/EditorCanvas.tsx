@@ -1,3 +1,5 @@
+import { ReferencesPlugin } from './references/ReferencesPlugin';
+import { NotesList, PageNumberEstimatePlugin } from './references/ReferencesExtras';
 import { LineNumbersPlugin } from './plugins/LineNumbersPlugin';
 import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
@@ -57,6 +59,9 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <ListFormatPlugin trackChanges={false} />
         <TextToolsPlugin trackChanges={false} />
         <LineNumbersPlugin mode={design?.lineNumbers} />
+        <ReferencesPlugin />
+        <PageNumberEstimatePlugin />
+        <NotesList />
       </div>
     </div>
   );

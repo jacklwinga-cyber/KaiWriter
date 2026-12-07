@@ -36,6 +36,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
 }
 export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,state:EditorState=editor.getEditorState()){
  const {$generateHtmlFromNodes}=await import('@lexical/html');const {sanitizeDocumentHtml}=await import('./importDocument');
- const html=state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor});
+ const {withNotesHtml}=await import('../components/editor/references/notesHtml');
+ const html=withNotesHtml(state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor);
  return htmlToPdfBlob(html,title,layout);
 }

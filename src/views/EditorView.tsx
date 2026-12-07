@@ -99,9 +99,11 @@ const editorTheme = {
   image: editorStyles.image,
 };
 
+import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
 const EDITOR_NODES = [
   HeadingNode, QuoteNode, ListNode, ListItemNode,
   LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode,
+  BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
 ];
 
 function EditorWorkspace({

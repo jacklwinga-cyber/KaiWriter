@@ -33,3 +33,12 @@
 .kw-document-tools button.kw-ribbon-icon{color:var(--text-primary)}
 .kw-document-tools button:hover{background:var(--bg-hover)}
 .kw-ribbon-icon:hover,.kw-ribbon-icon[aria-pressed=true]{background:var(--accent-light)!important;border-color:var(--accent-primary)!important;color:var(--accent-primary)!important}
+.kw-document-tools[data-tab="References"]{flex:1 1 0;min-width:0}
+/* References tab: citations and index tools in two compact rows, so the whole tab fits beside contents, notes and captions. */
+.kw-document-tools[data-tab="References"] .kw-tool-group{display:grid!important;grid-template-rows:auto auto;grid-auto-flow:column;align-items:center;gap:2px 4px!important}
+.kw-document-tools[data-tab="References"] .kw-ribbon-icon{flex-direction:row!important;justify-content:flex-start;height:28px!important;min-height:28px!important;min-width:0!important;max-width:none;padding:2px 6px!important;gap:5px}
+.kw-document-tools[data-tab="References"] .kw-ribbon-icon svg{width:14px;height:14px}
+.kw-document-tools[data-tab="References"] .kw-ribbon-icon .kw-ribbon-caption{white-space:nowrap!important;max-width:none}
+.kw-document-tools[data-tab="References"] .kw-tool-group>label{font-size:0;gap:0}
+.kw-document-tools[data-tab="References"] .kw-tool-group select{font-size:12px;padding:3px 6px;max-width:170px}
+.kw-document-tools[data-tab="References"] .kw-tool-group>label,.kw-document-tools[data-tab="References"] .kw-tool-group:nth-child(2)>label{grid-row:auto}.kw-document-tools[data-tab="References"] .kw-tool-group:nth-child(2)>button:last-child{grid-column:auto}

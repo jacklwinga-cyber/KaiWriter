@@ -1,3 +1,4 @@
+import { withNotesHtml } from '../components/editor/references/notesHtml';
 import {createEditor} from 'lexical';
 import {$generateHtmlFromNodes} from '@lexical/html';
 import {IMPORT_NODES,importDocumentFile,sanitizeDocumentHtml} from './importDocument';
@@ -49,7 +50,7 @@ export async function convertDocument(file:File,format:ConversionFormat,mode:Pdf
  else if(format==='txt')blob=new Blob([lexicalToPlainText(state)],{type:'text/plain;charset=utf-8'});
  else{
   const editor=createEditor({namespace:'KaiWriterConvert',nodes:IMPORT_NODES,onError:error=>{throw error;}});editor.setEditorState(editor.parseEditorState(JSON.stringify(state)));
-  const html=editor.getEditorState().read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor});
+  const html=withNotesHtml(editor.getEditorState().read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor);
   blob=format==='pdf'?await htmlToPdfBlob(html,name,layout,signal):new Blob([`<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`],{type:'text/html;charset=utf-8'});
  }
  if(signal?.aborted)throw new Error('Conversion cancelled.');return new File([blob],exportFilename(name,format),{type:blob.type});

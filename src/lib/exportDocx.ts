@@ -7,6 +7,7 @@ import {
 } from 'docx';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
+import { captionWrapped, finishReferences, headingWrapped, referenceRuns, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
 import { DEFAULT_PAGE_LAYOUT, pageDimensions, type PageLayout } from './pageLayout';
 export interface SerializedNode {
@@ -62,6 +63,8 @@ async function imageRuns(node:SerializedNode):Promise<ImageRun[]> {
  return [drawing,spacer];
 }
 type NoteMap=Map<string,{id:number;type:string}>;
+/** References tab state for the export in progress (notes, captions, cross-references, contents). */
+let refExport:ReferenceExport=startReferenceExport(undefined,{},{},1,9360);
 async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Promise<ParagraphChild[]> {
  const runs:ParagraphChild[]=[];
  for(const child of children) {
@@ -79,7 +82,8 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Prom
     color:color(style.color),shading:color(style['background-color'])?{type:ShadingType.CLEAR,fill:color(style['background-color'])}:undefined};
    const attributes=revision?{id:Array.from(revision.id).reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0)%2147483647,author:revision.author,date:Number.isNaN(Date.parse(revision.date))?'1970-01-01T00:00:00Z':revision.date}:null;
    runs.push(revision&&attributes?(revision.kind==='insert'?new InsertedTextRun({...options,...attributes}):new DeletedTextRun({...options,...attributes})):new TextRun(options));
-  } else if(child.type==='linebreak') runs.push(new TextRun({break:1}));
+  } else if(['bookmark','note','caption-number','cross-ref'].includes(child.type)) runs.push(...referenceRuns(refExport,child as RefNode)??[]);
+  else if(child.type==='linebreak') runs.push(new TextRun({break:1}));
   else if(child.type==='image') runs.push(...await imageRuns(child));
   else if(child.type==='link'||child.type==='autolink') {
    const content=await inline(child.children,notes);
@@ -114,7 +118,9 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(notes.has(node.$?.generatedReference??''))continue;
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
-   result.push(new Paragraph({...paragraphOptions(node),heading,children:[...columnBreakRun(node),...await inline(node.children,notes)]}));
+   result.push(new Paragraph({...paragraphOptions(node),heading,children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
+  } else if(node.type==='toc') {
+   result.push(...tocParagraphs(refExport,node as RefNode));
   } else if(node.type==='list') {
    const ref=listRef??(node.listType==='check'?'':listReference(node));
    for(const item of node.children??[]) {
@@ -212,11 +218,14 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const plain=(n:SerializedNode):string=>(n.text??'')+(n.children??[]).map(plain).join('');
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
  listConfigs=[];
- const children=await blocks(root?.children??[],0,notes);
+ const firstFree=Math.max(0,...Array.from(notes.values(),n=>n.id))+1;
  const {width,height,margins}=pageDimensions(layout);
+ const columnCount=Math.min(3,Math.max(1,layout.columns??1));
+ refExport=startReferenceExport(root as RefNode|undefined,footnotes,endnotes,firstFree,Math.round((width-margins.left-margins.right-(columnCount-1)*720)/columnCount));
+ const children=await blocks(root?.children??[],0,notes);
  const frame=boundaryDesign(layout.boundaryDesign);
  const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:layout.pageBorder?{style:BorderStyle.SINGLE,color:layout.accentColor?.slice(1)??'164e63',size:8,space:20}:undefined;
- const doc=new Document({title,creator:'KaiWriter',...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
+ const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},
@@ -224,5 +233,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
    headers:layout.watermark?{default:new Header({children:[new Paragraph({children:[new TextRun({text:layout.watermark,color:'B8C2CC',size:40})]}),...(layout.headerText?[new Paragraph(layout.headerText)]:[])]})}:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:undefined,
    footers:(layout.footerText||layout.showPageNumbers)?{default:new Footer({children:[new Paragraph({children:[new TextRun(layout.footerText??''),...(layout.showPageNumbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
    children:children.length?children:[new Paragraph('')]}]});
- return Packer.toBlob(doc);
+ const blob=await Packer.toBlob(doc);
+ // Bookmarks need their own ids, and the contents a real Word field.
+ return /"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{}))?finishReferences(blob):blob;
 }

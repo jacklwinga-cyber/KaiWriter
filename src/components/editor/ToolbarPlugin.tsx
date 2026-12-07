@@ -4,6 +4,7 @@ import {DocumentToolsRibbon} from './ribbon/DocumentToolsRibbon';
 import type {PageLayout} from '../../lib/pageLayout';
 import { HomeRibbon } from './ribbon/HomeRibbon';
 import { InsertRibbon } from './ribbon/InsertRibbon';
+import { ReferencesRibbon } from './ribbon/ReferencesRibbon';
 import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
@@ -98,5 +99,5 @@ export function ToolbarPlugin({
       return <HomeRibbon onOpenStyles={onOpenStyles} />;
   }};
   const tools=['Design','References','Mailings'].includes(activeTab);
-  return <><div hidden={!tools}>{layoutOptions&&onLayoutOptionsChange&&<DocumentToolsRibbon branding={branding} documentName={documentName} tab={activeTab} layout={layoutOptions} onChange={onLayoutOptionsChange}/>}</div>{!tools&&standard()}</>;
+  return <><div hidden={!tools} style={activeTab==='References'?{display:'flex',alignItems:'stretch',overflowX:'auto'}:undefined}>{activeTab==='References'&&<ReferencesRibbon/>}{layoutOptions&&onLayoutOptionsChange&&<DocumentToolsRibbon branding={branding} documentName={documentName} tab={activeTab} layout={layoutOptions} onChange={onLayoutOptionsChange}/>}</div>{!tools&&standard()}</>;
 }
