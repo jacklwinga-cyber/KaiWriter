@@ -252,7 +252,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px var(--page-padding, 96px) 12px;
+  padding: 16px var(--page-padding-x, 96px) 12px;
   background: var(--bg-paper);
   border-bottom: 2px solid var(--brand-primary);
   box-shadow: var(--shadow-paper);
@@ -376,3 +376,11 @@
 .editorInput [data-kw-drop-cap='margin']::first-letter {
   margin-left: -0.75em;
 }
+
+/* Layout ▸ Breaks ▸ Column: the paragraph starts in the next column (a dotted mark shows where). */
+.editorInput [data-kw-column-break] { break-before: column; }
+.editorInput [data-kw-column-break]::before { content: 'Column break'; display: block; font: 10px/1.6 system-ui, sans-serif; color: var(--text-muted, #8a94a6); border-top: 1px dotted currentColor; margin-bottom: 2px; user-select: none; }
+@media print { .editorInput [data-kw-column-break]::before { display: none; } }
+
+/* Layout ▸ Hyphenation ▸ Automatic */
+.editorInput[data-kw-hyphenate] { hyphens: auto; -webkit-hyphens: auto; }

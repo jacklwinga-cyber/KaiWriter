@@ -27,6 +27,8 @@ export interface ParagraphFormat {
   spaceAfter: number;
   /** Insert ▸ Drop Cap: a large first letter, in the paragraph or in the margin. */
   dropCap?: DropCap;
+  /** Layout ▸ Breaks ▸ Column: start this paragraph in the next column. */
+  columnBreak?: boolean;
 }
 
 export type DropCap = 'dropped' | 'margin';
@@ -96,6 +98,11 @@ export function buildParagraphStyle(
     else delete map['--kw-drop-cap'];
   }
 
+  if ('columnBreak' in fmt) {
+    if (fmt.columnBreak) map['--kw-column-break'] = '1';
+    else delete map['--kw-column-break'];
+  }
+
   return Object.entries(map)
     .map(([k, v]) => `${k}: ${v}`)
     .join('; ');
@@ -111,6 +118,7 @@ export function parseParagraphStyle(css: string): ParagraphFormat {
     spaceBefore: parsePx(map['margin-top']),
     spaceAfter:  parsePx(map['margin-bottom']),
     ...(map['--kw-drop-cap'] === 'dropped' || map['--kw-drop-cap'] === 'margin' ? { dropCap: map['--kw-drop-cap'] as DropCap } : {}),
+    ...(map['--kw-column-break'] ? { columnBreak: true } : {}),
   };
 }
 
@@ -137,6 +145,8 @@ export function applyParagraphStyleToDOM(
   dom.style.textIndent   = fmt.firstLine   ? `${fmt.firstLine}px`   : '';
   if (fmt.dropCap) dom.dataset.kwDropCap = fmt.dropCap;
   else delete dom.dataset.kwDropCap;
+  if (fmt.columnBreak) dom.dataset.kwColumnBreak = 'true';
+  else delete dom.dataset.kwColumnBreak;
 }
 
 /**
@@ -147,6 +157,7 @@ export function clearParagraphStyleOnDOM(dom: HTMLElement): void {
     dom.style.removeProperty(prop);
   }
   delete dom.dataset.kwDropCap;
+  delete dom.dataset.kwColumnBreak;
 }
 
 /** Returns true if all ParagraphFormat values are zero (no custom formatting). */
@@ -157,6 +168,7 @@ export function isParagraphFormatEmpty(fmt: ParagraphFormat): boolean {
     fmt.firstLine   === 0 &&
     fmt.spaceBefore === 0 &&
     fmt.spaceAfter  === 0 &&
-    !fmt.dropCap
+    !fmt.dropCap &&
+    !fmt.columnBreak
   );
 }

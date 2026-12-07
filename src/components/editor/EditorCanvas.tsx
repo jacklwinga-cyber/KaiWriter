@@ -1,3 +1,4 @@
+import { LineNumbersPlugin } from './plugins/LineNumbersPlugin';
 import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
@@ -38,7 +39,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
       {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
-          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
+          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} {...(design?.hyphenation?{lang:'en','data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
@@ -55,6 +56,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <EditorNoticePlugin />
         <ListFormatPlugin trackChanges={false} />
         <TextToolsPlugin trackChanges={false} />
+        <LineNumbersPlugin mode={design?.lineNumbers} />
       </div>
     </div>
   );

@@ -1,12 +1,41 @@
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {CitationSource} from './documentTools';
-export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
+export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
 export const DEFAULT_PAGE_LAYOUT: PageLayout = {pageSize: 'A4', orientation: 'Portrait', margins: 'Normal'};
-export function pageDimensions(layout = DEFAULT_PAGE_LAYOUT) {
-  const size = layout.pageSize === 'A4' ? [11906,16838] : [12240,15840];
-  const [width,height] = layout.orientation === 'Landscape' ? [size[1],size[0]] : size;
-  const margin = layout.margins === 'Narrow' ? 720 : layout.margins === 'Wide' ? 2160 : 1440;
-  return {width,height,margin};
+/** Page margins in twips (1/1440 inch). */
+export interface PageMargins { top:number; right:number; bottom:number; left:number }
+export type LineNumbering = 'continuous' | 'page';
+/** Paper sizes in twips (portrait). */
+export const PAGE_SIZES:Record<string,{width:number;height:number;hint:string}> = {
+  A4:{width:11906,height:16838,hint:'21 × 29.7 cm'},
+  A5:{width:8391,height:11906,hint:'14.8 × 21 cm'},
+  Letter:{width:12240,height:15840,hint:'21.59 × 27.94 cm (8.5 × 11 in)'},
+  Legal:{width:12240,height:20160,hint:'21.59 × 35.56 cm (8.5 × 14 in)'},
+  Executive:{width:10440,height:15120,hint:'18.42 × 26.67 cm (7.25 × 10.5 in)'},
+};
+const all=(n:number):PageMargins=>({top:n,right:n,bottom:n,left:n});
+/** Margin presets, as in Word (Wide keeps KaiWriter's 3.81 cm on every side). */
+export const MARGIN_PRESETS:Record<string,{margins:PageMargins;hint:string}> = {
+  Normal:{margins:all(1440),hint:'All sides: 2.54 cm'},
+  Narrow:{margins:all(720),hint:'All sides: 1.27 cm'},
+  Moderate:{margins:{top:1440,right:1080,bottom:1440,left:1080},hint:'Top, bottom: 2.54 cm · left, right: 1.91 cm'},
+  Wide:{margins:all(2160),hint:'All sides: 3.81 cm'},
+};
+export function pageMargins(layout:Pick<PageLayout,'margins'|'customMargins'>):PageMargins {
+  if(layout.margins==='Custom'&&layout.customMargins)return layout.customMargins;
+  return (Object.hasOwn(MARGIN_PRESETS,layout.margins)?MARGIN_PRESETS[layout.margins]:MARGIN_PRESETS.Normal).margins;
+}
+export function pageDimensions(layout:Pick<PageLayout,'pageSize'|'orientation'|'margins'|'customMargins'> = DEFAULT_PAGE_LAYOUT) {
+  const size = Object.hasOwn(PAGE_SIZES,layout.pageSize)?PAGE_SIZES[layout.pageSize]:PAGE_SIZES.Letter;
+  const [width,height] = layout.orientation === 'Landscape' ? [size.height,size.width] : [size.width,size.height];
+  const margins = pageMargins(layout);
+  return {width,height,margin:margins.left,margins};
+}
+function validMargins(v:unknown):PageMargins|undefined {
+  if(!v||typeof v!=='object')return undefined;const m=v as Record<string,unknown>;
+  const sides=(['top','right','bottom','left'] as const).map(k=>Number(m[k]));
+  if(sides.some(n=>!Number.isFinite(n)||n<0||n>5760))return undefined;
+  const [top,right,bottom,left]=sides.map(Math.round);return {top,right,bottom,left};
 }
 
 export function normalizePageLayout(value:unknown):PageLayout {
@@ -18,9 +47,12 @@ export function normalizePageLayout(value:unknown):PageLayout {
  if(v.boundaryDesign!==undefined)extra.boundaryDesign=boundaryDesign(v.boundaryDesign).id;
  if(v.boundaryThickness!==undefined)extra.boundaryThickness=boundaryThickness(v.boundaryThickness);
  if(typeof v.pageBorder==='boolean')extra.pageBorder=v.pageBorder;
+ const custom=validMargins(v.customMargins);if(custom)extra.customMargins=custom;
+ if(v.lineNumbers==='continuous'||v.lineNumbers==='page')extra.lineNumbers=v.lineNumbers;
+ if(typeof v.hyphenation==='boolean')extra.hyphenation=v.hyphenation;
  if(typeof v.watermark==='string')extra.watermark=v.watermark.slice(0,80);
  if(['author-date','numeric'].includes(String(v.citationStyle)))extra.citationStyle=String(v.citationStyle);
  if(Array.isArray(v.sources))extra.sources=v.sources.slice(0,300).filter(s=>s&&typeof s==='object'&&['id','author','year','title','publisher','url'].every(k=>typeof s[k]==='string')).map(s=>Object.fromEntries(Object.entries(s).map(([k,val])=>[k,String(val).slice(0,2000)])) as unknown as CitationSource);
  if(Array.isArray(v.indexEntries))extra.indexEntries=v.indexEntries.filter(s=>typeof s==='string').slice(0,500).map(s=>s.slice(0,100));
- return {...extra,pageSize:v.pageSize==='Letter'?'Letter':'A4',orientation:v.orientation==='Landscape'?'Landscape':'Portrait',margins:['Normal','Narrow','Wide'].includes(String(v.margins))?String(v.margins):'Normal',...(v.columns!==undefined?{columns:[1,2,3].includes(Number(v.columns))?Number(v.columns):1}:{}),...(typeof v.headerText==='string'?{headerText:v.headerText.slice(0,2000)}:{}),...(typeof v.footerText==='string'?{footerText:v.footerText.slice(0,2000)}:{}),...(typeof v.showPageNumbers==='boolean'?{showPageNumbers:v.showPageNumbers}:{})};
+ return {...extra,pageSize:Object.hasOwn(PAGE_SIZES,String(v.pageSize))?String(v.pageSize):'A4',orientation:v.orientation==='Landscape'?'Landscape':'Portrait',margins:Object.hasOwn(MARGIN_PRESETS,String(v.margins))||(v.margins==='Custom'&&custom)?String(v.margins):'Normal',...(v.columns!==undefined?{columns:[1,2,3].includes(Number(v.columns))?Number(v.columns):1}:{}),...(typeof v.headerText==='string'?{headerText:v.headerText.slice(0,2000)}:{}),...(typeof v.footerText==='string'?{footerText:v.footerText.slice(0,2000)}:{}),...(typeof v.showPageNumbers==='boolean'?{showPageNumbers:v.showPageNumbers}:{})};
 }

@@ -3,6 +3,7 @@ import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
  WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
+  LineNumberRestartFormat, ColumnBreak,
 } from 'docx';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
@@ -88,6 +89,8 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Prom
  }
  return runs;
 }
+/** Layout ▸ Breaks ▸ Column: the paragraph starts at the top of the next column. */
+function columnBreakRun(node:SerializedNode):TextRun[]{return css(node.$?.paragraphStyle??node.style)['--kw-column-break']?[new TextRun({children:[new ColumnBreak()]})]:[];}
 function paragraphOptions(node:SerializedNode):IParagraphOptions {
  const style=css(node.$?.paragraphStyle??node.style);const px=(key:string)=>Math.round((parseFloat(style[key])||0)*15);
  const line=parseFloat(style['line-height']);
@@ -111,7 +114,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(notes.has(node.$?.generatedReference??''))continue;
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
-   result.push(new Paragraph({...paragraphOptions(node),heading,children:await inline(node.children,notes)}));
+   result.push(new Paragraph({...paragraphOptions(node),heading,children:[...columnBreakRun(node),...await inline(node.children,notes)]}));
   } else if(node.type==='list') {
    const ref=listRef??(node.listType==='check'?'':listReference(node));
    for(const item of node.children??[]) {
@@ -210,13 +213,14 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
  listConfigs=[];
  const children=await blocks(root?.children??[],0,notes);
- const {width,height,margin}=pageDimensions(layout);
+ const {width,height,margins}=pageDimensions(layout);
  const frame=boundaryDesign(layout.boundaryDesign);
  const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:layout.pageBorder?{style:BorderStyle.SINGLE,color:layout.accentColor?.slice(1)??'164e63',size:8,space:20}:undefined;
- const doc=new Document({title,creator:'KaiWriter',footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
+ const doc=new Document({title,creator:'KaiWriter',...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
-  sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margin,bottom:margin,left:margin,right:margin}}},
+  sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},
+   ...(layout.lineNumbers?{lineNumbers:{countBy:1,restart:layout.lineNumbers==='page'?LineNumberRestartFormat.NEW_PAGE:LineNumberRestartFormat.CONTINUOUS}}:{})},
    headers:layout.watermark?{default:new Header({children:[new Paragraph({children:[new TextRun({text:layout.watermark,color:'B8C2CC',size:40})]}),...(layout.headerText?[new Paragraph(layout.headerText)]:[])]})}:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:undefined,
    footers:(layout.footerText||layout.showPageNumbers)?{default:new Footer({children:[new Paragraph({children:[new TextRun(layout.footerText??''),...(layout.showPageNumbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
    children:children.length?children:[new Paragraph('')]}]});

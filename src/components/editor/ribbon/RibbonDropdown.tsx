@@ -26,9 +26,14 @@ export function Dropdown({ label, icon, children, active, small, title }: {
   useLayoutEffect(() => {
     const el = panel.current;
     if (!open || !el) return;
-    el.style.left = '0px';
-    const overflow = el.getBoundingClientRect().right - (window.innerWidth - 8);
-    if (overflow > 0) el.style.left = `${-overflow}px`;
+    // Fixed to the viewport so a scrolling ribbon cannot clip it; kept on screen at the right edge.
+    const button = ref.current?.getBoundingClientRect();
+    if (!button) return;
+    el.style.position = 'fixed';
+    el.style.top = `${button.bottom + 2}px`;
+    el.style.left = `${Math.max(8, Math.min(button.left, window.innerWidth - 8 - el.offsetWidth))}px`;
+    el.style.maxHeight = `${Math.max(160, window.innerHeight - button.bottom - 16)}px`;
+    el.style.overflowY = 'auto';
   }, [open]);
   useEffect(() => {
     if (!open) return;

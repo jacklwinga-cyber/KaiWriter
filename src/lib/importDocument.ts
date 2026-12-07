@@ -12,7 +12,7 @@ import DOMPurify from 'dompurify';
 import {parseDocumentXml} from './safeArchive';
 import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
 import { ImageNode } from '../components/editor/nodes/ImageNode';
-import { DEFAULT_PAGE_LAYOUT, normalizePageLayout,type PageLayout } from './pageLayout';
+import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
 import { lexicalBuilder as b } from './lexicalBuilder';
 export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode];
 function sanitizedDocumentDom(html:string):Document {
@@ -90,7 +90,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   if(/<w:(ins|del)\b/.test(xml))warnings.push('Text revisions are preserved. Use Review → Word changes to accept or reject them. Structural revisions such as deleted rows require checking against the original.');
   const size=doc.getElementsByTagName('w:pgSz')[0];const margin=doc.getElementsByTagName('w:pgMar')[0];
   const width=Number(size?.getAttribute('w:w'));const height=Number(size?.getAttribute('w:h'));
-  if(width&&height) pageLayout={pageSize:Math.abs(Math.min(width,height)-11906)<100?'A4':'Letter',orientation:width>height?'Landscape':'Portrait',margins:Number(margin?.getAttribute('w:left'))===720?'Narrow':Number(margin?.getAttribute('w:left'))===2160?'Wide':'Normal'};
+  if(width&&height){pageLayout=wordPageLayout(width,height,margin);const lines=doc.getElementsByTagName('w:lnNumType')[0];if(lines)pageLayout.lineNumbers=lines.getAttribute('w:restart')==='continuous'?'continuous':'page';}
  } else if(ext==='odt') {
   const {importOpenDocument}=await import('./openDocument');
   content=htmlToEditorState(await importOpenDocument(await file.arrayBuffer()));
@@ -117,4 +117,15 @@ export async function importDocumentFile(file:File,signal?:AbortSignal,onProgres
  if(cached){try{validateDocumentContent(cached.content);validateDocumentBranding(cached.branding);if(typeof cached.name!=='string'||!Array.isArray(cached.warnings))throw new Error('Invalid cached conversion.');onProgress?.('Opening the previously checked local conversion…');return {...cached,pageLayout:normalizePageLayout(cached.pageLayout)};}catch{/* Rebuild an invalid cache entry from the original. */}}
  const source={name:file.name,size:file.size,arrayBuffer:async()=>bytes,text:async()=>new TextDecoder().decode(bytes)} as File;
  const result=await importDocumentFileUncached(source,signal,onProgress);if(signal?.aborted)throw new Error('Opening cancelled.');void cacheImport(key,result);return result;
+}
+
+/** A Word page (w:pgSz, w:pgMar in twips) as KaiWriter's page layout: nearest paper size, a margin preset when it matches, else custom margins. */
+export function wordPageLayout(width:number,height:number,margin:Element|undefined):PageLayout {
+ const [short,long]=[Math.min(width,height),Math.max(width,height)];
+ const size=Object.entries(PAGE_SIZES).find(([,p])=>Math.abs(p.width-short)<100&&Math.abs(p.height-long)<100)?.[0]??(Math.abs(short-11906)<Math.abs(short-12240)?'A4':'Letter');
+ const side=(name:string,fallback:number)=>{const v=Number(margin?.getAttribute(`w:${name}`));return Number.isFinite(v)&&v>=0&&v<=5760&&margin?.hasAttribute(`w:${name}`)?Math.round(v):fallback;};
+ const m={top:side('top',1440),right:side('right',1440),bottom:side('bottom',1440),left:side('left',1440)};
+ const close=(a:number,b:number)=>Math.abs(a-b)<20;
+ const preset=Object.entries(MARGIN_PRESETS).find(([,p])=>close(p.margins.top,m.top)&&close(p.margins.right,m.right)&&close(p.margins.bottom,m.bottom)&&close(p.margins.left,m.left))?.[0];
+ return {pageSize:size,orientation:width>height?'Landscape':'Portrait',margins:preset??'Custom',...(preset?{}:{customMargins:m})};
 }

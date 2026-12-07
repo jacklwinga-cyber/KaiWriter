@@ -135,14 +135,12 @@ function EditorWorkspace({
   const [margins, setMargins] = useState(initialPageLayout?.margins ?? 'Normal');
   const [layoutOptions,setLayoutOptions]=useState<PageLayout>(()=>{if(initialPageLayout)return initialPageLayout;try{return normalizePageLayout({...DEFAULT_PAGE_LAYOUT,...JSON.parse(localStorage.getItem('kaiwriter-design-default')??'{}')});}catch{return DEFAULT_PAGE_LAYOUT;}});
 
-  const isLandscape = orientation === 'Landscape';
-  const widthInches = pageSize === 'A4' ? 8.27 : 8.5;
-  const heightInches = pageSize === 'A4' ? 11.69 : 11;
-  const actualWidth = isLandscape ? heightInches : widthInches;
-  const actualHeight = isLandscape ? widthInches : heightInches;
-  const pageWidth = `${actualWidth * 96}px`;
-  const pageHeight = `${actualHeight * 96}px`;
-  const pagePadding = margins === 'Narrow' ? '48px' : margins === 'Wide' ? '144px' : '96px';
+  // Page size and margins in screen pixels (96 per inch; Word measures in twips, 1440 per inch).
+  const page = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins});
+  const pageWidth = `${page.width / 15}px`;
+  const pageHeight = `${page.height / 15}px`;
+  const pagePadding = `${page.margins.top / 15}px ${page.margins.right / 15}px ${page.margins.bottom / 15}px ${page.margins.left / 15}px`;
+  const pagePaddingX = `${page.margins.left / 15}px`;
 
   useEffect(() => {
     void patchDocument(documentId, {pageLayout:{...layoutOptions,pageSize,orientation,margins}}).catch(console.error);
@@ -188,6 +186,7 @@ function EditorWorkspace({
           pageWidth={pageWidth}
           pageHeight={pageHeight}
           pagePadding={pagePadding}
+          pagePaddingX={pagePaddingX}
           initialBranding={initialBranding}
           recoveryContent={recoveryContent}
           recoveryName={recoveryName}
@@ -203,7 +202,7 @@ function EditorLayout({
   activeTab, onTabChange, documentName, onNameChange, documentId, templateId,
   pageSize, setPageSize, orientation, setOrientation, margins, setMargins, layoutOptions,onLayoutOptionsChange,
   isLeftSidebarOpen, setIsLeftSidebarOpen, isRightSidebarOpen, setIsRightSidebarOpen,
-  isFocusMode, setIsFocusMode, pageWidth, pageHeight, pagePadding, initialBranding,
+  isFocusMode, setIsFocusMode, pageWidth, pageHeight, pagePadding, pagePaddingX, initialBranding,
   recoveryContent, recoveryName, onDismissRecovery,
 }: {
   activeTab: string;
@@ -228,6 +227,7 @@ function EditorLayout({
   pageWidth: string;
   pageHeight: string;
   pagePadding: string;
+  pagePaddingX: string;
   initialBranding?: DocumentBranding;
   recoveryContent?: string | null;
   recoveryName?: string;
@@ -346,10 +346,10 @@ function EditorLayout({
   };
 
   const handleExportPdf = () => {
-    const {width,height,margin}=pageDimensions({pageSize,orientation,margins});
+    const {width,height,margins:m}=pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins});
     let style=document.getElementById('kaiwriter-print-layout');
     if(!style){style=document.createElement('style');style.id='kaiwriter-print-layout';document.head.append(style);}
-    style.textContent=`@page {size: ${width/1440}in ${height/1440}in; margin:${margin/1440}in;}`;
+    style.textContent=`@page {size: ${width/1440}in ${height/1440}in; margin:${m.top/1440}in ${m.right/1440}in ${m.bottom/1440}in ${m.left/1440}in;}`;
     recordEvent('export_pdf');window.print();
   };
 
@@ -530,6 +530,7 @@ function EditorLayout({
             '--page-width': pageWidth,
             '--page-min-height': pageHeight,
             '--page-padding': pagePadding,
+            '--page-padding-x': pagePaddingX,
             '--editor-zoom': String(zoom / 100),
           } as React.CSSProperties}
         >
