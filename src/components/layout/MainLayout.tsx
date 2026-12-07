@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { Settings, User, ChevronLeft, Undo, Redo, Printer, X, ChevronRight, Lock, History } from 'lucide-react';
+import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
+import { Search, Settings, User, ChevronLeft, Undo, Redo, Printer, X, ChevronRight, Lock, History } from 'lucide-react';
 import { SettingsModal, ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
 import { useAuth } from '../../contexts/AuthProvider';
@@ -35,6 +36,8 @@ interface MainLayoutProps {
   isPro?: boolean;
   onExportDocx?: () => void;
   onExportTxt?: () => void;
+  /** Opens "Tell me what you want to do". */
+  onOpenTellMe?: () => void;
   onExportMarkdown?: () => void;
   onExportHtml?: () => void;
   onExportPdf?: () => void;
@@ -65,6 +68,7 @@ export function MainLayout({
   isPro = false,
   onExportDocx,
   onExportTxt,
+  onOpenTellMe,
   onExportMarkdown,
   onExportHtml,
   onExportPdf,
@@ -227,6 +231,7 @@ export function MainLayout({
                     <div className={styles.fileMenuDivider} />
                     <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); onExportPdf?.() ?? window.print(); }}>Export as PDF…</div>
                     <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); if (onPrint) onPrint(); else window.print(); }}>Print…</div>
+                    <div className={styles.fileMenuItem} onClick={() => { setIsFileMenuOpen(false); setShortcutsDialogOpen(true); }}>Keyboard Shortcuts</div>
                     <div
                       className={styles.fileMenuItem}
                       onMouseEnter={() => setShowExportMenu(true)}
@@ -280,6 +285,12 @@ export function MainLayout({
               )}
             </div>
           ))}
+          {onOpenTellMe && (
+            <button type="button" onClick={onOpenTellMe} aria-label="Tell me what you want to do (Alt+Q)" title="Tell me what you want to do (Alt+Q)"
+              style={{ marginLeft: 12, alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 6, padding: '3px 10px', minWidth: 200, borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: 12, cursor: 'text' }}>
+              <Search size={13} aria-hidden /> Tell me what you want to do
+            </button>
+          )}
         </div>
         {toolbar}
       </div>

@@ -33,6 +33,10 @@ import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugi
 import { $tableContext } from '../components/editor/table/tableActions';
 import { LiveProofreadPlugin } from '../components/editor/plugins/LiveProofreadPlugin';
 import { KeyboardShortcutsPlugin } from '../components/editor/plugins/KeyboardShortcutsPlugin';
+import { WordShortcutsPlugin } from '../components/editor/shortcuts/WordShortcutsPlugin';
+import { ShortcutsDialog } from '../components/editor/shortcuts/ShortcutsDialog';
+import { TellMe } from '../components/editor/shortcuts/TellMe';
+import { setTellMeOpen, type TellMeAction } from '../components/editor/shortcuts/tellMeState';
 import { EditorChromeProvider, useEditorChrome } from '../contexts/EditorChromeContext';
 import { CommentsSidebarPlugin } from '../components/editor/plugins/CommentsSidebarPlugin';
 import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
@@ -238,7 +242,7 @@ function EditorLayout({
 }) {
   const [editor] = useLexicalComposerContext();
   const { isPro, accessToken, user } = useAuth();
-  const { zoom, viewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler } = useEditorPreferences();
+  const { zoom, viewMode, setViewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler } = useEditorPreferences();
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus, pageInfo } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -372,6 +376,37 @@ function EditorLayout({
     downloadBlob(new Blob([editorStateToHtml(editor.getEditorState().toJSON(), documentName)], { type: 'text/html;charset=utf-8' }), exportFilename(documentName, 'html'));
   };
 
+  const toggleFocus = () => {
+    setIsFocusMode(!isFocusMode);
+    if (!isFocusMode) {
+      setIsLeftSidebarOpen(false);
+      setIsRightSidebarOpen(false);
+    }
+  };
+  const tellMeActions: TellMeAction[] = [
+    { label: 'Print', keywords: 'printer paper', run: () => void openPrintDialog('print') },
+    { label: 'Export as PDF', keywords: 'save download pdf', run: () => void handleExportPdf() },
+    { label: 'Export as Word document', keywords: 'save download docx microsoft', run: () => void handleExportDocx() },
+    { label: 'Export as Markdown', keywords: 'save download md', run: () => void handleExportMarkdown() },
+    { label: 'Export as web page', keywords: 'save download html', run: () => void handleExportHtml() },
+    { label: 'Export as plain text', keywords: 'save download txt', run: handleExportTxt },
+    { label: 'Styles pane', keywords: 'modify style', run: () => setIsRightSidebarOpen(true) },
+    { label: 'Navigation pane', keywords: 'headings outline', run: () => { setLeftPane('navigation'); setIsLeftSidebarOpen(true); } },
+    { label: 'Show comments', keywords: 'comments pane', run: () => { setLeftPane('comments'); setIsLeftSidebarOpen(true); } },
+    { label: 'Track changes on or off', keywords: 'revisions markup', run: toggleTrackChanges },
+    { label: 'Compare documents', keywords: 'combine versions difference', run: () => setIsCompareOpen(true) },
+    { label: 'Spelling and grammar', keywords: 'proofread check spell', run: () => openWritingAssist('grammar', true) },
+    { label: 'Rewrite', keywords: 'paraphrase ai', run: () => openWritingAssist('rewrite', false) },
+    { label: 'Header and footer', keywords: 'page numbers', run: () => setIsHeaderFooterOpen(true) },
+    { label: 'Insert picture', keywords: 'image photo', run: () => onTabChange('Insert') },
+    { label: 'Page setup', keywords: 'margins orientation size paper layout', run: () => onTabChange('Layout') },
+    { label: 'Focus mode', keywords: 'distraction free', run: toggleFocus },
+    { label: 'Read mode', keywords: 'reading view', run: () => setViewMode('read') },
+    { label: 'Print layout', keywords: 'pages view', run: () => setViewMode('print') },
+    { label: 'Web layout', keywords: 'view', run: () => setViewMode('web') },
+    { label: 'Version history', keywords: 'restore previous', run: () => (isPro ? setIsVersionHistoryOpen(true) : setIsUpgradeOpen(true)) },
+  ];
+
   // Print and Export as PDF open the same dialog, with a preview of the PDF.
   const [printDialog, setPrintDialog] = useState<null | { mode: 'print' | 'export'; hasMarkup: boolean; comments: PdfComment[] }>(null);
   const openPrintDialog = async (mode: 'print' | 'export') => {
@@ -468,6 +503,7 @@ function EditorLayout({
         isPro={isPro}
         onExportDocx={() => void handleExportDocx()}
         onExportTxt={handleExportTxt}
+        onOpenTellMe={() => setTellMeOpen(true)}
         onExportMarkdown={() => void handleExportMarkdown()}
         onExportHtml={() => void handleExportHtml()}
         onExportPdf={() => void handleExportPdf()}
@@ -593,6 +629,9 @@ function EditorLayout({
       <ListFormatPlugin trackChanges={trackChanges} />
       <StylesPlugin />
       <TextToolsPlugin trackChanges={trackChanges} />
+      <WordShortcutsPlugin />
+      <ShortcutsDialog />
+      <TellMe actions={tellMeActions} />
       <KeyboardShortcutsPlugin
         onProofread={() => openWritingAssist('grammar', true)}
         onRewrite={() => openWritingAssist('rewrite', false)}
