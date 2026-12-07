@@ -1,4 +1,7 @@
 // Local font families only: no document text or font requests leave the device.
-export const FONT_CATALOG = [
+// Word's common fonts with a metric-compatible stand-in bundled with the app (src/fonts.ts),
+// so documents lay out the same on computers that don't have them.
+const STAND_INS:Record<string,string>={Calibri:'Carlito',Cambria:'Caladea',Arial:'Arimo','Times New Roman':'Tinos','Courier New':'Cousine'};
+export const FONT_CATALOG:{label:string;value:string;note?:string}[] = [
  ['Inter','sans-serif'],['Arial','sans-serif'],['Arial Black','sans-serif'],['Aptos','sans-serif'],['Avenir Next','sans-serif'],['Baskerville','serif'],['Book Antiqua','serif'],['Calibri','sans-serif'],['Cambria','serif'],['Candara','sans-serif'],['Century Gothic','sans-serif'],['Charter','serif'],['Cochin','serif'],['Consolas','monospace'],['Courier New','monospace'],['Didot','serif'],['Futura','sans-serif'],['Garamond','serif'],['Georgia','serif'],['Gill Sans','sans-serif'],['Helvetica Neue','sans-serif'],['Hoefler Text','serif'],['Lucida Grande','sans-serif'],['Menlo','monospace'],['Monaco','monospace'],['Optima','sans-serif'],['Palatino','serif'],['Segoe UI','sans-serif'],['Tahoma','sans-serif'],['Times New Roman','serif'],['Trebuchet MS','sans-serif'],['Verdana','sans-serif'],['Apple Chancery','cursive'],['Brush Script MT','cursive'],['Snell Roundhand','cursive'],
-].map(([label,fallback])=>({label,value:label==='Times New Roman'?'"Times New Roman", Times, serif':label==='Courier New'?'"Courier New", Courier, monospace':`${label.includes(' ')?`"${label}"`:label}, ${fallback}`}));
+].map(([label,fallback])=>{const q=label.includes(' ')?`"${label}"`:label;const standIn=STAND_INS[label];return {label,value:standIn?`${q}, ${standIn}, ${fallback}`:`${q}, ${fallback}`,note:standIn?`Looks the same everywhere`:undefined};});

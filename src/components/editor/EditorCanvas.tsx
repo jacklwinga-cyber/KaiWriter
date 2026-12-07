@@ -1,3 +1,4 @@
+import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
@@ -18,6 +19,8 @@ import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
 import { TableCellResizerPlugin } from './plugins/TableCellResizerPlugin';
 import { TableHandlesPlugin } from './plugins/TableHandlesPlugin';
 import { EditorNoticePlugin } from './plugins/EditorNoticePlugin';
+import { ListFormatPlugin } from './plugins/ListFormatPlugin';
+import { TextToolsPlugin } from './plugins/TextToolsPlugin';
 
 import styles from './Editor.module.css';
 
@@ -35,7 +38,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
       {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
-          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} style={{fontFamily:design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
+          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
@@ -50,6 +53,8 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <TableCellResizerPlugin />
         <TableHandlesPlugin />
         <EditorNoticePlugin />
+        <ListFormatPlugin trackChanges={false} />
+        <TextToolsPlugin trackChanges={false} />
       </div>
     </div>
   );

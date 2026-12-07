@@ -1,5 +1,7 @@
+import {ChangeCaseMenu,FontDialogButton,FormatPainterButton} from '../textTools/HomeTextTools';
+import {ListLibraryMenu} from './ListLibraryMenu';
 import {importLocalFonts,restoreLocalFonts,type LocalFont} from '../../../lib/customFonts';
-import {FONT_CATALOG} from '../../../lib/fonts';
+import {FontPicker} from './FontPicker';
 import {RibbonIconButton} from './RibbonIconButton';
 import {getParagraphStyle,setParagraphFormat,paragraphTarget} from '../../../lib/paragraphStyleState';
 /**
@@ -79,7 +81,6 @@ const HIGHLIGHT_COLORS = [
 
 // ── Font catalogue ─────────────────────────────────────────────────────────
 
-const FONT_FAMILIES = FONT_CATALOG;
 
 const FONT_SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '72'];
 
@@ -362,6 +363,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         <div className={styles.ribbonColumn}>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut" data-caption="Cut" aria-label="Cut">  <Scissors size={14} /></button>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy" data-caption="Copy" aria-label="Copy"> <Copy     size={14} /></button>
+          <FormatPainterButton />
         </div>
       </div>
 
@@ -369,23 +371,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       <div className={styles.compactRibbonGroup}>
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
-            {/* Font family */}
-            <select
-              className={styles.toolbarSelect}
-              style={{ width: 160 }}
-              aria-label="Font family" title="Choose a font, or import downloaded TTF, OTF, WOFF, WOFF2 or ZIP files"
-              value={fontFamily}
-              onChange={e => {
-                if (e.target.value === '__UPLOAD__') { fontInputRef.current?.click(); return; }
-                setFontFamily(e.target.value);
-                applyStyleText({ 'font-family': e.target.value });
-              }}
-            >
-              {!FONT_FAMILIES.some(f=>f.value===fontFamily)&&!localFonts.some(f=>`"${f.family}", sans-serif`===fontFamily)&&<option value={fontFamily}>{fontFamily.split(',')[0].replaceAll('"','')||'Mixed fonts'}</option>}
-              {FONT_FAMILIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              {localFonts.map(f=><option key={f.family} value={`"${f.family}", sans-serif`}>{f.name} (imported)</option>)}
-              <option value="__UPLOAD__" disabled={fontBusy}>Import downloaded font / ZIP…</option>
-            </select>
+            {/* Font family: each name in its own font, recently used first */}
+            <FontPicker width={160} value={fontFamily}
+              extra={localFonts.map(f=>({label:`${f.name} (imported)`,value:`"${f.family}", sans-serif`}))}
+              uploadLabel="Import downloaded font / ZIP…"
+              onUpload={fontBusy?undefined:()=>fontInputRef.current?.click()}
+              onChange={value=>{setFontFamily(value);applyStyleText({'font-family':value});}}/>
             <button type="button" className={styles.toolbarBtn} disabled={fontBusy} title="Import downloaded TTF, OTF, WOFF, WOFF2 or font ZIP" aria-label="Import font" onClick={()=>fontInputRef.current?.click()}>Import font</button>
             <input ref={fontInputRef} type="file" accept=".ttf,.otf,.woff,.woff2,.zip"
               style={{ display: 'none' }} onChange={handleCustomFontUpload} />
@@ -484,6 +475,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
               className={styles.toolbarBtn} onClick={clearFormatting} data-caption="Clear" aria-label="Clear formatting">
               <RemoveFormatting size={14} />
             </button>
+            <ChangeCaseMenu />
+            <FontDialogButton />
           </div>
         </div>
       </div>
@@ -495,9 +488,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             <button type="button" title="Bullet list"
               className={`${styles.toolbarBtn} ${blockType === 'bullet' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('bullet')} data-caption="Bullets" aria-label="Bullet list"><List size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="bullet" />
             <button type="button" title="Numbered list"
               className={`${styles.toolbarBtn} ${blockType === 'number' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('number')} data-caption="Numbers" aria-label="Numbered list"><ListOrdered size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="number" />
             <button type="button" title="Checklist"
               className={`${styles.toolbarBtn} ${blockType === 'check' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('check')} data-caption="Tasks" aria-label="Checklist"><ListChecks size={14} /></button>

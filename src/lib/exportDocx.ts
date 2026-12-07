@@ -6,6 +6,7 @@ import {
 } from 'docx';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
+import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
 import { DEFAULT_PAGE_LAYOUT, pageDimensions, type PageLayout } from './pageLayout';
 export interface SerializedNode {
  $?:{paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
@@ -72,6 +73,8 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Prom
    const options={text:child.text??'',bold:!!(f&1),italics:!!(f&2),strike:!!(f&4),underline:f&8?{}:undefined,
     subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
     size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
+    smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
+    characterSpacing:letterSpacingTwips(style['letter-spacing']),
     color:color(style.color),shading:color(style['background-color'])?{type:ShadingType.CLEAR,fill:color(style['background-color'])}:undefined};
    const attributes=revision?{id:Array.from(revision.id).reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0)%2147483647,author:revision.author,date:Number.isNaN(Date.parse(revision.date))?'1970-01-01T00:00:00Z':revision.date}:null;
    runs.push(revision&&attributes?(revision.kind==='insert'?new InsertedTextRun({...options,...attributes}):new DeletedTextRun({...options,...attributes})):new TextRun(options));
@@ -92,7 +95,17 @@ function paragraphOptions(node:SerializedNode):IParagraphOptions {
  indent:{left:px('margin-left')+(node.indent??0)*720,right:px('margin-right'),firstLine:Math.max(0,px('text-indent')),hanging:Math.max(0,-px('text-indent'))},
  spacing:{before:px('margin-top'),after:px('margin-bottom'),line:Number.isFinite(line)?Math.round(line*240):undefined}};
 }
-async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map()):Promise<(Paragraph|Table)[]> {
+/** Letter spacing as Word twips (1/20 pt). */
+function letterSpacingTwips(v:string|undefined):number|undefined{if(!v||v==='normal')return undefined;const n=parseFloat(v);if(!Number.isFinite(n)||n===0)return undefined;return Math.round((v.endsWith('pt')?n:v.endsWith('em')?n*12:n*.75)*20);}
+const DOCX_FORMATS={decimal:LevelFormat.DECIMAL,lowerLetter:LevelFormat.LOWER_LETTER,upperLetter:LevelFormat.UPPER_LETTER,lowerRoman:LevelFormat.LOWER_ROMAN,upperRoman:LevelFormat.UPPER_ROMAN,bullet:LevelFormat.BULLET} as const;
+/** Word numbering for each list in the export: its own format per level, starting where it starts. */
+let listConfigs:{reference:string;levels:{level:number;format:(typeof LevelFormat)[keyof typeof LevelFormat];text:string;start:number;alignment:typeof AlignmentType.START;style:{paragraph:{indent:{left:number;hanging:number}}}}[]}[]=[];
+function listReference(top:SerializedNode):string{
+ const reference=`kw-list-${listConfigs.length+1}`;
+ listConfigs.push({reference,levels:listLevels(top as unknown as SavedList).map(({level,style,start})=>({level,format:DOCX_FORMATS[style.docxFormat],text:style.docxText(level),start,alignment:AlignmentType.START,style:{paragraph:{indent:{left:720*(level+1),hanging:360}}}}))});
+ return reference;
+}
+async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),listRef?:string):Promise<(Paragraph|Table)[]> {
  const result:(Paragraph|Table)[]=[];
  for(const node of nodes) {
   if(notes.has(node.$?.generatedReference??''))continue;
@@ -100,12 +113,13 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map()):Pr
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
    result.push(new Paragraph({...paragraphOptions(node),heading,children:await inline(node.children,notes)}));
   } else if(node.type==='list') {
+   const ref=listRef??(node.listType==='check'?'':listReference(node));
    for(const item of node.children??[]) {
     const content=(item.children??[]).filter(c=>c.type!=='list');
     const checked=node.listType==='check'?[new TextRun(item.checked?'☑ ':'☐ ')]:[];
     result.push(new Paragraph({...paragraphOptions(item),children:[...checked,...await inline(content,notes)],
-      ...(node.listType==='number'?{numbering:{reference:'kw-numbered',level:Math.min(level,8)}}:node.listType==='check'?{}:{bullet:{level:Math.min(level,8)}})}));
-    result.push(...await blocks((item.children??[]).filter(c=>c.type==='list'),level+1,notes));
+      ...(node.listType==='check'||!ref?{}:{numbering:{reference:ref,level:Math.min(level,8)}})}));
+    result.push(...await blocks((item.children??[]).filter(c=>c.type==='list'),level+1,notes,ref||undefined));
    }
   } else if(node.type==='table') {
    const rows:TableRow[]=[];
@@ -194,13 +208,14 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const notes:NoteMap=new Map();const footnotes:Record<string,{children:Paragraph[]}>={};const endnotes:Record<string,{children:Paragraph[]}>={};
  const plain=(n:SerializedNode):string=>(n.text??'')+(n.children??[]).map(plain).join('');
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
+ listConfigs=[];
  const children=await blocks(root?.children??[],0,notes);
  const {width,height,margin}=pageDimensions(layout);
  const frame=boundaryDesign(layout.boundaryDesign);
  const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:layout.pageBorder?{style:BorderStyle.SINGLE,color:layout.accentColor?.slice(1)??'164e63',size:8,space:20}:undefined;
  const doc=new Document({title,creator:'KaiWriter',footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
-  numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))}]},
+  numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margin,bottom:margin,left:margin,right:margin}}},
    headers:layout.watermark?{default:new Header({children:[new Paragraph({children:[new TextRun({text:layout.watermark,color:'B8C2CC',size:40})]}),...(layout.headerText?[new Paragraph(layout.headerText)]:[])]})}:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:undefined,
    footers:(layout.footerText||layout.showPageNumbers)?{default:new Footer({children:[new Paragraph({children:[new TextRun(layout.footerText??''),...(layout.showPageNumbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
