@@ -1,3 +1,4 @@
+import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
 import { $tableContext } from '../components/editor/table/tableActions';
 import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
@@ -562,6 +563,7 @@ function EditorLayout({
             {layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
             <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} />
             <TableDesignPlugin trackChanges={false} onOpenTableTab={() => onTabChange('Table Layout')} />
+            <DrawingPlugin />
             {(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers appear in Word export</span>}</div>}
           </div>
         </div>

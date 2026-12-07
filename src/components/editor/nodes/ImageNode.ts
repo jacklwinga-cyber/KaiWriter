@@ -10,6 +10,7 @@ import type {
 } from 'lexical';
 
 import { DecoratorNode } from 'lexical';
+import { normalizeDrawing, type Drawing } from '../../../lib/drawings';
 import React, { Suspense } from 'react';
 
 const ImageComponent = React.lazy(() => import('./ImageComponent'));
@@ -28,6 +29,8 @@ export interface ImagePayload {
   alignment?: ImageAlignment;
   offsetX?: number;
   offsetY?: number;
+  /** Shapes, text boxes, WordArt, SmartArt and charts remember what they show, so they can be edited. */
+  drawing?: Drawing;
 }
 
 export type SerializedImageNode = Spread<
@@ -40,6 +43,7 @@ export type SerializedImageNode = Spread<
     alignment?: ImageAlignment;
   offsetX?: number;
   offsetY?: number;
+    drawing?: Drawing;
     type: 'image';
     version: 1;
   },
@@ -57,6 +61,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   __height: 'inherit' | number;
   __maxWidth: number;
   __alignment: ImageAlignment;
+  __drawing: Drawing | null = null;
 
   static getType(): string {
     return 'image';
@@ -72,13 +77,13 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       node.__alignment,
       node.__key,
     );
-    copy.__offsetX=node.__offsetX;copy.__offsetY=node.__offsetY;return copy;
+    copy.__offsetX=node.__offsetX;copy.__offsetY=node.__offsetY;copy.__drawing=node.__drawing;return copy;
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
     const { altText, height, width, maxWidth, src, alignment } = serializedNode;
     const node=$createImageNode({ altText, height, maxWidth, src, width, alignment });
-    node.__offsetX=serializedNode.offsetX??0;node.__offsetY=serializedNode.offsetY??0;return node;
+    node.__offsetX=serializedNode.offsetX??0;node.__offsetY=serializedNode.offsetY??0;node.__drawing=normalizeDrawing(serializedNode.drawing);return node;
   }
 
   exportDOM(): DOMExportOutput {
@@ -133,6 +138,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       width: this.__width === 'inherit' ? 0 : this.__width,
       offsetX:this.__offsetX,offsetY:this.__offsetY,
       alignment: this.__alignment,
+      ...(this.__drawing ? { drawing: this.__drawing } : {}),
       type: 'image',
       version: 1,
     };
@@ -143,6 +149,10 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   getSrc(): string { return this.__src; }
   getAltText(): string { return this.__altText; }
   getAlignment(): ImageAlignment { return this.__alignment; }
+  getDrawing(): Drawing | null { return this.__drawing; }
+  getDimensions(): { width: 'inherit' | number; height: 'inherit' | number } { return { width: this.__width, height: this.__height }; }
+  setDrawing(drawing: Drawing | null): this { const wr = this.getWritable(); wr.__drawing = drawing; return wr; }
+  setAltText(altText: string): this { const wr = this.getWritable(); wr.__altText = altText; return wr; }
 
   // ── Setters (must be called inside editor.update()) ───────────────────────
 
@@ -237,8 +247,11 @@ export function $createImageNode({
   width,
   alignment,
   key,
+  drawing,
 }: ImagePayload): ImageNode {
-  return new ImageNode(src, altText, maxWidth, width, height, alignment, key);
+  const node = new ImageNode(src, altText, maxWidth, width, height, alignment, key);
+  if (drawing) node.__drawing = drawing;
+  return node;
 }
 
 export function $isImageNode(

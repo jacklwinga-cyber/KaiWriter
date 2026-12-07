@@ -365,3 +365,14 @@
 @media screen and (max-width:700px){.editorContainer{padding:0}.editorInner{padding:24px 18px}.editorInput{min-height:65dvh}}
 
 :global(html[data-theme="light"]) .editorContainer,:global(html[data-theme="light"]) .brandHeader{--bg-paper:#f3f1ec;background-color:#f3f1ec;color:#172235;color-scheme:only light}
+
+/* Insert ▸ Drop Cap */
+.editorInput [data-kw-drop-cap]::first-letter {
+  float: left;
+  font-size: 3.6em;
+  line-height: 0.82;
+  padding: 0.06em 0.08em 0 0;
+}
+.editorInput [data-kw-drop-cap='margin']::first-letter {
+  margin-left: -0.75em;
+}

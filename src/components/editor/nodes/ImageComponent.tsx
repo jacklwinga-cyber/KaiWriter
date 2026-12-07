@@ -24,6 +24,7 @@ import type { NodeKey } from 'lexical';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Check, Crop, Move, X } from 'lucide-react';
 import { $isImageNode, type ImageAlignment } from './ImageNode';
+import { OPEN_DRAWING_DIALOG_COMMAND } from '../insert/drawingCommands';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -461,6 +462,7 @@ export default function ImageComponent({
         src={src}
         alt={altText}
         draggable={false}
+        onDoubleClick={() => editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey)}
         style={{
           display: 'block',
           width:    typeof dispW === 'number' ? dispW    : undefined,

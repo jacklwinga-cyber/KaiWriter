@@ -25,7 +25,11 @@ export interface ParagraphFormat {
   spaceBefore: number;
   /** Space after paragraph (margin-bottom), px */
   spaceAfter: number;
+  /** Insert ▸ Drop Cap: a large first letter, in the paragraph or in the margin. */
+  dropCap?: DropCap;
 }
+
+export type DropCap = 'dropped' | 'margin';
 
 export const DEFAULT_PARAGRAPH_FORMAT: ParagraphFormat = {
   indentLeft: 0,
@@ -87,6 +91,10 @@ export function buildParagraphStyle(
   if (fmt.firstLine    !== undefined) set('text-indent',   fmt.firstLine);
   if (fmt.spaceBefore  !== undefined) set('margin-top',    fmt.spaceBefore);
   if (fmt.spaceAfter   !== undefined) set('margin-bottom', fmt.spaceAfter);
+  if ('dropCap' in fmt) {
+    if (fmt.dropCap) map['--kw-drop-cap'] = fmt.dropCap;
+    else delete map['--kw-drop-cap'];
+  }
 
   return Object.entries(map)
     .map(([k, v]) => `${k}: ${v}`)
@@ -102,6 +110,7 @@ export function parseParagraphStyle(css: string): ParagraphFormat {
     firstLine:   parsePx(map['text-indent']),
     spaceBefore: parsePx(map['margin-top']),
     spaceAfter:  parsePx(map['margin-bottom']),
+    ...(map['--kw-drop-cap'] === 'dropped' || map['--kw-drop-cap'] === 'margin' ? { dropCap: map['--kw-drop-cap'] as DropCap } : {}),
   };
 }
 
@@ -126,6 +135,8 @@ export function applyParagraphStyleToDOM(
   dom.style.marginLeft   = fmt.indentLeft  ? `${fmt.indentLeft}px`  : '';
   dom.style.marginRight  = fmt.indentRight ? `${fmt.indentRight}px` : '';
   dom.style.textIndent   = fmt.firstLine   ? `${fmt.firstLine}px`   : '';
+  if (fmt.dropCap) dom.dataset.kwDropCap = fmt.dropCap;
+  else delete dom.dataset.kwDropCap;
 }
 
 /**
@@ -135,6 +146,7 @@ export function clearParagraphStyleOnDOM(dom: HTMLElement): void {
   for (const prop of PARA_PROPS) {
     dom.style.removeProperty(prop);
   }
+  delete dom.dataset.kwDropCap;
 }
 
 /** Returns true if all ParagraphFormat values are zero (no custom formatting). */
@@ -144,6 +156,7 @@ export function isParagraphFormatEmpty(fmt: ParagraphFormat): boolean {
     fmt.indentRight === 0 &&
     fmt.firstLine   === 0 &&
     fmt.spaceBefore === 0 &&
-    fmt.spaceAfter  === 0
+    fmt.spaceAfter  === 0 &&
+    !fmt.dropCap
   );
 }
