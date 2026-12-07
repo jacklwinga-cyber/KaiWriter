@@ -1,4 +1,5 @@
 /** Merge-field extraction and replacement for template wizard (Phase 3). */
+import { formatDate } from './dateFormat';
 
 export interface WizardField {
   id: string;
@@ -47,11 +48,7 @@ export function extractBracketTokens(content: string): string[] {
 }
 
 function formatToday(): string {
-  return new Date().toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  return formatDate(new Date());
 }
 
 const FIELD_CATALOG: FieldDef[] = [

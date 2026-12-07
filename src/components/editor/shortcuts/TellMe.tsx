@@ -1,0 +1,157 @@
+/**
+ * "Tell me what you want to do" (Alt+Q, or the search box beside the ribbon
+ * tabs): type a few words, pick a command, and it runs on the selection.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $createParagraphNode, FORMAT_TEXT_COMMAND, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical';
+import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, INSERT_CHECK_LIST_COMMAND } from '@lexical/list';
+import { $insertNodeToNearestRoot } from '@lexical/utils';
+import { Search } from 'lucide-react';
+import { isApplePlatform } from '../../../lib/platform';
+import { APPLY_STYLE_COMMAND } from '../styles/styleState';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
+import { $createPageBreakNode, INSERT_PAGE_BREAK_COMMAND } from '../nodes/PageBreakNode';
+import { INSERT_COLUMN_BREAK_COMMAND, INSERT_SECTION_BREAK_COMMAND } from '../nodes/SectionBreakNode';
+import { INSERT_NOTE_COMMAND, INSERT_TOC_COMMAND, UPDATE_TOC_COMMAND } from '../references/ReferenceNodes';
+import { INSERT_DRAWING_COMMAND } from '../insert/drawingCommands';
+import { defaultShape, defaultShapeSize, defaultSmartArt } from '../../../lib/drawings';
+import { NEW_COMMENT_COMMAND } from '../comments/commentCommands';
+import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
+import { INSERT_LINE_COMMAND } from '../insert/insertCommands';
+import { CHANGE_CASE_COMMAND } from '../textTools/formatPainter';
+import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
+import { $createDesignedTable } from '../table/tableActions';
+import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
+import { $setLineSpacing, $toggleAlignment } from './paragraphShortcuts';
+import { matchesQuery, setTellMeOpen, useTellMeOpen, type TellMeAction } from './tellMeState';
+import { setShortcutsDialogOpen } from './shortcutsDialogState';
+import { SHORTCUTS, shortcutKeysFor } from './shortcutList';
+
+
+function editorActions(editor: LexicalEditor): TellMeAction[] {
+  const cmd = <T,>(command: Parameters<LexicalEditor['dispatchCommand']>[0], payload?: T) => () => { editor.dispatchCommand(command, payload as never); };
+  const upd = (fn: () => void) => () => editor.update(fn);
+  return [
+    { label: 'Bold', keywords: 'strong heavy', run: cmd(FORMAT_TEXT_COMMAND, 'bold') },
+    { label: 'Italic', keywords: 'slanted emphasis', run: cmd(FORMAT_TEXT_COMMAND, 'italic') },
+    { label: 'Underline', run: cmd(FORMAT_TEXT_COMMAND, 'underline') },
+    { label: 'Strikethrough', keywords: 'cross out', run: cmd(FORMAT_TEXT_COMMAND, 'strikethrough') },
+    { label: 'Subscript', run: cmd(FORMAT_TEXT_COMMAND, 'subscript') },
+    { label: 'Superscript', run: cmd(FORMAT_TEXT_COMMAND, 'superscript') },
+    { label: 'Font…', keywords: 'typeface size colour color dialog', run: cmd(OPEN_FONT_DIALOG_COMMAND) },
+    { label: 'Change case', keywords: 'upper lower title capitals', run: cmd(CHANGE_CASE_COMMAND, 'cycle') },
+    { label: 'Center', keywords: 'centre align middle', run: upd(() => $toggleAlignment('center')) },
+    { label: 'Align left', run: upd(() => $toggleAlignment('left')) },
+    { label: 'Align right', run: upd(() => $toggleAlignment('right')) },
+    { label: 'Justify', keywords: 'align both', run: upd(() => $toggleAlignment('justify')) },
+    { label: 'Line spacing: single', keywords: '1.0', run: upd(() => $setLineSpacing(1)) },
+    { label: 'Line spacing: 1.5', run: upd(() => $setLineSpacing(1.5)) },
+    { label: 'Line spacing: double', keywords: '2.0', run: upd(() => $setLineSpacing(2)) },
+    { label: 'Normal style', keywords: 'body text paragraph', run: cmd(APPLY_STYLE_COMMAND, 'Normal') },
+    { label: 'Title style', run: cmd(APPLY_STYLE_COMMAND, 'Title') },
+    { label: 'Heading 1', keywords: 'style h1', run: cmd(APPLY_STYLE_COMMAND, 'Heading1') },
+    { label: 'Heading 2', keywords: 'style h2', run: cmd(APPLY_STYLE_COMMAND, 'Heading2') },
+    { label: 'Heading 3', keywords: 'style h3', run: cmd(APPLY_STYLE_COMMAND, 'Heading3') },
+    { label: 'Quote style', keywords: 'blockquote citation', run: cmd(APPLY_STYLE_COMMAND, 'Quote') },
+    { label: 'Bulleted list', keywords: 'bullets unordered', run: cmd(INSERT_UNORDERED_LIST_COMMAND) },
+    { label: 'Numbered list', keywords: 'numbering ordered', run: cmd(INSERT_ORDERED_LIST_COMMAND) },
+    { label: 'Check list', keywords: 'checkbox todo tasks', run: cmd(INSERT_CHECK_LIST_COMMAND) },
+    { label: 'Insert table', keywords: 'grid rows columns', run: upd(() => { const t = $createDesignedTable(3, 3, true); $insertNodeToNearestRoot(t); t.selectStart(); }) },
+    { label: 'Insert page break', keywords: 'new page', run: cmd(INSERT_PAGE_BREAK_COMMAND) },
+    { label: 'Insert column break', run: cmd(INSERT_COLUMN_BREAK_COMMAND) },
+    { label: 'Insert section break (next page)', run: cmd(INSERT_SECTION_BREAK_COMMAND, 'nextPage') },
+    { label: 'Insert section break (continuous)', run: cmd(INSERT_SECTION_BREAK_COMMAND, 'continuous') },
+    { label: 'Insert SmartArt', keywords: 'diagram org chart hierarchy process cycle', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultSmartArt('process'), width: 480, height: 260, edit: true }) },
+    { label: 'Insert WordArt', keywords: 'decorative text title', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultShape('wordart'), ...defaultShapeSize('wordart'), edit: true }) },
+    { label: 'Insert blank page', keywords: 'empty new page', run: upd(() => { const p = $createParagraphNode(); $insertNodeToNearestRoot($createPageBreakNode()).insertAfter(p); p.insertAfter($createPageBreakNode()); p.selectStart(); }) },
+    { label: 'Insert horizontal line', keywords: 'rule divider separator', run: cmd(INSERT_LINE_COMMAND) },
+    { label: 'Insert link', keywords: 'hyperlink url web address', run: cmd(OPEN_LINK_DIALOG_COMMAND) },
+    { label: 'Insert footnote', keywords: 'note reference', run: cmd(INSERT_NOTE_COMMAND, 'footnote') },
+    { label: 'Insert endnote', keywords: 'note reference', run: cmd(INSERT_NOTE_COMMAND, 'endnote') },
+    { label: 'Insert table of contents', keywords: 'toc contents', run: cmd(INSERT_TOC_COMMAND, { levels: 3 }) },
+    { label: 'Update table of contents', keywords: 'toc refresh', run: cmd(UPDATE_TOC_COMMAND, 'all') },
+    { label: 'New comment', keywords: 'note remark annotate', run: cmd(NEW_COMMENT_COMMAND) },
+    { label: 'Find', keywords: 'search', run: cmd(OPEN_FIND_COMMAND, 'find') },
+    { label: 'Replace', keywords: 'find and replace substitute', run: cmd(OPEN_FIND_COMMAND, 'replace') },
+    { label: 'Go to page', keywords: 'jump navigate goto', run: cmd(OPEN_FIND_COMMAND, 'goto') },
+    { label: 'Undo', run: cmd(UNDO_COMMAND) },
+    { label: 'Redo', run: cmd(REDO_COMMAND) },
+    { label: 'Check accessibility', keywords: 'alt text screen reader a11y', run: () => setAccessibilityPaneOpen(true) },
+    { label: 'Keyboard shortcuts', keywords: 'keys hotkeys help', run: () => setShortcutsDialogOpen(true) },
+  ];
+}
+
+const shortcutFor = (label: string, apple: boolean) => {
+  const plain = label.replace(/^Insert /, '').replace(/ style$/, '').toLowerCase();
+  const s = SHORTCUTS.find((x) => x.label.toLowerCase() === plain || x.label.toLowerCase() === label.toLowerCase());
+  return s ? shortcutKeysFor(s, apple) : null;
+};
+
+export function TellMe({ actions }: { actions: TellMeAction[] }) {
+  const [editor] = useLexicalComposerContext();
+  const isOpen = useTellMeOpen();
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const apple = useMemo(() => isApplePlatform(), []);
+  const all = useMemo(() => [...editorActions(editor), ...actions], [editor, actions]);
+  const results = query.trim() ? all.filter((a) => matchesQuery(a, query)).slice(0, 10) : [];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Alt+Q (Option+Q on a Mac, which types "œ", hence the key code).
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') {
+        e.preventDefault();
+        setTellMeOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => { if (isOpen) setTimeout(() => inputRef.current?.focus(), 0); }, [isOpen]);
+
+  if (!isOpen) return null;
+  const close = () => { setTellMeOpen(false); setQuery(''); setActive(0); };
+  const choose = (a: TellMeAction) => {
+    close();
+    editor.focus();
+    // After the editor has its selection back.
+    setTimeout(() => a.run(), 0);
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.25)' }} onMouseDown={close}>
+      <div role="dialog" aria-modal="true" aria-label="Tell me what you want to do" onMouseDown={(e) => e.stopPropagation()}
+        style={{ position: 'absolute', top: 90, left: '50%', transform: 'translateX(-50%)', width: 460, maxWidth: 'calc(100% - 32px)', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: 10, boxShadow: '0 12px 40px rgba(0,0,0,0.3)', overflow: 'hidden', fontSize: 13 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border-color)' }}>
+          <Search size={16} aria-hidden />
+          <input ref={inputRef} role="combobox" aria-expanded={results.length > 0} aria-controls="tellme-results" aria-activedescendant={results[active] ? `tellme-${active}` : undefined}
+            aria-label="Tell me what you want to do" placeholder="Tell me what you want to do" value={query}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') { e.preventDefault(); close(); editor.focus(); }
+              else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(results.length - 1, i + 1)); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+              else if (e.key === 'Enter' && results[active]) { e.preventDefault(); choose(results[active]); }
+            }}
+            style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 15, padding: '4px 0' }} />
+        </div>
+        <ul id="tellme-results" role="listbox" aria-label="Commands" style={{ listStyle: 'none', margin: 0, padding: results.length ? 4 : 0, maxHeight: 360, overflow: 'auto' }}>
+          {results.map((a, i) => {
+            const keys = shortcutFor(a.label, apple);
+            return (
+              <li key={a.label} id={`tellme-${i}`} role="option" aria-selected={i === active}
+                onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); choose(a); }}
+                style={{ display: 'flex', padding: '7px 10px', borderRadius: 6, cursor: 'pointer', background: i === active ? 'var(--bg-hover, rgba(127,127,127,0.15))' : 'transparent' }}>
+                <span>{a.label}</span>
+                {keys && <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)', fontSize: 12 }}>{keys}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {query.trim() && !results.length && <p style={{ margin: 0, padding: '10px 12px', color: 'var(--text-secondary)' }}>No command matches “{query}”.</p>}
+      </div>
+    </div>
+  );
+}

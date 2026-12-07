@@ -154,3 +154,48 @@ a:hover {
 .absolute { position: absolute; }
 .overflow-hidden { overflow: hidden; }
 .overflow-auto { overflow: auto; }
+
+/* Proofreading underlines (CSS Custom Highlight API; see proofreadHighlights.ts). */
+::highlight(kw-proof-error),
+::highlight(kw-live-error) {
+  text-decoration: underline wavy #d14343;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+::highlight(kw-proof-style),
+::highlight(kw-live-style) {
+  text-decoration: underline dotted #3b82f6;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Find & Replace: every match, and the current one. */
+::highlight(kw-find) {
+  background-color: rgba(255, 213, 0, 0.45);
+}
+::highlight(kw-find-current) {
+  background-color: rgba(255, 140, 0, 0.75);
+  color: #000;
+}
+
+/* List formats that CSS doesn't have built in (see editor/lists/listStyles.ts). */
+@counter-style kw-decimal-paren { system: extends decimal; suffix: ") "; }
+@counter-style kw-lower-alpha-paren { system: extends lower-alpha; suffix: ") "; }
+@counter-style kw-dash { system: cyclic; symbols: "\2013"; suffix: " "; }
+@counter-style kw-arrow { system: cyclic; symbols: "\27A2"; suffix: " "; }
+@counter-style kw-check { system: cyclic; symbols: "\2713"; suffix: " "; }
+@counter-style kw-diamond { system: cyclic; symbols: "\25C6"; suffix: " "; }
+
+/* Keyboard focus is always visible on controls (ribbon, menus, dialogs, panes). */
+:where(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=menuitem], [role=option]):focus-visible {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 2px;
+}
+/* High-contrast (forced colours) mode: use the system's colours for focus and selection state. */
+@media (forced-colors: active) {
+  :where(button, a[href], input, select, textarea, [role=menuitem], [role=option]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+  [aria-pressed="true"], [aria-expanded="true"] { outline: 1px solid Highlight; }
+}

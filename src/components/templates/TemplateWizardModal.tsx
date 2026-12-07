@@ -8,6 +8,7 @@ import {
   type WizardField,
 } from '../../lib/mergeFields';
 import styles from './TemplateWizardModal.module.css';
+import { formatDate } from '../../lib/dateFormat';
 
 interface TemplateWizardModalProps {
   isOpen: boolean;
@@ -149,9 +150,5 @@ function fromInputDate(iso: string): string {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
   if (!year || !month || !day) return iso;
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  return formatDate(new Date(year, month - 1, day));
 }

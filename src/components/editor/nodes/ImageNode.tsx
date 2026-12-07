@@ -11,12 +11,25 @@ import type {
 
 import { DecoratorNode } from 'lexical';
 import React, { Suspense } from 'react';
+import {
+  alignmentFromLayout,
+  imageTransform,
+  normalizeBorder,
+  normalizeLayout,
+  normalizeRotation,
+  wrapperStyle,
+  type ImageAlignment,
+  type ImageBorder,
+  type ImageLayout,
+  type ImageRotation,
+} from './imageLayout';
+import { normalizeDrawing, type Drawing } from '../../../lib/drawings';
 
 const ImageComponent = React.lazy(() => import('./ImageComponent'));
 
-// ── Types ──────────────────────────────────────────────────────────────────
+export type { ImageAlignment, ImageBorder, ImageLayout, ImageRotation } from './imageLayout';
 
-export type ImageAlignment = 'inline' | 'left' | 'center' | 'right';
+// ── Types ──────────────────────────────────────────────────────────────────
 
 export interface ImagePayload {
   altText: string;
@@ -25,7 +38,18 @@ export interface ImagePayload {
   maxWidth?: number;
   src: string;
   width?: number;
+  /** v1 alignment; used when `layout` is not given. */
   alignment?: ImageAlignment;
+  layout?: Partial<ImageLayout>;
+  rotation?: ImageRotation;
+  flipH?: boolean;
+  flipV?: boolean;
+  border?: ImageBorder | null;
+  caption?: string;
+  /** Purely decorative: screen readers skip it (empty alt text). */
+  decorative?: boolean;
+  /** A shape, text box or chart drawn as this picture (Insert tab); null for a photo. */
+  drawing?: Drawing | null;
 }
 
 export type SerializedImageNode = Spread<
@@ -35,9 +59,18 @@ export type SerializedImageNode = Spread<
     maxWidth?: number;
     src: string;
     width?: number;
+    /** Kept for older app versions (v1); `layout` is authoritative from v2. */
     alignment?: ImageAlignment;
+    layout?: ImageLayout;
+    rotation?: ImageRotation;
+    flipH?: boolean;
+    flipV?: boolean;
+    border?: ImageBorder | null;
+    caption?: string;
+    decorative?: boolean;
+    drawing?: Drawing;
     type: 'image';
-    version: 1;
+    version: 1 | 2;
   },
   SerializedLexicalNode
 >;
@@ -50,39 +83,58 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   __width: 'inherit' | number;
   __height: 'inherit' | number;
   __maxWidth: number;
-  __alignment: ImageAlignment;
+  __layout: ImageLayout;
+  __rotation: ImageRotation;
+  __flipH: boolean;
+  __flipV: boolean;
+  __border: ImageBorder | null;
+  __caption: string;
+  __decorative: boolean;
+  __drawing: Drawing | null;
 
   static getType(): string {
     return 'image';
   }
 
   static clone(node: ImageNode): ImageNode {
-    return new ImageNode(
-      node.__src,
-      node.__altText,
-      node.__maxWidth,
-      node.__width,
-      node.__height,
-      node.__alignment,
-      node.__key,
-    );
+    const clone = new ImageNode(node.__src, node.__altText, node.__maxWidth, node.__width, node.__height, undefined, node.__key);
+    clone.__layout = node.__layout;
+    clone.__rotation = node.__rotation;
+    clone.__flipH = node.__flipH;
+    clone.__flipV = node.__flipV;
+    clone.__border = node.__border;
+    clone.__caption = node.__caption;
+    clone.__decorative = node.__decorative;
+    clone.__drawing = node.__drawing;
+    return clone;
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
-    const { altText, height, width, maxWidth, src, alignment } = serializedNode;
-    return $createImageNode({ altText, height, maxWidth, src, width, alignment });
+    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative, drawing } =
+      serializedNode;
+    return $createImageNode({
+      altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative, drawing,
+    });
   }
 
   exportDOM(): DOMExportOutput {
     const element = document.createElement('img');
     element.setAttribute('src', this.__src);
-    element.setAttribute('alt', this.__altText);
-    element.setAttribute('width', String(this.__width));
-    element.setAttribute('height', String(this.__height));
-    if (this.__alignment !== 'inline') {
-      element.setAttribute('data-alignment', this.__alignment);
-    }
-    return { element };
+    element.setAttribute('alt', this.__decorative ? '' : this.__altText);
+    if (this.__width !== 'inherit') element.setAttribute('width', String(this.__width));
+    if (this.__height !== 'inherit') element.setAttribute('height', String(this.__height));
+    const alignment = alignmentFromLayout(this.__layout);
+    if (alignment !== 'inline') element.setAttribute('data-alignment', alignment);
+    if (this.__layout.wrap !== 'inline') element.setAttribute('data-wrap', this.__layout.wrap);
+    const transform = imageTransform(this.__rotation, this.__flipH, this.__flipV);
+    if (transform) element.style.transform = transform;
+    if (this.__border) element.style.border = `${this.__border.width}px solid ${this.__border.color}`;
+    if (!this.__caption) return { element };
+    const figure = document.createElement('figure');
+    const figcaption = document.createElement('figcaption');
+    figcaption.textContent = this.__caption;
+    figure.append(element, figcaption);
+    return { element: figure };
   }
 
   static importDOM(): DOMConversionMap | null {
@@ -91,6 +143,11 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
         conversion: convertImageElement,
         priority: 0,
       }),
+      // The caption of a <figure> with a picture is kept on the picture; don't import it twice.
+      figcaption: (node: Node) =>
+        node instanceof HTMLElement && node.parentElement?.tagName === 'FIGURE' && node.parentElement.querySelector('img')
+          ? { conversion: () => ({ node: null, after: () => [] }), priority: 1 }
+          : null,
     };
   }
 
@@ -109,7 +166,14 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     this.__maxWidth = maxWidth;
     this.__width = width || 'inherit';
     this.__height = height || 'inherit';
-    this.__alignment = alignment ?? 'inline';
+    this.__layout = normalizeLayout(undefined, alignment);
+    this.__rotation = 0;
+    this.__flipH = false;
+    this.__flipV = false;
+    this.__border = null;
+    this.__caption = '';
+    this.__decorative = false;
+    this.__drawing = null;
   }
 
   exportJSON(): SerializedImageNode {
@@ -119,23 +183,47 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       maxWidth: this.__maxWidth,
       src: this.getSrc(),
       width: this.__width === 'inherit' ? 0 : this.__width,
-      alignment: this.__alignment,
+      alignment: alignmentFromLayout(this.__layout),
+      layout: this.__layout,
+      rotation: this.__rotation,
+      flipH: this.__flipH,
+      flipV: this.__flipV,
+      border: this.__border,
+      caption: this.__caption,
+      decorative: this.__decorative,
+      ...(this.__drawing ? { drawing: this.__drawing } : {}),
       type: 'image',
-      version: 1,
+      version: 2,
     };
   }
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
-  getSrc(): string { return this.__src; }
-  getAltText(): string { return this.__altText; }
-  getAlignment(): ImageAlignment { return this.__alignment; }
+  getSrc(): string { return this.getLatest().__src; }
+  getAltText(): string { return this.getLatest().__altText; }
+  getAlignment(): ImageAlignment { return alignmentFromLayout(this.getLatest().__layout); }
+  getLayout(): ImageLayout { return this.getLatest().__layout; }
+  getRotation(): ImageRotation { return this.getLatest().__rotation; }
+  getFlip(): { flipH: boolean; flipV: boolean } { const n = this.getLatest(); return { flipH: n.__flipH, flipV: n.__flipV }; }
+  getBorder(): ImageBorder | null { return this.getLatest().__border; }
+  getCaption(): string { return this.getLatest().__caption; }
+  isDecorative(): boolean { return this.getLatest().__decorative; }
+  getDrawing(): Drawing | null { return this.getLatest().__drawing; }
+  getDimensions(): { width: 'inherit' | number; height: 'inherit' | number } {
+    const n = this.getLatest();
+    return { width: n.__width, height: n.__height };
+  }
 
   // ── Setters (must be called inside editor.update()) ───────────────────────
 
+  /** v1 API: inline / left / center / right. */
   setAlignment(alignment: ImageAlignment): this {
+    return this.setLayout(normalizeLayout(undefined, alignment));
+  }
+
+  setLayout(layout: Partial<ImageLayout>): this {
     const wr = this.getWritable();
-    wr.__alignment = alignment;
+    wr.__layout = normalizeLayout({ ...wr.__layout, ...layout }, undefined);
     return wr;
   }
 
@@ -152,55 +240,66 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     return wr;
   }
 
+  setAltText(altText: string, decorative = false): this {
+    const wr = this.getWritable();
+    wr.__altText = altText;
+    wr.__decorative = decorative;
+    return wr;
+  }
+
+  setRotation(rotation: ImageRotation): this {
+    const wr = this.getWritable();
+    wr.__rotation = normalizeRotation(rotation);
+    return wr;
+  }
+
+  setFlip(flipH: boolean, flipV: boolean): this {
+    const wr = this.getWritable();
+    wr.__flipH = flipH;
+    wr.__flipV = flipV;
+    return wr;
+  }
+
+  setBorder(border: ImageBorder | null): this {
+    const wr = this.getWritable();
+    wr.__border = normalizeBorder(border);
+    return wr;
+  }
+
+  setDrawing(drawing: Drawing | null): this {
+    const wr = this.getWritable();
+    wr.__drawing = drawing ? normalizeDrawing(drawing) : null;
+    return wr;
+  }
+
+  setCaption(caption: string): this {
+    const wr = this.getWritable();
+    wr.__caption = caption.trim().slice(0, 500);
+    return wr;
+  }
+
   // ── DOM ───────────────────────────────────────────────────────────────────
 
-  /** Apply float / centering styles to the outer wrapper span. */
-  private _applyAlignmentStyle(el: HTMLElement): void {
-    const a = this.__alignment;
-    // Reset first
-    el.style.float = '';
-    el.style.marginLeft = '';
-    el.style.marginRight = '';
-    el.style.marginBottom = '';
-
-    switch (a) {
-      case 'left':
-        el.style.display = 'block';
-        el.style.float = 'left';
-        el.style.marginRight = '12px';
-        el.style.marginBottom = '8px';
-        break;
-      case 'right':
-        el.style.display = 'block';
-        el.style.float = 'right';
-        el.style.marginLeft = '12px';
-        el.style.marginBottom = '8px';
-        break;
-      case 'center':
-        el.style.display = 'block';
-        el.style.marginLeft = 'auto';
-        el.style.marginRight = 'auto';
-        break;
-      default: // 'inline'
-        el.style.display = 'inline-block';
-        break;
-    }
+  private _applyLayout(el: HTMLElement): void {
+    Object.assign(el.style, wrapperStyle(this.__layout));
+    el.setAttribute('data-wrap', this.__layout.wrap);
   }
 
   createDOM(config: EditorConfig): HTMLElement {
     const span = document.createElement('span');
     const className = config.theme.image;
     if (className !== undefined) span.className = className;
-    this._applyAlignmentStyle(span);
+    this._applyLayout(span);
     return span;
   }
 
   updateDOM(prevNode: ImageNode, dom: HTMLElement): false {
-    // Re-apply alignment style whenever the node changes
-    if (prevNode.__alignment !== this.__alignment) {
-      this._applyAlignmentStyle(dom);
-    }
+    if (prevNode.__layout !== this.__layout) this._applyLayout(dom);
     return false; // reuse existing DOM element
+  }
+
+  isInline(): boolean {
+    return true;
   }
 
   decorate(): React.ReactNode {
@@ -213,7 +312,14 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
           height={this.__height}
           maxWidth={this.__maxWidth}
           nodeKey={this.getKey()}
-          alignment={this.__alignment}
+          layout={this.__layout}
+          rotation={this.__rotation}
+          flipH={this.__flipH}
+          flipV={this.__flipV}
+          border={this.__border}
+          caption={this.__caption}
+          decorative={this.__decorative}
+          drawing={this.__drawing}
         />
       </Suspense>
     );
@@ -229,9 +335,26 @@ export function $createImageNode({
   src,
   width,
   alignment,
+  layout,
+  rotation,
+  flipH,
+  flipV,
+  border,
+  caption,
+  decorative,
+  drawing,
   key,
 }: ImagePayload): ImageNode {
-  return new ImageNode(src, altText, maxWidth, width, height, alignment, key);
+  const node = new ImageNode(src, altText, maxWidth, width, height, alignment, key);
+  if (layout) node.__layout = normalizeLayout(layout, alignment);
+  node.__rotation = normalizeRotation(rotation ?? 0);
+  node.__flipH = Boolean(flipH);
+  node.__flipV = Boolean(flipV);
+  node.__border = normalizeBorder(border);
+  node.__caption = typeof caption === 'string' ? caption.trim().slice(0, 500) : '';
+  node.__decorative = Boolean(decorative);
+  node.__drawing = drawing ? normalizeDrawing(drawing) : null;
+  return node;
 }
 
 export function $isImageNode(
@@ -242,8 +365,15 @@ export function $isImageNode(
 
 function convertImageElement(domNode: Node): null | DOMConversionOutput {
   if (domNode instanceof HTMLImageElement) {
-    const { alt: altText, src, width, height } = domNode;
-    const node = $createImageNode({ altText, height, src, width });
+    const { alt: altText, src } = domNode;
+    // Only explicit size attributes count (a detached <img> reports 0 for width/height).
+    const width = Number(domNode.getAttribute('width')) || undefined;
+    const height = Number(domNode.getAttribute('height')) || undefined;
+    const alignment = domNode.getAttribute('data-alignment') as ImageAlignment | null;
+    const node = $createImageNode({ altText, height, src, width, alignment: alignment ?? undefined });
+    // A <figure><img><figcaption> from KaiWriter (or the web) keeps its caption.
+    const caption = domNode.closest('figure')?.querySelector('figcaption')?.textContent?.trim();
+    if (caption) node.__caption = caption.slice(0, 500);
     return { node };
   }
   return null;

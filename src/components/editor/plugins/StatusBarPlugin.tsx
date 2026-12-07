@@ -1,22 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot } from 'lexical';
+import { $checkAccessibility } from '../review/accessibility';
+import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import {
-  CheckCircle, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
+  CheckCircle, TriangleAlert, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { LanguageModal } from '../../ui/LanguageModal';
 import { useEditorPreferences } from '../../../contexts/EditorPreferencesContext';
+import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
 
 interface StatusBarPluginProps {
   isFocusMode?: boolean;
   onToggleFocus?: () => void;
 }
 
-function estimatePageCount(rootHeightPx: number, pageHeightPx: number): number {
-  if (!pageHeightPx) return 1;
-  return Math.max(1, Math.ceil(rootHeightPx / pageHeightPx));
-}
 
 export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBarPluginProps) {
   const [editor] = useLexicalComposerContext();
@@ -32,9 +31,9 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
   } = useEditorPreferences();
 
   const [wordCount, setWordCount] = useState(0);
-  const [pageCount, setPageCount] = useState(1);
+  const pageInfo = useEditorChromeOptional()?.pageInfo ?? { current: 1, total: 1 };
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [accessibility, setAccessibility] = useState<'good' | 'review'>('good');
+  const [accessibility, setAccessibility] = useState<'good' | 'review' | number>('good');
   const sliderRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -44,39 +43,41 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
         const words = textContent.trim().split(/\s+/).filter((word) => word.length > 0);
         setWordCount(words.length);
 
-        const rootEl = editor.getRootElement();
-        if (rootEl) {
-          const pageEl = rootEl.closest('[data-page-stack]') as HTMLElement | null;
-          const pageHeight = pageEl?.offsetHeight ?? 1056;
-          const contentHeight = rootEl.scrollHeight + 192;
-          setPageCount(estimatePageCount(contentHeight, pageHeight));
-        }
-
+        // Template placeholders first, then the accessibility checker's findings.
         const hasPlaceholder = /\[[^\]]{2,}\]/.test(textContent);
-        const hasHeading = rootEl?.querySelector('h1,h2,h3');
-        setAccessibility(hasHeading && !hasPlaceholder ? 'good' : hasPlaceholder ? 'review' : 'good');
+        const issues = hasPlaceholder ? 0 : $checkAccessibility().length;
+        setAccessibility(hasPlaceholder ? 'review' : issues ? issues : 'good');
       });
     };
 
     updateStats();
-    return editor.registerUpdateListener(() => updateStats());
+    // Counting words and checking accessibility read the whole document: do it
+    // when typing pauses, not on every keystroke (long documents typed slowly).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+      if (!dirtyElements.size && !dirtyLeaves.size) return;
+      clearTimeout(timer);
+      timer = setTimeout(updateStats, 300);
+    });
+    return () => { clearTimeout(timer); stop(); };
   }, [editor]);
 
   return (
     <>
       <div className={styles.statusBar}>
         <div className={styles.statusLeft}>
-          <span>Page 1 of {pageCount}</span>
+          <span>Page {pageInfo.current} of {pageInfo.total}</span>
           <span>{wordCount} words</span>
           <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
             {localeLabel}
           </button>
-          <div className={styles.statusMeta}>
-            <CheckCircle size={14} />
+          <button type="button" className={`${styles.statusMeta} ${styles.statusBtn}`} onClick={() => setAccessibilityPaneOpen(true)}
+            title="Check Accessibility (Review tab)">
+            {accessibility === 'good' ? <CheckCircle size={14} /> : <TriangleAlert size={14} />}
             <span>
-              Accessibility: {accessibility === 'good' ? 'Good to go' : 'Review placeholders'}
+              Accessibility: {accessibility === 'good' ? 'Good to go' : accessibility === 'review' ? 'Review placeholders' : `${accessibility} issue${accessibility === 1 ? '' : 's'}`}
             </span>
-          </div>
+          </button>
           {disableSpellCheck && <span className={styles.statusMuted}>Proofing off</span>}
         </div>
 

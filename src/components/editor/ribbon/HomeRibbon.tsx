@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { $beforeFormatChange } from '../trackChanges';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SELECTION_CHANGE_COMMAND,
@@ -27,7 +28,25 @@ import {
   OUTDENT_CONTENT_COMMAND,
 } from 'lexical';
 import type { ElementFormatType } from 'lexical';
-import { $patchStyleText, $setBlocksType } from '@lexical/selection';
+import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
+import { FontPicker } from './FontPicker';
+import { ListLibraryMenu } from './ListLibraryMenu';
+import { resolveStyle, stylePropsToCss } from '../../../lib/documentStyles';
+import { APPLY_STYLE_COMMAND } from '../styles/styleState';
+import { previewLook, useDocumentStyles } from '../styles/useDocumentStyles';
+import { cssToReact } from '../styles/cssToReact';
+
+/** Built-in styles shown in the ribbon gallery (all styles are in the Styles pane). */
+const GALLERY_STYLES = new Set(['Normal', 'NoSpacing', 'Title', 'Subtitle', 'Heading1', 'Heading2', 'Heading3', 'Quote', 'IntenseQuote']);
+import { loadFontFile } from '../textTools/customFont';
+import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
+import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
+import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
+import { CHANGE_CASE_COMMAND, FORMAT_PAINTER_COMMAND, usePainterState } from '../textTools/formatPainter';
+import { CASE_MODES } from '../textTools/textCase';
+import { pasteFromClipboard, type PasteMode } from '../paste/clipboardPaste';
+import { reportImageError as showEditorNotice } from '../imageInsert';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -44,7 +63,7 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, ListChecks, ClipboardPaste, Scissors, Copy, Strikethrough,
   Subscript, Superscript, IndentDecrease, IndentIncrease, RemoveFormatting,
-  ChevronDown, ChevronUp, Baseline, Highlighter, Brush,
+  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight, Paintbrush, SlidersHorizontal,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import {
@@ -73,17 +92,6 @@ const HIGHLIGHT_COLORS = [
 
 // ── Font catalogue ─────────────────────────────────────────────────────────
 
-const FONT_FAMILIES = [
-  { label: 'Inter',           value: 'Inter, sans-serif' },
-  { label: 'Arial',           value: 'Arial, sans-serif' },
-  { label: 'Georgia',         value: 'Georgia, serif' },
-  { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
-  { label: 'Courier New',     value: '"Courier New", Courier, monospace' },
-  { label: 'Trebuchet MS',    value: '"Trebuchet MS", sans-serif' },
-  { label: 'Verdana',         value: 'Verdana, sans-serif' },
-];
-
-const FONT_SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '72'];
 
 const LINE_SPACINGS = [
   { label: '1.0',  value: '1' },
@@ -172,17 +180,19 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [isSubscript,     setIsSubscript]     = useState(false);
   const [isSuperscript,   setIsSuperscript]   = useState(false);
   const [blockType,       setBlockType]       = useState('paragraph');
+  const { sheet: styleSheet, currentId: currentStyleId } = useDocumentStyles(editor);
   const [activeAlignment, setActiveAlignment] = useState<ElementFormatType>('left');
-  const [fontFamily,      setFontFamily]      = useState('Inter, sans-serif');
-  const [fontSize,        setFontSize]        = useState('14');
+  const [fontFamily,      setFontFamily]      = useState('');
+  const [fontSize,        setFontSize]        = useState('12');
   const [lineHeight,      setLineHeight]      = useState('1.5');
   const [paragraphFmt,    setParagraphFmt]    = useState<ParagraphFormat>(DEFAULT_PARAGRAPH_FORMAT);
   const [textColor,       setTextColor]       = useState('#000000');
   const [highlightColor,  setHighlightColor]  = useState('');
-  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | null>(null);
+  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | 'case' | 'paste' | null>(null);
 
   const fontInputRef   = useRef<HTMLInputElement>(null);
   const pickerRef      = useRef<HTMLDivElement>(null);
+  const painter        = usePainterState();
 
   // Close any open picker when clicking outside
   useEffect(() => {
@@ -205,6 +215,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     setIsStrikethrough(selection.hasFormat('strikethrough'));
     setIsSubscript(selection.hasFormat('subscript'));
     setIsSuperscript(selection.hasFormat('superscript'));
+    // Font and size of the selection ('' when mixed), as in Word.
+    setFontFamily($getSelectionStyleValueForProperty(selection, 'font-family', ''));
+    const size = $getSelectionStyleValueForProperty(selection, 'font-size', '16px');
+    const pt = size ? fontSizeInPoints(size) : null;
+    setFontSize(pt ? String(pt) : '');
 
     const anchorNode = selection.anchor.getNode();
     const element =
@@ -223,7 +238,9 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     // Alignment — read from element node format
     if ($isElementNode(element)) {
       setActiveAlignment(element.getFormatType() || 'left');
-      setParagraphFmt(parseParagraphStyle(element.getStyle()));
+      const fmt = parseParagraphStyle($getBlockStyle(element));
+      setParagraphFmt(fmt);
+      setLineHeight(fmt.lineHeight ? String(fmt.lineHeight) : '1.5');
     }
   }, []);
 
@@ -241,7 +258,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const applyStyleText = useCallback((s: Record<string, string>) => {
     editor.update(() => {
       const selection = $getSelection();
-      if ($isRangeSelection(selection)) $patchStyleText(selection, s);
+      if ($isRangeSelection(selection)) { $beforeFormatChange(selection); $patchStyleText(selection, s); }
     });
   }, [editor]);
 
@@ -268,8 +285,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         const key = el.getKey();
         if (seen.has(key)) return;
         seen.add(key);
-        const existing = el.getStyle();
-        el.setStyle(buildParagraphStyle(partial, existing));
+        $setBlockStyle(el, buildParagraphStyle(partial, $getBlockStyle(el)));
       });
     });
     setParagraphFmt(prev => ({ ...prev, ...partial }));
@@ -278,7 +294,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const applyLineSpacing = (value: string) => {
     setLineHeight(value);
     setOpenPicker(null);
-    applyStyleText({ 'line-height': value });
+    // Line spacing belongs to the paragraph, as in Word.
+    applyParagraphFormat({ lineHeight: parseFloat(value) || 0 });
   };
 
   const clearFormatting = () => {
@@ -292,7 +309,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         if ('setFormat' in node && typeof (node as any).setFormat === 'function') {
           (node as any).setFormat(0);
         }
-        if ('setStyle' in node && typeof (node as any).setStyle === 'function') {
+        if ($isElementNode(node)) $setBlockStyle(node, '');
+        else if ('setStyle' in node && typeof (node as any).setStyle === 'function') {
           (node as any).setStyle('');
         }
       });
@@ -319,14 +337,17 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     });
   };
 
+  // Through the editor's paste handling, so track changes and pictures still apply.
+  const pasteWith = (mode: PasteMode) => {
+    setOpenPicker(null);
+    void pasteFromClipboard(editor, mode).then((ok) => {
+      if (!ok) showEditorNotice(`The browser didn’t allow reading the clipboard. Use ${mode === 'text' ? 'Ctrl+Shift+V (⌘⇧V)' : 'Ctrl+V (⌘V)'} instead.`);
+    });
+  };
+
   const handleClipboard = (action: 'cut' | 'copy' | 'paste') => {
     if (action === 'paste') {
-      navigator.clipboard.readText().then(t => {
-        editor.update(() => {
-          const sel = $getSelection();
-          if (sel) sel.insertText(t);
-        });
-      });
+      pasteWith('keep');
     } else {
       document.execCommand(action);
     }
@@ -334,25 +355,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
   const handleCustomFontUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const fontName = file.name.replace(/\.[^.]+$/, '');
-    const reader = new FileReader();
-    reader.onload = async ev => {
-      if (ev.target?.result instanceof ArrayBuffer) {
-        try {
-          const font = new FontFace(fontName, ev.target.result);
-          await font.load();
-          document.fonts.add(font);
-          const value = `"${fontName}", sans-serif`;
-          setFontFamily(value);
-          applyStyleText({ 'font-family': value });
-        } catch {
-          // Font load failed — ignore silently
-        }
-      }
-    };
-    reader.readAsArrayBuffer(file);
     if (fontInputRef.current) fontInputRef.current.value = '';
+    if (!file) return;
+    loadFontFile(file).then((value) => {
+      setFontFamily(value);
+      applyStyleText({ 'font-family': value });
+    }, () => showEditorNotice('That font file couldn’t be read. Use a .ttf, .otf, .woff or .woff2 file.'));
   };
 
   // ── Render ─────────────────────────────────────────────────────────────
@@ -361,13 +369,51 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
       {/* ── Clipboard ─────────────────────────────────────────────────── */}
       <div className={styles.compactRibbonGroup}>
-        <div className={styles.largeToolBtn} onClick={() => handleClipboard('paste')} title="Paste">
-          <ClipboardPaste size={20} />
-          <span style={{ fontSize: '10px' }}>Paste</span>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }} ref={openPicker === 'paste' ? pickerRef : undefined}>
+          <button type="button" className={styles.largeToolBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => handleClipboard('paste')} title="Paste (Ctrl+V)"
+            style={{ background: 'none', border: 'none', color: 'inherit' }}>
+            <ClipboardPaste size={20} />
+            <span style={{ fontSize: '10px' }}>Paste</span>
+          </button>
+          <button type="button" aria-label="Paste options" aria-haspopup="menu" aria-expanded={openPicker === 'paste'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setOpenPicker(p => p === 'paste' ? null : 'paste')}
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 0 }}>
+            <ChevronDown size={11} />
+          </button>
+          {openPicker === 'paste' && (
+            <div role="menu" aria-label="Paste options" style={{
+              position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 220, padding: 4,
+              background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
+              boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
+            }}>
+              {([
+                { mode: 'keep', label: 'Keep Source Formatting', hint: 'Ctrl+V' },
+                { mode: 'merge', label: 'Merge Formatting', hint: '' },
+                { mode: 'text', label: 'Keep Text Only', hint: 'Ctrl+Shift+V' },
+              ] as const).map((o) => (
+                <button key={o.mode} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => pasteWith(o.mode)}
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
+                  <span>{o.label}</span><span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{o.hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className={styles.ribbonColumn}>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut">  <Scissors size={14} /></button>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy"> <Copy     size={14} /></button>
+          <button type="button" className={styles.toolbarBtn}
+            title="Format Painter: copy formatting, then select text to apply it. Double-click to apply it several times; Esc stops."
+            aria-label="Format Painter" aria-pressed={painter.active}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { if (e.detail <= 1) editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: false }); }}
+            onDoubleClick={() => editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: true })}
+            style={painter.active ? { background: 'var(--brand-primary)', color: '#fff' } : undefined}>
+            <Paintbrush size={14} />
+          </button>
         </div>
       </div>
 
@@ -376,46 +422,73 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
             {/* Font family */}
-            <select
-              className={styles.toolbarSelect}
-              style={{ width: 120 }}
+            <FontPicker
               value={fontFamily}
-              onChange={e => {
-                if (e.target.value === '__UPLOAD__') { fontInputRef.current?.click(); return; }
-                setFontFamily(e.target.value);
-                applyStyleText({ 'font-family': e.target.value });
-              }}
-            >
-              {FONT_FAMILIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-              <option value="__UPLOAD__">Upload font…</option>
-            </select>
+              onChange={(value) => { setFontFamily(value); applyStyleText({ 'font-family': value }); }}
+              onUpload={() => fontInputRef.current?.click()}
+            />
             <input ref={fontInputRef} type="file" accept=".ttf,.otf,.woff,.woff2"
               style={{ display: 'none' }} onChange={handleCustomFontUpload} />
 
             {/* Font size */}
             <select
               className={styles.toolbarSelect}
-              style={{ width: 52 }}
+              style={{ width: 64 }}
               value={fontSize}
-              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}px` }); }}
+              aria-label="Font size (points)"
+              title="Font size (points)"
+              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}pt` }); }}
             >
+              {!fontSize && <option value="">–</option>}
+              {fontSize && !FONT_SIZES.includes(fontSize) && <option value={fontSize}>{fontSize}</option>}
               {FONT_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
 
             {/* Increment / decrement */}
-            <button type="button" className={styles.toolbarBtn} title="Increase font size"
+            <button type="button" className={styles.toolbarBtn} title="Increase font size (Ctrl+])"
               onClick={() => {
-                const next = Math.min(+fontSize + 2, 96).toString();
-                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+                const next = stepFontSize(fontSize, 1);
+                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
               }}>
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronUp size={9} /></span>
             </button>
-            <button type="button" className={styles.toolbarBtn} title="Decrease font size"
+            <button type="button" className={styles.toolbarBtn} title="Decrease font size (Ctrl+[)"
               onClick={() => {
-                const next = Math.max(+fontSize - 2, 6).toString();
-                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+                const next = stepFontSize(fontSize, -1);
+                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
               }}>
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronDown size={9} /></span>
+            </button>
+            <div style={{ position: 'relative' }} ref={openPicker === 'case' ? pickerRef : undefined}>
+              <button type="button" className={styles.toolbarBtn} title="Change Case (Shift+F3)" aria-label="Change Case"
+                aria-haspopup="menu" aria-expanded={openPicker === 'case'}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setOpenPicker(p => p === 'case' ? null : 'case')}>
+                <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>Aa<ChevronDown size={9} /></span>
+              </button>
+              {openPicker === 'case' && (
+                <div role="menu" aria-label="Change Case" style={{
+                  position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 190, padding: 4,
+                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
+                }}>
+                  {CASE_MODES.map(({ mode, label }) => (
+                    <button key={mode} type="button" role="menuitem"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => { setOpenPicker(null); editor.dispatchCommand(CHANGE_CASE_COMMAND, mode); }}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button type="button" className={styles.toolbarBtn} title="Font: effects and character spacing (Ctrl+D)" aria-label="Font settings"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.dispatchCommand(OPEN_FONT_DIALOG_COMMAND, undefined)}>
+              <SlidersHorizontal size={13} />
             </button>
           </div>
 
@@ -495,9 +568,11 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
             <button type="button" title="Bullet list"
               className={`${styles.toolbarBtn} ${blockType === 'bullet' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('bullet')}><List size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="bullet" />
             <button type="button" title="Numbered list"
               className={`${styles.toolbarBtn} ${blockType === 'number' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('number')}><ListOrdered size={14} /></button>
+            <ListLibraryMenu editor={editor} kind="number" />
             <button type="button" title="Checklist"
               className={`${styles.toolbarBtn} ${blockType === 'check' ? styles.toolbarBtnActive : ''}`}
               onClick={() => formatBlock('check')}><ListChecks size={14} /></button>
@@ -593,30 +668,54 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
       {/* ── Styles gallery ────────────────────────────────────────────── */}
       <div className={styles.compactRibbonGroup}>
-        <div className={styles.styleGallery}>
-          {[
-            { tag: 'paragraph', label: 'Normal',    preview: 'AaBb',      previewStyle: { fontSize: 12 } },
-            { tag: 'h1',        label: 'Heading 1', preview: 'Heading 1', previewStyle: { fontWeight: 700, fontSize: 14, color: 'var(--brand-primary)' } },
-            { tag: 'h2',        label: 'Heading 2', preview: 'Heading 2', previewStyle: { fontWeight: 600, fontSize: 13, color: 'var(--brand-primary)' } },
-            { tag: 'h3',        label: 'Heading 3', preview: 'Heading 3', previewStyle: { fontWeight: 600, fontSize: 12 } },
-            { tag: 'h4',        label: 'Heading 4', preview: 'Heading 4', previewStyle: { fontWeight: 500, fontSize: 11, textTransform: 'uppercase' as const, letterSpacing: '0.04em' } },
-            { tag: 'quote',     label: 'Quote',     preview: '"Quote"',   previewStyle: { fontStyle: 'italic', fontSize: 11, borderLeft: '2px solid var(--brand-primary)', paddingLeft: 4 } },
-          ].map(({ tag, label, preview, previewStyle }) => (
-            <div
-              key={tag}
-              className={`${styles.styleGalleryItem} ${blockType === (tag === 'paragraph' ? 'paragraph' : tag) ? styles.styleGalleryItemActive : ''}`}
-              onClick={() => formatBlock(tag as HeadingTagType | 'paragraph' | 'quote' | 'bullet' | 'number' | 'check')}
-              title={label}
-            >
-              <span className={styles.styleGalleryPreview} style={previewStyle}>{preview}</span>
-              <span className={styles.styleGalleryName}>{label}</span>
-            </div>
-          ))}
+        <div className={styles.styleGallery} role="listbox" aria-label="Styles">
+          {styleSheet.styles.filter((st) => GALLERY_STYLES.has(st.id) || !st.builtIn).map((st) => {
+            const look = previewLook(resolveStyle(styleSheet, st.id));
+            const previewStyle = cssToReact(stylePropsToCss({
+              font: look.font, bold: look.bold, italic: look.italic, underline: look.underline, color: look.color,
+              allCaps: look.allCaps, smallCaps: look.smallCaps,
+              // Sizes scaled down to fit the gallery.
+              sizePt: look.sizePt ? Math.min(14, Math.max(8, 7 + look.sizePt / 4)) : 9,
+            }));
+            return (
+              <div
+                key={st.id}
+                role="option"
+                aria-label={st.name}
+                aria-selected={currentStyleId === st.id}
+                className={`${styles.styleGalleryItem} ${currentStyleId === st.id ? styles.styleGalleryItemActive : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => editor.dispatchCommand(APPLY_STYLE_COMMAND, st.id)}
+                onContextMenu={(e) => { e.preventDefault(); onOpenStyles?.(); }}
+                title={`${st.name} (right-click to change styles)`}
+              >
+                <span className={styles.styleGalleryPreview} style={previewStyle}>{st.id === 'Normal' || st.id === 'NoSpacing' ? 'AaBbCc' : 'AaBb'}</span>
+                <span className={styles.styleGalleryName}>{st.name}</span>
+              </div>
+            );
+          })}
         </div>
-        <div className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
+        <button type="button" className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
           <Brush size={20} style={{ color: 'var(--brand-primary)' }} />
           <span style={{ fontSize: '9px' }}>Styles</span>
-        </div>
+        </button>
+      </div>
+
+      {/* ── Editing: Find, Replace, Go To ─────────────────────────────── */}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Editing">
+        {([
+          { mode: 'find', label: 'Find', title: 'Find (Ctrl+F)', icon: <Search size={18} /> },
+          { mode: 'replace', label: 'Replace', title: 'Replace (Ctrl+H)', icon: <Replace size={18} /> },
+          { mode: 'goto', label: 'Go To', title: 'Go To (Ctrl+G)', icon: <CornerDownRight size={18} /> },
+        ] as const).map((b) => (
+          <button key={b.mode} type="button" className={styles.largeToolBtn} title={b.title} aria-label={b.title}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.dispatchCommand(OPEN_FIND_COMMAND, b.mode)}
+            style={{ background: 'none', border: 'none', color: 'inherit' }}>
+            {b.icon}
+            <span style={{ fontSize: '9px' }}>{b.label}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

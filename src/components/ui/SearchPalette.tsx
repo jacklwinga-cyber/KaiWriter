@@ -233,7 +233,10 @@ export function useSearchPalette(): [boolean, () => void, () => void] {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+        // In the document editor Ctrl/⌘+K inserts a link, as in Word.
+        const target = e.target instanceof Element ? e.target : null;
+        if (e.defaultPrevented || target?.closest('[contenteditable="true"], [data-lexical-editor="true"]')) return;
         e.preventDefault();
         setIsOpen((prev) => !prev);
       }
