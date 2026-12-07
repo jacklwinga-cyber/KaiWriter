@@ -60,15 +60,9 @@ export function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
 
-  // Focus input when opened
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setResults([]);
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 10);
-    }
-  }, [isOpen]);
+  const [previousOpen,setPreviousOpen]=useState(isOpen);
+  if(previousOpen!==isOpen){setPreviousOpen(isOpen);if(isOpen){setQuery('');setResults([]);setActiveIndex(0);}}
+  useEffect(()=>{if(isOpen)inputRef.current?.focus();},[isOpen]);
 
   // Debounced search
   const runSearch = useCallback((q: string) => {
@@ -226,24 +220,3 @@ export function SearchPalette({ isOpen, onClose }: SearchPaletteProps) {
  * Attach to any component to open the search palette on Cmd+K / Ctrl+K.
  * Returns [isOpen, open, close] — wire isOpen and close into <SearchPalette />.
  */
-export function useSearchPalette(): [boolean, () => void, () => void] {
-  const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
-  const close = useCallback(() => setIsOpen(false), []);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
-        // In the document editor Ctrl/⌘+K inserts a link, as in Word.
-        const target = e.target instanceof Element ? e.target : null;
-        if (e.defaultPrevented || target?.closest('[contenteditable="true"], [data-lexical-editor="true"]')) return;
-        e.preventDefault();
-        setIsOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
-
-  return [isOpen, open, close];
-}

@@ -1,7 +1,9 @@
-import { ReferencesPlugin } from './references/ReferencesPlugin';
-import { SpecialCharactersPlugin } from './insert/SpecialCharactersPlugin';
-import { InsertPlugin } from './insert/InsertPlugin';
-import { DrawingPlugin } from './insert/DrawingPlugin';
+import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
+import {usePageGuides} from '../../lib/usePageGuides';
+import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
+import {AutoCorrectPlugin} from './plugins/AutoCorrectPlugin';
+import {RevisionDisplayPlugin} from './plugins/RevisionDisplayPlugin';
+import type {PageLayout} from '../../lib/pageLayout';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
@@ -12,16 +14,8 @@ import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { ImagesPlugin } from './plugins/ImagesPlugin';
-import { TableCellResizerPlugin } from './plugins/TableCellResizerPlugin';
-import { TableHandlesPlugin } from './plugins/TableHandlesPlugin';
-import { LinksPlugin } from './plugins/LinksPlugin';
-import { normalizeLinkUrl } from './links/linkUtils';
 import { ParagraphFormatPlugin } from './plugins/ParagraphFormatPlugin';
-import { PaginationPlugin } from './plugins/PaginationPlugin';
-import { SectionsPlugin } from './sections/SectionsPlugin';
-import { TabStopsPlugin } from './ruler/TabStopsPlugin';
-import { DEFAULT_PAGE_SETUP, type PageSetup } from '../../lib/pageSetup';
-import { useEditorPreferencesOptional } from '../../contexts/EditorPreferencesContext';
+import { TableContextMenuPlugin } from './plugins/TableContextMenuPlugin';
 
 import styles from './Editor.module.css';
 
@@ -29,34 +23,29 @@ function Placeholder() {
   return <div className={styles.placeholder}>Start typing...</div>;
 }
 
-export function EditorCanvas({ pageSetup = DEFAULT_PAGE_SETUP, title = '' }: { pageSetup?: PageSetup; title?: string }) {
-  const viewMode = useEditorPreferencesOptional()?.viewMode ?? 'print';
+export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLayout}) {
+  const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
   return (
-    <div className={`${styles.editorContainer} ${viewMode === 'print' ? styles.editorContainerPaged : ''}`}>
-      <div className={styles.editorInner}>
+    <div className={styles.editorContainer} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:design?.pageBorder?`2px solid ${design.accentColor??"#164e63"}`:undefined}}>
+      {design?.watermark&&<div aria-hidden="true" style={{position:"absolute",top:"45%",left:0,right:0,textAlign:"center",fontSize:56,opacity:.12,color:"#172b42",transform:"rotate(-35deg)",pointerEvents:"none",zIndex:1,overflowWrap:"anywhere"}}>{design.watermark}</div>}
+      {(guides.pageBoundary||design?.printBoundary)&&<div aria-hidden="true" className={`kw-page-boundary kw-boundary-${frame.id} ${design?.printBoundary?'kw-print-boundary':''}`} style={{border:`${frameWidth}px ${frame.style} ${frame.color}`,color:frame.color,borderRadius:frame.id==='botanical'?18:0}}>{['artdeco','botanical','certificate'].includes(frame.id)&&<><i className="kw-boundary-inner"/><b className="kw-boundary-ornament">{frame.id==='botanical'?'❧':frame.id==='certificate'?'◆':'◇'}</b></>}</div>}
+      {guides.ruler&&<div aria-label="Page ruler in centimetres" className="kw-page-ruler">{Array.from({length:22},(_,i)=><span key={i} style={{left:`${i*37.795}px`}}>{i}</span>)}</div>}
+      {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
+      <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
-          contentEditable={<ContentEditable className={styles.editorInput} />}
+          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} style={{fontFamily:design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        <HistoryPlugin />
+        <HistoryPlugin /><AutoCorrectPlugin /><LiveCorrectionPlugin />
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />
-        <LinkPlugin validateUrl={(url) => normalizeLinkUrl(url) === url} />
-        <LinksPlugin />
+        <LinkPlugin validateUrl={url=>/^(https?:|mailto:|tel:|#)/i.test(url)} attributes={{rel:"noopener noreferrer"}} />
         <TablePlugin />
-        <TableCellResizerPlugin />
-        <TableHandlesPlugin />
         <ImagesPlugin />
-        <ParagraphFormatPlugin />
-        <PaginationPlugin pageSetup={pageSetup} title={title} />
-        <SectionsPlugin pageSetup={pageSetup} />
-        <TabStopsPlugin />
-        <ReferencesPlugin />
-        <SpecialCharactersPlugin />
-        <InsertPlugin />
-        <DrawingPlugin />
+        <ParagraphFormatPlugin /><RevisionDisplayPlugin/>
+        <TableContextMenuPlugin />
       </div>
     </div>
   );

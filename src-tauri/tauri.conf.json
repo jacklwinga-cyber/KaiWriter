@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "KaiWriter",
-  "version": "0.1.0",
+  "version": "0.2.36",
   "identifier": "com.kaiwriter.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -16,11 +16,13 @@
         "width": 1280,
         "height": 800,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' https://api.languagetoolplus.com ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; frame-src 'none'",
+      "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; connect-src http://localhost:5173 ws://localhost:5173 http://127.0.0.1:5173 ws://127.0.0.1:5173 'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co https://api.languagetool.org https://api.languagetoolplus.com; object-src 'none'; base-uri 'self'; frame-src 'none'"
     }
   },
   "bundle": {
@@ -35,6 +37,95 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "docx",
+          "odt",
+          "kaiwriter",
+          "txt",
+          "md",
+          "markdown",
+          "html",
+          "htm"
+        ],
+        "name": "KaiWriter document",
+        "role": "Editor",
+        "contentTypes": [
+          "org.openxmlformats.wordprocessingml.document",
+          "org.oasis-open.opendocument.text",
+          "public.plain-text",
+          "net.daringfireball.markdown",
+          "public.html"
+        ]
+      },
+      {
+        "ext": [
+          "pdf",
+          "epub",
+          "mobi",
+          "azw",
+          "azw3",
+          "fb2",
+          "cbz",
+          "png",
+          "jpg",
+          "jpeg",
+          "webp",
+          "gif"
+        ],
+        "name": "KaiWriter reader",
+        "role": "Viewer",
+        "contentTypes": [
+          "com.adobe.pdf",
+          "org.idpf.epub-container",
+          "com.amazon.mobi8-ebook",
+          "com.amazon.mobi",
+          "public.png",
+          "public.jpeg",
+          "org.webmproject.webp",
+          "com.compuserve.gif"
+        ]
+      },
+      {
+        "ext": [
+          "eml"
+        ],
+        "name": "Email message",
+        "role": "Viewer",
+        "contentTypes": [
+          "public.email-message"
+        ]
+      },
+      {
+        "ext": [
+          "xlsx",
+          "xls",
+          "xlsm",
+          "xlsb",
+          "ods",
+          "csv",
+          "tsv"
+        ],
+        "name": "Spreadsheet workbook",
+        "role": "Viewer",
+        "contentTypes": [
+          "org.openxmlformats.spreadsheetml.sheet",
+          "com.microsoft.excel.xls",
+          "public.comma-separated-values-text",
+          "public.tab-separated-values-text"
+        ]
+      }
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE3MEFCOTY2RjREQ0Y0M0UKUldRKzlOejBacmtLcDlVZnN1T1R2T0E4a2tVQ1YvWHpldzV6ME9tYlBvUDhsS0pFUVlyaVdZL3oK",
+      "endpoints": [
+        "https://kaiwriter.kainoter.com/native/latest.json"
+      ]
     }
   }
 }

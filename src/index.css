@@ -1,9 +1,9 @@
 :root {
   /* Brand — rich violet with warm undertones */
-  --brand-primary: #6b3fa0;
-  --brand-primary-deep: #4a2875;
-  --brand-primary-light: #9b6fd4;
-  --brand-gradient: linear-gradient(135deg, #4a2875 0%, #6b3fa0 45%, #8b5fd4 100%);
+  --brand-primary: #213e63;
+  --brand-primary-deep: #172e4d;
+  --brand-primary-light: #597493;
+  --brand-gradient: linear-gradient(135deg, #172e4d 0%, #213e63 45%, #385a80 100%);
   --brand-gradient-soft: linear-gradient(160deg, #f3ebfa 0%, #faf7f2 100%);
 
   --accent-gold: #c9922e;
@@ -14,22 +14,22 @@
   --accent-error: #c44a2a;
 
   /* Surfaces — warm linen, not cold grey */
-  --bg-primary: #f5f1ea;
-  --bg-surface: #fffcf8;
+  --bg-primary: #f3f1ec;
+  --bg-surface: #ffffff;
   --bg-paper: #ffffff;
-  --bg-hover: #efe9e0;
-  --bg-active: #e5ddd2;
+  --bg-hover: #ece9e2;
+  --bg-active: #e2e6ed;
 
-  --text-primary: #2a2234;
-  --text-secondary: #5a5168;
-  --text-muted: #8f8499;
+  --text-primary: #172235;
+  --text-secondary: #526075;
+  --text-muted: #697587;
 
-  --border-color: #e3dcd2;
-  --border-light: #f0ebe3;
+  --border-color: #dfe1e5;
+  --border-light: #ecebea;
 
   --accent-primary: var(--brand-primary);
   --accent-hover: var(--brand-primary-deep);
-  --accent-light: #f0e8f8;
+  --accent-light: #e6ebf2;
 
   /* Shadows — soft, warm */
   --shadow-sm: 0 1px 2px rgb(42 34 52 / 0.04);
@@ -38,7 +38,7 @@
   --shadow-dropdown: 0 16px 40px rgb(42 34 52 / 0.14);
   --shadow-glow: 0 0 0 1px rgb(107 63 160 / 0.08), 0 8px 24px rgb(107 63 160 / 0.15);
 
-  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: -apple-system, 'Inter', 'Plus Jakarta Sans', BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: 'Georgia', Cambria, 'Times New Roman', Times, serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, Monaco, monospace;
 
@@ -55,26 +55,29 @@
 }
 
 .dark-theme {
+  --brand-primary: #166b65;
+  --brand-primary-deep: #104c49;
+  --brand-primary-light: #42a99b;
   color-scheme: dark;
-  --brand-gradient: linear-gradient(135deg, #2d1a45 0%, #4a2875 50%, #6b3fa0 100%);
+  --brand-gradient: linear-gradient(135deg, #163d43 0%, #104c49 50%, #166b65 100%);
   --brand-gradient-soft: linear-gradient(160deg, #1e1528 0%, #16101f 100%);
 
-  --bg-primary: #140f1c;
-  --bg-surface: #1f1729;
-  --bg-paper: #2a2038;
-  --bg-hover: #322648;
-  --bg-active: #3d3054;
+  --bg-primary: #111c2a;
+  --bg-surface: #1b2a3b;
+  --bg-paper: #223448;
+  --bg-hover: #293d52;
+  --bg-active: #385069;
 
-  --text-primary: #f5f0fa;
-  --text-secondary: #c4b8d4;
-  --text-muted: #8a7d9a;
+  --text-primary: #f0f5fa;
+  --text-secondary: #c3d1df;
+  --text-muted: #a4b6c9;
 
-  --border-color: #3d3054;
-  --border-light: #2a2038;
+  --border-color: #385069;
+  --border-light: #223448;
 
-  --accent-primary: #a87fe0;
-  --accent-hover: #c4a8f0;
-  --accent-light: rgb(139 92 246 / 0.14);
+  --accent-primary: #74d8c5;
+  --accent-hover: #a0ecdd;
+  --accent-light: rgb(67 190 167 / 0.14);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 4px 14px rgb(0 0 0 / 0.4);
@@ -154,48 +157,27 @@ a:hover {
 .absolute { position: absolute; }
 .overflow-hidden { overflow: hidden; }
 .overflow-auto { overflow: auto; }
+@media print {html,body,#root{height:auto!important;overflow:visible!important;background:white!important;color:black!important}.kw-notice,.kw-tools,.kw-overlay{display:none!important}}
 
-/* Proofreading underlines (CSS Custom Highlight API; see proofreadHighlights.ts). */
-::highlight(kw-proof-error),
-::highlight(kw-live-error) {
-  text-decoration: underline wavy #d14343;
-  text-decoration-skip-ink: none;
-  text-underline-offset: 3px;
-}
+.kw-page-break{border-top:1px dashed #aaa;margin:24px 0;height:1px;position:relative}.kw-page-break:after{content:'Page break';font:11px Arial;color:#888;background:var(--bg-primary,white);position:absolute;top:-8px;left:45%;padding:0 6px}@media print{.kw-page-break{break-after:page;border:0;margin:0;height:0}.kw-page-break:after{display:none}}
 
-::highlight(kw-proof-style),
-::highlight(kw-live-style) {
-  text-decoration: underline dotted #3b82f6;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
+/* Shared interaction affordances */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent-primary);outline-offset:3px}
+button:disabled{cursor:not-allowed}
 
-/* Find & Replace: every match, and the current one. */
-::highlight(kw-find) {
-  background-color: rgba(255, 213, 0, 0.45);
-}
-::highlight(kw-find-current) {
-  background-color: rgba(255, 140, 0, 0.75);
-  color: #000;
-}
+@media print{[data-editor-chrome],.pwa-update,.pwa-guide{display:none!important}}
 
-/* List formats that CSS doesn't have built in (see editor/lists/listStyles.ts). */
-@counter-style kw-decimal-paren { system: extends decimal; suffix: ") "; }
-@counter-style kw-lower-alpha-paren { system: extends lower-alpha; suffix: ") "; }
-@counter-style kw-dash { system: cyclic; symbols: "\2013"; suffix: " "; }
-@counter-style kw-arrow { system: cyclic; symbols: "\27A2"; suffix: " "; }
-@counter-style kw-check { system: cyclic; symbols: "\2713"; suffix: " "; }
-@counter-style kw-diamond { system: cyclic; symbols: "\25C6"; suffix: " "; }
+.kw-revision-insert { text-decoration: underline; background: #d7f5e7; color: #075b38; }
+.kw-revision-delete { text-decoration: line-through; background: #ffe1e1; color: #8a1820; }
 
-/* Keyboard focus is always visible on controls (ribbon, menus, dialogs, panes). */
-:where(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=menuitem], [role=option]):focus-visible {
-  outline: 2px solid var(--focus-ring, #2563eb);
-  outline-offset: 2px;
-}
-/* High-contrast (forced colours) mode: use the system's colours for focus and selection state. */
-@media (forced-colors: active) {
-  :where(button, a[href], input, select, textarea, [role=menuitem], [role=option]):focus-visible {
-    outline: 2px solid Highlight;
-  }
-  [aria-pressed="true"], [aria-expanded="true"] { outline: 1px solid Highlight; }
-}
+/* KaiDocs Pro light palette: ivory workspace, white surfaces and navy controls. */
+:root:not(.dark-theme) { color-scheme: light; --brand-gradient-soft: linear-gradient(160deg,#f3f1ec,#f6f3ed); }
+
+html[data-theme="light"]{color-scheme:only light!important;--bg-primary:#f3f1ec;--bg-paper:#f3f1ec;--bg-surface:#ffffff;--text-primary:#172235;--text-secondary:#526075}
+html[data-theme="light"] body{background-color:#f3f1ec;color:#172235;color-scheme:only light}
+
+.kw-page-ruler{height:24px;position:absolute;top:0;left:0;right:0;overflow:hidden;background:#edf2f6;color:#263b50;z-index:2;border-bottom:1px solid #aab9c7;background-image:repeating-linear-gradient(90deg,#8b9baa 0 1px,transparent 1px 3.7795px)}.kw-page-ruler span{position:absolute;top:6px;font-size:9px;background:#edf2f6;padding:1px}.kw-page-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#63809720 1px,transparent 1px),linear-gradient(90deg,#63809720 1px,transparent 1px);background-size:18.8975px 18.8975px;z-index:1}.kw-margin-preview{position:relative;width:78px;min-width:78px;height:88px;border:1px solid #8ba0b1;background:#fff;color:#294157;margin:0 6px 16px}.kw-margin-preview>div{position:absolute;border:1px dashed #68859d;background:#edf4fa;font-size:9px;display:grid;place-items:center}.kw-margin-preview>span{position:absolute;top:100%;white-space:nowrap;font-size:10px}@media print{.kw-page-ruler,.kw-page-grid{display:none!important}}
+
+.kw-page-guide-settings{border:1px solid var(--border-color);padding:8px;min-width:190px;max-width:390px}.kw-page-guide-settings>label{display:block;font-size:12px}.kw-page-guide-settings details{font-size:12px}.kw-page-guide-settings details[open]{min-width:290px}.kw-page-guide-settings details p{font-size:11px;margin:8px 0}.kw-page-guide-settings details label{display:flex;align-items:center;gap:8px;margin:8px 0}.kw-boundary-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:200px;overflow:auto}.kw-boundary-gallery button{font-size:10px;padding:6px;border:1px solid var(--border-color);background:var(--bg-surface);color:var(--text-primary);border-radius:6px}.kw-boundary-gallery button[aria-pressed=true]{outline:2px solid var(--accent-primary)}.kw-boundary-gallery span{display:grid;place-items:center;margin:0 auto 4px;width:34px;height:42px;background:white;color:#253e53}.kw-page-boundary{position:absolute;inset:14px;z-index:2;pointer-events:none}.kw-boundary-inner{position:absolute;inset:5px;border:1px solid currentColor;border-radius:inherit}.kw-boundary-ornament{position:absolute;top:-12px;left:calc(50% - 12px);width:24px;text-align:center;background:var(--bg-paper);font-size:18px}.kw-boundary-artdeco .kw-boundary-inner{inset:8px;border-width:2px 1px}.kw-boundary-certificate .kw-boundary-inner{inset:7px;border-style:dotted}.kw-boundary-botanical .kw-boundary-inner{inset:6px;border-radius:12px}@media print{.kw-page-boundary{display:none!important}}
+
+@media print{.kw-page-boundary.kw-print-boundary{display:block!important;position:fixed!important;inset:4mm!important;z-index:1000!important;pointer-events:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}

@@ -1,7 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { LOCAL_ONLY, LOCAL_WORKSPACE_KEY, preferredLocalWorkspace } from '../lib/deploymentMode';
+import {withTimeout} from '../lib/withTimeout';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
-import { fetchSubscriptionDetails, startCloudSync, stopCloudSync } from '../lib/cloudSync';
+import { fetchSubscriptionDetails, mergeCloudIntoLocal } from '../lib/cloudSync';
+import { getStorageOwner, setStorageOwner } from '../lib/idb';
+import { flushSyncQueue } from '../lib/cloudSync';
 import { setCloudSyncUserId } from '../lib/documentStore';
 import {
   dismissLegacyPinProBanner,
@@ -16,11 +20,10 @@ import {
   loadPinProfile,
   profileToAuthUser,
   unlockWithPin,
-  resetPinOnDevice,
 } from '../lib/pinAuth';
 import { startProCheckout } from '../lib/stripe';
 
-export type AuthAccountType = 'guest' | 'pin' | 'cloud';
+export type AuthAccountType = 'guest' | 'pin' | 'cloud' | 'local';
 
 export interface AuthUser {
   id: string;
@@ -31,7 +34,7 @@ export interface AuthUser {
   subscriptionStatus?: string;
 }
 
-interface AuthContextValue {
+export interface AuthContextValue {
   user: AuthUser | null;
   isGuest: boolean;
   isCloudAccount: boolean;
@@ -57,7 +60,7 @@ interface AuthContextValue {
   clearAuthError: () => void;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+import {AuthContext} from './AuthContextState';
 
 const SESSION_KEY = 'kaiwriter-auth-session';
 
@@ -103,24 +106,8 @@ function displayNameFromSupabaseUser(user: User): string {
   );
 }
 
-async function mapSupabaseUser(user: User): Promise<AuthUser> {
-  let plan = planFromAppMetadata(user);
-  let subscriptionStatus = 'inactive';
-
-  if (!plan || plan === 'free') {
-    const details = await fetchSubscriptionDetails(user.id);
-    plan = details.plan;
-    subscriptionStatus = details.status;
-  }
-
-  return {
-    id: user.id,
-    email: user.email ?? '',
-    displayName: displayNameFromSupabaseUser(user),
-    plan: plan ?? 'free',
-    accountType: 'cloud',
-    subscriptionStatus,
-  };
+function mapSupabaseUser(user:User):AuthUser {
+ return {id:user.id,email:user.email??'',displayName:displayNameFromSupabaseUser(user),plan:planFromAppMetadata(user)??'free',accountType:'cloud',subscriptionStatus:'inactive'};
 }
 
 function readOAuthErrorFromUrl(): string | null {
@@ -153,23 +140,28 @@ function clearAuthParamsFromUrl() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const transition = useRef(0);
+  const [storageOwner, setOwner] = useState('guest');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [pinSetup, setPinSetup] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(readOAuthErrorFromUrl);
+  const [pinSetup, setPinSetup] = useState(hasPinSetup);
   const [subscriptionPeriodEnd, setSubscriptionPeriodEnd] = useState<number | null>(null);
   const [legacyPinProNotice, setLegacyPinProNotice] = useState<LegacyPinProNotice | null>(null);
-  const isSupabaseEnabled = isSupabaseConfigured();
+  const isSupabaseEnabled = !LOCAL_ONLY && isSupabaseConfigured();
 
   const refreshLegacyNotice = useCallback((cloudAccount: boolean) => {
     setLegacyPinProNotice(getLegacyPinProNotice(cloudAccount));
   }, []);
 
   const applyPinUser = useCallback((next: AuthUser | null) => {
+    transition.current++;
+    const scope = next ? `pin:${next.id}` : 'guest';
+    setStorageOwner(scope); setOwner(scope);
+    try { localStorage.setItem(LOCAL_WORKSPACE_KEY, scope); } catch { /* optional preference */ }
     setUser(next);
     saveSessionUser(next);
-    stopCloudSync();
     setCloudSyncUserId(null);
     setAccessToken(null);
     setSubscriptionPeriodEnd(null);
@@ -181,31 +173,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     normalizeLegacyPinStorage();
     setLegacyPinProNotice(null);
 
-    const mapped = await mapSupabaseUser(sbUser);
-    const details = await fetchSubscriptionDetails(mapped.id);
-    setSubscriptionPeriodEnd(details.currentPeriodEnd);
-    setUser(mapped);
-    saveSessionUser(mapped);
-    setCloudSyncUserId(mapped.id);
+    const ticket = ++transition.current;
+    const mapped = mapSupabaseUser(sbUser);
+    const scope = `cloud:${mapped.id}`;
+    setStorageOwner(scope); setOwner(scope);
+    setUser(mapped);saveSessionUser(mapped);setCloudSyncUserId(mapped.id);
     setAccessToken(session?.access_token ?? null);
-    await startCloudSync(mapped.id);
+    // Optional service requests run after the auth callback releases its session lock.
+    setTimeout(()=>{
+      if(ticket!==transition.current)return;
+      void withTimeout(fetchSubscriptionDetails(mapped.id),10_000,'Account details are temporarily unavailable.').then(details=>{
+        if(ticket!==transition.current)return;
+        setSubscriptionPeriodEnd(details.currentPeriodEnd);
+        setUser({...mapped,plan:details.plan,subscriptionStatus:details.status});
+      }).catch(()=>{});
+      void withTimeout(mergeCloudIntoLocal(mapped.id),15_000,'Cloud sync is taking longer than expected.').catch(error=>{
+        if(ticket===transition.current)setAuthError(`Your local workspace is available. Cloud sync needs attention: ${error instanceof Error?error.message:'connection unavailable'}`);
+      });
+    },0);
+
   }, []);
 
   useEffect(() => {
     const oauthError = readOAuthErrorFromUrl();
     if (oauthError) {
-      setAuthError(oauthError);
       clearAuthParamsFromUrl();
     }
   }, []);
 
   useEffect(() => {
-    setPinSetup(hasPinSetup());
-
     const init = async () => {
+      if (LOCAL_ONLY) {
+        const scope = preferredLocalWorkspace();
+        setStorageOwner(scope); setOwner(scope); setCloudSyncUserId(null);
+        try { localStorage.setItem(LOCAL_WORKSPACE_KEY, scope); } catch { /* optional preference */ }
+        if (scope.startsWith('cloud:')) setUser({id: scope.slice(scope.indexOf(':') + 1), email: '', displayName: 'Local workspace', plan: 'free', accountType: 'local'});
+        const cached = loadSessionUser();
+        if ((scope === 'guest' || scope.startsWith('pin:')) && cached?.accountType === 'pin') {
+          const profile = loadPinProfile();
+          if (profile) applyPinUser(profileToAuthUser(profile));
+        } else if (scope.startsWith('pin:')) {
+          setStorageOwner('guest'); setOwner('guest');
+          try { localStorage.setItem(LOCAL_WORKSPACE_KEY, 'guest'); } catch { /* optional preference */ }
+        }
+        setIsLoading(false);
+        return;
+      }
       if (isSupabaseEnabled) {
         const supabase = getSupabase();
-        const { data: { session }, error } = await supabase.auth.getSession();
+        const { data: { session }, error } = await withTimeout(supabase.auth.getSession(),12_000,'Sign-in timed out. You can continue with local documents.');
         if (error) {
           setAuthError(error.message);
         }
@@ -228,14 +244,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     };
 
-    void init();
+    void init().catch(error => {
+      const cached=loadSessionUser();
+      if(cached?.accountType==='cloud'){
+        const scope=`cloud:${cached.id}`;setStorageOwner(scope);setOwner(scope);setUser(cached);setCloudSyncUserId(null);
+      }
+      setAuthError(error instanceof Error?error.message:'Sign-in unavailable. Your local workspace remains available.');setIsLoading(false);
+    });
 
     if (!isSupabaseEnabled) return;
 
     const supabase = getSupabase();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        void applyCloudUser(session.user, session);
+        void applyCloudUser(session.user, session).catch(error=>setAuthError(error instanceof Error?error.message:'Sign-in unavailable.'));
       } else if (event === 'SIGNED_OUT') {
         applyPinUser(null);
       }
@@ -248,7 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const params = new URLSearchParams(window.location.search);
     if (params.get('checkout') === 'success' && isSupabaseEnabled && accessToken) {
       void getSupabase().auth.refreshSession().then(({ data: { session } }) => {
-        if (session?.user) void applyCloudUser(session.user, session);
+        if (session?.user) void applyCloudUser(session.user, session).catch(error=>setAuthError(error instanceof Error?error.message:'Sign-in unavailable.'));
       });
       params.delete('checkout');
       const path = window.location.pathname === '/' ? '/app' : window.location.pathname;
@@ -374,15 +396,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLegacyPinProNotice(getLegacyPinProNotice(user?.accountType === 'cloud'));
   }, [user?.accountType]);
 
+  useEffect(() => {
+    if (LOCAL_ONLY || user?.accountType !== 'cloud') return;
+    const retry = () => { if (getStorageOwner() === `cloud:${user.id}`) void flushSyncQueue(user.id).catch(() => {}); };
+    window.addEventListener('online', retry);
+    const timer = window.setInterval(retry, 30_000);
+    retry();
+    return () => { clearInterval(timer); window.removeEventListener('online', retry); };
+  }, [user?.id, user?.accountType]);
+
   const isTrialing = user?.accountType === 'cloud' && user.subscriptionStatus === 'trialing';
   const trialDaysRemaining = useMemo(() => {
     if (!isTrialing) return null;
     return trialDaysFromPeriodEnd(subscriptionPeriodEnd, user?.subscriptionStatus ?? '');
   }, [isTrialing, subscriptionPeriodEnd, user?.subscriptionStatus]);
 
-  // Payment temporarily removed — all features unlocked
-  // const isAdminMode = import.meta.env.VITE_ADMIN_MODE === 'true';
-  const isPro = true; // re-enable: isAdminMode || user?.plan === 'pro' || user?.plan === 'teams'
+  // Personal edition: basic writing, templates and exports never require checkout.
+  const isPro = true;
   const isGuest = !user;
   const isCloudAccount = user?.accountType === 'cloud';
 
@@ -420,13 +450,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{isLoading ? <p role="status">Opening your workspace…</p> : <div key={storageOwner} style={{display: 'contents'}}>{children}</div>}</AuthContext.Provider>;
 }
 
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
-}
-
-export { resetPinOnDevice };

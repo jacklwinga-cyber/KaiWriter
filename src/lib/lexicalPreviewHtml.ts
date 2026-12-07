@@ -32,7 +32,6 @@ function inlineChildren(nodes: SerializedNode[] = []): string {
     .map((node) => {
       if (node.type === 'text') return wrapFormattedText(node.text ?? '', node.format);
       if (node.type === 'linebreak') return '<br />';
-      if (node.type === 'tracked-delete') return '';
       if (node.children?.length) return inlineChildren(node.children);
       return '';
     })
@@ -44,7 +43,7 @@ function blockToHtml(node: SerializedNode): string {
 
   switch (node.type) {
     case 'heading':
-      return `<${node.tag ?? 'h2'}>${inner || '&nbsp;'}</${node.tag ?? 'h2'}>`;
+      return `<${/^h[1-6]$/.test(node.tag??'')?node.tag:'h2'}>${inner || '&nbsp;'}</${/^h[1-6]$/.test(node.tag??'')?node.tag:'h2'}>`;
     case 'paragraph':
       return `<p>${inner || '&nbsp;'}</p>`;
     case 'listitem':

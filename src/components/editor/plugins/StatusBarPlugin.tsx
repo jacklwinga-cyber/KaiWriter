@@ -1,21 +1,23 @@
+import {extractBracketTokens} from '../../../lib/mergeFields';
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot } from 'lexical';
-import { $checkAccessibility } from '../review/accessibility';
-import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import {
-  CheckCircle, TriangleAlert, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
+  CheckCircle, BookOpen, LayoutTemplate, Maximize2, Minus, Plus, Globe, FileText,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { LanguageModal } from '../../ui/LanguageModal';
-import { useEditorPreferences } from '../../../contexts/EditorPreferencesContext';
-import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
+import {useEditorPreferences} from '../../../contexts/useEditorPreferences';
 
 interface StatusBarPluginProps {
   isFocusMode?: boolean;
   onToggleFocus?: () => void;
 }
 
+function estimatePageCount(rootHeightPx: number, pageHeightPx: number): number {
+  if (!pageHeightPx) return 1;
+  return Math.max(1, Math.ceil(rootHeightPx / pageHeightPx));
+}
 
 export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBarPluginProps) {
   const [editor] = useLexicalComposerContext();
@@ -31,9 +33,9 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
   } = useEditorPreferences();
 
   const [wordCount, setWordCount] = useState(0);
-  const pageInfo = useEditorChromeOptional()?.pageInfo ?? { current: 1, total: 1 };
+  const [pageCount, setPageCount] = useState(1);
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [accessibility, setAccessibility] = useState<'good' | 'review' | number>('good');
+  const [accessibility, setAccessibility] = useState<'good' | 'review'>('good');
   const sliderRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,41 +45,43 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
         const words = textContent.trim().split(/\s+/).filter((word) => word.length > 0);
         setWordCount(words.length);
 
-        // Template placeholders first, then the accessibility checker's findings.
-        const hasPlaceholder = /\[[^\]]{2,}\]/.test(textContent);
-        const issues = hasPlaceholder ? 0 : $checkAccessibility().length;
-        setAccessibility(hasPlaceholder ? 'review' : issues ? issues : 'good');
+        const rootEl = editor.getRootElement();
+        if (rootEl) {
+          const pageEl = rootEl.closest('[data-page-stack]') as HTMLElement | null;
+          const computed=getComputedStyle(rootEl);
+          const pageHeight=parseFloat(computed.getPropertyValue('--page-min-height'))||1122;
+          const margin=parseFloat(computed.getPropertyValue('--page-padding'))||96;
+          const last=rootEl.lastElementChild as HTMLElement|null;
+          const scale=(pageEl?.getBoundingClientRect().width??1)/(pageEl?.offsetWidth||1);
+          const contentHeight=last?Math.max(0,(last.getBoundingClientRect().bottom-rootEl.getBoundingClientRect().top)/(scale||1)):0;
+          setPageCount(estimatePageCount(contentHeight,Math.max(1,pageHeight-2*margin))+rootEl.querySelectorAll('.kw-page-break').length);
+        }
+
+        const hasPlaceholder = extractBracketTokens(textContent).length>0||/\{\{[^{}]+\}\}/.test(textContent);
+        const hasHeading = rootEl?.querySelector('h1,h2,h3');
+        setAccessibility(hasHeading && !hasPlaceholder ? 'good' : hasPlaceholder ? 'review' : 'good');
       });
     };
 
     updateStats();
-    // Counting words and checking accessibility read the whole document: do it
-    // when typing pauses, not on every keystroke (long documents typed slowly).
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
-      if (!dirtyElements.size && !dirtyLeaves.size) return;
-      clearTimeout(timer);
-      timer = setTimeout(updateStats, 300);
-    });
-    return () => { clearTimeout(timer); stop(); };
+    return editor.registerUpdateListener(({dirtyElements,dirtyLeaves}) => {if(dirtyElements.size||dirtyLeaves.size)updateStats();});
   }, [editor]);
 
   return (
     <>
       <div className={styles.statusBar}>
         <div className={styles.statusLeft}>
-          <span>Page {pageInfo.current} of {pageInfo.total}</span>
+          <span>Approx. {pageCount} {pageCount===1?'page':'pages'}</span>
           <span>{wordCount} words</span>
           <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
             {localeLabel}
           </button>
-          <button type="button" className={`${styles.statusMeta} ${styles.statusBtn}`} onClick={() => setAccessibilityPaneOpen(true)}
-            title="Check Accessibility (Review tab)">
-            {accessibility === 'good' ? <CheckCircle size={14} /> : <TriangleAlert size={14} />}
+          <div className={styles.statusMeta}>
+            <CheckCircle size={14} />
             <span>
-              Accessibility: {accessibility === 'good' ? 'Good to go' : accessibility === 'review' ? 'Review placeholders' : `${accessibility} issue${accessibility === 1 ? '' : 's'}`}
+              Document check: {accessibility === 'good' ? 'No placeholders' : 'Review placeholders'}
             </span>
-          </button>
+          </div>
           {disableSpellCheck && <span className={styles.statusMuted}>Proofing off</span>}
         </div>
 

@@ -1,0 +1,26 @@
+import {isTauri,invoke} from '@tauri-apps/api/core';
+import {EditOcrModal} from './EditOcrModal';
+import {useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {useDialogFocus} from './useDialogFocus';
+import {CONVERSION_ACCEPT,conversionFormats,convertDocument,convertOpenDocument,type ConversionFormat,type PdfWordMode} from '../../lib/documentConversion';
+import {downloadBlob} from '../../lib/exportPlainText';
+export function ConvertDocumentModal({onClose,initialFile,current,beforeNavigate}:{onClose:()=>void;initialFile?:File;beforeNavigate?:()=>Promise<void>;current?:{editor:import('lexical').LexicalEditor;name:string;layout:import('../../lib/pageLayout').PageLayout}}){
+ const [editOcr,setEditOcr]=useState(false);
+ const [useCurrent,setUseCurrent]=useState(Boolean(current));
+ const [file,setFile]=useState<File|null>(initialFile??null);const [format,setFormat]=useState<ConversionFormat>(initialFile?.name.toLowerCase().endsWith('.pdf')?'docx':'pdf');
+ const [mode,setMode]=useState<PdfWordMode>('editable');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');const abort=useRef<AbortController|null>(null);
+ const choose=(next:File)=>{setUseCurrent(false);setFile(next);setFormat(next.name.toLowerCase().endsWith('.pdf')?'docx':'pdf');setMessage('');setError('');};
+ const nativePick=async()=>{try{const picked=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');if(picked)choose(new File([new Uint8Array(picked.bytes)],picked.name));}catch(e){setError(e instanceof Error?e.message:String(e));}};
+ const close=()=>{abort.current?.abort();onClose();};useDialogFocus(close,!editOcr);
+ const run=async()=>{
+  if((!file&&!useCurrent)||busy)return;const controller=new AbortController();abort.current=controller;setBusy(true);setError('');setMessage('Preparing conversion…');
+  try{const result=useCurrent&&current?await convertOpenDocument(current.editor,current.name,format,current.layout):await convertDocument(file!,format,mode,controller.signal,setMessage);if(controller.signal.aborted)return;
+   const saved=await downloadBlob(result,result.name);if(!controller.signal.aborted)setMessage(saved?`Created ${result.name}. Your original is unchanged.`:'Save cancelled. Your original is unchanged.');
+  }catch(error){if(!controller.signal.aborted){setMessage('');setError(error instanceof Error?error.message:'Could not convert this document.');}}
+  finally{if(!controller.signal.aborted)setBusy(false);}
+ };
+ const formats=useCurrent?['pdf','docx','txt','html'] as ConversionFormat[]:file?conversionFormats(file.name):['pdf','docx','txt','html'] as ConversionFormat[];
+ if(editOcr)return <EditOcrModal beforeNavigate={beforeNavigate} initialFile={file??undefined} onClose={()=>setEditOcr(false)}/>;
+ return createPortal(<div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="convert-title"><header><h2 id="convert-title">Convert document</h2><button onClick={close} aria-label="Close conversion">×</button></header><p>Convert locally on this device. Your original file stays unchanged.</p>{current&&<label><input type="checkbox" disabled={busy} checked={useCurrent} onChange={event=>setUseCurrent(event.target.checked)}/>Convert current document: {current.name}</label>}{isTauri()?<button disabled={busy} onClick={()=>void nativePick()}>Choose document…</button>:<label className="kw-field">{file?'Choose another document':'Choose a document to enable conversion'}<input disabled={busy} type="file" accept={CONVERSION_ACCEPT} onChange={event=>{const next=event.target.files?.[0];if(next)choose(next);}}/></label>}{file&&<p>{file.name}</p>}<label className="kw-field">Convert to<select disabled={busy} value={format} onChange={event=>setFormat(event.target.value as ConversionFormat)}>{formats.map(value=><option key={value} value={value}>{({pdf:'PDF (.pdf)',docx:'Word document (.docx)',txt:'Plain text (.txt)',html:'Web document (.html)'})[value]}</option>)}</select></label>{!useCurrent&&file?.name.toLowerCase().endsWith('.pdf')&&(format==='docx'||format==='txt')&&<label className="kw-field">Word conversion<select disabled={busy} value={mode} onChange={event=>setMode(event.target.value as PdfWordMode)}><option value="editable">Editable text</option><option value="ocr">Editable text with OCR (scanned PDF)</option><option value="appearance">Keep page appearance (pages as images)</option></select></label>}<p>Supports PDF, Word, ODT, KaiWriter, text, Markdown, HTML and images. PDF appearance mode also works for scanned pages. Choose OCR for scanned PDFs. OCR supports up to 20 pages per run.</p>{format==='pdf'&&<p>PDF conversion preserves the rendered appearance as page images.</p>}<footer style={{display:'flex',gap:12}}><button disabled={(!file&&!useCurrent)||busy} onClick={()=>void run()}>{busy?'Converting…':'Convert and save copy'}</button>{busy&&<button onClick={()=>{abort.current?.abort();setBusy(false);setMessage('Conversion cancelled.');}}>Cancel conversion</button>}<button disabled={busy} onClick={()=>setEditOcr(true)}>Edit / OCR…</button><button onClick={close}>Close</button></footer>{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}</section></div>,document.body);
+}

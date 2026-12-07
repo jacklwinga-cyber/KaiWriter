@@ -1,0 +1,5 @@
+import {useEffect} from 'react';
+import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
+import {$getNodeByKey,$getState,TextNode} from 'lexical';
+import {revisionState} from '../../../lib/revisionState';
+export function RevisionDisplayPlugin(){const [editor]=useLexicalComposerContext();useEffect(()=>editor.registerMutationListener(TextNode,mutations=>{editor.getEditorState().read(()=>{for(const [key,mutation] of mutations){if(mutation==='destroyed')continue;const node=$getNodeByKey(key);const dom=editor.getElementByKey(key);if(!node||!dom)continue;const revision=$getState(node,revisionState);dom.classList.toggle('kw-revision-insert',revision?.kind==='insert');dom.classList.toggle('kw-revision-delete',revision?.kind==='delete');if(revision)dom.title=`${revision.kind==='insert'?'Inserted':'Deleted'} by ${revision.author} · ${revision.date}`;else if(dom.title.startsWith('Inserted by ')||dom.title.startsWith('Deleted by '))dom.removeAttribute('title');}});},{skipInitialization:false}),[editor]);return null;}

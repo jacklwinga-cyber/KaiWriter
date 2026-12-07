@@ -1,0 +1,10 @@
+{
+  "observedOn": "2026-10-14",
+  "source": "https://developer.apple.com/account",
+  "agreementId": "LC644S5URF",
+  "issued": "2026-10-13",
+  "accepted": "2026-10-14",
+  "authorization": "User explicitly requested Accept and proceed.",
+  "verification": "After Agree and refresh, account history showed current acceptance. App Store Connect apps page no longer displayed updated-agreement blocker.",
+  "scope": "Developer Program License Agreement only; no new Paid Applications Agreement or payment election selected."
+}

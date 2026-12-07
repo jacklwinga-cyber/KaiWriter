@@ -1,14 +1,20 @@
+import {NativeSaveNotice} from './components/ui/NativeSaveNotice';
+import {restoreLocalFonts} from './lib/customFonts';
+import {useEffect} from 'react';
+import {isTauri} from '@tauri-apps/api/core';
+import {AppErrorBoundary} from './components/ui/AppErrorBoundary';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { DashboardView } from './views/DashboardView';
-import { EditorView } from './views/EditorView';
-import { LandingView } from './views/LandingView';
-import { KaiHubView } from './views/KaiHubView';
+const DashboardView = lazy(() => import('./views/DashboardView').then(m => ({default:m.DashboardView})));
+const EditorView = lazy(() => import('./views/EditorView').then(m => ({default:m.EditorView})));
+const LandingView = lazy(() => import('./views/LandingView').then(m => ({default:m.LandingView})));
+const KaiHubView = lazy(() => import('./views/KaiHubView').then(m => ({default:m.KaiHubView})));
 import { isHubHost } from './lib/site';
 
 function WriterRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<LandingView />} />
+      <Route path="/" element={isTauri()?<Navigate to="/app" replace />:<LandingView />} />
       <Route path="/hub" element={<KaiHubView />} />
       <Route path="/app" element={<DashboardView />} />
       <Route path="/doc/:id" element={<EditorView />} />
@@ -27,11 +33,12 @@ function HubRoutes() {
 }
 
 function App() {
+  useEffect(()=>{void restoreLocalFonts().catch(()=>{/* Font import reports storage errors when used. */});},[]);
   const hub = isHubHost();
   return (
-    <Router>
-      {hub ? <HubRoutes /> : <WriterRoutes />}
-    </Router>
+    <AppErrorBoundary><Suspense fallback={<p role="status">Opening KaiWriter…</p>}><Router>
+      <NativeSaveNotice/>{hub ? <HubRoutes /> : <WriterRoutes />}
+    </Router></Suspense></AppErrorBoundary>
   );
 }
 

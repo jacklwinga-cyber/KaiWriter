@@ -1,0 +1,12 @@
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+const config=JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json',import.meta.url),'utf8'));
+const updater=config.plugins?.updater;
+const problems=[];
+if(!updater?.pubkey||updater.pubkey.length<60)problems.push('A release-signing public key is not configured. Keep its private key outside source control and deployment folders.');
+if(!updater?.endpoints?.length||updater.endpoints.some(url=>!url.startsWith('https://')))problems.push('A production HTTPS updater manifest endpoint is not configured.');
+if(!config.bundle?.createUpdaterArtifacts)problems.push('Signed native updater artifacts are not enabled.');
+const identities=process.platform==='darwin'?spawnSync('security',['find-identity','-v','-p','codesigning'],{encoding:'utf8'}).stdout:'';
+if(!identities.includes('Developer ID Application:'))problems.push('No valid Apple Developer ID Application signing identity is installed. Automatic installation stays disabled until a signed, notarized release is built and staged upgrade testing passes.');
+if(!process.env.KAIWRITER_NOTARY_PROFILE&&!(process.env.APPLE_ID&&process.env.APPLE_PASSWORD&&process.env.APPLE_TEAM_ID)&&!(process.env.APPLE_API_ISSUER&&process.env.APPLE_API_KEY&&process.env.APPLE_API_KEY_PATH))problems.push('Notarization access is not configured for this release session. Supply a Keychain profile name or Apple notarization environment credentials.');
+if(problems.length){console.error('Native automatic updates are not release-ready:\n'+problems.map(p=>'• '+p).join('\n'));process.exitCode=1;}else console.log('Updater configuration exists. Still verify archive signatures, the macOS signing/notarization identity, staged install and rollback before publishing.');

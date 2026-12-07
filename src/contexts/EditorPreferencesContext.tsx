@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   clampZoom,
   getLocaleById,
@@ -8,7 +8,7 @@ import {
   type EditorViewMode,
 } from '../lib/editorPreferences';
 
-interface EditorPreferencesContextValue extends EditorPreferences {
+export interface EditorPreferencesContextValue extends EditorPreferences {
   localeLabel: string;
   languageToolCode: string;
   setLocaleId: (id: string) => void;
@@ -19,13 +19,9 @@ interface EditorPreferencesContextValue extends EditorPreferences {
   setViewMode: (mode: EditorViewMode) => void;
   setDetectLanguageAutomatically: (value: boolean) => void;
   setDisableSpellCheck: (value: boolean) => void;
-  setLiveProofreading: (value: boolean) => void;
-  setShowRuler: (value: boolean) => void;
-  setShowFormattingMarks: (value: boolean) => void;
-  setShowGridlines: (value: boolean) => void;
 }
 
-const EditorPreferencesContext = createContext<EditorPreferencesContextValue | null>(null);
+import {EditorPreferencesContext} from './EditorPreferencesContextState';
 
 export function EditorPreferencesProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<EditorPreferences>(() => loadEditorPreferences());
@@ -44,11 +40,11 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
   }, [persist, prefs]);
 
   const zoomIn = useCallback(() => {
-    persist({ ...prefs, zoom: clampZoom(prefs.zoom + 10) });
+    persist({ ...prefs, zoom: clampZoom(prefs.zoom + 5) });
   }, [persist, prefs]);
 
   const zoomOut = useCallback(() => {
-    persist({ ...prefs, zoom: clampZoom(prefs.zoom - 10) });
+    persist({ ...prefs, zoom: clampZoom(prefs.zoom - 5) });
   }, [persist, prefs]);
 
   const resetZoom = useCallback(() => {
@@ -67,22 +63,6 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
     persist({ ...prefs, disableSpellCheck });
   }, [persist, prefs]);
 
-  const setLiveProofreading = useCallback((liveProofreading: boolean) => {
-    persist({ ...prefs, liveProofreading });
-  }, [persist, prefs]);
-
-  const setShowRuler = useCallback((showRuler: boolean) => {
-    persist({ ...prefs, showRuler });
-  }, [persist, prefs]);
-
-  const setShowFormattingMarks = useCallback((showFormattingMarks: boolean) => {
-    persist({ ...prefs, showFormattingMarks });
-  }, [persist, prefs]);
-
-  const setShowGridlines = useCallback((showGridlines: boolean) => {
-    persist({ ...prefs, showGridlines });
-  }, [persist, prefs]);
-
   const locale = getLocaleById(prefs.localeId);
 
   const value = useMemo(
@@ -98,10 +78,6 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
       setViewMode,
       setDetectLanguageAutomatically,
       setDisableSpellCheck,
-      setLiveProofreading,
-      setShowRuler,
-      setShowFormattingMarks,
-      setShowGridlines,
     }),
     [
       prefs,
@@ -115,10 +91,6 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
       setViewMode,
       setDetectLanguageAutomatically,
       setDisableSpellCheck,
-      setLiveProofreading,
-      setShowRuler,
-      setShowFormattingMarks,
-      setShowGridlines,
     ],
   );
 
@@ -129,12 +101,3 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
   );
 }
 
-export function useEditorPreferences() {
-  const ctx = useContext(EditorPreferencesContext);
-  if (!ctx) throw new Error('useEditorPreferences must be used within EditorPreferencesProvider');
-  return ctx;
-}
-
-export function useEditorPreferencesOptional() {
-  return useContext(EditorPreferencesContext);
-}

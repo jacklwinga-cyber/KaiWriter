@@ -10,7 +10,10 @@ export function lexicalToPlainText(editorStateJson: unknown): string {
   const walk = (node: SerializedNode): string => {
     if (node.type === 'text') return node.text ?? '';
     if (node.type === 'linebreak') return '\n';
-    if (node.type === 'tracked-delete') return ''; // pending deletion: not part of the current text
+    if (node.type === 'tab') return '\t';
+    if (node.type === 'table') return (node.children??[]).map(walk).join('\n');
+    if (node.type === 'tablerow') return (node.children??[]).map(walk).join('\t');
+    if (node.type === 'tablecell') return (node.children??[]).map(walk).join('').trim();
     if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'listitem') {
       return `${(node.children ?? []).map(walk).join('')}\n`;
     }
@@ -22,17 +25,39 @@ export function lexicalToPlainText(editorStateJson: unknown): string {
   return (root?.children ?? []).map(walk).join('\n').trim();
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
+export async function downloadBlob(blob: Blob, filename: string): Promise<boolean> {
+  const {isTauri}=await import('@tauri-apps/api/core');
+  if(isTauri()) {
+    if(navigator.platform.toLowerCase().includes('mac')){
+      const {invoke}=await import('@tauri-apps/api/core');
+      const result=await invoke<{path:string;fallback:boolean}|null>('save_document_file',{name:filename,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))});
+      if(result)window.dispatchEvent(new CustomEvent('kaiwriter-save-receipt',{detail:{path:result.path,filename,fallback:result.fallback,confirmed:true}}));
+      if(result?.fallback)window.dispatchEvent(new CustomEvent('kaiwriter-save-fallback',{detail:result.path}));
+      return Boolean(result);
+    }
+    const {save}=await import('@tauri-apps/plugin-dialog');
+    const extension=filename.split('.').pop()??'txt';
+    const path=await save({defaultPath:filename,filters:[{name:'Document',extensions:[extension]}]});
+    if(!path)return false;
+    const {writeFile}=await import('@tauri-apps/plugin-fs');
+    await writeFile(path,new Uint8Array(await blob.arrayBuffer()));
+    window.dispatchEvent(new CustomEvent('kaiwriter-save-receipt',{detail:{path,filename,confirmed:true}}));
+    return true;
+  }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.style.display='none';document.body.append(anchor);
+  anchor.click();anchor.remove();
+  window.dispatchEvent(new CustomEvent('kaiwriter-save-receipt',{detail:{filename,confirmed:false}}));
+  // WebKit may consume the blob URL after the click task has returned.
+  setTimeout(()=>URL.revokeObjectURL(url),60_000);
+  return true;
 }
 
-export function downloadText(content: string, filename: string): void {
-  downloadBlob(new Blob([content], { type: 'text/plain;charset=utf-8' }), filename);
+export async function downloadText(content: string, filename: string): Promise<boolean> {
+  return downloadBlob(new Blob([content], { type: 'text/plain;charset=utf-8' }), filename);
 }
 
 export function exportFilename(documentName: string, ext: string): string {

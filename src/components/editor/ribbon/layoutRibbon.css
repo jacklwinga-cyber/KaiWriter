@@ -1,0 +1,7 @@
+.kw-layout-ribbon{gap:16px;padding:10px 16px!important;align-items:stretch!important;height:auto!important;min-height:106px;overflow:auto}
+.kw-layout-section{display:flex;flex-direction:column;gap:7px;flex-shrink:0;border-right:1px solid var(--border-color);padding-right:16px}
+.kw-layout-caption{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650;color:var(--text-secondary)}
+.kw-layout-controls{display:flex;align-items:flex-start;gap:10px}
+.kw-layout-controls label{display:flex;flex-direction:column;gap:4px;font-size:11px;position:relative}
+.kw-layout-controls select{min-height:32px;max-width:145px}.kw-layout-controls input{min-height:30px;padding-right:22px!important}
+.kw-layout-unit{font-size:9px;color:var(--text-secondary)}.kw-layout-section small{font-size:10px;color:var(--text-secondary);max-width:420px}

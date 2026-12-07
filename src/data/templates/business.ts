@@ -224,11 +224,11 @@ export const BUSINESS_TEMPLATES: DocumentTemplate[] = [
     icon: Mail,
     defaultDocumentName: 'Business Letter',
     content: buildEditorState(
-      paragraph(text('Your Name'), text('\nYour Title'), text('\nYour Company'), text('\nYour Address'), text('\nCity, State ZIP'), text('\nEmail | Phone')),
+      paragraph(text('[Your Name]'), text('\n[Your Title]'), text('\n[Your Company]'), text('\n[Your Address]'), text('\n[City, State ZIP]'), text('\n[Email | Phone]')),
       paragraph(text('')),
       paragraph(text('[Date]')),
       paragraph(text('')),
-      paragraph(text('Recipient Name'), text('\nRecipient Title'), text('\nCompany Name'), text('\nAddress'), text('\nCity, State ZIP')),
+      paragraph(text('[Recipient Name]'), text('\n[Recipient Title]'), text('\n[Company Name]'), text('\n[Address]'), text('\n[City, State ZIP]')),
       paragraph(text('')),
       paragraph(text('Dear [Recipient Name],')),
       paragraph(text('')),
@@ -240,7 +240,7 @@ export const BUSINESS_TEMPLATES: DocumentTemplate[] = [
       paragraph(text('Sincerely,')),
       paragraph(text('')),
       paragraph(text('[Your Signature]')),
-      paragraph(text('Your Name')),
+      paragraph(text('[Your Name]')),
     ),
   },
   {

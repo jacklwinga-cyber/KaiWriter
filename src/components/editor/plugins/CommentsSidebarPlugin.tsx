@@ -1,18 +1,13 @@
-/**
- * The Comments pane: every thread in document order, then comments not tied
- * to any text (comments made before comments could be anchored, and threads
- * whose text was deleted). Clicking a thread selects its text.
- */
-import { useEffect, useState } from 'react';
-import { MessageSquare, MessageSquarePlus, X } from 'lucide-react';
-import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { useEffect, useState, useCallback } from 'react';
+import { MessageSquare, X, Check } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
-import { useAuth } from '../../../contexts/AuthProvider';
-import { orderThreads } from '../../../lib/commentThreads';
-import { useCommentThreads, type CommentActions } from '../comments/useCommentThreads';
-import { ThreadCard } from '../comments/ThreadCard';
-import { FOCUS_COMMENT_COMMAND, NEW_COMMENT_COMMAND } from '../comments/commentCommands';
-import { $commentAnchors, $removeCommentMarks } from '../comments/commentMarks';
+import {
+  addComment,
+  listComments,
+  updateComment,
+  type DocumentComment,
+} from '../../../lib/commentStore';
+import {useAuth} from '../../../contexts/useAuth';
 
 interface CommentsSidebarPluginProps {
   documentId: string;
@@ -20,35 +15,46 @@ interface CommentsSidebarPluginProps {
   onCommentsChange?: () => void;
 }
 
-export function CommentsSidebarPlugin({ documentId, onClose, onCommentsChange }: CommentsSidebarPluginProps) {
-  const [editor] = useLexicalComposerContext();
-  const { user } = useAuth();
-  const author = user?.displayName ?? 'Guest';
-  const { threads, loaded, actions } = useCommentThreads(documentId, author, user?.id);
-  const [order, setOrder] = useState<string[]>(() => editor.getEditorState().read(() => [...$commentAnchors().keys()]));
-  const [active, setActive] = useState<string | null>(null);
+export function CommentsSidebarPlugin({
+  documentId,
+  onClose,
+  onCommentsChange,
+}: CommentsSidebarPluginProps) {
+  const { user, isCloudAccount } = useAuth();
+  const [comments, setComments] = useState<DocumentComment[]>([]);
   const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => editor.registerUpdateListener(({ editorState }) => {
-    const next = editorState.read(() => [...$commentAnchors().keys()]);
-    setOrder((prev) => (prev.join() === next.join() ? prev : next));
-  }), [editor]);
-  useEffect(() => { onCommentsChange?.(); }, [threads, onCommentsChange]);
+  const refresh = useCallback(async () => {
+    setComments(await listComments(documentId));
+    onCommentsChange?.();
+  }, [documentId,onCommentsChange]);
 
-  const paneActions: CommentActions = {
-    ...actions,
-    remove: async (comment, thread) => {
-      if (comment.id === thread.root.id) editor.update(() => $removeCommentMarks(thread.root.id));
-      await actions.remove(comment, thread);
-    },
-  };
-  const { anchored, unanchored } = orderThreads(threads, order);
-  const openCount = threads.filter((t) => !t.root.resolved).length;
-  const addDocumentComment = () => {
+  useEffect(() => {
+    let cancelled=false;
+    void listComments(documentId).then(rows=>{if(!cancelled)setComments(rows);}).catch(console.error).finally(()=>{if(!cancelled)setLoading(false);});
+    return()=>{cancelled=true;};
+  }, [documentId]);
+
+  const handleAdd = async () => {
     if (!draft.trim()) return;
-    void actions.post(crypto.randomUUID(), draft, '');
+    await addComment(documentId, user?.displayName ?? 'Guest', draft.trim());
     setDraft('');
+    await refresh();
+    if (isCloudAccount && user?.id) {
+      void import('../../../lib/cloudSync').then((m) => m.syncCommentsToCloud(user.id, documentId)).catch(console.error);
+    }
   };
+
+  const toggleResolved = async (comment: DocumentComment) => {
+    await updateComment({ ...comment, resolved: !comment.resolved });
+    await refresh();
+    if (isCloudAccount && user?.id) {
+      void import('../../../lib/cloudSync').then((m) => m.syncCommentsToCloud(user.id, documentId)).catch(console.error);
+    }
+  };
+
+  const openCount = comments.filter((c) => !c.resolved).length;
 
   return (
     <div className={styles.navigationPane}>
@@ -58,54 +64,86 @@ export function CommentsSidebarPlugin({ documentId, onClose, onCommentsChange }:
           <span>Comments {openCount > 0 ? `(${openCount})` : ''}</span>
         </div>
         {onClose && (
-          <button type="button" className={styles.paneCloseBtn} onClick={onClose} aria-label="Close comments">
+          <button type="button" className={styles.paneCloseBtn} onClick={onClose}>
             <X size={16} />
           </button>
         )}
       </div>
 
-      <div style={{ padding: '12px', borderBottom: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined)}
-          title="Comment on the selected text (Ctrl+Alt+M)"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px', borderRadius: '4px', border: 'none', background: 'var(--brand-primary)', color: 'white', cursor: 'pointer' }}>
-          <MessageSquarePlus size={15} /> New comment on selection
-        </button>
+      <div style={{ padding: '12px', borderBottom: '1px solid var(--border-color)' }}>
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Or a comment on the whole document…"
-          aria-label="Comment on the whole document"
-          rows={2}
-          style={{ width: '100%', resize: 'vertical', padding: '8px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '13px', boxSizing: 'border-box' }}
+          placeholder="Add a comment…"
+          rows={3}
+          style={{
+            width: '100%',
+            resize: 'vertical',
+            padding: '8px',
+            borderRadius: '4px',
+            border: '1px solid var(--border-color)',
+            background: 'var(--bg-primary)',
+            color: 'var(--text-primary)',
+            fontSize: '13px',
+          }}
         />
-        {draft.trim() && (
-          <button type="button" onClick={addDocumentComment}
-            style={{ padding: '6px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer' }}>
-            Add document comment
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={!draft.trim()}
+          onClick={() => void handleAdd()}
+          style={{
+            marginTop: '8px',
+            width: '100%',
+            padding: '8px',
+            borderRadius: '4px',
+            border: 'none',
+            background: 'var(--brand-primary)',
+            color: 'white',
+            cursor: 'pointer',
+            opacity: draft.trim() ? 1 : 0.5,
+          }}
+        >
+          Add comment
+        </button>
       </div>
 
-      <div style={{ flex: 1, overflow: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5 }}>
-        {!loaded && <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Loading…</p>}
-        {loaded && threads.length === 0 && (
+      <div style={{ flex: 1, overflow: 'auto', padding: '8px 12px' }}>
+        {loading && <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Loading…</p>}
+        {!loading && comments.length === 0 && (
           <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>
-            No comments yet. Select some text and choose New comment (Ctrl+Alt+M).
+            No comments yet. Use comments for review notes and feedback.
           </p>
         )}
-        {anchored.map((t) => (
-          <ThreadCard key={t.root.id} thread={t} actions={paneActions} active={active === t.root.id} showQuote
-            onActivate={() => { setActive(t.root.id); editor.dispatchCommand(FOCUS_COMMENT_COMMAND, t.root.id); }} />
+        {comments.map((comment) => (
+          <div
+            key={comment.id}
+            style={{
+              padding: '10px',
+              marginBottom: '8px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-color)',
+              background: comment.resolved ? 'var(--bg-hover)' : 'var(--bg-surface)',
+              opacity: comment.resolved ? 0.7 : 1,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <strong style={{ fontSize: '12px' }}>{comment.authorName}</strong>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                {new Date(comment.createdAt).toLocaleString()}
+              </span>
+            </div>
+            <p style={{ margin: '0 0 8px', fontSize: '13px', lineHeight: 1.4 }}>{comment.body}</p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => void toggleResolved(comment)}
+                style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+              >
+                <Check size={12} /> {comment.resolved ? 'Reopen' : 'Resolve'}
+              </button>
+            </div>
+          </div>
         ))}
-        {unanchored.length > 0 && (
-          <>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 6 }}>Not attached to text</div>
-            {unanchored.map((t) => (
-              <ThreadCard key={t.root.id} thread={t} actions={paneActions} active={active === t.root.id} showQuote
-                onActivate={() => setActive(t.root.id)} />
-            ))}
-          </>
-        )}
       </div>
     </div>
   );

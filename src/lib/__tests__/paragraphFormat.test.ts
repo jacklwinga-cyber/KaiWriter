@@ -24,7 +24,6 @@ describe('parseParagraphStyle', () => {
       indentLeft:  36,
       indentRight: 18,
       firstLine:   18,
-      lineHeight:  0,
     });
   });
 
@@ -114,7 +113,6 @@ describe('round-trip', () => {
       indentLeft:  36,
       indentRight: 0,
       firstLine:   -36,
-      lineHeight:  1.15,
     };
     const css = buildParagraphStyle(original);
     expect(parseParagraphStyle(css)).toEqual(original);

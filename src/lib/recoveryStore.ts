@@ -1,3 +1,4 @@
+import { getStorageOwner, storageKey } from './idb';
 /**
  * Emergency crash-recovery snapshots stored in localStorage.
  *
@@ -23,17 +24,17 @@ export interface RecoverySnapshot {
   snapshotAt: number; // wall-clock time of snapshot
 }
 
-export function saveRecoverySnapshot(snapshot: RecoverySnapshot): void {
+export function saveRecoverySnapshot(snapshot: RecoverySnapshot, scope = getStorageOwner()): void {
   try {
-    localStorage.setItem(KEY_PREFIX + snapshot.documentId, JSON.stringify(snapshot));
+    localStorage.setItem(storageKey(KEY_PREFIX + snapshot.documentId, scope), JSON.stringify(snapshot));
   } catch {
     // localStorage quota exceeded — non-critical, skip silently
   }
 }
 
-export function loadRecoverySnapshot(documentId: string): RecoverySnapshot | null {
+export function loadRecoverySnapshot(documentId: string, scope = getStorageOwner()): RecoverySnapshot | null {
   try {
-    const raw = localStorage.getItem(KEY_PREFIX + documentId);
+    const raw = localStorage.getItem(storageKey(KEY_PREFIX + documentId, scope));
     if (!raw) return null;
     return JSON.parse(raw) as RecoverySnapshot;
   } catch {
@@ -41,18 +42,21 @@ export function loadRecoverySnapshot(documentId: string): RecoverySnapshot | nul
   }
 }
 
-export function clearRecoverySnapshot(documentId: string): void {
+export function clearRecoverySnapshot(documentId: string, scope = getStorageOwner(), savedContent?: string): void {
   try {
-    localStorage.removeItem(KEY_PREFIX + documentId);
+    if (savedContent !== undefined && loadRecoverySnapshot(documentId, scope)?.content !== savedContent) return;
+    localStorage.removeItem(storageKey(KEY_PREFIX + documentId, scope));
   } catch {
     // ignore
   }
 }
 
 /** True if a recovery snapshot exists AND is newer than the last known saved time. */
-export function hasNewerRecovery(documentId: string, lastSavedAt: number): boolean {
+export function hasNewerRecovery(documentId: string, lastSavedAt: number, savedContent?:string): boolean {
   const snap = loadRecoverySnapshot(documentId);
-  if (!snap) return false;
+  if(!snap)return false;
+  // Known different content is useful even when the failure occurred within two seconds of a save.
+  if(savedContent!==undefined)return snap.content!==savedContent&&snap.snapshotAt>=lastSavedAt;
   // The snapshot is useful only if its content differs and it is newer
   return snap.snapshotAt > lastSavedAt + 2_000; // 2 s grace period
 }

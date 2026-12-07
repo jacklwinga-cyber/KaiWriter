@@ -1,0 +1,38 @@
+import {useEffect,useState} from 'react';
+import {advancedGrammarIssues} from '../../lib/advancedGrammar';
+import {offlineSpelling} from '../../lib/offlineSpelling';
+/** Local-only, non-destructive suggestions. Never inspect credential or code fields. */
+export function LiveProofreading(){
+ const [summary,setSummary]=useState('');
+ const [suggestion,setSuggestion]=useState<{target:HTMLElement;snapshot:string;original:string;replacement:string;offset:number}|null>(null);
+ const apply=()=>{if(!suggestion)return;const {target,snapshot,original,replacement,offset}=suggestion;const current=target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement?target.value:target.innerText;if(current!==snapshot){setSummary('Text changed. Pause typing to refresh suggestions.');setSuggestion(null);return;}
+ if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement){const next=snapshot.slice(0,offset)+replacement+snapshot.slice(offset+original.length);const prototype=target instanceof HTMLInputElement?HTMLInputElement.prototype:HTMLTextAreaElement.prototype;Object.getOwnPropertyDescriptor(prototype,'value')?.set?.call(target,next);target.dispatchEvent(new Event('input',{bubbles:true}));}
+ else {const detail={target,snapshot,original,replacement,applied:false};window.dispatchEvent(new CustomEvent('kaiwriter-apply-live-correction',{detail}));if(!detail.applied){setSummary('Select this issue in Review to replace it safely in the document.');setSuggestion(null);return;}}
+ setSuggestion(null);setSummary('Correction applied.');};
+ useEffect(()=>{
+  let timer:ReturnType<typeof setTimeout>|undefined,ticket=0;
+  const eligible=(node:EventTarget|null):HTMLElement|null=>{
+   if(!(node instanceof HTMLElement)||node.closest('[data-proofreading="off"], [aria-label="Advanced writing settings"], [aria-label="Native updates"]'))return null;
+   if(node instanceof HTMLInputElement&&(!['text'].includes(node.type)||/password|key|token|email|url|search|dictionary/i.test(`${node.name} ${node.getAttribute('aria-label')} ${node.placeholder}`)))return null;
+   return node instanceof HTMLTextAreaElement||node instanceof HTMLInputElement||node.isContentEditable?node:null;
+  };
+  const run=(event:Event)=>{
+   const node=eligible(event.target);clearTimeout(timer);const id=++ticket;setSummary('');setSuggestion(null);if(!node)return;
+   node.spellcheck=true;
+   timer=setTimeout(()=>{
+    const snapshot=node instanceof HTMLInputElement||node instanceof HTMLTextAreaElement?node.value:node.innerText;const text=snapshot.slice(-12000);const base=snapshot.length-text.length;
+    if(!text.trim())return;
+    const language=node.closest('[lang]')?.getAttribute('lang')||'en-GB';
+    const grammar=advancedGrammarIssues(text,language);
+    void offlineSpelling(text,language).then(spelling=>{
+     if(id!==ticket||!node.isConnected)return;
+     const first=grammar[0];const candidate=grammar.find(i=>i.suggestions.length)||spelling.find(i=>i.suggestions.length);if(candidate){const replacement=candidate.suggestions[0];setSuggestion({target:node,snapshot,original:candidate.original,replacement,offset:base+candidate.offset});}const count=grammar.length+spelling.length;
+     setSummary(count?`Writing check: ${count} possible issue${count===1?'':'s'}. ${first?.message??'Check underlined spelling or open Review for suggestions.'}`:'Writing check: no issues found by the local checks.');
+    }).catch(()=>{if(id===ticket)setSummary(grammar.length?`Writing check: ${grammar[0].message}`:'Spelling suggestions are provided by your device.');});
+   },1200);
+  };
+  document.addEventListener('input',run,true);document.addEventListener('focusin',run,true);
+  return()=>{ticket++;clearTimeout(timer);document.removeEventListener('input',run,true);document.removeEventListener('focusin',run,true);};
+ },[]);
+ return summary?<aside aria-label="Automatic writing check" style={{position:'fixed',bottom:38,right:16,zIndex:15000,maxWidth:340,padding:'8px 12px',background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border-color)',borderRadius:8,fontSize:12}}>{summary}{suggestion&&<div><span>“{suggestion.original}” → </span><button onMouseDown={e=>e.preventDefault()} onClick={apply}>{suggestion.replacement}</button></div>}<button aria-label="Dismiss writing check" onClick={()=>setSummary('')}>×</button></aside>:null;
+}

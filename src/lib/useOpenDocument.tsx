@@ -1,0 +1,75 @@
+import {preloadOpeningTools,loadLocalReader,loadEmailReader,loadWorkbookReader} from './openingTools';
+import {lazy,Suspense} from 'react';
+import {isReaderFile,READER_EXTENSIONS,WORKBOOK_EXTENSIONS} from './readerFormats';
+// eslint-disable-next-line react-refresh/only-export-components
+const WorkbookReader=lazy(()=>loadWorkbookReader().then(m=>({default:m.WorkbookReader})));
+// eslint-disable-next-line react-refresh/only-export-components
+const EmailReader=lazy(()=>loadEmailReader().then(m=>({default:m.EmailReader})));
+// eslint-disable-next-line react-refresh/only-export-components
+const LocalReader=lazy(()=>loadLocalReader().then(m=>({default:m.LocalReader})));
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {useNavigate} from 'react-router-dom';
+import {isTauri} from '@tauri-apps/api/core';
+import {saveDocument} from './documentStore';
+import {getStorageOwner} from './idb';
+export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
+ const before=useRef(beforeNavigate);useEffect(()=>{before.current=beforeNavigate;},[beforeNavigate]);
+ const [choosing,setChoosing]=useState(false);
+ const [readerFile,setReaderFile]=useState<File|null>(null);
+ const navigate=useNavigate();const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+ const controller=useRef<AbortController|null>(null);const input=useRef<HTMLInputElement|null>(null);
+ useEffect(()=>()=>{controller.current?.abort();input.current?.remove();},[]);
+ useEffect(()=>{if(isTauri())void import('@tauri-apps/plugin-dialog').catch(()=>{});},[]);
+ const importFile=useCallback(async(file:File)=>{
+  if(controller.current)return;
+  preloadOpeningTools(file.name);
+  if(isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderFile(file);return;}
+  const abort=new AbortController();controller.current=abort;setBusy(true);setMessage(`Opening ${file.name}…`);const scope=getStorageOwner();
+  try {
+   const {importDocumentFile}=await import('./importDocument');const result=await importDocumentFile(file,abort.signal,message=>{if(!abort.signal.aborted)setMessage(message);});
+   if(abort.signal.aborted)return;
+   await before.current?.();if(abort.signal.aborted)return;
+   setMessage('Saving your local copy…');const id=crypto.randomUUID();await saveDocument({id,...result,importWarnings:result.warnings,lastModified:Date.now()},scope);
+   setMessage('');navigate(`/doc/${id}?imported=1`);
+  }catch(error){if(!abort.signal.aborted)setMessage(error instanceof Error?error.message:'Could not open this file. Your original is unchanged.');}
+  finally{controller.current=null;setBusy(false);}
+ },[navigate]);
+ useEffect(()=>{
+  if(!isTauri())return;
+  let stopped=false;let running=false;
+  const poll=async()=>{
+   if(stopped||running||controller.current||readerFile)return;
+   running=true;
+   try{const {invoke}=await import('@tauri-apps/api/core');const file=await invoke<{name:string;bytes:number[]}|null>('take_open_file');
+    if(file&&!stopped)await importFile(new File([new Uint8Array(file.bytes)],file.name));
+   }catch(error){if(!stopped)setMessage(error instanceof Error?error.message:String(error));}
+   finally{running=false;}
+  };
+  void poll();const timer=setInterval(()=>void poll(),1000);
+  return()=>{stopped=true;clearInterval(timer);};
+ },[importFile,readerFile]);
+ const open=useCallback(()=>{
+  if(controller.current)return;
+  setMessage('');
+  if(isTauri()) {
+   void (async()=>{try{
+    if(navigator.platform.toLowerCase().includes('mac')){const {invoke}=await import('@tauri-apps/api/core');const result=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');if(result)await importFile(new File([new Uint8Array(result.bytes)],result.name));return;}
+    const {open:pick}=await import('@tauri-apps/plugin-dialog');const path=await pick({multiple:false,directory:false,filters:[{name:'Documents',extensions:['docx','odt','kaiwriter','txt','md','markdown','html','htm',...READER_EXTENSIONS]}]});if(!path||Array.isArray(path))return;
+    const {stat,readFile}=await import('@tauri-apps/plugin-fs');if((await stat(path)).size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
+    const bytes=await readFile(path);await importFile(new File([bytes],path.split(/[\\/]/).pop()??'Document'));
+   }catch(error){setMessage(error instanceof Error?error.message:String(error));}})();
+   return;
+  }
+  // Open the system picker in the original click task, before any asynchronous import.
+  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.odt','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');picker.hidden=true;
+  picker.onchange=()=>{setChoosing(false);setMessage('');const file=picker.files?.[0];picker.remove();input.current=null;if(file)void importFile(file);};
+  picker.oncancel=()=>{setChoosing(false);setMessage('');picker.remove();input.current=null;};document.body.append(picker);
+  // showPicker asks the browser directly, without dispatching a synthetic click.
+  // Both paths stay in the user's original gesture; no downloads or imports run first.
+  try{if(typeof picker.showPicker==='function')picker.showPicker();else picker.click();}
+  catch{try{picker.click();}catch{picker.remove();input.current=null;setChoosing(false);setMessage('The file window could not open. Try Open again.');}}
+ },[importFile]);
+ const status=message?<div className="kw-notice" role={busy||choosing?'status':'alert'}>{message} {choosing?<><button onClick={open}>Try again</button><button onClick={()=>{input.current?.remove();input.current=null;setChoosing(false);setMessage('');}}>Cancel</button></>:busy?<button onClick={()=>{controller.current?.abort();setMessage('Opening cancelled. Your original is unchanged.');}}>Cancel opening</button>:<button onClick={()=>setMessage('')}>Dismiss</button>}</div>:null;
+ const notice=<>{status}{readerFile&&<Suspense fallback={<div className="kw-notice" role="status">Loading reader…</div>}>{WORKBOOK_EXTENSIONS.includes(readerFile.name.split('.').pop()?.toLowerCase()??'')?<WorkbookReader file={readerFile} onClose={()=>setReaderFile(null)}/>:readerFile.name.toLowerCase().endsWith('.eml')?<EmailReader file={readerFile} onClose={()=>setReaderFile(null)}/>:<LocalReader file={readerFile} onClose={()=>setReaderFile(null)}/>}</Suspense>}</>;
+ return {open,notice,busy};
+}

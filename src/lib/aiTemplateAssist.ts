@@ -1,9 +1,9 @@
+import { LOCAL_ONLY } from './deploymentMode';
 import type { LexicalEditor } from 'lexical';
 import { $createTextNode, $getRoot, $isParagraphNode } from 'lexical';
 import { $createImageNode } from '../components/editor/nodes/ImageNode';
 import { extractBracketTokens } from './mergeFields';
 import { getPlainTextFromEditor } from './plainTextMap';
-import { formatDate } from './dateFormat';
 
 export interface TemplateAssistImage {
   placeholder: string;
@@ -19,13 +19,6 @@ export interface TemplateAssistResult {
   summary: string;
 }
 
-function storyboardImageUrl(brief: string, frameLabel: string, index: number): string {
-  const prompt = encodeURIComponent(
-    `storyboard sketch ${frameLabel}, ${brief}, cinematic pencil storyboard frame ${index + 1}, professional`,
-  );
-  return `https://image.pollinations.ai/prompt/${prompt}?width=640&height=360&nologo=true`;
-}
-
 function localAssistFallback(
   templateId: string | undefined,
   brief: string,
@@ -39,7 +32,7 @@ function localAssistFallback(
     '[Client Name]': 'Client Name',
     '[Your Name]': 'Your Name',
     '[Your Company]': 'Your Company',
-    '[Date]': formatDate(new Date()),
+    '[Date]': new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
   };
 
   const isStoryboard = templateId === 'storyboard' || plainText.toLowerCase().includes('storyboard');
@@ -64,16 +57,6 @@ function localAssistFallback(
       ]
     : undefined;
 
-  if (isStoryboard) {
-    frames!.forEach((_, index) => {
-      images.push({
-        placeholder: '[Insert sketch or image placeholder]',
-        src: storyboardImageUrl(brief, `Frame ${index + 1}`, index),
-        alt: `Frame ${index + 1} — ${brief || 'Storyboard'}`,
-        frameIndex: index,
-      });
-    });
-  }
 
   for (const token of extractBracketTokens(plainText)) {
     if (replacements[token]) continue;
@@ -88,7 +71,7 @@ function localAssistFallback(
     images,
     frames,
     summary: isStoryboard
-      ? 'Filled storyboard frames with shot notes and generated preview images.'
+      ? 'Prepared storyboard shot notes locally; no external images generated.'
       : 'Filled common placeholders from your brief.',
   };
 }
@@ -98,11 +81,12 @@ export async function requestTemplateAssist(options: {
   brief: string;
   plainText: string;
   accessToken?: string | null;
+  online?: boolean;
 }): Promise<TemplateAssistResult> {
   const { templateId, brief, plainText, accessToken } = options;
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
-  if (supabaseUrl && accessToken && brief.trim()) {
+  if (!LOCAL_ONLY && options.online && supabaseUrl && accessToken && brief.trim()) {
     try {
       const response = await fetch(`${supabaseUrl}/functions/v1/template-assist`, {
         method: 'POST',
@@ -111,15 +95,15 @@ export async function requestTemplateAssist(options: {
           'Content-Type': 'application/json',
           apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
         },
-        body: JSON.stringify({ templateId, brief, text: plainText }),
+        body: JSON.stringify({ templateId, brief, text: plainText.slice(0, 8000) }),
+        signal: AbortSignal.timeout(30_000),
       });
       if (response.ok) {
         const payload = await response.json() as TemplateAssistResult;
-        if (payload.replacements) return payload;
+        if (payload.replacements) return {...payload, images: []};
       }
-    } catch {
-      // fall through
-    }
+    } catch { throw new Error('Online assistance is unavailable. Try again or switch to local fill.'); }
+    throw new Error('Online assistance could not complete this request.');
   }
 
   return localAssistFallback(templateId, brief, plainText);
@@ -178,7 +162,7 @@ export function applyTemplateAssistToEditor(editor: LexicalEditor, result: Templ
         child.append($createTextNode(`\n${body}`));
       }
     }
-  });
+  }, {discrete: true});
 }
 
 export function countPlaceholdersInEditor(editor: LexicalEditor): number {

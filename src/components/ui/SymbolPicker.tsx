@@ -1,0 +1,16 @@
+import {useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import './SignatureTools.css';
+const groups:Record<string,[string,string][]>= {
+ 'Business':[['©','Copyright'],['®','Registered trademark'],['™','Trademark'],['℠','Service mark'],['§','Section'],['¶','Paragraph'],['№','Number'],['℅','Care of']],
+ 'Currency':[['£','Pound'],['€','Euro'],['$','Dollar'],['¥','Yen / yuan'],['₹','Rupee'],['₦','Naira'],['₩','Won'],['¢','Cent']],
+ 'Math':[['±','Plus or minus'],['×','Multiply'],['÷','Divide'],['≤','Less or equal'],['≥','Greater or equal'],['≠','Not equal'],['≈','Approximately'],['∞','Infinity'],['√','Square root'],['∑','Sum'],['π','Pi'],['Ω','Omega'],['µ','Micro'],['°','Degree'],['²','Squared'],['³','Cubed'],['½','One half'],['¼','One quarter'],['¾','Three quarters']],
+ 'Marks & arrows':[['✓','Check mark'],['✗','Cross mark'],['☐','Empty checkbox'],['☑','Checked box'],['•','Bullet'],['…','Ellipsis'],['—','Em dash'],['–','En dash'],['→','Right arrow'],['←','Left arrow'],['↑','Up arrow'],['↓','Down arrow'],['↔','Both directions'],['†','Dagger']],
+ 'Accents':[['é','e acute'],['è','e grave'],['ê','e circumflex'],['ë','e diaeresis'],['á','a acute'],['à','a grave'],['ä','a umlaut'],['å','a ring'],['ç','c cedilla'],['ñ','n tilde'],['ö','o umlaut'],['ü','u umlaut'],['ß','Sharp s'],['æ','ae ligature'],['œ','oe ligature']],
+};
+export function SymbolPicker({onInsert,onClose}:{onInsert:(s:string)=>void;onClose:()=>void}){
+ const [category,setCategory]=useState('All');const [query,setQuery]=useState('');const [custom,setCustom]=useState('');const search=useRef<HTMLInputElement>(null);
+ useEffect(()=>{search.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[onClose]);
+ const symbols=Object.entries(groups).filter(([key])=>category==='All'||key===category).flatMap(([,items])=>items).filter(([s,name])=>(s+' '+name).toLowerCase().includes(query.toLowerCase()));
+ return createPortal(<div className="kw-overlay"><section className="kw-dialog kw-signature" role="dialog" aria-modal="true" aria-labelledby="symbols-title"><header><h2 id="symbols-title">Insert symbol</h2><button aria-label="Close symbols" onClick={onClose}>×</button></header><label className="kw-field">Search symbols<input ref={search} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Copyright, pound, check mark…"/></label><label className="kw-field">Category<select value={category} onChange={e=>setCategory(e.target.value)}>{['All',...Object.keys(groups)].map(g=><option key={g}>{g}</option>)}</select></label><div className="kw-symbol-grid">{symbols.map(([symbol,name])=><button key={name} aria-label={`${name} ${symbol}`} title={name} onClick={()=>onInsert(symbol)}><b aria-hidden="true">{symbol}</b><span>{name}</span></button>)}</div>{!symbols.length&&<p>No matching symbols. Try another name or paste a character below.</p>}<label className="kw-field">Custom character or text<input maxLength={100} value={custom} onChange={e=>setCustom(e.target.value)}/></label><footer><button onClick={onClose}>Cancel</button><button className="kw-primary" disabled={!custom.trim()} onClick={()=>onInsert(custom)}>Insert custom text</button></footer></section></div>,document.body);
+}

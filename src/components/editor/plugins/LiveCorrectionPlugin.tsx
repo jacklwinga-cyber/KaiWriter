@@ -1,0 +1,4 @@
+import {useEffect} from 'react';
+import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
+import {applyPlainTextEditInEditor,getPlainTextFromEditor} from '../../../lib/plainTextMap';
+export function LiveCorrectionPlugin(){const [editor]=useLexicalComposerContext();useEffect(()=>{const apply=(event:Event)=>{const d=(event as CustomEvent).detail;if(d?.target!==editor.getRootElement()||!editor.isEditable()||editor.isComposing())return;const text=getPlainTextFromEditor(editor);const full=d.target.innerText;if(full!==d.snapshot||!text.includes(d.original))return;const index=text.indexOf(d.original);if(index!==text.lastIndexOf(d.original))return;d.applied=applyPlainTextEditInEditor(editor,index,d.original.length,d.replacement);};window.addEventListener('kaiwriter-apply-live-correction',apply);return()=>window.removeEventListener('kaiwriter-apply-live-correction',apply);},[editor]);return null;}

@@ -1,0 +1,35 @@
+.kw-document-tools{padding:12px 18px;background:#fff;color:#172b42;border-bottom:1px solid #cbd5e1;max-height:340px;overflow:auto}.kw-document-tools fieldset{display:flex;align-items:flex-start;flex-wrap:wrap;gap:16px;border:0;margin:0;padding:0}.kw-document-tools legend{position:absolute;width:1px;height:1px;overflow:hidden}.kw-tool-group{display:flex;flex-direction:column;gap:8px;padding-right:18px;border-right:1px solid #cbd5e1}.kw-tool-group strong{font-size:13px;color:#52657a}.kw-tool-row{display:flex;gap:8px;align-items:center}.kw-document-tools label,.kw-tools-dialog label{display:flex;flex-direction:column;gap:6px;font-size:13px}.kw-document-tools button,.kw-document-tools select,.kw-document-tools input,.kw-tools-dialog input,.kw-tools-dialog select,.kw-tools-dialog textarea{font:inherit;padding:8px 10px;border:1px solid #9aafc0;border-radius:6px;color:#172b42;background:#fff}.kw-document-tools input[type=number]{width:75px}.kw-document-tools input[type=color]{height:38px;width:60px;padding:3px}.kw-document-tools button small{display:block;margin-top:5px;color:#54667a}.kw-document-tools button:hover{background:#e6f3f0}.kw-document-tools :disabled{opacity:.5}.kw-document-tools p{font-size:13px;margin:8px 0 0}.kw-tools-dialog{max-height:85vh;overflow:auto}.kw-tools-dialog label{margin:12px 0}.kw-tools-dialog textarea{width:100%}.kw-tools-hint{color:#53667b}
+
+.kw-document-tools[data-tab="References"] .kw-tool-group{display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));max-width:430px;align-items:start}.kw-document-tools[data-tab="References"] .kw-tool-group>strong{grid-column:1/-1}.kw-document-tools[data-tab="References"] button{font-size:13px}.kw-document-tools[data-tab="References"] select{max-width:200px}.kw-document-tools[data-tab="References"] .kw-tool-group:nth-child(2)>label{grid-row:2/4}.kw-document-tools[data-tab="References"] .kw-tool-group:nth-child(2)>button:last-child{grid-column:1/-1}@media(max-width:900px){.kw-document-tools[data-tab="References"] .kw-tool-group{max-width:none}.kw-document-tools fieldset{gap:10px}}
+
+/* Commands stay as a single compact strip; dialogs retain full labels. */
+.kw-document-tools{padding:6px 12px;max-height:none;overflow:visible}
+.kw-document-tools fieldset{align-items:center;flex-wrap:nowrap;gap:8px;min-height:52px;overflow-x:auto}
+.kw-document-tools .kw-tool-group,.kw-document-tools[data-tab="References"] .kw-tool-group{display:flex;flex-direction:row;align-items:center;gap:5px;max-width:none;flex-shrink:0;padding-right:8px}
+.kw-document-tools .kw-tool-group>strong{display:none}
+.kw-document-tools fieldset>p,.kw-document-tools>.kw-tools-hint{display:none}
+.kw-document-tools label{font-size:11px;gap:2px;flex-shrink:0}
+.kw-document-tools input,.kw-document-tools select{padding:4px 6px;font-size:12px;max-width:150px;height:30px}
+.kw-document-tools input[type=number]{width:55px}
+.kw-document-tools input[type=color]{height:30px;width:32px}
+.kw-document-tools .kw-tool-row{gap:4px;font-size:11px}
+.kw-document-tools .kw-tool-group>span{font-size:11px;max-width:85px}
+.kw-document-tools button.kw-ribbon-icon,.kw-ribbon-icon{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:6px!important;border:1px solid transparent!important;border-radius:6px!important;color:var(--text-primary,#172b42);background:transparent;cursor:pointer}
+.kw-document-tools button.kw-ribbon-icon{color:#172b42}
+.kw-ribbon-icon:hover,.kw-ribbon-icon[aria-pressed=true]{background:#d9eee9!important;border-color:#88b6ac!important;color:#10483f!important}
+.kw-ribbon-icon:focus-visible{outline:2px solid #168678;outline-offset:2px}
+.kw-ribbon-icon:disabled{opacity:.4;cursor:default}
+
+/* Visible captions keep commands understandable without hover. */
+.kw-document-tools button.kw-ribbon-icon,.kw-ribbon-icon{flex:0 0 auto!important;flex-direction:column;gap:4px;width:auto!important;min-width:60px!important;max-width:100px;height:58px!important;min-height:58px!important;padding:5px 7px!important}
+.kw-ribbon-icon .kw-ribbon-caption{position:static!important;display:block!important;width:auto!important;height:auto!important;clip-path:none!important;overflow:visible!important;white-space:normal!important;font-size:11px!important;line-height:1.15!important;text-align:center;max-width:88px;color:inherit}
+.kw-document-tools fieldset{min-height:64px}.kw-document-tools .kw-tool-group{gap:3px}
+
+/* All ribbon surfaces follow the same appearance tokens as Home. */
+.kw-document-tools{background:var(--bg-surface);color:var(--text-primary);border-color:var(--border-color)}
+.kw-document-tools .kw-tool-group{border-color:var(--border-color)}
+.kw-document-tools .kw-tool-group strong,.kw-document-tools button small,.kw-tools-hint{color:var(--text-secondary)}
+.kw-document-tools button,.kw-document-tools select,.kw-document-tools input,.kw-tools-dialog input,.kw-tools-dialog select,.kw-tools-dialog textarea{background:var(--bg-surface);color:var(--text-primary);border-color:var(--border-color);accent-color:var(--accent-primary)}
+.kw-document-tools button.kw-ribbon-icon{color:var(--text-primary)}
+.kw-document-tools button:hover{background:var(--bg-hover)}
+.kw-ribbon-icon:hover,.kw-ribbon-icon[aria-pressed=true]{background:var(--accent-light)!important;border-color:var(--accent-primary)!important;color:var(--accent-primary)!important}

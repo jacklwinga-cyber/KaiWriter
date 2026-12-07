@@ -1,5 +1,6 @@
+import { LOCAL_ONLY } from '../../lib/deploymentMode';
 import { Sparkles, X } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthProvider';
+import {useAuth} from '../../contexts/useAuth';
 import styles from './LegacyPinProBanner.module.css';
 
 interface LegacyPinProBannerProps {
@@ -9,7 +10,7 @@ interface LegacyPinProBannerProps {
 export function LegacyPinProBanner({ onSignIn }: LegacyPinProBannerProps) {
   const { legacyPinProNotice, dismissLegacyPinProNotice, isSupabaseEnabled } = useAuth();
 
-  if (!legacyPinProNotice) return null;
+  if (LOCAL_ONLY || !legacyPinProNotice) return null;
 
   return (
     <div className={styles.banner} role="status">

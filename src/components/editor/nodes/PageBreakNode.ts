@@ -1,96 +1,14 @@
-import { createElement, type ReactNode } from 'react';
-import {
-  $applyNodeReplacement,
-  createCommand,
-  DecoratorNode,
-  type DOMConversionMap,
-  type DOMConversionOutput,
-  type DOMExportOutput,
-  type LexicalCommand,
-  type LexicalNode,
-  type SerializedLexicalNode,
-} from 'lexical';
-import { PageBreakComponent } from './PageBreakComponent';
-
-export type SerializedPageBreakNode = SerializedLexicalNode;
-
-export const INSERT_PAGE_BREAK_COMMAND: LexicalCommand<void> = createCommand('INSERT_PAGE_BREAK_COMMAND');
-
-function isPageBreakElement(element: HTMLElement): boolean {
-  if (element.hasAttribute('data-page-break')) return true;
-  if (element.classList.contains('page-break')) return true;
-  const style = element.style;
-  return style.breakAfter === 'page' || style.breakBefore === 'page'
-    || style.pageBreakAfter === 'always' || style.pageBreakBefore === 'always';
+import {DecoratorNode,type NodeKey,type SerializedLexicalNode,type DOMConversionMap,type DOMExportOutput} from 'lexical';
+export class PageBreakNode extends DecoratorNode<null> {
+ static getType(){return 'pagebreak';}
+ static clone(node:PageBreakNode){return new PageBreakNode(node.__key);}
+ constructor(key?:NodeKey){super(key);}
+ static importDOM():DOMConversionMap{return {div:(element:HTMLElement)=>element.hasAttribute('data-page-break')?{conversion:()=>({node:new PageBreakNode()}),priority:1}:null};}
+ static importJSON(){return new PageBreakNode();}
+ exportJSON():SerializedLexicalNode{return {type:'pagebreak',version:1};}
+ createDOM(){const div=document.createElement('div');div.className='kw-page-break';div.setAttribute('aria-label','Page break');div.contentEditable='false';return div;}
+ updateDOM(){return false;}
+ decorate(){return null;}
+ exportDOM():DOMExportOutput{const div=document.createElement('div');div.style.breakAfter='page';div.setAttribute('data-page-break','true');return {element:div};}
 }
-
-function convertPageBreakElement(): DOMConversionOutput {
-  return { node: $createPageBreakNode() };
-}
-
-/** A manual page break: content after it starts on a new page. */
-export class PageBreakNode extends DecoratorNode<ReactNode> {
-  static getType(): string {
-    return 'page-break';
-  }
-
-  static clone(node: PageBreakNode): PageBreakNode {
-    return new PageBreakNode(node.__key);
-  }
-
-  static importJSON(): PageBreakNode {
-    return $createPageBreakNode();
-  }
-
-  static importDOM(): DOMConversionMap | null {
-    const match = (domNode: HTMLElement) =>
-      isPageBreakElement(domNode) ? { conversion: convertPageBreakElement, priority: 3 as const } : null;
-    return { hr: match, figure: match, div: match, br: match };
-  }
-
-  exportJSON(): SerializedPageBreakNode {
-    return { ...super.exportJSON(), type: 'page-break', version: 1 };
-  }
-
-  exportDOM(): DOMExportOutput {
-    const element = document.createElement('hr');
-    element.setAttribute('data-page-break', 'true');
-    element.style.breakAfter = 'page';
-    return { element };
-  }
-
-  createDOM(): HTMLElement {
-    const element = document.createElement('figure');
-    element.setAttribute('data-page-break', 'true');
-    element.style.margin = '0';
-    return element;
-  }
-
-  updateDOM(): false {
-    return false;
-  }
-
-  getTextContent(): string {
-    return '\n';
-  }
-
-  isInline(): false {
-    return false;
-  }
-
-  isKeyboardSelectable(): boolean {
-    return true;
-  }
-
-  decorate(): ReactNode {
-    return createElement(PageBreakComponent, { nodeKey: this.__key });
-  }
-}
-
-export function $createPageBreakNode(): PageBreakNode {
-  return $applyNodeReplacement(new PageBreakNode());
-}
-
-export function $isPageBreakNode(node: LexicalNode | null | undefined): node is PageBreakNode {
-  return node instanceof PageBreakNode;
-}
+export function $createPageBreakNode(){return new PageBreakNode();}

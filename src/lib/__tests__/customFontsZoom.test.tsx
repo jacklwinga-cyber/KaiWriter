@@ -1,0 +1,10 @@
+import 'fake-indexeddb/auto';
+import {it,expect,vi,afterEach} from 'vitest';
+import {render,screen,fireEvent,cleanup} from '@testing-library/react';
+import {validateFont,importLocalFonts,listLocalFonts,restoreLocalFonts} from '../customFonts';
+import {EditorPreferencesProvider} from '../../contexts/EditorPreferencesContext';
+import {useEditorPreferences} from '../../contexts/useEditorPreferences';
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+it('uses five percent zoom increments in both directions',()=>{localStorage.clear();function Zoom(){const p=useEditorPreferences();return <><output>{p.zoom}</output><button onClick={p.zoomIn}>Increase</button><button onClick={p.zoomOut}>Decrease</button></>;}render(<EditorPreferencesProvider><Zoom/></EditorPreferencesProvider>);fireEvent.click(screen.getByText('Increase'));expect(screen.getByRole('status').textContent).toBe('105');fireEvent.click(screen.getByText('Decrease'));expect(screen.getByRole('status').textContent).toBe('100');fireEvent.click(screen.getByText('Decrease'));expect(screen.getByRole('status').textContent).toBe('95');});
+it('rejects invalid font headers and oversized files',()=>{expect(()=>validateFont(new ArrayBuffer(20))).toThrow('valid TTF');expect(()=>validateFont(new ArrayBuffer(10*1024*1024+1))).toThrow('10 MB');});
+it('decodes and persists imported fonts and restores their names',async()=>{const add=vi.fn();Object.defineProperty(document,'fonts',{configurable:true,value:{add}});vi.stubGlobal('FontFace',class{load(){return Promise.resolve(this);}});const data=new Uint8Array(16);data.set([0,1,0,0]);const file=new File([data],'BusinessFont.ttf');Object.defineProperty(file,'arrayBuffer',{value:async()=>data.buffer});const fonts=await importLocalFonts(file);expect(fonts[0].name).toBe('BusinessFont');expect(add).toHaveBeenCalled();expect((await listLocalFonts()).some(f=>f.name==='BusinessFont')).toBe(true);expect((await restoreLocalFonts()).some(f=>f.name==='BusinessFont')).toBe(true);});

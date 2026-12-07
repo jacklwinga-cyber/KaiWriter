@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { PROOFING_LOCALES } from '../../lib/editorPreferences';
-import { useEditorPreferences } from '../../contexts/EditorPreferencesContext';
+import {useEditorPreferences} from '../../contexts/useEditorPreferences';
 import styles from './LanguageModal.module.css';
 
 interface LanguageModalProps {

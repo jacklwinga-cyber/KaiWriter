@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Sparkles, ArrowRight } from 'lucide-react';
 import type { DocumentTemplate } from '../../data/templates';
 import {
@@ -7,8 +7,8 @@ import {
   getDefaultFieldValues,
   type WizardField,
 } from '../../lib/mergeFields';
+import { wizardProfileValues, loadBusinessLibrary } from '../../lib/businessLibrary';
 import styles from './TemplateWizardModal.module.css';
-import { formatDate } from '../../lib/dateFormat';
 
 interface TemplateWizardModalProps {
   isOpen: boolean;
@@ -16,7 +16,7 @@ interface TemplateWizardModalProps {
   displayName?: string;
   onClose: () => void;
   onSkip: () => void;
-  onComplete: (content: string, documentName: string) => void;
+  onComplete: (content: string, documentName: string, clientId?:string) => void | Promise<void>;
 }
 
 export function TemplateWizardModal({
@@ -32,14 +32,16 @@ export function TemplateWizardModal({
     [template],
   );
 
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [clientId,setClientId]=useState<string>();
+  const [busy,setBusy]=useState(false);const [error,setError]=useState('');
+  const [values, setValues] = useState<Record<string, string>>(()=>isOpen&&template?getDefaultFieldValues(fields,{...wizardProfileValues(),yourName:wizardProfileValues().yourName||displayName||''}):{});
 
-  useEffect(() => {
-    if (!isOpen || !template) return;
-    setValues(getDefaultFieldValues(fields, {
-      yourName: displayName ?? '',
-    }));
-  }, [isOpen, template, fields, displayName]);
+  const [previous,setPrevious]=useState({isOpen,template,displayName});
+  if(previous.isOpen!==isOpen||previous.template!==template||previous.displayName!==displayName){
+    setPrevious({isOpen,template,displayName});
+    if(isOpen&&template){setClientId(undefined);setValues(getDefaultFieldValues(fields,{...wizardProfileValues(),yourName:wizardProfileValues().yourName||displayName||''}));}
+  }
+
 
   if (!isOpen || !template) return null;
 
@@ -47,20 +49,24 @@ export function TemplateWizardModal({
     setValues((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
+    if(busy)return;setBusy(true);setError('');
+    try{
     const merged = applyMergeFields(template.content, fields, values);
-    onComplete(merged, template.defaultDocumentName);
+    const client=loadBusinessLibrary().clients.find(c=>c.id===clientId);
+    await onComplete(merged, client?`${template.defaultDocumentName} — ${client.name}`:template.defaultDocumentName,clientId);
+    }catch(e){setError(e instanceof Error?e.message:'Could not create this document. Your answers are still here.');}finally{setBusy(false);}
   };
 
   const filledCount = fields.filter((f) => values[f.id]?.trim()).length;
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="wizard-title" onClick={(e) => e.stopPropagation()}>
         <header className={styles.header}>
           <div>
             <p className={styles.eyebrow}>Template wizard</p>
-            <h2 className={styles.title}>{template.name}</h2>
+            <h2 id="wizard-title" className={styles.title}>{template.name}</h2>
           </div>
           <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
             <X size={20} />
@@ -73,6 +79,7 @@ export function TemplateWizardModal({
             Leave any field blank to keep the placeholder in the document.
           </p>
 
+          {loadBusinessLibrary().clients.length>0&&<label className="kw-field">Use saved client<select defaultValue="" onChange={e=>{setClientId(e.target.value);const client=loadBusinessLibrary().clients.find(c=>c.id===e.target.value);if(client)setValues(v=>({...v,clientName:client.name,clientEmail:client.email}));}}><option value="">Choose a client…</option>{loadBusinessLibrary().clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
           <div className={styles.fields}>
             {fields.map((field) => (
               <WizardFieldInput
@@ -89,11 +96,12 @@ export function TemplateWizardModal({
           )}
         </div>
 
+        {error&&<p role="alert" style={{padding:16,color:'var(--accent-error)'}}>{error}</p>}
         <footer className={styles.footer}>
-          <button type="button" className={styles.skipBtn} onClick={onSkip}>
+          <button type="button" className={styles.skipBtn} disabled={busy} onClick={onSkip}>
             Skip — use placeholders
           </button>
-          <button type="button" className={styles.createBtn} onClick={handleCreate}>
+          <button type="button" className={styles.createBtn} disabled={busy} onClick={()=>void handleCreate()}>
             <Sparkles size={16} />
             Create document
             {filledCount > 0 && <span className={styles.filledBadge}>{filledCount} filled</span>}
@@ -122,7 +130,7 @@ function WizardFieldInput({
       <input
         type={inputType}
         className={styles.fieldInput}
-        value={field.type === 'date' && value.includes(',')
+        value={field.type === 'date'
           ? toInputDate(value)
           : value}
         placeholder={field.type === 'currency' ? '$0.00' : `Enter ${field.label.toLowerCase()}`}
@@ -143,12 +151,17 @@ function WizardFieldInput({
 function toInputDate(display: string): string {
   const parsed = Date.parse(display);
   if (Number.isNaN(parsed)) return '';
-  return new Date(parsed).toISOString().slice(0, 10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(display))return display;
+  const date=new Date(parsed);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 
 function fromInputDate(iso: string): string {
   if (!iso) return '';
   const [year, month, day] = iso.split('-').map(Number);
   if (!year || !month || !day) return iso;
-  return formatDate(new Date(year, month - 1, day));
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 }

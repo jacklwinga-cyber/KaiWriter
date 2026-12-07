@@ -50,6 +50,17 @@ export function TemplateThumbnail({
   const [photoFailed, setPhotoFailed] = useState(false);
   const src = resolveTemplatePreviewImage(templateId, previewImage);
 
+  if (hasTemplatePreviewContent(templateId)) {
+    return (
+      <TemplateDocumentPreview
+        templateId={templateId}
+        category={category}
+        density="thumb"
+        showSampleLabel={false}
+      />
+    );
+  }
+
   if (src && !photoFailed) {
     return (
       <div className={`${styles.previewRoot} ${styles.previewPhotoWrap}`}>
@@ -63,17 +74,6 @@ export function TemplateThumbnail({
           onError={() => setPhotoFailed(true)}
         />
       </div>
-    );
-  }
-
-  if (hasTemplatePreviewContent(templateId)) {
-    return (
-      <TemplateDocumentPreview
-        templateId={templateId}
-        category={category}
-        density="thumb"
-        showSampleLabel={false}
-      />
     );
   }
 

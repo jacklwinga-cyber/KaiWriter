@@ -1,0 +1,63 @@
+import {readdirSync,writeFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import type {Plugin} from 'vite';
+
+export function serviceWorkerSource(cache:string,files:string[],activateAfterInstall=false):string{
+ return `const CACHE=${JSON.stringify(cache)};const FILES=${JSON.stringify(files)};
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>${activateAfterInstall?'self.skipWaiting()':'undefined'})));
+let safeActivation=false;let checking=null;const replies=new Map();
+async function safeUpdate(manual,requester){
+ if(checking){await checking;if(!manual)return;}
+ checking=(async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(!windows.length)return;
+  const token=crypto.randomUUID();
+  const answers=windows.map(client=>new Promise(resolve=>{
+   const key=token+':'+client.id;const timer=setTimeout(()=>{replies.delete(key);resolve(false);},3000);
+   replies.set(key,ok=>{clearTimeout(timer);replies.delete(key);resolve(ok);});
+   client.postMessage({type:'KAIWRITER_UPDATE_PROBE',token,manual});
+  }));
+  const results=await Promise.all(answers);const allSafe=results.every(Boolean);
+  const requesterSafe=manual&&requester&&windows.some((client,index)=>client.id===requester.id&&results[index]);
+  if(allSafe||requesterSafe){safeActivation=allSafe;requester?.postMessage({type:'KAIWRITER_UPDATE_STATUS',status:'activating'});await self.skipWaiting();}
+  else requester?.postMessage({type:'KAIWRITER_UPDATE_STATUS',status:'blocked'});
+ })();
+ try{await checking;}finally{checking=null;}
+}
+self.addEventListener('message',e=>{
+ if(e.data?.type==='KAIWRITER_UPDATE_REPLY'&&e.source?.id){replies.get(e.data.token+':'+e.source.id)?.(e.data.safe===true);return;}
+ if(e.data?.type==='CHECK_FOR_SAFE_UPDATE'){e.waitUntil(safeUpdate(e.data.manual===true,e.source));return;}
+ // Compatibility with an already installed older release's explicit update button.
+ if(e.data?.type==='SKIP_WAITING')self.skipWaiting();
+});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all((safeActivation?keys:[]).filter(k=>k.startsWith('kaiwriter-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url);
+ if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
+ // Keep the cached shell and its hashed chunks together until an update is accepted.
+ if(e.request.mode==='navigate'){
+  e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html')).then(r=>r||fetch(e.request)));return;
+ }
+ if(u.pathname.startsWith('/ocr/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request);if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
+ // Only public app files are cached; account and document API responses bypass this worker.
+ if(u.pathname.startsWith('/assets/')&&!FILES.includes(u.pathname)){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));return;}
+ if(FILES.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));
+});`;
+}
+export function offlineFiles(directory:string,prefix=''):string[]{
+ return readdirSync(join(directory,prefix),{withFileTypes:true}).flatMap(entry=>{
+  const name=prefix?`${prefix}/${entry.name}`:entry.name;
+  if(name==='ocr'||name==='native')return [];
+  if(entry.isDirectory())return offlineFiles(directory,name);
+  return name!=='sw.js'&&/\.(mjs|js|css|html|svg|png|jpg|ico|wasm|gz|webmanifest)$/.test(name)?['/'+name]:[];
+ });
+}
+export function offlinePlugin(buildId=new Date().toISOString()):Plugin{
+ let outputDirectory='';
+ return {name:'kaiwriter-offline',apply:'build',
+  configResolved(config){outputDirectory=resolve(config.root,config.build.outDir);},
+  // CSS-only JS chunks can disappear after generateBundle. Build the cache list
+  // from final files so one missing optional chunk cannot prevent every update.
+  closeBundle(){writeFileSync(join(outputDirectory,'build.json'),JSON.stringify({buildId}));writeFileSync(join(outputDirectory,'sw.js'),serviceWorkerSource(`kaiwriter-app-${Date.now()}`,offlineFiles(outputDirectory),buildId.startsWith('0.2.36-')));},
+ };
+}

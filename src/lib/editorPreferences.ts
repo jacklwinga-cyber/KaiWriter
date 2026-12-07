@@ -33,14 +33,6 @@ export interface EditorPreferences {
   viewMode: EditorViewMode;
   detectLanguageAutomatically: boolean;
   disableSpellCheck: boolean;
-  /** Offline proofreading as you type (underlines; nothing leaves the device). */
-  liveProofreading: boolean;
-  /** Show the rulers in Print Layout. */
-  showRuler: boolean;
-  /** Show ¶ marks and tab arrows (View ▸ Formatting marks, Ctrl+Shift+8). Never printed or exported. */
-  showFormattingMarks: boolean;
-  /** Dashed gridlines for tables without borders (View ▸ Gridlines). Never printed or exported. */
-  showGridlines: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
@@ -49,10 +41,6 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
   viewMode: 'print',
   detectLanguageAutomatically: true,
   disableSpellCheck: false,
-  liveProofreading: true,
-  showRuler: true,
-  showFormattingMarks: false,
-  showGridlines: true,
 };
 
 export function loadEditorPreferences(): EditorPreferences {

@@ -28,6 +28,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  cursor: pointer;
 }
 
 .close { background-color: #ff5f56; }
@@ -355,6 +356,8 @@
 
 /* Sidebars */
 .navigationPane {
+  min-height: 0;
+  overflow: hidden;
   width: 280px;
   flex-shrink: 0;
   background-color: var(--bg-surface);
@@ -373,6 +376,7 @@
 }
 
 .paneHeader {
+  flex-shrink: 0;
   padding: 16px;
   display: flex;
   align-items: center;
@@ -383,6 +387,9 @@
 }
 
 .paneContent {
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   flex: 1;
   overflow-y: auto;
   padding: 0 16px 16px;
@@ -416,10 +423,6 @@
 }
 
 .navTab {
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  font: inherit;
   padding: 8px 12px;
   font-size: 12px;
   color: var(--text-secondary);
@@ -601,11 +604,6 @@
 }
 
 .fileMenuItem {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
   padding: 8px 16px;
   font-size: 13px;
   color: var(--text-primary);
@@ -615,8 +613,7 @@
   user-select: none;
 }
 
-.fileMenuItem:hover,
-.fileMenuItem:focus-visible {
+.fileMenuItem:hover {
   background-color: var(--bg-hover);
 }
 
@@ -626,15 +623,10 @@
   margin: 4px 0;
 }
 
-.editorColumn {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 .editorScrollArea {
+  min-width: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -667,23 +659,63 @@
   margin-bottom: 8px;
   opacity: 0.4;
 }
+@media print {.editorScrollArea{overflow:visible!important;display:block!important;padding:0!important;margin:0!important;background:white!important}}
+@media(max-width:760px){.navigationPane,.stylesPane,.windowControls{display:none!important}.titleBar{gap:4px;padding:8px!important}.titleBar input{min-width:60px!important;width:100%!important}.titleActions{gap:4px!important}.titleActions span{display:none}.ribbonToolbar,.ribbonTabs{overflow-x:auto;flex-wrap:nowrap}.ribbonToolbar>div{flex-shrink:0}.statusBar{overflow-x:auto;gap:12px}.statusLeft,.statusRight{flex-shrink:0}.editorScrollArea{justify-content:flex-start;padding:8px}.fileMenuItem{white-space:nowrap}}
 
-/* Ribbon drop-downs and the navigation search box show keyboard focus too. */
-.toolbarSelect:focus-visible { outline: 2px solid var(--focus-ring, #2563eb); outline-offset: 1px; }
-.searchBox:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #2563eb); }
+.titleBar{height:64px;background:#162c43;box-shadow:none;padding:0 20px}.ribbonTabs{padding:8px 20px 0;gap:8px;background:var(--bg-surface)}.tab{font-size:14px;padding:9px 18px}.tabActive{background:var(--accent-light);color:var(--accent-primary);box-shadow:inset 0 -3px var(--accent-primary)}.ribbonToolbar{background:var(--bg-surface);height:104px;min-height:104px;padding:4px 16px}.ribbonGroupLabel{font-size:12px;color:var(--text-secondary)}.windowControls{display:none}.iconButton{padding:8px;border-radius:6px}.iconButton:disabled{opacity:.35}.editorScrollArea{padding:32px;background:var(--bg-primary)}.statusBar{height:36px;font-size:12px}.fileMenuItem{padding:11px 18px;font-size:14px;color:var(--text-primary)}.styleGallery{background:var(--bg-primary);border:1px solid var(--border-color)}.styleName{font-size:11px}.navPane,.stylesPane{background:var(--bg-surface)}
 
-.smallRibbonBtn:hover {
-  background-color: var(--bg-hover) !important;
-}
+.ribbonToolbar{overflow-x:auto;overflow-y:hidden}.smallToolBtn{font-size:12px;min-width:28px;min-height:28px}.styleGalleryItem{flex-shrink:0;width:82px;height:62px}.styleGalleryName{font-size:12px;color:var(--text-secondary)}.styleGalleryItemActive{border-color:var(--accent-primary)}.styleGallery{max-width:none;flex-shrink:0}.compactRibbonGroup{flex-shrink:0}.ribbonColumn{gap:4px}.largeToolBtn{color:var(--text-primary)}
 
-/* Busy tabs (Insert) pack their groups closer, as Word does when space is short. */
-.denseRibbon {
-  padding: 0 8px;
-}
-.denseRibbon .compactRibbonGroup {
-  padding: 4px 6px;
-  gap: 2px;
-}
-.denseRibbon .largeToolBtn {
-  padding: 6px 7px;
-}
+.fileDropdown{min-width:320px;max-height:72vh;overflow-y:auto}.fileDropdown button.fileMenuItem{width:100%;text-align:left;gap:16px}
+
+/* One shared command row replaces the separate document header and tabs. */
+.titleBar{height:auto;min-height:48px;flex-shrink:0;padding:0 10px;gap:8px;flex-wrap:nowrap;-webkit-app-region:no-drag}
+.titleBar>.ribbonTabs{flex:1;min-width:0;padding:0;gap:0;align-self:stretch;align-items:center;background:transparent}
+.titleBar .tab{padding:10px 9px;font-size:12px;color:#dce7ef;white-space:nowrap}
+.titleBar .tabActive{color:#7ee0cb;background:#284557}
+.titleBar .title{gap:4px!important;overflow:hidden}
+.titleBar .title span{white-space:nowrap;font-size:10px!important}
+.compactBrand{display:none}
+.titleBar .iconButton{padding:5px}
+.titleActions span{display:none}
+@media(max-width:1100px){.titleBar .title{flex-basis:160px!important;flex-direction:column;gap:1px!important}.titleBar .title input{font-size:12px!important;width:130px!important}.titleBar .tab{padding:10px 7px}}
+@media(max-width:850px){.titleBar{flex-wrap:wrap;gap:2px 8px;padding:4px 8px!important}.titleBar>.ribbonTabs{order:4;flex-basis:100%;overflow:visible;flex-wrap:wrap}.titleBar .title{flex:1!important;flex-direction:row}.titleActions{margin-left:auto}.titleBar .tab{padding:7px 10px}.ribbonContainer{flex-shrink:0}}
+
+/* Compact icon ribbon: preserve Home's two rows of formatting controls. */
+.ribbonToolbar{height:auto;min-height:64px;padding:4px 12px;gap:4px;align-items:center;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:visible}
+.compactRibbonGroup{height:auto;padding:3px 7px;gap:5px}
+.largeToolBtn{min-width:36px;min-height:36px;padding:5px;gap:0}
+.largeToolBtn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.styleGallery{padding:0;gap:2px;background:transparent;border:0}
+.styleGalleryItem{width:36px;height:36px}
+.styleGalleryPreview,.styleGalleryName{display:none}
+@media(min-width:1000px){.ribbonToolbar{overflow:visible}}
+
+.largeToolBtn>span{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font-size:11px}
+.styleGalleryItem{width:auto;height:auto}
+@media(min-width:1000px){.ribbonToolbar{overflow-x:auto;overflow-y:visible}}
+.toolbarBtn[data-caption]{display:inline-flex;flex-direction:column;justify-content:center;gap:3px;min-width:42px;width:auto;height:auto;min-height:38px;padding:3px 4px}
+.toolbarBtn[data-caption]::after{content:attr(data-caption);font-size:9px;line-height:1.1;white-space:nowrap;color:inherit}
+@media(min-width:1000px){.ribbonToolbar{overflow:visible}}
+
+.ribbonToolbar{overflow:auto}.toolbarBtn[data-caption]{min-width:38px;padding-inline:3px}
+.ribbonToolbar input,.ribbonToolbar select{background-color:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);accent-color:var(--accent-primary)}
+
+.appContainer{height:100dvh;min-width:0;overflow:hidden}
+@media(max-width:1024px){.titleBar>.ribbonTabs{overflow-x:auto;flex-wrap:nowrap}.ribbonToolbar{max-height:142px;overflow:auto!important}.editorScrollArea{padding:12px;min-width:0}.titleBar .tab{min-height:44px}.fileDropdown{max-width:calc(100vw - 16px)}}
+@media(max-width:600px){.titleBar>.ribbonTabs{flex-wrap:nowrap;overflow-x:auto}.titleBar .tab{flex-shrink:0}.ribbonToolbar button{min-height:40px}.statusBar{height:32px;font-size:10px}.editorScrollArea{padding:8px}.fileMenuItem{min-height:44px}.titleBar{padding-top:env(safe-area-inset-top)!important}}
+
+.workspace{position:relative;min-width:0;min-height:0}
+
+:global(:root:not(.dark-theme)) .titleBar{background:var(--bg-surface);color:var(--text-primary)}
+:global(:root:not(.dark-theme)) .titleBar button{color:var(--text-primary)}
+:global(:root:not(.dark-theme)) .titleBar .tab{color:var(--text-secondary)}
+:global(:root:not(.dark-theme)) .titleBar .tabActive{color:var(--accent-primary);background:var(--accent-light)}
+:global(:root:not(.dark-theme)) .titleBar input{color:var(--text-primary)}
+
+.saveAction,.shareAction{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:6px 12px;border:1px solid rgba(255,255,255,.55);border-radius:7px;color:white;white-space:nowrap;font-weight:600;flex-shrink:0}
+.saveAction{background:rgba(255,255,255,.12)}
+.shareAction{background:#166b66;margin-left:10px}
+.saveAction:hover,.shareAction:hover{filter:brightness(1.15)}
+.shareAction:disabled{opacity:.6;cursor:wait}
+.saveAction:focus-visible,.shareAction:focus-visible{outline:2px solid white;outline-offset:3px}

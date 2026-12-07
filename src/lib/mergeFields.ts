@@ -1,5 +1,5 @@
+import {lexicalToPlainText} from './exportPlainText';
 /** Merge-field extraction and replacement for template wizard (Phase 3). */
-import { formatDate } from './dateFormat';
 
 export interface WizardField {
   id: string;
@@ -20,12 +20,12 @@ interface FieldDef {
   defaultValue?: () => string;
 }
 
-const BRACKET_TOKEN = /\[([^\[\]]+)\]/g;
+const BRACKET_TOKEN = /\[([^\][]+)\]/g;
 
 function isMergeToken(token: string): boolean {
   const inner = token.slice(1, -1).trim();
-  if (!inner || inner.length < 2) return false;
-  if (/^[xX]?$/.test(inner)) return false;
+  if (!inner || inner.length < 2 || inner.length>150 || /[{}\n\r]/.test(inner)) return false;
+  if (/^(?:[xX]?|[FE]\d+)$/.test(inner)) return false;
   if (/^[\d.,$%\s]+$/.test(inner)) return false;
   if (/^e\.g\./i.test(inner)) return false;
   if (/^\d/.test(inner)) return false;
@@ -36,9 +36,11 @@ function isMergeToken(token: string): boolean {
 }
 
 export function extractBracketTokens(content: string): string[] {
+  let text=content;
+  try{const data=JSON.parse(content);if(data?.root)text=lexicalToPlainText(data);}catch{/* This function also accepts plain text from the editor. */}
   const seen = new Set<string>();
   const tokens: string[] = [];
-  for (const match of content.matchAll(BRACKET_TOKEN)) {
+  for (const match of text.matchAll(BRACKET_TOKEN)) {
     const full = `[${match[1]}]`;
     if (!isMergeToken(full) || seen.has(full)) continue;
     seen.add(full);
@@ -48,7 +50,11 @@ export function extractBracketTokens(content: string): string[] {
 }
 
 function formatToday(): string {
-  return formatDate(new Date());
+  return new Date().toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
 }
 
 const FIELD_CATALOG: FieldDef[] = [
@@ -67,9 +73,10 @@ const FIELD_CATALOG: FieldDef[] = [
   {
     id: 'clientName',
     label: 'Client or recipient',
-    tokens: ['[Client Name]', '[Client Name / Company]', '[Client Company]', '[Company Name]', '[Recipient Name]', '[Contact Person]'],
+    tokens: ['[Client Name]', '[Client Name / Company]', '[Recipient Name]', '[Contact Person]'],
     priority: 30,
   },
+  {id:'clientCompany',label:'Client company',tokens:['[Client Company]','[Company Name]'],priority:35},
   {
     id: 'projectTitle',
     label: 'Project or document title',
@@ -79,11 +86,16 @@ const FIELD_CATALOG: FieldDef[] = [
   {
     id: 'date',
     label: 'Date',
-    tokens: ['[Date]', '[Issue Date]', '[Due Date]', '[Start Date]', '[End Date]'],
+    tokens: ['[Date]'],
     type: 'date',
     priority: 50,
     defaultValue: formatToday,
   },
+  {id:'startDate',label:'Start date',tokens:['[Start Date]'],type:'date',priority:51},
+  {id:'endDate',label:'End date',tokens:['[End Date]'],type:'date',priority:52},
+  {id:'dueDate',label:'Due date',tokens:['[Due Date]'],type:'date',priority:53},
+  {id:'issueDate',label:'Issue date',tokens:['[Issue Date]'],type:'date',priority:54},
+  {id:'effectiveDate',label:'Effective date',tokens:['[Effective Date]'],type:'date',priority:55},
   {
     id: 'amount',
     label: 'Amount',
@@ -94,9 +106,10 @@ const FIELD_CATALOG: FieldDef[] = [
   {
     id: 'email',
     label: 'Email address',
-    tokens: ['[Email]', '[Client Email]', '[billing@email.com]'],
+    tokens: ['[Email]', '[billing@email.com]'],
     priority: 70,
   },
+  {id:'clientEmail',label:'Client email',tokens:['[Client Email]','[Recipient Email]'],priority:75},
   {
     id: 'referenceNumber',
     label: 'Reference or invoice number',
@@ -126,11 +139,11 @@ function inferFieldId(token: string): string | undefined {
   if (inner.includes('your company') || inner.includes('your business') || inner.includes('business name')) {
     return 'yourCompany';
   }
-  if (inner.includes('client') || inner.includes('recipient') || inner.includes('bill to')) return 'clientName';
+  if ((inner.includes('client') || inner.includes('recipient') || inner.includes('bill to'))&&!/\b(title|address|email|phone|role|position)\b/.test(inner)) return 'clientName';
   if (inner.includes('project') || inner.includes('paper title') || inner.includes('job title')) return 'projectTitle';
   if (inner.includes('date')) return 'date';
   if (inner.includes('amount') || inner.includes('total due') || inner.includes('total fee')) return 'amount';
-  if (inner.includes('email')) return 'email';
+  if (inner.includes('email')) return /client|recipient/.test(inner)?'clientEmail':'email';
   if (/inv-|pro-|qt-|agr-/.test(inner)) return 'referenceNumber';
   return undefined;
 }
@@ -219,32 +232,23 @@ export function getDefaultFieldValues(
   return values;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** Replace merge tokens in Lexical JSON template content. Empty values leave placeholders. */
 export function applyMergeFields(
   content: string,
   fields: WizardField[],
   values: Record<string, string>,
 ): string {
-  let result = content;
+  const replacements = new Map<string,string>();
   for (const field of fields) {
-    const raw = values[field.id]?.trim();
-    if (!raw) continue;
-
-    let replacement = raw;
-    if (field.type === 'currency') {
-      const numeric = raw.replace(/[^0-9.]/g, '');
-      replacement = numeric.startsWith('$') ? numeric : `$${numeric || raw}`;
-    }
-
-    for (const token of field.tokens) {
-      result = result.replace(new RegExp(escapeRegExp(token), 'g'), replacement);
-    }
+    const value=values[field.id]?.trim(); if (!value) continue;
+    for(const token of field.tokens) replacements.set(token,value);
   }
-  return result;
+  const root=JSON.parse(content);
+  const walk=(node: {text?:string;children?:unknown[]})=>{
+    if(typeof node.text==='string') for(const [token,value] of replacements) node.text=node.text.split(token).join(value);
+    for(const child of node.children??[])walk(child as {text?:string;children?:unknown[]});
+  };
+  walk(root.root); return JSON.stringify(root);
 }
 
 export function hasMergeFields(content: string): boolean {

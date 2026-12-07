@@ -1,8 +1,9 @@
+import {InstallAppButton} from '../components/ui/InstallAppButton';
 import { Link } from 'react-router-dom';
-import { Check, FileText, Shield, Sparkles, Cloud, Download } from 'lucide-react';
+import { FileText, Shield, Sparkles, Cloud, Download } from 'lucide-react';
 import { KaiHubShell } from '../components/hub/KaiHubShell';
 import styles from './LandingView.module.css';
-import { PRO_FEATURES, PRO_PRICE_ANNUAL, PRO_PRICE_MONTHLY } from '../lib/stripe';
+
 import { TEMPLATE_COUNT, TEMPLATE_CATEGORY_COUNT, PREMIUM_TEMPLATE_COUNT } from '../data/templates';
 
 const FREE_TEMPLATE_COUNT = TEMPLATE_COUNT - PREMIUM_TEMPLATE_COUNT;
@@ -13,22 +14,23 @@ export function LandingView() {
       <div className={styles.page}>
         <nav className={styles.subnav}>
           <a href="#features">Features</a>
-          <a href="#pricing">Pricing</a>
+          <a href="#pricing">Personal edition</a>
         </nav>
 
         <div className={styles.pageInner}>
       <section className={styles.hero}>
         <div className={styles.heroContent}>
           <p className={styles.eyebrow}>Professional document studio</p>
-          <h1>Polished documents in minutes — without Word&apos;s complexity</h1>
+          <h1>Business documents, letters and reports — made yours</h1>
           <p className={styles.heroSub}>
-            Industry templates, optional cloud sync, and exports that look serious. AI helps fill placeholders — you approve every change.
+            Create business documents with guided templates, reusable company details and Word-compatible exports. Add appointments to your calendar and keep writing offline.
           </p>
           <div className={styles.heroActions}>
+            <InstallAppButton/>
             <Link to="/app" className={styles.primaryBtn}>Start writing free</Link>
-            <a href="#pricing" className={styles.secondaryBtn}>See Pro plans</a>
+            <a href="#pricing" className={styles.secondaryBtn}>Explore the personal edition</a>
           </div>
-          <p className={styles.trialNote}>No account required to try. Pro includes a 14-day free trial after email sign-in.</p>
+          <p className={styles.trialNote}>No subscription needed for writing, templates or exports. Optional online services require configuration.</p>
         </div>
         <div className={styles.heroVisual}>
           <div className={styles.mockDoc} aria-label="KaiWriter editor preview">
@@ -57,7 +59,7 @@ export function LandingView() {
           <article className={styles.featureCard}>
             <FileText size={28} />
             <h3>{TEMPLATE_COUNT} professional templates</h3>
-            <p>{FREE_TEMPLATE_COUNT} free templates plus {PREMIUM_TEMPLATE_COUNT} flagship Pro designs — organized across {TEMPLATE_CATEGORY_COUNT} categories.</p>
+            <p>{FREE_TEMPLATE_COUNT} standard templates plus {PREMIUM_TEMPLATE_COUNT} flagship designs — organized across {TEMPLATE_CATEGORY_COUNT} categories.</p>
           </article>
           <article className={styles.featureCard}>
             <Sparkles size={28} />
@@ -67,47 +69,26 @@ export function LandingView() {
           <article className={styles.featureCard}>
             <Download size={28} />
             <h3>Export that impresses</h3>
-            <p>Free print/save-as-PDF and TXT. Pro unlocks Word-compatible DOCX for clients and recruiters.</p>
+            <p>Open DOCX files and export Word-compatible DOCX, plain text or print/save as PDF. Review imported complex layouts before sending.</p>
           </article>
           <article className={styles.featureCard}>
             <Cloud size={28} />
-            <h3>Guest mode or cloud sync</h3>
-            <p>Start instantly with no account. Sign in with email when you want documents on every device — optional PIN lock included.</p>
+            <h3>Local writing, optional account</h3>
+            <p>Start instantly with no account. Documents save on this device. Cloud sign-in and syncing depend on the connected service; keep workspace backups.</p>
           </article>
           <article className={styles.featureCard}>
             <Shield size={28} />
             <h3>Grammar &amp; proofread</h3>
-            <p>Built-in spelling, grammar, and clarity checks with one-click fixes — plus writing suggestions for professional tone.</p>
+            <p>Use document checks and your browser’s spelling tools. Optional online proofreading shares the selected text with LanguageTool; AI assistance requires a configured service and your permission.</p>
           </article>
         </div>
       </section>
 
       <section id="pricing" className={styles.pricing}>
-        <h2>Simple pricing</h2>
-        <div className={styles.pricingGrid}>
-          <article className={styles.priceCard}>
-            <h3>Free</h3>
-            <p className={styles.price}>$0</p>
-            <ul>
-              <li><Check size={16} /> Up to 3 documents</li>
-              <li><Check size={16} /> {FREE_TEMPLATE_COUNT} free templates + blank document</li>
-              <li><Check size={16} /> Print / Save as PDF &amp; TXT export</li>
-            </ul>
-            <Link to="/app" className={styles.secondaryBtn}>Get started — no account</Link>
-          </article>
-          <article className={`${styles.priceCard} ${styles.priceCardPro}`}>
-            <div className={styles.proBadge}><Sparkles size={14} /> Pro</div>
-            <h3>KaiWriter Pro</h3>
-            <p className={styles.price}>${PRO_PRICE_MONTHLY}<span>/mo</span></p>
-            <p className={styles.annualNote}>or ${PRO_PRICE_ANNUAL}/year — save 34%</p>
-            <ul>
-              {PRO_FEATURES.slice(0, 6).map((f) => (
-                <li key={f}><Check size={16} /> {f}</li>
-              ))}
-            </ul>
-            <Link to="/app" className={styles.primaryBtn}>Sign in &amp; start trial</Link>
-          </article>
-        </div>
+        <h2>Your personal document workspace</h2>
+        <p>Unlimited local documents, all templates, reusable business details, version history and DOCX exports are included. No Word subscription required.</p>
+        <p>Documents stay on this device. Cloud sign-in, sync and online assistance are paused in this edition. The device PIN is an app lock, not document encryption.</p>
+        <Link to="/app" className={styles.primaryBtn}>Open KaiWriter</Link>
       </section>
         </div>
 

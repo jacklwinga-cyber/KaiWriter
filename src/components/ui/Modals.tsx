@@ -1,12 +1,9 @@
+import { LOCAL_ONLY, LOCAL_WORKSPACE_KEY, localWorkspaces, preferredLocalWorkspace } from '../../lib/deploymentMode';
+import {version as appVersion} from '../../../package.json';
 import React, { useState, useEffect } from 'react';
-import { X, User, Monitor, Moon, Sun, Sparkles, Check, History, Lock, RotateCcw, Trash2, Download, Palette, Mail, Cloud, FlaskConical } from 'lucide-react';
-import { useTheme } from '../../contexts/ThemeProvider';
-import type { ThemeMode } from '../../contexts/ThemeProvider';
-import { useAuth } from '../../contexts/AuthProvider';
+import { X, User, Sparkles, Check, History, Lock, RotateCcw, Palette, Mail, Cloud, FlaskConical } from 'lucide-react';
+import {useAuth} from '../../contexts/useAuth';
 import { PRO_FEATURES, FREE_FEATURES, openBillingPortal } from '../../lib/stripe';
-import type { PageSetup } from '../../lib/pageSetup';
-import { useCurrentSectionSetup, useSectionHeaderLink } from '../editor/sections/useSections';
-import { HeaderFooterDialog } from '../editor/HeaderFooterDialog';
 import {
   getLegacyPinProQaStatus,
   resetLegacyPinProQaState,
@@ -14,42 +11,22 @@ import {
   simulateLegacyPinProTrial,
   type LegacyPinProQaStatus,
 } from '../../lib/legacyPinPro';
-import {
-  AUTO_INTERVAL_MS,
-  deleteVersion,
-  deleteVersionsForDocument,
-  getRetention,
-  listVersions,
-  RETENTION_AGE_CHOICES,
-  RETENTION_VERSION_CHOICES,
-  saveVersion,
-  setRetention,
-  type DocumentVersion,
-  type HistoryRetention,
-} from '../../lib/versionStore';
+import { listVersions, saveVersion, type DocumentVersion } from '../../lib/versionStore';
 import type { DocumentBranding } from '../../lib/branding';
 import { DEFAULT_BRAND_COLOR } from '../../lib/branding';
-import { CONFIRM_PHRASE } from '../../../supabase/functions/_shared/accountCore';
-import { stopCloudSync } from '../../lib/cloudSync';
-import { formatDateTime } from '../../lib/dateFormat';
-
-/** Loaded on demand: the export reads every store, which the rest of this file doesn't need. */
-const loadAccountData = () => import('../../lib/accountData');
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function SettingsModal({ isOpen, onClose }: ModalProps) {
-  const { theme, setTheme } = useTheme();
+export function SettingsModal({ isOpen, onClose, children }: ModalProps & {children?:React.ReactNode}) {
   const { refreshLegacyPinProNotice, isCloudAccount } = useAuth();
   const [qaStatus, setQaStatus] = useState<LegacyPinProQaStatus | null>(null);
   const isDev = import.meta.env.DEV;
 
-  useEffect(() => {
-    if (isOpen && isDev) setQaStatus(getLegacyPinProQaStatus());
-  }, [isOpen, isDev]);
+  const [previousOpen,setPreviousOpen]=useState(isOpen);
+  if(previousOpen!==isOpen){setPreviousOpen(isOpen);if(isOpen&&isDev)setQaStatus(getLegacyPinProQaStatus());}
 
   if (!isOpen) return null;
 
@@ -68,28 +45,9 @@ export function SettingsModal({ isOpen, onClose }: ModalProps) {
         </div>
         
         <div style={contentStyle}>
-          <div style={settingGroupStyle}>
-            <h3 style={settingTitleStyle}>Appearance</h3>
-            <div style={themeGridStyle}>
-              {(['light', 'dark', 'system'] as ThemeMode[]).map(mode => (
-                <button 
-                  key={mode}
-                  onClick={() => setTheme(mode)}
-                  style={{
-                    ...themeBtnStyle,
-                    borderColor: theme === mode ? 'var(--brand-primary)' : 'var(--border-color)',
-                    backgroundColor: theme === mode ? 'var(--accent-light)' : 'transparent'
-                  }}
-                >
-                  {mode === 'light' && <Sun size={24} />}
-                  {mode === 'dark' && <Moon size={24} />}
-                  {mode === 'system' && <Monitor size={24} />}
-                  <span style={{ textTransform: 'capitalize', marginTop: '8px' }}>{mode}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <p style={{color:'var(--text-secondary)',marginBottom:16}}>Appearance controls are in the editor’s View tab.</p>
 
+          {children}
           {isDev && (
             <div style={settingGroupStyle}>
               <h3 style={{ ...settingTitleStyle, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -139,7 +97,7 @@ export function SettingsModal({ isOpen, onClose }: ModalProps) {
           <div style={settingGroupStyle}>
             <h3 style={settingTitleStyle}>About</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              KaiWriter Version 1.0.0
+              KaiWriter Version {appVersion}
             </p>
           </div>
         </div>
@@ -188,14 +146,25 @@ function GoogleSignInButton({ disabled, onClick }: { disabled?: boolean; onClick
   );
 }
 
+function LocalWorkspacePicker() {
+  const [scopes, setScopes] = useState([preferredLocalWorkspace()]);
+  const [error, setError] = useState('');
+  useEffect(() => { void localWorkspaces().then(setScopes).catch(() => setError('Could not list other workspaces. Your current workspace is still available.')); }, []);
+  return <div><p>Documents and appointments are stored on this device. Cloud sign-in, syncing, billing and online AI are paused. Use Download backup regularly.</p>
+    <label>Local workspace <select aria-label="Local workspace" value={preferredLocalWorkspace()} onChange={e => {
+      try { localStorage.setItem(LOCAL_WORKSPACE_KEY, e.target.value); window.location.reload(); }
+      catch { setError('Workspace switching needs browser storage access.'); }
+    }}>{scopes.map((scope, index) => <option key={scope} value={scope}>{scope === 'guest' ? 'Personal documents' : `${scope.startsWith('cloud:') ? 'Previously signed-in documents' : 'PIN documents'} (${index + 1})`}</option>)}</select></label>
+    <p>Previously downloaded account documents stay available here. Documents stored only in the cloud are not downloaded in this edition.</p>{error && <p role="alert">{error}</p>}</div>;
+}
+
 export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalProps & { defaultView?: 'main' | 'signin' }) {
   const {
     user, createPin, unlockWithPin, signOut, isPro, isTrialing, trialDaysRemaining, startProTrial,
     isSupabaseEnabled, accessToken, authError, clearAuthError, hasPinSetup, isCloudAccount,
     signInWithEmail, verifyEmailOtp, signInWithGoogle,
   } = useAuth();
-  const [view, setView] = useState<'main' | 'signin' | 'pin-create' | 'pin-unlock' | 'delete-account'>(defaultView === 'signin' ? 'signin' : 'main');
-  const [dataMessage, setDataMessage] = useState<string | null>(null);
+  const [view, setView] = useState<'main' | 'signin' | 'pin-create' | 'pin-unlock'>(defaultView === 'signin' ? 'signin' : 'main');
   const [displayName, setDisplayName] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -207,20 +176,12 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
   const [billingError, setBillingError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) {
-      setView('main');
-      setPin('');
-      setConfirmPin('');
-      setOtpCode('');
-      setOtpSent(false);
-      setBillingError(null);
-      setInfoMessage(null);
-      setDataMessage(null);
-      return;
-    }
-    setView(defaultView === 'signin' ? 'signin' : 'main');
-  }, [isOpen, defaultView]);
+  const [previous,setPrevious]=useState({isOpen,defaultView});
+  if(previous.isOpen!==isOpen||previous.defaultView!==defaultView){
+    setPrevious({isOpen,defaultView});setView(isOpen&&defaultView==='signin'?'signin':'main');
+    if(!isOpen){setPin('');setConfirmPin('');setOtpCode('');setOtpSent(false);setBillingError(null);setInfoMessage(null);}
+  }
+
 
   if (!isOpen) return null;
 
@@ -323,19 +284,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
         </div>
 
         <div style={contentStyle}>
-          {view === 'delete-account' && user && isCloudAccount && accessToken ? (
-            <DeleteAccountPanel
-              userId={user.id}
-              email={user.email ?? null}
-              accessToken={accessToken}
-              onCancel={() => setView('main')}
-              onDeleted={(message) => {
-                void signOut().catch(() => undefined);
-                setDataMessage(message);
-                setView('main');
-              }}
-            />
-          ) : view === 'signin' ? (
+          {LOCAL_ONLY && (view === 'main' || view === 'signin') ? <><LocalWorkspacePicker />{hasPinSetup ? <button type="button" style={actionBtnStyle} onClick={() => setView('pin-unlock')}>Unlock PIN workspace</button> : <button type="button" style={actionBtnStyle} onClick={() => setView('pin-create')}>Set up a separate PIN workspace</button>}</> : view === 'signin' ? (
             <>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '16px', lineHeight: 1.5 }}>
                 Sign in for cloud sync, Pro trials, and billing. Your documents merge into this account automatically.
@@ -398,7 +347,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
           ) : view === 'pin-create' ? (
             <>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '16px', lineHeight: 1.5 }}>
-                Optional: lock KaiWriter on this device with a PIN. This does not replace cloud sign-in for Pro or sync.
+                Optional: create a separate PIN workspace on this device. Existing personal documents stay in their current workspace. A PIN does not encrypt documents.
               </p>
               <input
                 type="text"
@@ -476,7 +425,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
                   <div style={{ fontWeight: '600', fontSize: '1.1rem' }}>{user.displayName}</div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{accountLabel}</div>
                   <div style={{ color: isPro ? 'var(--accent-success)' : 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px' }}>
-                    {isPro ? (isTrialing ? `Pro trial · ${trialDaysRemaining} day${trialDaysRemaining === 1 ? '' : 's'} left` : 'Pro Plan') : 'Free Plan'}
+                    {isPro ? (isTrialing ? `Pro trial · ${trialDaysRemaining} day${trialDaysRemaining === 1 ? '' : 's'} left` : 'Personal edition · writing and exports included') : 'Free Plan'}
                     {isCloudAccount && accessToken && ' • Cloud sync on'}
                   </div>
                 </div>
@@ -529,24 +478,9 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
               <button type="button" style={actionBtnStyle} onClick={() => { void signOut(); onClose(); }}>
                 {isCloudAccount ? 'Sign out' : 'Clear profile'}
               </button>
-              <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
-                <h3 style={{ ...settingTitleStyle, marginBottom: '8px' }}>Your data</h3>
-                <DownloadDataButton account={{ id: isCloudAccount ? user.id : null, email: user.email ?? null }} onMessage={setDataMessage} />
-                {isCloudAccount && accessToken && (
-                  <button
-                    type="button"
-                    style={{ ...actionBtnStyle, width: '100%', color: 'var(--accent-error)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                    onClick={() => { setDataMessage(null); setView('delete-account'); }}
-                  >
-                    <Trash2 size={16} /> Delete account…
-                  </button>
-                )}
-                {dataMessage && <p role="status" style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '8px 0 0' }}>{dataMessage}</p>}
-              </div>
             </>
           ) : (
             <>
-              {dataMessage && <p role="status" style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '16px' }}>{dataMessage}</p>}
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '16px', lineHeight: 1.5 }}>
                 You&apos;re using KaiWriter as a guest. Documents stay on this device. Sign in when you want cloud sync or Pro.
               </p>
@@ -574,127 +508,11 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
               <button type="button" style={{ ...actionBtnStyle, width: '100%' }} onClick={onClose}>
                 Continue as guest
               </button>
-              <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
-                <h3 style={{ ...settingTitleStyle, marginBottom: '8px' }}>Your data</h3>
-                <DownloadDataButton account={{ id: null, email: null }} onMessage={setDataMessage} />
-              </div>
             </>
           )}
         </div>
       </div>
     </div>
-  );
-}
-
-function DownloadDataButton({
-  account,
-  onMessage,
-}: {
-  account: { id: string | null; email: string | null };
-  onMessage: (message: string | null) => void;
-}) {
-  const [exporting, setExporting] = useState(false);
-  return (
-    <button
-      type="button"
-      disabled={exporting}
-      style={{ ...actionBtnStyle, width: '100%', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-      onClick={() => {
-        setExporting(true);
-        onMessage(null);
-        void loadAccountData()
-          .then((m) => m.downloadDataExport(account))
-          .then((n) => onMessage(`Downloaded ${n} document${n === 1 ? '' : 's'}, their history, folders, dictionary and settings.`))
-          .catch(() => onMessage('Could not build the download. Try again.'))
-          .finally(() => setExporting(false));
-      }}
-    >
-      <Download size={16} /> {exporting ? 'Preparing…' : 'Download my data (.json)'}
-    </button>
-  );
-}
-
-function DeleteAccountPanel({
-  userId,
-  email,
-  accessToken,
-  onCancel,
-  onDeleted,
-}: {
-  userId: string;
-  email: string | null;
-  accessToken: string;
-  onCancel: () => void;
-  onDeleted: (message: string) => void;
-}) {
-  const [typed, setTyped] = useState('');
-  const [clearDevice, setClearDevice] = useState(false);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleDelete = async () => {
-    setWorking(true);
-    setError(null);
-    try {
-      const { requestAccountDeletion } = await loadAccountData();
-      await requestAccountDeletion(accessToken, typed.trim());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Your account could not be deleted. Nothing was removed.');
-      setWorking(false);
-      return;
-    }
-    // The cloud data is gone. Stop syncing before touching local data so nothing is re-sent.
-    stopCloudSync();
-    try {
-      const { clearLocalAccountData } = await loadAccountData();
-      await clearLocalAccountData(userId, { documents: clearDevice });
-    } catch {
-      // the account is already deleted; local leftovers can be removed by clearing site data
-    }
-    setWorking(false);
-    onDeleted(clearDevice
-      ? 'Your account and everything on this device were deleted.'
-      : 'Your account and its cloud data were deleted. Documents on this device were kept; they are no longer synced.');
-  };
-
-  return (
-    <>
-      <h3 style={{ ...settingTitleStyle, color: 'var(--accent-error)' }}>Delete account</h3>
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5, margin: '0 0 12px' }}>
-        This permanently deletes the account{email ? ` ${email}` : ''} and everything stored with it in the cloud:
-        documents, folders, comments, personal dictionary and AI usage. It can&apos;t be undone.
-        Download your data first if you want a copy.
-      </p>
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: 1.5, margin: '0 0 12px' }}>
-        A Pro subscription must be cancelled first. Stripe keeps its own billing records as the law requires.
-      </p>
-      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.9rem', margin: '0 0 12px' }}>
-        <input type="checkbox" checked={clearDevice} onChange={(e) => setClearDevice(e.target.checked)} />
-        <span>Also delete all documents, history and folders stored in this browser (including any made before signing in)</span>
-      </label>
-      <label htmlFor="delete-account-confirm" style={{ display: 'block', fontSize: '0.9rem', marginBottom: '6px' }}>
-        Type <strong>{CONFIRM_PHRASE}</strong> to confirm
-      </label>
-      <input
-        id="delete-account-confirm"
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        autoComplete="off"
-        style={{ ...inputStyle, marginBottom: '12px' }}
-      />
-      {error && <p role="alert" style={{ color: 'var(--accent-error)', fontSize: '0.85rem', margin: '0 0 12px' }}>{error}</p>}
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button type="button" style={{ ...actionBtnStyle, flex: 1 }} onClick={onCancel} disabled={working}>Cancel</button>
-        <button
-          type="button"
-          disabled={working || typed.trim() !== CONFIRM_PHRASE}
-          style={{ ...primaryBtnStyle, flex: 1, background: 'var(--accent-error)' }}
-          onClick={() => void handleDelete()}
-        >
-          {working ? 'Deleting…' : 'Delete account'}
-        </button>
-      </div>
-    </>
   );
 }
 
@@ -792,7 +610,7 @@ interface VersionHistoryModalProps extends ModalProps {
   documentName: string;
   isPro: boolean;
   currentContent: string;
-  onRestore: (content: string) => void;
+  onRestore: (content: string) => void | Promise<void>;
   onRequestUpgrade: () => void;
 }
 
@@ -806,65 +624,33 @@ export function VersionHistoryModal({
   onRestore,
   onRequestUpgrade,
 }: VersionHistoryModalProps) {
-  const [versions, setVersions] = useState<DocumentVersion[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [retention, setRetentionState] = useState<HistoryRetention>(getRetention);
-  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
-  const autoMinutes = Math.round(AUTO_INTERVAL_MS / 60_000);
-
-  useEffect(() => {
-    if (!isOpen || !isPro) return;
-    setLoading(true);
-    void listVersions(documentId)
-      .then(setVersions)
-      .finally(() => setLoading(false));
-  }, [isOpen, documentId, isPro]);
-
-  if (!isOpen) return null;
-
-  const handleManualSnapshot = async () => {
-    setSaving(true);
-    try {
-      await saveVersion(documentId, documentName, currentContent, 'manual');
-      setVersions(await listVersions(documentId));
-    } finally {
-      setSaving(false);
-    }
+  const [versions,setVersions]=useState<DocumentVersion[]>([]);
+  const [loadedFor,setLoadedFor]=useState('');
+  const loading=isOpen&&(isPro||LOCAL_ONLY)&&loadedFor!==documentId;
+  const [saving,setSaving]=useState(false);
+  const [historyError,setHistoryError]=useState('');
+  useEffect(()=>{
+    if(!isOpen||(!isPro&&!LOCAL_ONLY))return;
+    let active=true;
+    void listVersions(documentId).then(rows=>{if(active){setVersions(rows);setHistoryError('');}})
+      .catch(e=>{if(active)setHistoryError(e instanceof Error?e.message:'Could not read versions.');})
+      .finally(()=>{if(active)setLoadedFor(documentId);});
+    return()=>{active=false;};
+  },[isOpen,documentId,isPro]);
+  if(!isOpen)return null;
+  const handleManualSnapshot=async()=>{
+    if(saving)return;setSaving(true);setHistoryError('');
+    try{await saveVersion(documentId,documentName,currentContent,'manual');setVersions(await listVersions(documentId));}
+    catch(e){setHistoryError(e instanceof Error?e.message:'Could not save this version.');}
+    finally{setSaving(false);}
   };
-
-  const changeRetention = (next: HistoryRetention) => {
-    setRetentionState(next);
-    void (async () => {
-      const removed = await setRetention(next);
-      setVersions(await listVersions(documentId));
-      setHistoryNotice(removed ? `Deleted ${removed} older version${removed === 1 ? '' : 's'} on this device.` : 'Saved.');
-    })();
-  };
-
-  const handleDelete = (version: DocumentVersion) => {
-    if (!window.confirm(`Delete the version from ${formatDateTime(version.createdAt)}? This can't be undone.`)) return;
-    void (async () => {
-      await deleteVersion(version.id);
-      setVersions(await listVersions(documentId));
-    })();
-  };
-
-  const handleDeleteAll = () => {
-    if (!window.confirm(`Delete all ${versions.length} saved versions of "${documentName}" on this device? The document itself is kept.`)) return;
-    void (async () => {
-      await deleteVersionsForDocument(documentId);
-      setVersions([]);
-      setHistoryNotice('Deleted all versions of this document on this device.');
-    })();
-  };
-
-  const handleRestore = (version: DocumentVersion) => {
-    if (!window.confirm(`Restore "${version.name}" from ${formatDateTime(version.createdAt)}? Current changes will be saved as a new version.`)) return;
-    void (async () => {
-      await saveVersion(documentId, documentName, currentContent, 'manual');
-      onRestore(version.content);
-      onClose();
+  const handleRestore=(version:DocumentVersion)=>{
+    if(saving||!window.confirm(`Restore "${version.name}" from ${new Date(version.createdAt).toLocaleString()}? Current changes will be saved as a new version.`))return;
+    setSaving(true);setHistoryError('');
+    void (async()=>{
+      try{await saveVersion(documentId,documentName,currentContent,'manual');await onRestore(version.content);onClose();}
+      catch(e){setHistoryError(e instanceof Error?e.message:'Could not restore this version. Your current version was kept.');}
+      finally{setSaving(false);}
     })();
   };
 
@@ -878,10 +664,10 @@ export function VersionHistoryModal({
           <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
         </div>
         <div style={{ ...contentStyle, overflow: 'auto', flex: 1 }}>
-          {!isPro ? (
+          {!isPro&&!LOCAL_ONLY ? (
             <>
               <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                Version history is a Pro feature. Restore previous drafts and keep automatic snapshots every {autoMinutes} minutes.
+                Version history is a Pro feature. Restore previous drafts and keep automatic snapshots every 5 minutes.
               </p>
               <button type="button" style={{ ...primaryBtnStyle, display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }} onClick={onRequestUpgrade}>
                 <Lock size={16} /> Upgrade to Pro
@@ -897,13 +683,10 @@ export function VersionHistoryModal({
               >
                 {saving ? 'Saving…' : 'Save current version'}
               </button>
+              {historyError&&<p role="alert" style={{marginBottom:16,color:'var(--accent-error)'}}>{historyError}</p>}
               {loading && <p style={{ color: 'var(--text-secondary)' }}>Loading versions…</p>}
               {!loading && versions.length === 0 && (
-                <p style={{ color: 'var(--text-secondary)' }}>
-                  {retention.autoSnapshots
-                    ? `No versions yet. Automatic snapshots are saved every ${autoMinutes} minutes while you edit.`
-                    : 'No versions yet. Automatic snapshots are off; use “Save current version”.'}
-                </p>
+                <p style={{ color: 'var(--text-secondary)' }}>No versions yet. Auto-snapshots save every 5 minutes while you edit.</p>
               )}
               <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                 {versions.map((v) => (
@@ -920,73 +703,20 @@ export function VersionHistoryModal({
                     <div>
                       <div style={{ fontWeight: 500 }}>{v.name}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        {formatDateTime(v.createdAt)} · {v.source === 'manual' ? 'Manual' : 'Auto'}
+                        {new Date(v.createdAt).toLocaleString()} · {v.source === 'manual' ? 'Manual' : 'Auto'}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        type="button"
-                        style={{ ...actionBtnStyle, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-                        onClick={() => handleRestore(v)}
-                      >
-                        <RotateCcw size={14} /> Restore
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete version from ${formatDateTime(v.createdAt)}`}
-                        style={{ ...actionBtnStyle, padding: '6px 8px', display: 'flex', alignItems: 'center' }}
-                        onClick={() => handleDelete(v)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      style={{ ...actionBtnStyle, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                      disabled={saving}
+                      onClick={() => handleRestore(v)}
+                    >
+                      <RotateCcw size={14} /> Restore
+                    </button>
                   </li>
                 ))}
               </ul>
-              <details style={{ marginTop: '16px', fontSize: '0.85rem' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 500 }}>History settings</summary>
-                <p style={{ color: 'var(--text-secondary)', margin: '8px 0' }}>
-                  Versions are stored only on this device. These settings apply to all your documents here.
-                </p>
-                <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', margin: '6px 0' }}>
-                  Keep up to
-                  <select
-                    value={retention.maxVersions}
-                    onChange={(e) => changeRetention({ ...retention, maxVersions: Number(e.target.value) })}
-                  >
-                    {RETENTION_VERSION_CHOICES.map((n) => <option key={n} value={n}>{n} versions per document</option>)}
-                  </select>
-                </label>
-                <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', margin: '6px 0' }}>
-                  Delete automatic snapshots
-                  <select
-                    value={retention.maxAgeDays}
-                    onChange={(e) => changeRetention({ ...retention, maxAgeDays: Number(e.target.value) })}
-                  >
-                    {RETENTION_AGE_CHOICES.map((d) => <option key={d} value={d}>{d === 0 ? 'Never' : `After ${d} days`}</option>)}
-                  </select>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0' }}>
-                  <input
-                    type="checkbox"
-                    checked={retention.autoSnapshots}
-                    onChange={(e) => changeRetention({ ...retention, autoSnapshots: e.target.checked })}
-                  />
-                  Take automatic snapshots every {autoMinutes} minutes while editing
-                </label>
-                <p style={{ color: 'var(--text-secondary)', margin: '6px 0' }}>
-                  Versions you save yourself are kept until you delete them or the version limit is reached.
-                </p>
-                <button
-                  type="button"
-                  disabled={versions.length === 0}
-                  style={{ ...actionBtnStyle, width: '100%', marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                  onClick={handleDeleteAll}
-                >
-                  <Trash2 size={14} /> Delete all versions of this document
-                </button>
-                {historyNotice && <p role="status" style={{ color: 'var(--text-secondary)', margin: '8px 0 0' }}>{historyNotice}</p>}
-              </details>
             </>
           )}
         </div>
@@ -1015,13 +745,12 @@ export function BrandSettingsModal({
   const [primaryColor, setPrimaryColor] = useState(branding.primaryColor ?? DEFAULT_BRAND_COLOR);
   const [logoDataUrl, setLogoDataUrl] = useState(branding.logoDataUrl ?? '');
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setCompanyName(branding.companyName ?? '');
-    setHeaderText(branding.headerText ?? '');
-    setPrimaryColor(branding.primaryColor ?? DEFAULT_BRAND_COLOR);
-    setLogoDataUrl(branding.logoDataUrl ?? '');
-  }, [isOpen, branding]);
+  const [previous,setPrevious]=useState({isOpen,branding});
+  if(previous.isOpen!==isOpen||previous.branding!==branding){
+    setPrevious({isOpen,branding});
+    if(isOpen){setCompanyName(branding.companyName??'');setHeaderText(branding.headerText??'');setPrimaryColor(branding.primaryColor??DEFAULT_BRAND_COLOR);setLogoDataUrl(branding.logoDataUrl??'');}
+  }
+
 
   if (!isOpen) return null;
 
@@ -1056,7 +785,7 @@ export function BrandSettingsModal({
           <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
         </div>
         <div style={contentStyle}>
-          {!isPro ? (
+          {!isPro&&!LOCAL_ONLY ? (
             <>
               <p style={{ color: 'var(--text-secondary)', marginBottom: '16px' }}>
                 Add your logo, company name, and brand colors to exports. Branding appears in DOCX headers and footers.
@@ -1154,26 +883,6 @@ const settingTitleStyle: React.CSSProperties = {
   letterSpacing: '0.05em'
 };
 
-const themeGridStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(3, 1fr)',
-  gap: '12px'
-};
-
-const themeBtnStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '16px',
-  borderWidth: '2px',
-  borderStyle: 'solid',
-  borderRadius: '8px',
-  cursor: 'pointer',
-  color: 'var(--text-primary)',
-  transition: 'all 0.2s'
-};
-
 const actionBtnStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px',
@@ -1204,143 +913,4 @@ const inputStyle: React.CSSProperties = {
   fontSize: '0.95rem',
 };
 
-export function SignatureModal({ isOpen, onClose, onInsert }: ModalProps & { onInsert?: (dataUrl: string) => void }) {
-  const [mode, setMode] = React.useState<'draw' | 'type'>('draw');
-  const [text, setText] = React.useState('');
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = React.useState(false);
-
-  if (!isOpen) return null;
-
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    setIsDrawing(true);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.beginPath();
-    ctx.moveTo(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-  };
-
-  const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.lineTo(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-    ctx.stroke();
-  };
-
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
-
-  const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-  };
-
-  const handleInsert = () => {
-    if (mode === 'draw') {
-      const canvas = canvasRef.current;
-      if (canvas && onInsert) {
-        onInsert(canvas.toDataURL('image/png'));
-      }
-    } else {
-      const canvas = document.createElement('canvas');
-      canvas.width = 400;
-      canvas.height = 150;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#000';
-        ctx.font = '48px "Brush Script MT", cursive';
-        ctx.fillText(text, 20, 80);
-        if (onInsert) onInsert(canvas.toDataURL('image/png'));
-      }
-    }
-    onClose();
-  };
-
-  return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: '500px' }} onClick={e => e.stopPropagation()}>
-        <div style={headerStyle}>
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Insert Signature</h2>
-          <button onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
-        </div>
-
-        <div style={contentStyle}>
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <button
-              onClick={() => setMode('draw')}
-              style={{ flex: 1, padding: '8px', border: '1px solid var(--border-color)', background: mode === 'draw' ? 'var(--bg-active)' : 'transparent', borderRadius: '4px' }}
-            >Draw</button>
-            <button
-              onClick={() => setMode('type')}
-              style={{ flex: 1, padding: '8px', border: '1px solid var(--border-color)', background: mode === 'type' ? 'var(--bg-active)' : 'transparent', borderRadius: '4px' }}
-            >Type</button>
-          </div>
-
-          {mode === 'draw' ? (
-            <div style={{ border: '1px solid var(--border-color)', borderRadius: '4px', background: '#fff' }}>
-              <canvas
-                ref={canvasRef}
-                width={450}
-                height={200}
-                onMouseDown={startDrawing}
-                onMouseMove={draw}
-                onMouseUp={stopDrawing}
-                onMouseOut={stopDrawing}
-                style={{ cursor: 'crosshair', display: 'block' }}
-              />
-            </div>
-          ) : (
-            <div style={{ padding: '24px 0' }}>
-              <input
-                type="text"
-                value={text}
-                onChange={e => setText(e.target.value)}
-                placeholder="Type your signature here..."
-                style={{ width: '100%', padding: '12px', fontSize: '16px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-hover)' }}
-              />
-              <div style={{ marginTop: '24px', fontFamily: '"Brush Script MT", cursive', fontSize: '48px', color: '#000', borderBottom: '1px solid #ccc', paddingBottom: '8px', minHeight: '60px' }}>
-                {text}
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px' }}>
-            {mode === 'draw' ? <button onClick={clearCanvas} style={{ color: 'var(--text-secondary)' }}>Clear</button> : <div />}
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: '4px', border: '1px solid var(--border-color)' }}>Cancel</button>
-              <button onClick={handleInsert} style={{ ...primaryBtnStyle, width: 'auto', padding: '8px 16px' }}>Insert</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function HeaderFooterModal({
-  isOpen,
-  onClose,
-  pageSetup,
-  onSave,
-}: ModalProps & { pageSetup: PageSetup; onSave: (patch: Partial<PageSetup>) => void }) {
-  if (!isOpen) return null;
-  // Mounted fresh on each open so the form starts from the current settings.
-  return <SectionHeaderFooterDialog onClose={onClose} pageSetup={pageSetup} onSave={onSave} />;
-}
-
-/** The header and footer of the section the cursor is in. */
-function SectionHeaderFooterDialog({ onClose, pageSetup, onSave }: { onClose: () => void; pageSetup: PageSetup; onSave: (patch: Partial<PageSetup>) => void }) {
-  const { setup, onChange, section } = useCurrentSectionSetup(pageSetup, onSave);
-  const { linked } = useSectionHeaderLink();
-  return <HeaderFooterDialog onClose={onClose} pageSetup={setup ?? pageSetup} onSave={onChange} section={section} linked={linked} />;
-}
-
+export {SignatureModal} from './SignatureModal';

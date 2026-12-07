@@ -1,3 +1,4 @@
+import {searchDocument,type SearchPart,type SearchResult} from '../../../lib/navigation';
 /**
  * NavigationSidebarPlugin.tsx — P2-A document outline / navigation
  *
@@ -14,56 +15,10 @@
 
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useCallback, useEffect, useState } from 'react';
-import { $getRoot, $isElementNode, type LexicalNode } from 'lexical';
+import { $getRoot, $isElementNode, $createRangeSelection, $setSelection, type LexicalNode } from 'lexical';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { Search, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
-import { useEditorChromeOptional } from '../../../contexts/EditorChromeContext';
-
-/** The document's pages, with the first words of each; click to go there. */
-function PagesTab() {
-  const [editor] = useLexicalComposerContext();
-  const pageInfo = useEditorChromeOptional()?.pageInfo ?? { current: 1, total: 1 };
-  const [firstWords, setFirstWords] = useState<string[]>([]);
-  useEffect(() => {
-    const read = () => {
-      const root = editor.getRootElement();
-      if (!root) return;
-      const children = Array.from(root.children);
-      const words: string[] = [];
-      for (let n = 1; n <= pageInfo.total; n++) {
-        const marker = document.querySelector<HTMLElement>(`[data-page="${n}"]`);
-        const top = n === 1 || !marker ? -Infinity : marker.getBoundingClientRect().top;
-        const block = children.find((el) => el.getBoundingClientRect().top >= top - 1 && el.textContent?.trim());
-        words.push(block?.textContent?.trim().slice(0, 80) ?? '');
-      }
-      setFirstWords(words);
-    };
-    const frame = requestAnimationFrame(read);
-    return () => cancelAnimationFrame(frame);
-  }, [editor, pageInfo.total]);
-  const go = (n: number) => {
-    const marker = document.querySelector<HTMLElement>(`[data-page="${n}"]`);
-    (n === 1 || !marker ? editor.getRootElement() : marker)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  };
-  return (
-    <div role="list" aria-label="Pages">
-      {Array.from({ length: pageInfo.total }, (_, k) => (
-        <div key={k} role="listitem"><button
-          type="button"
-          className={`${styles.headingItem} ${pageInfo.current === k + 1 ? styles.headingItemActive : ''}`}
-          onClick={() => go(k + 1)}
-          style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', cursor: 'pointer' }}
-        >
-          <strong>Page {k + 1}</strong>
-          <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {firstWords[k] || '(blank)'}
-          </span>
-        </button></div>
-      ))}
-    </div>
-  );
-}
 import { type OutlineEntry, headingIndentDepth } from '../../../lib/outlineStore';
 
 // ---------------------------------------------------------------------------
@@ -121,6 +76,32 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
   const [navTab, setNavTab] = useState<'Headings' | 'Pages' | 'Results'>('Headings');
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
+  const [parts,setParts]=useState<SearchPart[]>([]);
+  const [pages,setPages]=useState<{number:number;preview:string}[]>([{number:1,preview:''}]);
+  const [selectedResult,setSelectedResult]=useState(-1);
+  useEffect(()=>{
+    let frame=0;
+    const measure=()=>{if(navTab!=='Pages')return;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
+      editor.getEditorState().read(()=>{
+        const root=editor.getRootElement();if(!root)return;
+        const rect=root.getBoundingClientRect();const scale=rect.width/(root.offsetWidth||rect.width||1);
+        const css=getComputedStyle(root);const height=Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));
+        const blocks=$getRoot().getChildren();let breaks=0;const snippets=new Map<number,string>();let count=1;
+        for(const block of blocks){const el=editor.getElementByKey(block.getKey());if(!el)continue;if(block.getType()==='pagebreak'){breaks++;continue;}
+          const box=el.getBoundingClientRect();const first=Math.max(1,Math.floor((box.top-rect.top)/(scale||1)/height)+1+breaks);const last=Math.max(first,Math.ceil((box.bottom-rect.top)/(scale||1)/height)+breaks);count=Math.max(count,last);
+          const text=block.getTextContent();for(let page=first;page<=Math.min(last,2000);page++){const chunk=text.slice(Math.floor((page-first)*text.length/(last-first+1)),Math.floor((page-first+1)*text.length/(last-first+1)));snippets.set(page,((snippets.get(page)||'')+' '+chunk).trim().slice(0,140));}
+        }
+        setPages(Array.from({length:Math.min(2000,count+($getRoot().getLastChild()?.getType()==='pagebreak'?1:0))},(_,i)=>({number:i+1,preview:snippets.get(i+1)||'Blank page / page break'})));
+      });
+    });};
+    const collect=()=>{if(navTab==='Results')editor.getEditorState().read(()=>setParts($getRoot().getAllTextNodes().map(n=>({key:n.getKey(),text:n.getTextContent(),parent:n.getParent()?.getKey()||''}))));measure();};collect();
+    const unregister=editor.registerUpdateListener(({dirtyElements,dirtyLeaves})=>{if(dirtyElements.size||dirtyLeaves.size)collect();});const root=editor.getRootElement();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;if(root)observer?.observe(root);window.addEventListener('resize',measure);
+    return()=>{unregister();observer?.disconnect();window.removeEventListener('resize',measure);cancelAnimationFrame(frame);};
+  },[editor,navTab]);
+  const results=searchDocument(parts,searchQuery);
+  const openResult=(result:SearchResult,index:number)=>{editor.update(()=>{const selection=$createRangeSelection();selection.anchor.set(result.key,result.start,'text');selection.focus.set(result.endKey,result.end,'text');$setSelection(selection);},{discrete:true});editor.focus();editor.getElementByKey(result.key)?.scrollIntoView({behavior:'smooth',block:'center'});setSelectedResult(index);};
+  const openPage=(number:number)=>{const root=editor.getRootElement();if(!root)return;const css=getComputedStyle(root);const height=Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));const scale=root.getBoundingClientRect().width/(root.offsetWidth||1);const scroll=getScrollParent(root);const top=scroll.getBoundingClientRect().top;scroll.scrollTo({top:scroll.scrollTop+root.getBoundingClientRect().top-top+(number-1)*height*scale,behavior:'smooth'});};
+
   // ── 1. Initial load + live updates ──────────────────────────────────────
 
   useEffect(() => {
@@ -130,7 +111,8 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
     });
 
     // Keep in sync with every subsequent change
-    return editor.registerUpdateListener(({ editorState }) => {
+    return editor.registerUpdateListener(({ editorState,dirtyElements,dirtyLeaves }) => {
+      if(!dirtyElements.size&&!dirtyLeaves.size)return;
       editorState.read(() => {
         setOutline(extractOutlineLive());
       });
@@ -255,10 +237,12 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
     <div className={styles.navigationPane}>
       <div className={styles.paneHeader}>
         <span>Navigation</span>
-        <button type="button" aria-label="Close the Navigation pane" title="Close" onClick={onClose}
-          style={{ display: 'flex', padding: 2, border: 0, borderRadius: 4, background: 'transparent', cursor: 'pointer' }}>
-          <X size={16} color="var(--text-secondary)" aria-hidden />
-        </button>
+        <X
+          size={16}
+          color="var(--text-secondary)"
+          style={{ cursor: 'pointer' }}
+          onClick={onClose}
+        />
       </div>
 
       <div className={styles.paneContent}>
@@ -266,19 +250,17 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
           <Search size={14} color="var(--text-secondary)" />
           <input
             type="text"
-            placeholder="Search document headings..."
+            aria-label="Search document"
+            placeholder="Search document text…"
             className={styles.searchInput}
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            onChange={e => {setSearchQuery(e.target.value);setSelectedResult(-1);if(e.target.value)setNavTab('Results');}}
           />
         </div>
 
-        <div className={styles.navTabs} role="tablist" aria-label="Navigation">
+        <div className={styles.navTabs} role="tablist" aria-label="Document navigation">
           {(['Headings', 'Pages', 'Results'] as const).map(tab => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={navTab === tab}
+            <button type="button" role="tab" aria-selected={navTab===tab}
               key={tab}
               className={`${styles.navTab} ${navTab === tab ? styles.navTabActive : ''}`}
               onClick={() => setNavTab(tab)}
@@ -290,11 +272,15 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
 
         {navTab === 'Headings' && renderHeadingsTab()}
 
-        {navTab === 'Pages' && <PagesTab />}
+        {navTab === 'Pages' && (
+          <div className={styles.outlineEmpty}>
+            <p>Approximate screen pages · print/export pagination may differ.</p>{pages.map(page=><button key={page.number} onClick={()=>openPage(page.number)} style={{display:'block',width:'100%',textAlign:'left',margin:'8px 0',padding:12,border:'1px solid var(--border-color)',borderRadius:6,background:'var(--bg-surface)',color:'var(--text-primary)'}}><strong>Page {page.number}</strong><span style={{display:'block',marginTop:8,fontSize:12,lineHeight:1.5}}>{page.preview}</span></button>)}
+          </div>
+        )}
 
         {navTab === 'Results' && (
           <div className={styles.outlineEmpty}>
-            Use the Find tool (Ctrl+F) to search text within the document.
+            {!searchQuery.trim()?<p>Type in the search box to find text throughout your document.</p>:<><p>{results.length}{results.length===500?'+':''} results</p>{results.length>0&&<div><button disabled={selectedResult<=0} onClick={()=>openResult(results[selectedResult-1],selectedResult-1)}>Previous result</button><button disabled={selectedResult>=results.length-1} onClick={()=>openResult(results[selectedResult+1],selectedResult+1)}>Next result</button></div>}{results.map((result,index)=><button key={index} onClick={()=>openResult(result,index)} aria-pressed={selectedResult===index} style={{display:'block',width:'100%',textAlign:'left',padding:10,margin:'8px 0',background:selectedResult===index?'var(--accent-light)':'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border-color)',borderRadius:6}}>{index+1}. {result.preview}</button>)}{!results.length&&<p>No matches. Try a different word or phrase.</p>}</>}
           </div>
         )}
       </div>
