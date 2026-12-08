@@ -12,7 +12,7 @@ import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
-import { DEFAULT_PAGE_LAYOUT, pageDimensions, type PageLayout } from './pageLayout';
+import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
 export interface SerializedNode {
  $?:{paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
  offsetX?:number;offsetY?:number;
@@ -300,6 +300,49 @@ function buildBrandingFooter(branding: DocumentBranding): Footer | undefined {
 }
 
 
+const PAGE_BORDER_STYLES:Record<PageBorderStyle,(typeof BorderStyle)[keyof typeof BorderStyle]>={single:BorderStyle.SINGLE,double:BorderStyle.DOUBLE,dashed:BorderStyle.DASHED,dotted:BorderStyle.DOTTED};
+const xmlEscape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+export interface TextWatermark {text:string;layout?:'diagonal'|'horizontal';color?:string}
+/** Word's own VML for a text watermark ("PowerPlusWaterMarkObject"), sized to the text width. */
+export function textWatermarkVml(watermark:TextWatermark,contentWidthPt:number,index:number):string {
+ const text=watermark.text.trim();
+ const diagonal=watermark.layout!=='horizontal';
+ const width=Math.round(contentWidthPt);
+ const height=Math.round(width/Math.max(2.5,text.length*0.62));
+ const color=xmlEscape(watermark.color??'#c0c0c0');
+ return '<w:r><w:rPr><w:noProof/></w:rPr><w:pict>'
+  +'<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e">'
+  +'<v:formulas><v:f eqn="sum #0 0 10800"/><v:f eqn="prod #0 2 1"/><v:f eqn="sum 21600 0 @1"/><v:f eqn="sum 0 0 @2"/><v:f eqn="sum 21600 0 @3"/><v:f eqn="if @0 @3 0"/><v:f eqn="if @0 21600 @1"/><v:f eqn="if @0 0 @2"/><v:f eqn="if @0 @4 21600"/><v:f eqn="mid @5 @6"/><v:f eqn="mid @8 @5"/><v:f eqn="mid @7 @8"/><v:f eqn="mid @6 @7"/><v:f eqn="sum @6 0 @5"/></v:formulas>'
+  +'<v:path textpathok="t" o:connecttype="custom" o:connectlocs="@9,0;@10,10800;@11,21600;@12,10800" o:connectangles="270,180,90,0"/>'
+  +'<v:textpath on="t" fitshape="t"/><v:handles><v:h position="#0,bottomRight" xrange="6629,14971"/></v:handles><o:lock v:ext="edit" text="t" shapetype="t"/></v:shapetype>'
+  +`<v:shape id="PowerPlusWaterMarkObject${index}" o:spid="_x0000_s${2049+index}" type="#_x0000_t136" `
+  +`style="position:absolute;margin-left:0;margin-top:0;width:${width}pt;height:${height}pt;${diagonal?'rotation:315;':''}z-index:-251657216;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" `
+  +`o:allowincell="f" fillcolor="${color}" stroked="f"><v:fill opacity=".5"/><v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="${xmlEscape(text)}"/></v:shape>`
+  +'</w:pict></w:r>';
+}
+const VML_NAMESPACES:Record<string,string>={'xmlns:v':'urn:schemas-microsoft-com:vml','xmlns:o':'urn:schemas-microsoft-com:office:office'};
+/** Put a text watermark into every header part of a finished .docx. */
+export async function addTextWatermark(blob:Blob,watermark:TextWatermark,contentWidthPt:number):Promise<Blob> {
+ const JSZip=(await import('jszip')).default;
+ const zip=await JSZip.loadAsync(blob);
+ const headers=Object.keys(zip.files).filter(name=>/^word\/header\d+\.xml$/.test(name)).sort();
+ let index=0;
+ for(const name of headers){
+  let xml=await zip.file(name)!.async('string');
+  const rootMatch=xml.match(/<w:hdr\b[^>]*>/);
+  if(!rootMatch)continue;
+  let rootTag=rootMatch[0];
+  for(const [ns,uri] of Object.entries(VML_NAMESPACES))if(!rootTag.includes(`${ns}=`))rootTag=rootTag.replace(/>$/,` ${ns}="${uri}">`);
+  xml=xml.replace(rootMatch[0],rootTag);
+  index+=1;
+  const run=textWatermarkVml(watermark,contentWidthPt,index);
+  const lastP=xml.lastIndexOf('</w:p>');
+  xml=lastP>=0?xml.slice(0,lastP)+run+xml.slice(lastP):xml.replace('</w:hdr>',`<w:p>${run}</w:p></w:hdr>`);
+  zip.file(name,xml);
+ }
+ return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+
 export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT, extras:{comments?:DocumentComment[]}={}):Promise<Blob> {
  const root=(editorStateJson as {root?:SerializedNode}).root;
  exportComments=prepareComments(root,extras.comments??[]);
@@ -314,16 +357,21 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  refExport=startReferenceExport(root as RefNode|undefined,footnotes,endnotes,firstFree,Math.round((width-margins.left-margins.right-(columnCount-1)*720)/columnCount));
  const children=await blocks(root?.children??[],0,notes);
  const frame=boundaryDesign(layout.boundaryDesign);
- const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:layout.pageBorder?{style:BorderStyle.SINGLE,color:layout.accentColor?.slice(1)??'164e63',size:8,space:20}:undefined;
+ const pageBorder=pageBorderOf(layout);
+ const watermarkText=layout.watermark?.trim();
+ const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:pageBorder?{style:PAGE_BORDER_STYLES[pageBorder.style],color:pageBorder.color.slice(1).toUpperCase(),size:Math.max(2,Math.min(96,Math.round(pageBorder.width*8))),space:20}:undefined;
  const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,...(exportComments?{comments:{children:exportComments.options}}:{}),background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},
    ...(layout.lineNumbers?{lineNumbers:{countBy:1,restart:layout.lineNumbers==='page'?LineNumberRestartFormat.NEW_PAGE:LineNumberRestartFormat.CONTINUOUS}}:{})},
-   headers:layout.watermark?{default:new Header({children:[new Paragraph({children:[new TextRun({text:layout.watermark,color:'B8C2CC',size:40})]}),...(layout.headerText?[new Paragraph(layout.headerText)]:[])]})}:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:undefined,
+   headers:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:watermarkText?{default:new Header({children:[new Paragraph('')]})}:undefined,
    footers:(layout.footerText||layout.showPageNumbers)?{default:new Footer({children:[new Paragraph({children:[new TextRun(layout.footerText??''),...(layout.showPageNumbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
    children:children.length?children:[new Paragraph('')]}]});
- const blob=await Packer.toBlob(doc);
+ let blob=await Packer.toBlob(doc);
  // Bookmarks need their own ids, and the contents a real Word field.
- return /"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{}))?finishReferences(blob):blob;
+ if(/"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{})))blob=await finishReferences(blob);
+ // Word keeps its watermark as a shape in the page header.
+ if(watermarkText)blob=await addTextWatermark(blob,{text:watermarkText,layout:layout.watermarkLayout,color:layout.watermarkColor},(width-margins.left-margins.right)/20);
+ return blob;
 }

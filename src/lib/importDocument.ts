@@ -12,7 +12,7 @@ import DOMPurify from 'dompurify';
 import {parseDocumentXml} from './safeArchive';
 import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
 import { ImageNode } from '../components/editor/nodes/ImageNode';
-import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
+import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_BORDER_WIDTHS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
 import { lexicalBuilder as b } from './lexicalBuilder';
 export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode];
 import {MarkNode} from '@lexical/mark';
@@ -94,6 +94,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const size=doc.getElementsByTagName('w:pgSz')[0];const margin=doc.getElementsByTagName('w:pgMar')[0];
   const width=Number(size?.getAttribute('w:w'));const height=Number(size?.getAttribute('w:h'));
   if(width&&height){pageLayout=wordPageLayout(width,height,margin);const lines=doc.getElementsByTagName('w:lnNumType')[0];if(lines)pageLayout.lineNumbers=lines.getAttribute('w:restart')==='continuous'?'continuous':'page';}
+  Object.assign(pageLayout,wordPageBackground(xml,await wordHeaderParts(arrayBuffer)));
  } else if(ext==='odt') {
   const {importOpenDocument}=await import('./openDocument');
   content=htmlToEditorState(await importOpenDocument(await file.arrayBuffer()));
@@ -120,6 +121,41 @@ export async function importDocumentFile(file:File,signal?:AbortSignal,onProgres
  if(cached){try{validateDocumentContent(cached.content);validateDocumentBranding(cached.branding);if(typeof cached.name!=='string'||!Array.isArray(cached.warnings))throw new Error('Invalid cached conversion.');onProgress?.('Opening the previously checked local conversion…');return {...cached,pageLayout:normalizePageLayout(cached.pageLayout)};}catch{/* Rebuild an invalid cache entry from the original. */}}
  const source={name:file.name,size:file.size,arrayBuffer:async()=>bytes,text:async()=>new TextDecoder().decode(bytes)} as File;
  const result=await importDocumentFileUncached(source,signal,onProgress);if(signal?.aborted)throw new Error('Opening cancelled.');void cacheImport(key,result);return result;
+}
+
+/** The header parts of a .docx, where Word keeps its watermark. Unreadable packages give none. */
+async function wordHeaderParts(data:ArrayBuffer):Promise<string[]> {
+ try{const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(data);const names=Object.keys(zip.files).filter(n=>/^word\/header\d+\.xml$/.test(n)).slice(0,12);return await Promise.all(names.map(n=>zip.file(n)!.async('string')));}catch{return [];}
+}
+const WORD_BORDER_STYLES:Record<string,'single'|'double'|'dashed'|'dotted'>={single:'single',thick:'single',double:'double',dashed:'dashed',dashSmallGap:'dashed',dotted:'dotted',dotDash:'dashed'};
+/** Page colour, page border and a text watermark from Word's document and header XML. */
+export function wordPageBackground(documentXml:string,headerXml:string[]=[]):Partial<PageLayout> {
+ const out:Partial<PageLayout>={};
+ const bg=documentXml.match(/<w:background\b[^>]*\bw:color="([0-9A-Fa-f]{6})"/);
+ if(bg&&bg[1].toUpperCase()!=='FFFFFF')out.pageColor='#'+bg[1].toLowerCase();
+ const borders=documentXml.match(/<w:pgBorders\b[\s\S]*?<\/w:pgBorders>/)?.[0];
+ const side=borders?.match(/<w:(?:top|left)\b[^>]*>/)?.[0];
+ if(side){
+  const style=side.match(/w:val="([^"]+)"/)?.[1]??'';
+  if(style&&style!=='none'&&style!=='nil'){
+   out.pageBorder=true;out.pageBorderStyle=WORD_BORDER_STYLES[style]??'single';
+   const size=Number(side.match(/w:sz="(\d+)"/)?.[1]);
+   if(size){const pt=size/8;out.pageBorderWidth=PAGE_BORDER_WIDTHS.reduce((a,b)=>Math.abs(b-pt)<Math.abs(a-pt)?b:a);}
+   const color=side.match(/w:color="([0-9A-Fa-f]{6})"/)?.[1];
+   out.pageBorderColor=color?'#'+color.toLowerCase():'#000000';
+  }
+ }
+ for(const xml of headerXml){
+  const shape=xml.match(/<v:shape\b[^>]*id="PowerPlusWaterMarkObject[^"]*"[^>]*>[\s\S]*?<\/v:shape>/)?.[0];
+  const text=shape?.match(/<v:textpath\b[^>]*\bstring="([^"]*)"/)?.[1];
+  if(!shape||!text)continue;
+  out.watermark=text.replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').slice(0,80);
+  out.watermarkLayout=/rotation:\s*(315|-45)/.test(shape)?'diagonal':'horizontal';
+  const fill=shape.match(/fillcolor="#?([0-9A-Fa-f]{6})"/)?.[1];
+  if(fill)out.watermarkColor='#'+fill.toLowerCase();
+  break;
+ }
+ return out;
 }
 
 /** A Word page (w:pgSz, w:pgMar in twips) as KaiWriter's page layout: nearest paper size, a margin preset when it matches, else custom margins. */

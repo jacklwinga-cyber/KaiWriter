@@ -1,3 +1,4 @@
+import { pageBorderOf } from '../../lib/pageLayout';
 import { ReadModePlugin } from './view/ReadModePlugin';
 import { ReferencesPlugin } from './references/ReferencesPlugin';
 import { NotesList, PageNumberEstimatePlugin } from './references/ReferencesExtras';
@@ -45,10 +46,11 @@ function Placeholder() {
 
 export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLayout}) {
   const tracking=useTrackChangesOn();
+  const pageBorder=design?pageBorderOf(design):undefined;
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
   return (
-    <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:design?.pageBorder?`2px solid ${design.accentColor??"#164e63"}`:undefined}}>
-      {design?.watermark&&<div aria-hidden="true" style={{position:"absolute",top:"45%",left:0,right:0,textAlign:"center",fontSize:56,opacity:.12,color:"#172b42",transform:"rotate(-35deg)",pointerEvents:"none",zIndex:1,overflowWrap:"anywhere"}}>{design.watermark}</div>}
+    <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:pageBorder?`${Math.max(pageBorder.style==='double'?3:1,Math.round(pageBorder.width*96/72))}px ${pageBorder.style==="single"?"solid":pageBorder.style} ${pageBorder.color}`:undefined}}>
+      {design?.watermark&&<div aria-hidden="true" data-watermark style={{position:"absolute",top:"45%",left:0,right:0,textAlign:"center",fontSize:56,opacity:design.watermarkColor?.35:.12,color:design.watermarkColor??"#172b42",transform:design.watermarkLayout==="horizontal"?undefined:"rotate(-35deg)",pointerEvents:"none",zIndex:1,overflowWrap:"anywhere"}}>{design.watermark}</div>}
       {(guides.pageBoundary||design?.printBoundary)&&<div aria-hidden="true" className={`kw-page-boundary kw-boundary-${frame.id} ${design?.printBoundary?'kw-print-boundary':''}`} style={{border:`${frameWidth}px ${frame.style} ${frame.color}`,color:frame.color,borderRadius:frame.id==='botanical'?18:0}}>{['artdeco','botanical','certificate'].includes(frame.id)&&<><i className="kw-boundary-inner"/><b className="kw-boundary-ornament">{frame.id==='botanical'?'❧':frame.id==='certificate'?'◆':'◇'}</b></>}</div>}
       {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>

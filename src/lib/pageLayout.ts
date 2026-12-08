@@ -1,6 +1,15 @@
+import {FONT_CATALOG} from './fonts';
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {CitationSource} from './documentTools';
-export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
+export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;pageBorderStyle?:PageBorderStyle;pageBorderWidth?:number;pageBorderColor?:string;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;watermarkLayout?:'diagonal'|'horizontal';watermarkColor?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
+export type PageBorderStyle='single'|'double'|'dashed'|'dotted';
+/** Page border widths offered, in points (as Word's Borders and Shading box). */
+export const PAGE_BORDER_WIDTHS=[0.5,0.75,1,1.5,2.25,3,4.5,6];
+/** The page border to draw, or undefined when it is off. Older documents only stored on/off and used the accent colour. */
+export function pageBorderOf(layout:Pick<PageLayout,'pageBorder'|'pageBorderStyle'|'pageBorderWidth'|'pageBorderColor'|'accentColor'>):{style:PageBorderStyle;width:number;color:string}|undefined{
+ if(!layout.pageBorder)return undefined;
+ return {style:layout.pageBorderStyle??'single',width:layout.pageBorderWidth??1.5,color:layout.pageBorderColor??layout.accentColor??'#164e63'};
+}
 export const DEFAULT_PAGE_LAYOUT: PageLayout = {pageSize: 'A4', orientation: 'Portrait', margins: 'Normal'};
 /** Page margins in twips (1/1440 inch). */
 export interface PageMargins { top:number; right:number; bottom:number; left:number }
@@ -41,12 +50,15 @@ function validMargins(v:unknown):PageMargins|undefined {
 export function normalizePageLayout(value:unknown):PageLayout {
  const v=(value&&typeof value==='object'?value:{}) as Record<string,unknown>;
  const extra:Partial<PageLayout>={};
- if(['Arial','Georgia','Times New Roman','Verdana'].includes(String(v.designFont)))extra.designFont=String(v.designFont);
- for(const key of ['accentColor','pageColor'] as const)if(typeof v[key]==='string'&&/^#[a-f0-9]{6}$/i.test(v[key]))extra[key]=v[key] as string;
+ if(typeof v.designFont==='string'&&FONT_CATALOG.some(f=>f.label===v.designFont))extra.designFont=String(v.designFont);
+ for(const key of ['accentColor','pageColor','pageBorderColor','watermarkColor'] as const)if(typeof v[key]==='string'&&/^#[a-f0-9]{6}$/i.test(v[key]))extra[key]=v[key] as string;
  if(typeof v.printBoundary==='boolean')extra.printBoundary=v.printBoundary;
  if(v.boundaryDesign!==undefined)extra.boundaryDesign=boundaryDesign(v.boundaryDesign).id;
  if(v.boundaryThickness!==undefined)extra.boundaryThickness=boundaryThickness(v.boundaryThickness);
  if(typeof v.pageBorder==='boolean')extra.pageBorder=v.pageBorder;
+ if(['single','double','dashed','dotted'].includes(String(v.pageBorderStyle)))extra.pageBorderStyle=v.pageBorderStyle as PageBorderStyle;
+ if(PAGE_BORDER_WIDTHS.includes(Number(v.pageBorderWidth)))extra.pageBorderWidth=Number(v.pageBorderWidth);
+ if(v.watermarkLayout==='diagonal'||v.watermarkLayout==='horizontal')extra.watermarkLayout=v.watermarkLayout;
  const custom=validMargins(v.customMargins);if(custom)extra.customMargins=custom;
  if(v.lineNumbers==='continuous'||v.lineNumbers==='page')extra.lineNumbers=v.lineNumbers;
  if(typeof v.hyphenation==='boolean')extra.hyphenation=v.hyphenation;
