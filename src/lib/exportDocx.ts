@@ -3,10 +3,11 @@ import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
  WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
-  LineNumberRestartFormat, ColumnBreak, CommentRangeStart, CommentRangeEnd, CommentReference,
+  LineNumberRestartFormat, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
 import type { DocumentComment } from './commentStore';
 import { buildThreads } from './commentThreads';
+import { parseTabs } from './paragraphFormat';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
@@ -162,6 +163,7 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
   }
   else if(child.type==='mark') runs.push(...commentRuns(child,await inline(child.children,notes,tracked)));
   else if(child.type==='para-mark') continue;
+  else if(child.type==='tab') runs.push(new TextRun({...textOptions(child),text:undefined,children:[new Tab()]}));
   else if(child.type==='linebreak') runs.push(tracked?(tracked.kind==='insert'?new InsertedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date}):new DeletedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date})):new TextRun({break:1}));
   else if(child.type==='image') runs.push(...await imageRuns(child));
   else if(child.type==='link'||child.type==='autolink') {
@@ -179,8 +181,16 @@ function paragraphOptions(node:SerializedNode):IParagraphOptions {
  const line=parseFloat(style['line-height']);
  return {alignment:alignmentFromFormat(node.format),bidirectional:node.direction==='rtl',
  indent:{left:px('margin-left')+(node.indent??0)*720,right:px('margin-right'),firstLine:Math.max(0,px('text-indent')),hanging:Math.max(0,-px('text-indent'))},
- spacing:{before:px('margin-top'),after:px('margin-bottom'),line:Number.isFinite(line)?Math.round(line*240):undefined}};
+ spacing:{before:px('margin-top'),after:px('margin-bottom'),line:Number.isFinite(line)?Math.round(line*240):undefined},
+ ...tabStopsOf(style['--kw-tabs'])};
 }
+/** Ruler tab stops (px from the left margin) as Word tab stops (twips, also from the margin). */
+function tabStopsOf(value:string|undefined):Pick<IParagraphOptions,'tabStops'>{
+ const tabs=parseTabs(value);
+ return tabs.length?{tabStops:tabs.map(t=>({type:TAB_TYPES[t.align],position:Math.round(t.position*15),...(t.leader&&t.leader!=='none'?{leader:TAB_LEADERS[t.leader]}:{})}))}:{};
+}
+const TAB_TYPES={left:TabStopType.LEFT,center:TabStopType.CENTER,right:TabStopType.RIGHT,decimal:TabStopType.DECIMAL} as const;
+const TAB_LEADERS={dot:LeaderType.DOT,hyphen:LeaderType.HYPHEN,underscore:LeaderType.UNDERSCORE} as const;
 /** Letter spacing as Word twips (1/20 pt). */
 function letterSpacingTwips(v:string|undefined):number|undefined{if(!v||v==='normal')return undefined;const n=parseFloat(v);if(!Number.isFinite(n)||n===0)return undefined;return Math.round((v.endsWith('pt')?n:v.endsWith('em')?n*12:n*.75)*20);}
 const DOCX_FORMATS={decimal:LevelFormat.DECIMAL,lowerLetter:LevelFormat.LOWER_LETTER,upperLetter:LevelFormat.UPPER_LETTER,lowerRoman:LevelFormat.LOWER_ROMAN,upperRoman:LevelFormat.UPPER_ROMAN,bullet:LevelFormat.BULLET} as const;

@@ -470,3 +470,48 @@
   width: 2px;
   background: #d14343;
 }
+
+/* View ▸ Formatting marks (¶) and table gridlines: on screen only */
+.tab { position: relative; }
+.showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after {
+  content: '¶';
+  color: var(--formatting-mark-color, #6b8fb8);
+  font-weight: normal;
+  font-style: normal;
+  text-decoration: none;
+  margin-left: 1px;
+  user-select: none;
+  pointer-events: none;
+}
+.showMarks .editorInput li:has(> ul, > ol)::after { content: none; }
+.showMarks .tab::before {
+  content: '→';
+  position: absolute;
+  left: 0;
+  color: var(--formatting-mark-color, #6b8fb8);
+  user-select: none;
+  pointer-events: none;
+}
+/* Only the sides of a cell that have no border of their own (as in Word). */
+.showGridlines .editorInput :is(td, th)[data-kw-gridlines] { position: relative; }
+.showGridlines .editorInput :is(td, th)[data-kw-gridlines]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0 dashed var(--gridline-color, rgba(91, 141, 212, 0.7));
+}
+.showGridlines .editorInput [data-kw-gridlines~='t']::after { border-top-width: 1px; }
+.showGridlines .editorInput [data-kw-gridlines~='r']::after { border-right-width: 1px; }
+.showGridlines .editorInput [data-kw-gridlines~='b']::after { border-bottom-width: 1px; }
+.showGridlines .editorInput [data-kw-gridlines~='l']::after { border-left-width: 1px; }
+@media print {
+  .showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after,
+  .showMarks .tab::before { content: none; }
+  .showGridlines .editorInput :is(td, th)[data-kw-gridlines]::after { content: none; }
+}
+@media (forced-colors: active) {
+  .showMarks .editorInput :is(p, h1, h2, h3, h4, h5, h6, li, blockquote)::after,
+  .showMarks .tab::before { color: GrayText; }
+  .showGridlines .editorInput :is(td, th)[data-kw-gridlines]::after { border-color: GrayText; }
+}

@@ -731,3 +731,11 @@
 /* Busy tabs (Insert) pack their groups closer. */
 .denseRibbon .compactRibbonGroup{padding:4px 6px;gap:2px}
 .denseRibbon .largeToolBtn{padding:6px 7px}
+
+.editorColumn {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

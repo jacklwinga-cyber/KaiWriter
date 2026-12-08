@@ -89,6 +89,8 @@ export function ToolbarPlugin({
     case 'View':
       return (
         <ViewRibbon
+          layoutOptions={layoutOptions}
+          onLayoutOptionsChange={onLayoutOptionsChange}
           onOpenNavigation={onOpenNavigation}
           onOpenComments={onOpenComments}
           onOpenProofread={onOpenProofread}

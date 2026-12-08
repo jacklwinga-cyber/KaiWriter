@@ -15,6 +15,8 @@ interface MainLayoutProps {
   children: React.ReactNode;
   readOnly?: boolean;
   toolbar?: React.ReactNode;
+  /** A bar above the document that doesn't scroll with it (the ruler). */
+  editorTopBar?: React.ReactNode;
   activeTab?: string;
   /** Extra tabs shown while relevant (Table Design and Table Layout while the cursor is in a table). */
   contextTabs?: string[];
@@ -48,6 +50,7 @@ export function MainLayout({
   children,
   readOnly=false,
   toolbar,
+  editorTopBar,
   activeTab = 'Home',
   contextTabs = [],
   onTabChange,
@@ -236,8 +239,11 @@ export function MainLayout({
 
       <div className={styles.workspace}>
         <ResizablePanel side="left" readOnly={readOnly}>{leftSidebar}</ResizablePanel>
-        <div className={styles.editorScrollArea}>
-          {children}
+        <div className={styles.editorColumn}>
+          {editorTopBar}
+          <div className={styles.editorScrollArea} data-editor-scroll>
+            {children}
+          </div>
         </div>
         <ResizablePanel side="right" readOnly={readOnly}>{rightSidebar}</ResizablePanel>
       </div>

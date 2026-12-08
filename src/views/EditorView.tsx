@@ -1,3 +1,4 @@
+import { ReadModeBar } from '../components/editor/view/ReadModePlugin';
 import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
 import { $tableContext } from '../components/editor/table/tableActions';
 import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
@@ -69,6 +70,7 @@ import {
 
 const editorTheme = {
   paragraph: editorStyles.paragraph,
+  tab: editorStyles.tab,
   quote: editorStyles.quote,
   code: editorStyles.code,
   text: {
@@ -94,6 +96,8 @@ const editorTheme = {
 };
 
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
+import { Ruler } from '../components/editor/ruler/Ruler';
+import { usePageGuides } from '../lib/usePageGuides';
 import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
 import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
 import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
@@ -242,6 +246,8 @@ function EditorLayout({
     return editor.registerUpdateListener(() => { read(); });
   }, [editor]);
   const { zoom, viewMode } = useEditorPreferences();
+  const { guides: pageGuides } = usePageGuides();
+  const rulerPage = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins} as Parameters<typeof pageDimensions>[0]);
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [protectedBackupOpen,setProtectedBackupOpen]=useState(false);
@@ -474,6 +480,7 @@ function EditorLayout({
         onExportPdf={handleExportPdf}
         onRequestUpgrade={() => setIsUpgradeOpen(true)}
         onOpenVersionHistory={() => setIsVersionHistoryOpen(true)}
+        editorTopBar={viewMode === 'read' ? <ReadModeBar /> : viewMode === 'print' && pageGuides.ruler ? <Ruler pageWidth={rulerPage.width / 15} marginLeft={rulerPage.margins.left / 15} marginRight={rulerPage.margins.right / 15} /> : null}
         toolbar={
           <ToolbarPlugin branding={branding} documentName={documentName}
             activeTab={activeTab}

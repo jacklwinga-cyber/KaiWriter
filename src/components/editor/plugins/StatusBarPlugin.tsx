@@ -103,7 +103,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
               title="Print Layout"
               onClick={() => setViewMode('print')}
             >
-              <BookOpen size={14} />
+              <FileText size={14} />
             </button>
             <button
               type="button"
@@ -119,7 +119,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
               title="Read Mode"
               onClick={() => setViewMode('read')}
             >
-              <FileText size={14} />
+              <BookOpen size={14} />
             </button>
             <button
               type="button"

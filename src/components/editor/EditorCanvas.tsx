@@ -1,3 +1,4 @@
+import { ReadModePlugin } from './view/ReadModePlugin';
 import { ReferencesPlugin } from './references/ReferencesPlugin';
 import { NotesList, PageNumberEstimatePlugin } from './references/ReferencesExtras';
 import { LineNumbersPlugin } from './plugins/LineNumbersPlugin';
@@ -7,6 +8,16 @@ import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
 import {AutoCorrectPlugin} from './plugins/AutoCorrectPlugin';
 import {useTrackChangesOn} from './review/trackingState';
+import {TabStopsPlugin} from './ruler/TabStopsPlugin';
+import {useEffect} from 'react';
+import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
+import {COMMAND_PRIORITY_LOW,KEY_DOWN_COMMAND} from 'lexical';
+/** Ctrl+Shift+8 (⌘+Shift+8 on Mac): show or hide formatting marks, as in Word. */
+function FormattingMarksShortcut(){
+  const [editor]=useLexicalComposerContext();const {guides,update}=usePageGuides();const on=Boolean(guides.marks);
+  useEffect(()=>editor.registerCommand(KEY_DOWN_COMMAND,e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.code==='Digit8'||e.key==='*')){e.preventDefault();update('marks',!on);return true;}return false;},COMMAND_PRIORITY_LOW),[editor,on,update]);
+  return null;
+}
 import {RevisionDisplayPlugin} from './plugins/RevisionDisplayPlugin';
 import type {PageLayout} from '../../lib/pageLayout';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
@@ -36,10 +47,9 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
   const tracking=useTrackChangesOn();
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
   return (
-    <div className={styles.editorContainer} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:design?.pageBorder?`2px solid ${design.accentColor??"#164e63"}`:undefined}}>
+    <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:design?.pageBorder?`2px solid ${design.accentColor??"#164e63"}`:undefined}}>
       {design?.watermark&&<div aria-hidden="true" style={{position:"absolute",top:"45%",left:0,right:0,textAlign:"center",fontSize:56,opacity:.12,color:"#172b42",transform:"rotate(-35deg)",pointerEvents:"none",zIndex:1,overflowWrap:"anywhere"}}>{design.watermark}</div>}
       {(guides.pageBoundary||design?.printBoundary)&&<div aria-hidden="true" className={`kw-page-boundary kw-boundary-${frame.id} ${design?.printBoundary?'kw-print-boundary':''}`} style={{border:`${frameWidth}px ${frame.style} ${frame.color}`,color:frame.color,borderRadius:frame.id==='botanical'?18:0}}>{['artdeco','botanical','certificate'].includes(frame.id)&&<><i className="kw-boundary-inner"/><b className="kw-boundary-ornament">{frame.id==='botanical'?'❧':frame.id==='certificate'?'◆':'◇'}</b></>}</div>}
-      {guides.ruler&&<div aria-label="Page ruler in centimetres" className="kw-page-ruler">{Array.from({length:22},(_,i)=><span key={i} style={{left:`${i*37.795}px`}}>{i}</span>)}</div>}
       {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
@@ -64,6 +74,9 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <ReferencesPlugin />
         <PageNumberEstimatePlugin />
         <NotesList />
+        <TabStopsPlugin />
+        <ReadModePlugin />
+        <FormattingMarksShortcut />
       </div>
     </div>
   );
