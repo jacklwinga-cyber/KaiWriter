@@ -14,6 +14,7 @@ export interface ToolbarPluginProps {
   activeTab?: string;branding?:DocumentBranding;documentName?:string;
   layoutOptions?:PageLayout;onLayoutOptionsChange?:(s:PageLayout)=>void;
   onCheckDocument?:()=>void;
+  onCompare?:()=>void;
   pageSize?: string;
   setPageSize?: (s: string) => void;
   orientation?: string;
@@ -34,7 +35,7 @@ export interface ToolbarPluginProps {
 }
 
 export function ToolbarPlugin({
-  activeTab = 'Home',branding,documentName, layoutOptions,onLayoutOptionsChange,onCheckDocument,
+  activeTab = 'Home',branding,documentName, layoutOptions,onLayoutOptionsChange,onCheckDocument,onCompare,
   pageSize = 'Letter',
   setPageSize = () => {},
   orientation = 'Portrait',
@@ -82,6 +83,7 @@ export function ToolbarPlugin({
           onKaiAssist={onOpenKaiAssist}
           onComments={onOpenComments}
           onCheckDocument={onCheckDocument}
+          onCompare={onCompare}
         />
       );
     case 'View':

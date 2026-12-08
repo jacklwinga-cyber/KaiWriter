@@ -165,6 +165,8 @@ function rowToComment(row: {
   body: string;
   resolved: boolean;
   created_at: string;
+  parent_id?: string | null;
+  quote?: string | null;
 }): DocumentComment {
   return {
     id: row.id,
@@ -173,22 +175,31 @@ function rowToComment(row: {
     body: row.body,
     resolved: row.resolved,
     createdAt: new Date(row.created_at).getTime(),
+    ...(row.parent_id ? { parentId: row.parent_id } : {}),
+    ...(row.quote ? { quote: row.quote } : {}),
   };
+}
+
+/** Reply links and quotes need two optional columns; without them comments still sync, as separate comments. */
+function missingThreadColumns(message: string): boolean {
+  return /parent_id|quote/.test(message) && /column|schema cache/i.test(message);
 }
 
 export async function fetchCloudComments(userId: string, documentId: string): Promise<DocumentComment[]> {
   if (!isSupabaseConfigured() || getStorageOwner()!==`cloud:${userId}`) return [];
   const supabase = getSupabase();
-  const { data, error } = await supabase
+  const query = (columns: string) => supabase
     .from('kaiwriter_comments')
-    .select('id, document_id, author_name, body, resolved, created_at')
+    .select(columns)
     .eq('user_id', userId)
     .eq('document_id', documentId)
     .order('created_at', { ascending: false });
+  let { data, error } = await query('id, document_id, author_name, body, resolved, created_at, parent_id, quote');
+  if (error && missingThreadColumns(error.message)) ({ data, error } = await query('id, document_id, author_name, body, resolved, created_at'));
   if (error) {
     throw new Error(error.message);
   }
-  return (data ?? []).map(rowToComment);
+  return ((data ?? []) as unknown as Parameters<typeof rowToComment>[0][]).map(rowToComment);
 }
 
 export async function syncCommentsToCloud(userId: string, documentId: string): Promise<void> {
@@ -200,17 +211,24 @@ export async function syncCommentsToCloud(userId: string, documentId: string): P
 
   if (local.length === 0) return;
 
-  const { error } = await supabase.from('kaiwriter_comments').upsert(
-    local.map((c) => ({
-      id: c.id,
-      user_id: userId,
-      document_id: c.documentId,
-      author_name: c.authorName,
-      body: c.body,
-      resolved: c.resolved,
-      created_at: new Date(c.createdAt).toISOString(),
-    })),
-  );
+  const rows = local.map((c) => ({
+    id: c.id,
+    user_id: userId,
+    document_id: c.documentId,
+    author_name: c.authorName,
+    body: c.body,
+    resolved: c.resolved,
+    created_at: new Date(c.createdAt).toISOString(),
+  }));
+  let { error } = await supabase.from('kaiwriter_comments').upsert(rows.map((r, i) => ({ ...r, parent_id: local[i].parentId ?? null, quote: local[i].quote ?? null })));
+  if (error && missingThreadColumns(error.message)) ({ error } = await supabase.from('kaiwriter_comments').upsert(rows));
+  if (error) throw new Error(error.message);
+}
+
+/** Comments deleted on this device: removed from the cloud copy too, so they don't come back on the next merge. */
+export async function deleteCloudComments(userId: string, ids: string[]): Promise<void> {
+  if (!ids.length || !isSupabaseConfigured() || getStorageOwner()!==`cloud:${userId}`) return;
+  const { error } = await getSupabase().from('kaiwriter_comments').delete().eq('user_id', userId).in('id', ids);
   if (error) throw new Error(error.message);
 }
 

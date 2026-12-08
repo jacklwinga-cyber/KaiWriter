@@ -9,6 +9,10 @@ export interface DocumentComment {
   body: string;
   resolved: boolean;
   createdAt: number;
+  /** A reply: the id of the comment that starts its thread. Absent or null for a thread's first comment. */
+  parentId?: string | null;
+  /** The text the comment was made on. A thread is anchored to the text by marks whose id is its first comment's id. */
+  quote?: string;
 }
 
 
@@ -31,14 +35,17 @@ export async function addComment(
   authorName: string,
   body: string,
   scope = getStorageOwner(),
+  extra: { id?: string; parentId?: string | null; quote?: string } = {},
 ): Promise<DocumentComment> {
   const comment: DocumentComment = {
-    id: crypto.randomUUID(),
+    id: extra.id ?? crypto.randomUUID(),
     documentId,
     authorName,
     body: body.trim(),
     resolved: false,
     createdAt: Date.now(),
+    ...(extra.parentId ? { parentId: extra.parentId } : {}),
+    ...(extra.quote ? { quote: extra.quote.slice(0, 500) } : {}),
   };
   const db = await openDb(scope);
   await new Promise<void>((resolve, reject) => {
@@ -55,6 +62,18 @@ export async function updateComment(comment: DocumentComment, scope = getStorage
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).put(comment);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function deleteComments(ids: string[], scope = getStorageOwner()): Promise<void> {
+  if (!ids.length) return;
+  const db = await openDb(scope);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    for (const id of ids) store.delete(id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

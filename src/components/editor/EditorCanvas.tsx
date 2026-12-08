@@ -6,6 +6,7 @@ import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
 import {AutoCorrectPlugin} from './plugins/AutoCorrectPlugin';
+import {useTrackChangesOn} from './review/trackingState';
 import {RevisionDisplayPlugin} from './plugins/RevisionDisplayPlugin';
 import type {PageLayout} from '../../lib/pageLayout';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
@@ -32,6 +33,7 @@ function Placeholder() {
 }
 
 export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLayout}) {
+  const tracking=useTrackChangesOn();
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
   return (
     <div className={styles.editorContainer} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:design?.pageBorder?`2px solid ${design.accentColor??"#164e63"}`:undefined}}>
@@ -56,8 +58,8 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <TableCellResizerPlugin />
         <TableHandlesPlugin />
         <EditorNoticePlugin />
-        <ListFormatPlugin trackChanges={false} />
-        <TextToolsPlugin trackChanges={false} />
+        <ListFormatPlugin trackChanges={tracking} />
+        <TextToolsPlugin trackChanges={tracking} />
         <LineNumbersPlugin mode={design?.lineNumbers} />
         <ReferencesPlugin />
         <PageNumberEstimatePlugin />

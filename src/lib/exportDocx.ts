@@ -3,8 +3,10 @@ import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
  WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
-  LineNumberRestartFormat, ColumnBreak,
+  LineNumberRestartFormat, ColumnBreak, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
+import type { DocumentComment } from './commentStore';
+import { buildThreads } from './commentThreads';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
@@ -17,6 +19,8 @@ export interface SerializedNode {
  listType?:string; direction?:string|null; indent?:number; src?:string;altText?:string;
  headerState?:number;style?:string;url?:string; width?:number;height?:number;
  colSpan?:number;rowSpan?:number;backgroundColor?:string; colWidths?:number[];checked?:boolean;
+ /** Track changes (tracked-insert/delete/format) and comment marks. */
+ author?:string;date?:number;oldFormat?:number;oldStyle?:string;ids?:string[];
 }
 function css(style=''): Record<string,string> {
  return Object.fromEntries(style.split(';').map(p=>{const i=p.indexOf(':');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}).filter(([k])=>k));
@@ -65,12 +69,75 @@ async function imageRuns(node:SerializedNode):Promise<ImageRun[]> {
 type NoteMap=Map<string,{id:number;type:string}>;
 /** References tab state for the export in progress (notes, captions, cross-references, contents). */
 let refExport:ReferenceExport=startReferenceExport(undefined,{},{},1,9360);
-async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Promise<ParagraphChild[]> {
- const runs:ParagraphChild[]=[];
+// ── Review: tracked changes and comments ──
+type Revision={kind:'insert'|'delete';author:string;date:string};
+/** Ids for revisions made in KaiWriter, above the ones derived from imported Word revisions' ids. */
+let revisionId=2_100_000_000;
+const trackedRevision=(n:SerializedNode):Revision=>({kind:n.type==='tracked-insert'?'insert':'delete',author:n.author||'Unknown',date:new Date(Number.isFinite(n.date)?n.date!:Date.now()).toISOString()});
+/** A paragraph break added or removed while tracking: Word marks the paragraph mark itself. */
+function paragraphMarkRevision(node:SerializedNode):Pick<IParagraphOptions,'run'>{
+ const last=node.children?.[node.children.length-1];
+ if(!last||(last.type!=='tracked-insert'&&last.type!=='tracked-delete')||!last.children?.some(c=>c.type==='para-mark'))return {};
+ const {kind,...change}=trackedRevision(last);const mark={id:++revisionId,...change};
+ return {run:kind==='insert'?{insertion:mark}:{deletion:mark}};
+}
+interface ExportComments{threads:Map<string,number[]>;remaining:Map<string,number>;started:Set<string>;unplaced:string[];
+ options:Array<{id:number;author:string;initials:string;date:Date;children:Paragraph[];parentId?:number;resolved?:boolean}>}
+let exportComments:ExportComments|null=null;
+/** Comment threads as Word comments: replies and resolved state included. */
+function prepareComments(root:SerializedNode|undefined,comments:DocumentComment[]):ExportComments|null{
+ if(!comments.length)return null;
+ const remaining=new Map<string,number>();
+ const walk=(n:SerializedNode)=>{if(n.type==='mark')for(const id of n.ids??[])remaining.set(id,(remaining.get(id)??0)+1);n.children?.forEach(walk);};
+ if(root)walk(root);
+ const out:ExportComments={threads:new Map(),remaining,started:new Set(),unplaced:[],options:[]};let next=0;
+ for(const t of buildThreads(comments)){
+  const ids:number[]=[];
+  for(const c of [t.root,...t.replies]){
+   const id=next++;ids.push(id);const name=c.authorName||'KaiWriter';
+   out.options.push({id,author:name,initials:name.split(/\s+/).map(w=>w[0]??'').join('').slice(0,3).toUpperCase()||'K',date:new Date(c.createdAt),
+    children:(c.body||' ').split('\n').map(line=>new Paragraph({children:[new TextRun(line)]})),
+    ...(c===t.root?(t.root.resolved?{resolved:true}:{}):{parentId:ids[0],...(t.root.resolved?{resolved:true}:{})})});
+  }
+  out.threads.set(t.root.id,ids);if(!remaining.has(t.root.id))out.unplaced.push(t.root.id);
+ }
+ return out;
+}
+const commentEnd=(ids:number[]):ParagraphChild[]=>[...ids.map(id=>new CommentRangeEnd(id)),...ids.map(id=>new TextRun({children:[new CommentReference(id)]}))];
+/** A commented span: the comment's range starts at its first mark and ends after its last. */
+function commentRuns(child:SerializedNode,inner:ParagraphChild[]):ParagraphChild[]{
+ const c=exportComments;if(!c)return inner;
+ const before:ParagraphChild[]=[],after:ParagraphChild[]=[];
+ for(const id of (child.ids??[]).filter(id=>c.threads.has(id))){
+  const wordIds=c.threads.get(id)!;
+  if(!c.started.has(id)){c.started.add(id);before.push(...wordIds.map(w=>new CommentRangeStart(w)));}
+  const left=(c.remaining.get(id)??1)-1;c.remaining.set(id,left);if(left===0)after.push(...commentEnd(wordIds));
+ }
+ return [...before,...inner,...after];
+}
+/** Comments on the whole document (no text left to anchor to): at the start of the first paragraph. */
+function unplacedCommentRuns():ParagraphChild[]{
+ const c=exportComments;if(!c?.unplaced.length)return [];
+ const out=c.unplaced.flatMap(id=>{const w=c.threads.get(id)!;return [...w.map(x=>new CommentRangeStart(x)),...commentEnd(w)];});
+ c.unplaced=[];return out;
+}
+function textOptions(child:SerializedNode){
+ const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
+ const fontSize=parseFloat(style['font-size']);
+ return {text:child.text??'',bold:!!(f&1),italics:!!(f&2),strike:!!(f&4),underline:f&8?{}:undefined,
+  subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
+  size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
+  smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
+  characterSpacing:letterSpacingTwips(style['letter-spacing']),
+  color:color(style.color),shading:color(style['background-color'])?{type:ShadingType.CLEAR,fill:color(style['background-color'])}:undefined};
+}
+async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),tracked?:Revision):Promise<ParagraphChild[]> {
+ const runs:ParagraphChild[]=[...unplacedCommentRuns()];
  for(const child of children) {
   if(child.type==='text') {
    const note=notes.get((child.$?.generatedReference??'').replace(/-ref$/,''));
    if(note&&child.$?.generatedReference?.endsWith('-ref')){runs.push(note.type==='footnote'?new FootnoteReferenceRun(note.id):new TextRun({children:[new EndnoteIdReference(note.id)]}));continue;}
+   if(tracked){const o={...textOptions(child),id:++revisionId,author:tracked.author,date:tracked.date};runs.push(tracked.kind==='insert'?new InsertedTextRun(o):new DeletedTextRun(o));continue;}
    const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
    const fontSize=parseFloat(style['font-size']);
    const revision=child.$?.wordRevision;
@@ -83,13 +150,25 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map()):Prom
    const attributes=revision?{id:Array.from(revision.id).reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0)%2147483647,author:revision.author,date:Number.isNaN(Date.parse(revision.date))?'1970-01-01T00:00:00Z':revision.date}:null;
    runs.push(revision&&attributes?(revision.kind==='insert'?new InsertedTextRun({...options,...attributes}):new DeletedTextRun({...options,...attributes})):new TextRun(options));
   } else if(['bookmark','note','caption-number','cross-ref'].includes(child.type)) runs.push(...referenceRuns(refExport,child as RefNode)??[]);
-  else if(child.type==='linebreak') runs.push(new TextRun({break:1}));
+  else if(child.type==='tracked-insert'||child.type==='tracked-delete') runs.push(...await inline(child.children,notes,trackedRevision(child)));
+  else if(child.type==='tracked-format') {
+   // Word records the old formatting on each run (a formatting revision).
+   const change={author:child.author||'Unknown',date:new Date(Number.isFinite(child.date)?child.date!:Date.now()).toISOString()};
+   for(const inner of child.children??[]){
+    if(inner.type!=='text'||tracked){runs.push(...await inline([inner],notes,tracked));continue;}
+    const {text:_old,...before}=textOptions({...inner,format:child.oldFormat??0,style:child.oldStyle??''});void _old;
+    runs.push(new TextRun({...textOptions(inner),revision:{id:++revisionId,...change,...before}}));
+   }
+  }
+  else if(child.type==='mark') runs.push(...commentRuns(child,await inline(child.children,notes,tracked)));
+  else if(child.type==='para-mark') continue;
+  else if(child.type==='linebreak') runs.push(tracked?(tracked.kind==='insert'?new InsertedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date}):new DeletedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date})):new TextRun({break:1}));
   else if(child.type==='image') runs.push(...await imageRuns(child));
   else if(child.type==='link'||child.type==='autolink') {
-   const content=await inline(child.children,notes);
+   const content=await inline(child.children,notes,tracked);
    if(/^(https?:|mailto:|tel:)/i.test(child.url??'')) runs.push(new ExternalHyperlink({link:child.url!,children:content}));
    else runs.push(...content);
-  } else runs.push(...await inline(child.children,notes));
+  } else runs.push(...await inline(child.children,notes,tracked));
  }
  return runs;
 }
@@ -118,7 +197,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(notes.has(node.$?.generatedReference??''))continue;
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
-   result.push(new Paragraph({...paragraphOptions(node),heading,children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
+   result.push(new Paragraph({...paragraphOptions(node),...paragraphMarkRevision(node),heading,children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
   } else if(node.type==='toc') {
    result.push(...tocParagraphs(refExport,node as RefNode));
   } else if(node.type==='list') {
@@ -126,7 +205,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
    for(const item of node.children??[]) {
     const content=(item.children??[]).filter(c=>c.type!=='list');
     const checked=node.listType==='check'?[new TextRun(item.checked?'☑ ':'☐ ')]:[];
-    result.push(new Paragraph({...paragraphOptions(item),children:[...checked,...await inline(content,notes)],
+    result.push(new Paragraph({...paragraphOptions(item),...paragraphMarkRevision(item),children:[...checked,...await inline(content,notes)],
       ...(node.listType==='check'||!ref?{}:{numbering:{reference:ref,level:Math.min(level,8)}})}));
     result.push(...await blocks((item.children??[]).filter(c=>c.type==='list'),level+1,notes,ref||undefined));
    }
@@ -211,8 +290,9 @@ function buildBrandingFooter(branding: DocumentBranding): Footer | undefined {
 }
 
 
-export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT):Promise<Blob> {
+export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT, extras:{comments?:DocumentComment[]}={}):Promise<Blob> {
  const root=(editorStateJson as {root?:SerializedNode}).root;
+ exportComments=prepareComments(root,extras.comments??[]);
  const refs=new Set<string>();const collect=(n:SerializedNode)=>{if(n.$?.generatedReference?.endsWith('-ref'))refs.add(n.$.generatedReference.replace(/-ref$/,''));for(const c of n.children??[])collect(c);};if(root)collect(root);
  const notes:NoteMap=new Map();const footnotes:Record<string,{children:Paragraph[]}>={};const endnotes:Record<string,{children:Paragraph[]}>={};
  const plain=(n:SerializedNode):string=>(n.text??'')+(n.children??[]).map(plain).join('');
@@ -225,7 +305,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const children=await blocks(root?.children??[],0,notes);
  const frame=boundaryDesign(layout.boundaryDesign);
  const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:layout.pageBorder?{style:BorderStyle.SINGLE,color:layout.accentColor?.slice(1)??'164e63',size:8,space:20}:undefined;
- const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
+ const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,...(exportComments?{comments:{children:exportComments.options}}:{}),background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:{width,height,orientation:layout.orientation==='Landscape'?PageOrientation.LANDSCAPE:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},

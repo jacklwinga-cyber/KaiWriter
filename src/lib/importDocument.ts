@@ -14,7 +14,9 @@ import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
 import { ImageNode } from '../components/editor/nodes/ImageNode';
 import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
 import { lexicalBuilder as b } from './lexicalBuilder';
-export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode];
+export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode];
+import {MarkNode} from '@lexical/mark';
+import {ParagraphMarkNode,TrackedDeleteNode,TrackedFormatNode,TrackedInsertNode} from '../components/editor/nodes/TrackedChangeNodes';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
 function sanitizedDocumentDom(html:string):Document {
  const clean=DOMPurify.sanitize(html,{FORBID_TAGS:['style','iframe','object','embed','form','input','svg','math','link','meta','base','video','audio','source'],FORBID_ATTR:['srcset']});

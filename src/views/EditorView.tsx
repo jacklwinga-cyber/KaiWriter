@@ -22,13 +22,7 @@ import {
   lexicalToPlainText,
 } from '../lib/exportPlainText';
 import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal } from '../components/ui/Modals';
-import { HeadingNode, QuoteNode } from '@lexical/rich-text';
-import { TableCellNode, TableNode, TableRowNode } from '@lexical/table';
-import { ListItemNode, ListNode } from '@lexical/list';
-import { AutoLinkNode, LinkNode } from '@lexical/link';
 
-import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
-import { ImageNode } from '../components/editor/nodes/ImageNode';
 import { MainLayout } from '../components/layout/MainLayout';
 import { EditorCanvas } from '../components/editor/EditorCanvas';
 import { ToolbarPlugin } from '../components/editor/ToolbarPlugin';
@@ -99,12 +93,12 @@ const editorTheme = {
   image: editorStyles.image,
 };
 
-import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
-const EDITOR_NODES = [
-  HeadingNode, QuoteNode, ListNode, ListItemNode,
-  LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode,
-  BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
-];
+import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
+import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
+import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
+import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
+import { CompareDialog } from '../components/editor/review/CompareDialog';
+import { setTrackingDocument, useTrackChangesOn } from '../components/editor/review/trackingState';
 
 function EditorWorkspace({
   documentId,
@@ -236,7 +230,10 @@ function EditorLayout({
   onDismissRecovery?: () => void;
 }) {
   const [editor] = useLexicalComposerContext();
-  const { isPro, accessToken } = useAuth();
+  const { isPro, accessToken, user, isCloudAccount } = useAuth();
+  const reviewAuthor = user?.displayName ?? 'Guest';
+  const trackingOn = useTrackChangesOn();
+  useEffect(() => { setTrackingDocument(documentId); return () => setTrackingDocument(null); }, [documentId]);
   // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
   const [inTable, setInTable] = useState(false);
   useEffect(() => {
@@ -249,6 +246,7 @@ function EditorLayout({
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [protectedBackupOpen,setProtectedBackupOpen]=useState(false);
   const [isLibraryOpen,setIsLibraryOpen] = useState(false);
+  const [compareOpen,setCompareOpen]=useState(false);
   const [actionMessage,setActionMessage] = useState('');
   useEffect(()=>{if(new URLSearchParams(window.location.search).has('imported'))void getDocument(documentId).then(doc=>{if(doc?.importWarnings?.length)setActionMessage(doc.importWarnings.join(' '));}).catch(()=>{});},[documentId]);
   const [conversionOpen,setConversionOpen]=useState(false);
@@ -337,7 +335,8 @@ function EditorLayout({
     try {
       await persistDocument(JSON.stringify(json));
       const { lexicalToDocxBlob } = await import('../lib/exportDocx');
-      const blob = await lexicalToDocxBlob(json, documentName, branding, {...layoutOptions,pageSize,orientation,margins});
+      const { listComments } = await import('../lib/commentStore');
+      const blob = await lexicalToDocxBlob(json, documentName, branding, {...layoutOptions,pageSize,orientation,margins}, { comments: await listComments(documentId) });
       const saved=await downloadBlob(blob, exportFilename(documentName, 'docx'));if(saved){recordEvent('export_docx');setActionMessage('Word copy prepared. Check the save confirmation below; your workspace copy is kept separately.');}else setActionMessage('Export cancelled. Your document is still saved in KaiWriter.');
     } catch(error) {recordEvent('export_failed');setActionMessage(error instanceof Error?error.message:'Could not export your document.');}finally{exportInProgress.current=false;}
   };
@@ -479,6 +478,7 @@ function EditorLayout({
           <ToolbarPlugin branding={branding} documentName={documentName}
             activeTab={activeTab}
             onCheckDocument={()=>setChecks(checkDocument(editor.getEditorState().toJSON()))}
+            onCompare={()=>setCompareOpen(true)}
             layoutOptions={layoutOptions} onLayoutOptionsChange={onLayoutOptionsChange}
           pageSize={pageSize}
             setPageSize={setPageSize}
@@ -565,7 +565,7 @@ function EditorLayout({
             <BrandHeader branding={branding} />
             {layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
             <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} />
-            <TableDesignPlugin trackChanges={false} onOpenTableTab={() => onTabChange('Table Layout')} />
+            <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
             <DrawingPlugin />
             {(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers appear in Word export</span>}</div>}
           </div>
@@ -574,6 +574,11 @@ function EditorLayout({
       </MainLayout>
       <DocumentSavePlugin documentId={documentId} documentName={documentName} templateId={templateId} isPro={isPro} branding={branding} />
       <FindReplacePlugin />
+      <TrackChangesPlugin enabled={trackingOn} author={reviewAuthor} />
+      <CommentsPlugin documentId={documentId} author={reviewAuthor} userId={isCloudAccount ? user?.id : null} />
+      <AccessibilityPlugin pageColor={layoutOptions.pageColor} />
+      {compareOpen && <CompareDialog documentId={documentId} documentName={documentName} getContent={() => JSON.stringify(editor.getEditorState().toJSON())}
+        pageLayout={{...layoutOptions,pageSize,orientation,margins}} author={reviewAuthor} onClose={() => setCompareOpen(false)} />}
       <KeyboardShortcutsPlugin />
       {protectedBackupOpen&&<ProtectedBackupModal onClose={()=>setProtectedBackupOpen(false)}/>}
 
