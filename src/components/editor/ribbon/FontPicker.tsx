@@ -10,7 +10,10 @@ export function FontPicker({
   extra = [],
   uploadLabel = 'Upload font…',
   width = 130,
+  emptyLabel = 'Mixed fonts',
 }: {
+  /** What the box says when there is no font ('' value). */
+  emptyLabel?: string;
   /** More fonts to list after the built-in ones (fonts imported on this device). */
   extra?: FontChoice[];
   uploadLabel?: string;
@@ -92,7 +95,7 @@ export function FontPicker({
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: value || undefined }}>
-          {value ? ([...FONT_CHOICES, ...extra].find((f) => f.value === current)?.label ?? fontLabel(value)) : 'Mixed fonts'}
+          {value ? ([...FONT_CHOICES, ...extra].find((f) => f.value === current)?.label ?? fontLabel(value)) : emptyLabel}
         </span>
         <ChevronDown size={12} />
       </button>

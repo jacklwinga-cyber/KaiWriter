@@ -12,9 +12,10 @@ import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, wordBookmarkName, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
+import { docxStyles, parseSavedStyles } from './documentStyles';
 import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
 export interface SerializedNode {
- $?:{paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
+ $?:{kwStyle?:string;kwStyles?:unknown;paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
  offsetX?:number;offsetY?:number;
  type:string; children?:SerializedNode[]; text?:string; format?:number|string; tag?:string;
  listType?:string; direction?:string|null; indent?:number; src?:string;altText?:string;
@@ -171,7 +172,7 @@ function unplacedCommentRuns():ParagraphChild[]{
 function textOptions(child:SerializedNode){
  const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
  const fontSize=parseFloat(style['font-size']);
- return {text:child.text??'',bold:!!(f&1),italics:!!(f&2),strike:!!(f&4),underline:f&8?{}:undefined,
+ return {text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
   subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
   size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
   smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
@@ -188,7 +189,7 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
    const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
    const fontSize=parseFloat(style['font-size']);
    const revision=child.$?.wordRevision;
-   const options={text:child.text??'',bold:!!(f&1),italics:!!(f&2),strike:!!(f&4),underline:f&8?{}:undefined,
+   const options={text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
     subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
     size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
     smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
@@ -224,6 +225,17 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
 }
 /** Layout ▸ Breaks ▸ Column: the paragraph starts at the top of the next column. */
 function columnBreakRun(node:SerializedNode):TextRun[]{return css(node.$?.paragraphStyle??node.style)['--kw-column-break']?[new TextRun({children:[new ColumnBreak()]})]:[];}
+/** A paragraph in a named style: only its own direct formatting, so the style's spacing and alignment show. */
+function styledParagraphOptions(node:SerializedNode,style:string):IParagraphOptions {
+ const own=paragraphOptions(node);
+ const keys=Object.keys(css(node.$?.paragraphStyle||node.style||''));
+ const has=(...names:string[])=>names.some(k=>keys.includes(k));
+ return {style,bidirectional:own.bidirectional,
+  ...(node.format?{alignment:own.alignment}:{}),
+  ...(has('margin-left','margin-right','text-indent')||node.indent?{indent:own.indent}:{}),
+  ...(has('margin-top','margin-bottom','line-height')?{spacing:own.spacing}:{}),
+  ...(own.tabStops?{tabStops:own.tabStops}:{})};
+}
 function paragraphOptions(node:SerializedNode):IParagraphOptions {
  const style=css(node.$?.paragraphStyle??node.style);const px=(key:string)=>Math.round((parseFloat(style[key])||0)*15);
  const line=parseFloat(style['line-height']);
@@ -255,7 +267,8 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(notes.has(node.$?.generatedReference??''))continue;
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
-   result.push(new Paragraph({...paragraphOptions(node),...paragraphMarkRevision(node),heading,children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
+   const named=typeof node.$?.kwStyle==='string'?node.$.kwStyle:undefined;
+   result.push(new Paragraph({...(named?styledParagraphOptions(node,named):{...paragraphOptions(node),heading}),...paragraphMarkRevision(node),children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
    result.push(...captionParagraphs(node.children));
   } else if(node.type==='toc') {
    result.push(...tocParagraphs(refExport,node as RefNode));
@@ -392,6 +405,15 @@ export async function addTextWatermark(blob:Blob,watermark:TextWatermark,content
  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
 
+/** Word styles: the app's default look, plus the document's changed and custom styles. */
+function documentStylesFor(root:SerializedNode|undefined,layout:PageLayout){
+ const base={run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}};
+ const saved=parseSavedStyles(root?.$?.kwStyles);
+ if(!saved)return {default:{document:base}};
+ const own=docxStyles(saved) as {default:Record<string,{run?:object;paragraph?:object}>;paragraphStyles:unknown[]};
+ const doc=own.default.document;
+ return {...own,default:{...own.default,document:{run:{...base.run,...doc?.run},paragraph:{...base.paragraph,...doc?.paragraph}}}} as unknown as import('docx').IStylesOptions;
+}
 export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT, extras:{comments?:DocumentComment[]}={}):Promise<Blob> {
  const root=(editorStateJson as {root?:SerializedNode}).root;
  exportComments=prepareComments(root,extras.comments??[]);
@@ -410,7 +432,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const watermarkText=layout.watermark?.trim();
  const border=layout.printBoundary?{style:frame.style==='double'?BorderStyle.DOUBLE:frame.style==='dashed'?BorderStyle.DASHED:BorderStyle.SINGLE,color:frame.color.slice(1),size:Math.round(boundaryThickness(layout.boundaryThickness)*8),space:20}:pageBorder?{style:PAGE_BORDER_STYLES[pageBorder.style],color:pageBorder.color.slice(1).toUpperCase(),size:Math.max(2,Math.min(96,Math.round(pageBorder.width*8))),space:20}:undefined;
  const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,...(exportComments?{comments:{children:exportComments.options}}:{}),background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
-  styles:{default:{document:{run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}}}},
+  styles:documentStylesFor(root,layout),
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:layout.orientation==='Landscape'?{width:height,height:width,orientation:PageOrientation.LANDSCAPE}:{width,height,orientation:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},
    ...(layout.lineNumbers?{lineNumbers:{countBy:1,restart:layout.lineNumbers==='page'?LineNumberRestartFormat.NEW_PAGE:LineNumberRestartFormat.CONTINUOUS}}:{})},
