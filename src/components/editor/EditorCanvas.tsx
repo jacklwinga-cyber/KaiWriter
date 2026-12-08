@@ -1,3 +1,4 @@
+import { MergeFieldHighlightPlugin } from './mailings/MergeFieldHighlightPlugin';
 import { pageBorderOf } from '../../lib/pageLayout';
 import { ReadModePlugin } from './view/ReadModePlugin';
 import { ReferencesPlugin } from './references/ReferencesPlugin';
@@ -78,6 +79,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <NotesList />
         <TabStopsPlugin />
         <ReadModePlugin />
+        <MergeFieldHighlightPlugin />
         <FormattingMarksShortcut />
       </div>
     </div>

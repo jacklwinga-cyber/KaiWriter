@@ -102,6 +102,7 @@ import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlu
 import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
 import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
 import { CompareDialog } from '../components/editor/review/CompareDialog';
+import { setMailMergeDocument } from '../lib/mailMergeStore';
 import { setTrackingDocument, useTrackChangesOn } from '../components/editor/review/trackingState';
 
 function EditorWorkspace({
@@ -238,6 +239,7 @@ function EditorLayout({
   const reviewAuthor = user?.displayName ?? 'Guest';
   const trackingOn = useTrackChangesOn();
   useEffect(() => { setTrackingDocument(documentId); return () => setTrackingDocument(null); }, [documentId]);
+  useEffect(() => { setMailMergeDocument(documentId); }, [documentId]);
   // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
   const [inTable, setInTable] = useState(false);
   useEffect(() => {

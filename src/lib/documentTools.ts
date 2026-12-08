@@ -12,11 +12,29 @@ export function parseRecipients(csv:string):Record<string,string>[] {
  if(!rows.length)throw new Error('Add at least one recipient below the column headings.');if(rows.length>1000)throw new Error('Use at most 1,000 recipients.');
  return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])));
 }
+type MergeNode={type?:string;text?:string;children?:MergeNode[]};
+/** True when a text run opens a {{field}} that it does not close. */
+const opensField=(text:string)=>{const open=text.lastIndexOf('{{');return open>=0&&text.indexOf('}}',open)<0;};
+/**
+ * Formatting can split one {{field}} across several text runs (for example a bold "{{Na" then "me}}").
+ * Join such runs into the first one, so the field is replaced as a whole and keeps the first run's look.
+ */
+function joinSplitFields(children:MergeNode[]){
+ for(let i=0;i<children.length;i++){
+  const node=children[i];
+  if(node.type!=='text'||typeof node.text!=='string')continue;
+  let j=i+1;
+  while(opensField(node.text)&&j<children.length&&children[j].type==='text'&&typeof children[j].text==='string'&&j-i<20){node.text+=children[j].text;j++;}
+  if(j>i+1&&!opensField(node.text))children.splice(i+1,j-i-1);
+  else if(j>i+1)node.text=node.text.slice(0,node.text.length-children.slice(i+1,j).reduce((n,c)=>n+(c.text??'').length,0));
+ }
+}
 export function mergeRecipient(content:string,recipient:Record<string,string>):string {
  const doc=JSON.parse(content);
- const walk=(node:{type?:string;text?:string;children?:unknown[]})=>{
+ const walk=(node:MergeNode)=>{
+  if(Array.isArray(node.children))joinSplitFields(node.children);
   if(node.type==='text'&&typeof node.text==='string')node.text=node.text.replace(/\{\{([^{}]+)\}\}/g,(token,key)=>Object.hasOwn(recipient,key.trim())?recipient[key.trim()]:token);
-  for(const child of node.children??[])walk(child as typeof node);
+  for(const child of node.children??[])walk(child);
  };walk(doc.root);return JSON.stringify(doc);
 }
 export function unresolvedMergeFields(content:string):string[]{const doc=JSON.parse(content);const walk=(n:{text?:string;children?:unknown[]}):string=>(n.text??'')+(n.children??[]).map(c=>walk(c as typeof n)).join('');return [...new Set(Array.from(walk(doc.root).matchAll(/\{\{([^{}]+)\}\}/g),m=>m[1]))];}

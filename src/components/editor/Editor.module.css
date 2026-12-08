@@ -515,3 +515,6 @@
   .showMarks .tab::before { color: GrayText; }
   .showGridlines .editorInput :is(td, th)[data-kw-gridlines]::after { border-color: GrayText; }
 }
+
+/* Mailings ▸ Highlight Merge Fields (CSS Custom Highlight API) */
+:global(::highlight(kw-merge-field)){background-color:#d9d9d9;color:inherit}

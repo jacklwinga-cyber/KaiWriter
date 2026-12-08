@@ -1,3 +1,4 @@
+import { MailingsRibbon } from './mailings/MailingsRibbon';
 import { DesignRibbon } from './ribbon/DesignRibbon';
 import {MathematicsRibbon} from './ribbon/MathematicsRibbon';
 import type {DocumentBranding} from '../../lib/branding';
@@ -99,12 +100,14 @@ export function ToolbarPlugin({
           onToggleFocus={onToggleFocus}
         />
       );
+    case 'Mailings':
+      return layoutOptions?<MailingsRibbon layout={layoutOptions} branding={branding} documentName={documentName}/>:null;
     case 'Design':
       return layoutOptions&&onLayoutOptionsChange?<DesignRibbon layout={layoutOptions} onChange={onLayoutOptionsChange}/>:null;
     case 'Home':
     default:
       return <HomeRibbon onOpenStyles={onOpenStyles} />;
   }};
-  const tools=['References','Mailings'].includes(activeTab);
+  const tools=activeTab==='References';
   return <><div hidden={!tools} style={activeTab==='References'?{display:'flex',alignItems:'stretch',overflowX:'auto'}:undefined}>{activeTab==='References'&&<ReferencesRibbon/>}{layoutOptions&&onLayoutOptionsChange&&<DocumentToolsRibbon branding={branding} documentName={documentName} tab={activeTab} layout={layoutOptions} onChange={onLayoutOptionsChange}/>}</div>{!tools&&standard()}</>;
 }
