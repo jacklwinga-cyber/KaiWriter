@@ -13,8 +13,14 @@ import { $textBeforeCaret } from './registerAutoFormat';
 export function mightTransform(before: string, transformers: Transformer[]): boolean {
   for (const t of transformers) {
     if (t.type === 'element' || t.type === 'multiline-element') {
-      const re = t.type === 'element' ? t.regExp : t.regExpStart;
-      if (re.test(before)) return true;
+      // As in Lexical: block shortcuts fire on the space just typed, and only
+      // when the pattern ends at the caret. Testing the whole text would match
+      // after every key in a paragraph that starts with a literal "# " or
+      // "1. " (say, once the conversion was undone), queuing an empty update
+      // per keystroke and tripping the same endless-update error.
+      if (!before.endsWith(' ')) continue;
+      const match = before.match(t.type === 'element' ? t.regExp : t.regExpStart);
+      if (match && match[0].length === (match[0].endsWith(' ') ? before.length : before.length - 1)) return true;
     } else if (t.type === 'text-format') {
       if (before.endsWith(t.tag) && before.slice(0, -t.tag.length).includes(t.tag)) return true;
     } else if (t.type === 'text-match') {
