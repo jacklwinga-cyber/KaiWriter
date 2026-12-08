@@ -23,7 +23,7 @@ import { autoFormatEdit, type AutoCorrectContext, type AutoFormatOptions } from 
 export const AUTOFORMAT_TAG = 'kw-autoformat';
 
 /** Text of the paragraph up to the caret (deleted tracked text left out). */
-function $textBeforeCaret(node: TextNode, offset: number): { before: string; nodeStart: number } | null {
+export function $textBeforeCaret(node: TextNode, offset: number): { before: string; nodeStart: number } | null {
   const block = $findMatchingParent(node, (n: LexicalNode) => $isElementNode(n) && !n.isInline());
   if (!$isElementNode(block)) return null;
   let before = '';
@@ -66,13 +66,24 @@ export function registerAutoFormat(
     if (typed.length !== prev.length + 1) return;
     if (prev.caret !== null && prev.caret !== typed.offset - 1) return;
 
+    // Work out the change first: an update is queued only when there is one. (Queuing an empty
+    // update after every keystroke trips Lexical's guard against endless update loops.)
+    const planned = editorState.read(() => {
+      const node = $getNodeByKey(typed.key);
+      if (!$isTextNode(node)) return null;
+      const context = $textBeforeCaret(node, typed.offset);
+      if (!context) return null;
+      const edit = autoFormatEdit(context.before, options, getContext());
+      if (!edit || edit.start < context.nodeStart) return null; // only change text in this run
+      return { edit, nodeStart: context.nodeStart };
+    });
+    if (!planned) return;
+
     editor.update(() => {
       const node = $getNodeByKey(typed.key);
       if (!$isTextNode(node)) return;
-      const context = $textBeforeCaret(node, typed.offset);
-      if (!context) return;
-      const edit = autoFormatEdit(context.before, options, getContext());
-      if (!edit || edit.start < context.nodeStart) return; // only change text in this run
+      const { edit } = planned;
+      const context = { nodeStart: planned.nodeStart };
       const from = edit.start - context.nodeStart;
       node.spliceText(from, edit.end - edit.start, edit.text, false);
       const caret = typed.offset + edit.text.length - (edit.end - edit.start);

@@ -85,13 +85,13 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
       editor.getEditorState().read(()=>{
         const root=editor.getRootElement();if(!root)return;
         const rect=root.getBoundingClientRect();const scale=rect.width/(root.offsetWidth||rect.width||1);
-        const css=getComputedStyle(root);const height=Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));
+        const css=getComputedStyle(root);const stride=Number(root.dataset.kwPageStride)||0;const height=stride||Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));
         const blocks=$getRoot().getChildren();let breaks=0;const snippets=new Map<number,string>();let count=1;
-        for(const block of blocks){const el=editor.getElementByKey(block.getKey());if(!el)continue;if(block.getType()==='pagebreak'){breaks++;continue;}
+        for(const block of blocks){const el=editor.getElementByKey(block.getKey());if(!el)continue;if(block.getType()==='pagebreak'){if(!stride)breaks++;continue;}
           const box=el.getBoundingClientRect();const first=Math.max(1,Math.floor((box.top-rect.top)/(scale||1)/height)+1+breaks);const last=Math.max(first,Math.ceil((box.bottom-rect.top)/(scale||1)/height)+breaks);count=Math.max(count,last);
           const text=block.getTextContent();for(let page=first;page<=Math.min(last,2000);page++){const chunk=text.slice(Math.floor((page-first)*text.length/(last-first+1)),Math.floor((page-first+1)*text.length/(last-first+1)));snippets.set(page,((snippets.get(page)||'')+' '+chunk).trim().slice(0,140));}
         }
-        setPages(Array.from({length:Math.min(2000,count+($getRoot().getLastChild()?.getType()==='pagebreak'?1:0))},(_,i)=>({number:i+1,preview:snippets.get(i+1)||'Blank page / page break'})));
+        setPages(Array.from({length:Math.min(2000,Math.max(count,Number(root.dataset.kwPages)||0)+(!stride&&$getRoot().getLastChild()?.getType()==='pagebreak'?1:0))},(_,i)=>({number:i+1,preview:snippets.get(i+1)||'Blank page / page break'})));
       });
     });};
     const collect=()=>{if(navTab==='Results')editor.getEditorState().read(()=>setParts($getRoot().getAllTextNodes().map(n=>({key:n.getKey(),text:n.getTextContent(),parent:n.getParent()?.getKey()||''}))));measure();};collect();
@@ -100,7 +100,7 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
   },[editor,navTab]);
   const results=searchDocument(parts,searchQuery);
   const openResult=(result:SearchResult,index:number)=>{editor.update(()=>{const selection=$createRangeSelection();selection.anchor.set(result.key,result.start,'text');selection.focus.set(result.endKey,result.end,'text');$setSelection(selection);},{discrete:true});editor.focus();editor.getElementByKey(result.key)?.scrollIntoView({behavior:'smooth',block:'center'});setSelectedResult(index);};
-  const openPage=(number:number)=>{const root=editor.getRootElement();if(!root)return;const css=getComputedStyle(root);const height=Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));const scale=root.getBoundingClientRect().width/(root.offsetWidth||1);const scroll=getScrollParent(root);const top=scroll.getBoundingClientRect().top;scroll.scrollTo({top:scroll.scrollTop+root.getBoundingClientRect().top-top+(number-1)*height*scale,behavior:'smooth'});};
+  const openPage=(number:number)=>{const root=editor.getRootElement();if(!root)return;const css=getComputedStyle(root);const stride=Number(root.dataset.kwPageStride)||0;const height=stride||Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));const scale=root.getBoundingClientRect().width/(root.offsetWidth||1);const scroll=getScrollParent(root);const top=scroll.getBoundingClientRect().top;scroll.scrollTo({top:scroll.scrollTop+root.getBoundingClientRect().top-top+(number-1)*height*scale,behavior:'smooth'});};
 
   // ── 1. Initial load + live updates ──────────────────────────────────────
 

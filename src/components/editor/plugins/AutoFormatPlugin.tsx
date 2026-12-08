@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
+import { registerGuardedMarkdownShortcuts } from '../autoformat/guardedMarkdownShortcuts';
 import {
   BOLD_ITALIC_STAR,
   BOLD_ITALIC_UNDERSCORE,
@@ -72,6 +72,12 @@ const TRANSFORMERS: Transformer[] = [
   STRIKETHROUGH, INLINE_CODE, LINK,
 ];
 
+function MarkdownShortcuts() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => registerGuardedMarkdownShortcuts(editor, TRANSFORMERS), [editor]);
+  return null;
+}
+
 const normalize = (word: string) => word.trim().toLowerCase().replace(/’/g, "'");
 
 export function AutoFormatPlugin({ trackChanges }: { trackChanges: boolean }) {
@@ -130,7 +136,7 @@ export function AutoFormatPlugin({ trackChanges }: { trackChanges: boolean }) {
     <>
       <HorizontalRulePlugin />
       {dialogOpen && <AutoCorrectDialog onClose={() => { setDialogOpen(false); editor.focus(); }} />}
-      {options.markdown && !trackChanges && <MarkdownShortcutPlugin transformers={TRANSFORMERS} />}
+      {options.markdown && !trackChanges && <MarkdownShortcuts />}
     </>
   );
 }

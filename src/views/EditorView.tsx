@@ -101,6 +101,7 @@ const editorTheme = {
 
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { Ruler } from '../components/editor/ruler/Ruler';
+import { useNarrowScreen } from '../lib/useNarrowScreen';
 import { usePageGuides } from '../lib/usePageGuides';
 import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
 import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
@@ -262,6 +263,10 @@ function EditorLayout({
   const { zoom, viewMode } = useEditorPreferences();
   const { guides: pageGuides } = usePageGuides();
   const rulerPage = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins} as Parameters<typeof pageDimensions>[0]);
+  const narrowScreen = useNarrowScreen();
+  const pageBox = useMemo(() => ({ width: rulerPage.width / 15, height: rulerPage.height / 15, margins: { top: rulerPage.margins.top / 15, right: rulerPage.margins.right / 15, bottom: rulerPage.margins.bottom / 15, left: rulerPage.margins.left / 15 } }), [rulerPage.width, rulerPage.height, rulerPage.margins.top, rulerPage.margins.right, rulerPage.margins.bottom, rulerPage.margins.left]);
+  // Print Layout shows separate pages (with their headers and footers) except with newspaper columns.
+  const pagedView = viewMode === 'print' && !narrowScreen && (layoutOptions.columns ?? 1) <= 1;
   const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
   const [protectedBackupOpen,setProtectedBackupOpen]=useState(false);
@@ -590,11 +595,11 @@ function EditorLayout({
             data-page-stack
           >
             <BrandHeader branding={branding} />
-            {layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
-            <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} />
+            {!pagedView&&layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
+            <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} />
             <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
             <DrawingPlugin />
-            {(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers appear in Word export</span>}</div>}
+            {!pagedView&&(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers show in Print Layout and in Word export</span>}</div>}
           </div>
         </div>
         <SearchPalette isOpen={isSearchOpen} onClose={closeSearch} />

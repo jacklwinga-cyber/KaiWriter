@@ -8,6 +8,7 @@ import {
 import styles from '../../layout/MainLayout.module.css';
 import { LanguageModal } from '../../ui/LanguageModal';
 import {useEditorPreferences} from '../../../contexts/useEditorPreferences';
+import { PAGE_INFO_EVENT, type PageInfo } from './PaginationPlugin';
 
 interface StatusBarPluginProps {
   isFocusMode?: boolean;
@@ -34,6 +35,13 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
 
   const [wordCount, setWordCount] = useState(0);
   const [pageCount, setPageCount] = useState(1);
+  // Print Layout's pages (exact, with the caret's page); null in the other views.
+  const [pageInfo, setPageInfo] = useState<PageInfo | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setPageInfo((e as CustomEvent<PageInfo | null>).detail);
+    window.addEventListener(PAGE_INFO_EVENT, on);
+    return () => window.removeEventListener(PAGE_INFO_EVENT, on);
+  }, []);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [accessibility, setAccessibility] = useState<'good' | 'review'>('good');
   const sliderRef = useRef<HTMLInputElement>(null);
@@ -71,7 +79,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
     <>
       <div className={styles.statusBar}>
         <div className={styles.statusLeft}>
-          <span>Approx. {pageCount} {pageCount===1?'page':'pages'}</span>
+          {pageInfo ? <span aria-live="polite">Page {pageInfo.current} of {pageInfo.total}</span> : <span>Approx. {pageCount} {pageCount===1?'page':'pages'}</span>}
           <span>{wordCount} words</span>
           <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
             {localeLabel}

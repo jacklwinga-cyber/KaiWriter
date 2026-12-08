@@ -187,3 +187,14 @@ html[data-theme="light"] body{background-color:#f3f1ec;color:#172235;color-schem
 @counter-style kw-arrow { system: cyclic; symbols: "\27A2"; suffix: " "; }
 @counter-style kw-check { system: cyclic; symbols: "\2713"; suffix: " "; }
 @counter-style kw-diamond { system: cyclic; symbols: "\25C6"; suffix: " "; }
+/* Print Layout pages (PaginationPlugin): sheets behind the text, gaps between them, header and footer on each page. */
+@media screen{.kw-paged{background:transparent!important;box-shadow:none!important;border:0!important}}
+.kw-page-layer{position:absolute;inset:0;pointer-events:none;z-index:0}
+.kw-page-sheet{position:absolute;left:0;right:0;box-shadow:var(--shadow-paper);overflow:hidden}
+.kw-page-sheet-border{position:absolute;inset:32px;pointer-events:none}
+.kw-page-header,.kw-page-footer{position:absolute;font-size:12px;line-height:1.4;color:#43586c;white-space:pre-wrap;overflow:hidden;max-height:3em}
+.kw-page-footer{display:flex;justify-content:space-between;gap:12px}
+.kw-page-number{margin-left:auto;font-variant-numeric:tabular-nums}
+.kw-page-gaps{position:absolute;inset:0;pointer-events:none;z-index:3}
+.kw-page-gap{position:absolute;left:-1px;right:-1px;background:var(--bg-primary)}
+@media print{.kw-page-layer,.kw-page-gaps,[data-vertical-ruler]{display:none!important}}

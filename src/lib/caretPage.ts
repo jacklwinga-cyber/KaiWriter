@@ -10,7 +10,9 @@ export function caretPage(editor: LexicalEditor, layout: PageLayout): number {
   const box = root.getBoundingClientRect();
   // The page is drawn zoomed: scale the page height the same way.
   const zoom = root.offsetHeight ? box.height / root.offsetHeight : 1;
-  const pageHeight = (pageDimensions(layout).height / 15) * (zoom || 1);
+  // Print Layout pages are a page height plus the gap apart; otherwise one page height of text.
+  const stride = Number(root.dataset.kwPageStride);
+  const pageHeight = (stride > 0 ? stride : pageDimensions(layout).height / 15) * (zoom || 1);
   if (!pageHeight || !Number.isFinite(caret.top)) return 1;
   return Math.max(1, Math.floor((caret.top - box.top) / pageHeight) + 1);
 }

@@ -13,6 +13,7 @@ import { ReadModePlugin } from './view/ReadModePlugin';
 import { ReferencesPlugin } from './references/ReferencesPlugin';
 import { NotesList, PageNumberEstimatePlugin } from './references/ReferencesExtras';
 import { LineNumbersPlugin } from './plugins/LineNumbersPlugin';
+import { PaginationPlugin, type PageBox } from './plugins/PaginationPlugin';
 import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
@@ -55,15 +56,21 @@ function Placeholder() {
   return <div className={styles.placeholder}>Start typing...</div>;
 }
 
-export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLayout}) {
+export function EditorCanvas({columns=1,design,page,paged=false}:{columns?:number;design?:PageLayout;page?:PageBox;paged?:boolean}) {
   const tracking=useTrackChangesOn();
   const pageBorder=design?pageBorderOf(design):undefined;
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
-  return (
-    <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:pageBorder?`${Math.max(pageBorder.style==='double'?3:1,Math.round(pageBorder.width*96/72))}px ${pageBorder.style==="single"?"solid":pageBorder.style} ${pageBorder.color}`:undefined}}>
+  // Print Layout pages: newspaper columns flow as one long column set, so they stay on one continuous page.
+  const pages=paged&&page&&columns<=1;
+  const borderCss=pageBorder?`${Math.max(pageBorder.style==='double'?3:1,Math.round(pageBorder.width*96/72))}px ${pageBorder.style==="single"?"solid":pageBorder.style} ${pageBorder.color}`:undefined;
+  const decor=<>
       {design?.watermark&&<div aria-hidden="true" data-watermark style={{position:"absolute",top:"45%",left:0,right:0,textAlign:"center",fontSize:56,opacity:design.watermarkColor?.35:.12,color:design.watermarkColor??"#172b42",transform:design.watermarkLayout==="horizontal"?undefined:"rotate(-35deg)",pointerEvents:"none",zIndex:1,overflowWrap:"anywhere"}}>{design.watermark}</div>}
       {(guides.pageBoundary||design?.printBoundary)&&<div aria-hidden="true" className={`kw-page-boundary kw-boundary-${frame.id} ${design?.printBoundary?'kw-print-boundary':''}`} style={{border:`${frameWidth}px ${frame.style} ${frame.color}`,color:frame.color,borderRadius:frame.id==='botanical'?18:0}}>{['artdeco','botanical','certificate'].includes(frame.id)&&<><i className="kw-boundary-inner"/><b className="kw-boundary-ornament">{frame.id==='botanical'?'❧':frame.id==='certificate'?'◆':'◇'}</b></>}</div>}
       {guides.grid&&<div aria-hidden="true" className="kw-page-grid"/>}
+  </>;
+  return (
+    <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''} ${pages?'kw-paged':''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:pages?undefined:borderCss}}>
+      {pages&&page?<PaginationPlugin page={page} headerText={design?.headerText} footerText={design?.footerText} showPageNumbers={design?.showPageNumbers} showRuler={Boolean(guides.ruler)} pageColor={design?.pageColor} decor={decor} border={borderCss}/>:decor}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
           contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} {...(design?.hyphenation?{lang:'en','data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
@@ -88,7 +95,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <TextToolsPlugin trackChanges={tracking} />
         <LineNumbersPlugin mode={design?.lineNumbers} />
         <ReferencesPlugin />
-        <PageNumberEstimatePlugin />
+        {!pages&&<PageNumberEstimatePlugin />}
         <NotesList />
         <TabStopsPlugin />
         <ReadModePlugin />
