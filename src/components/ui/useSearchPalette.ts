@@ -7,6 +7,8 @@ export function useSearchPalette(): [boolean, () => void, () => void] {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+        // Inside the document, Ctrl/⌘+K inserts a link (as in Word).
+        if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.isContentEditable)) return;
         e.preventDefault();
         setIsOpen((prev) => !prev);
       }

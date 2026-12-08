@@ -58,3 +58,36 @@ describe('Tell me matching', () => {
   });
 });
 
+describe('openableUrl (context menu "Open link")', async () => {
+  const { openableUrl } = await import('../links/openableUrl');
+  it('opens web, mail and phone links only', () => {
+    expect(openableUrl(' https://example.com ')).toBe('https://example.com');
+    expect(openableUrl('mailto:a@b.c')).toBe('mailto:a@b.c');
+    expect(openableUrl('tel:+123')).toBe('tel:+123');
+    expect(openableUrl('javascript:alert(1)')).toBeNull();
+    expect(openableUrl('JaVaScRiPt:alert(1)')).toBeNull();
+    expect(openableUrl('data:text/html,x')).toBeNull();
+    expect(openableUrl('#heading')).toBeNull();
+  });
+});
+
+describe('Remove link on a typed address', async () => {
+  const { $createAutoLinkNode, $isAutoLinkNode } = await import('@lexical/link');
+  const { $linkAt, $removeLink } = await import('../links/linkActions');
+  it('marks the auto-link unlinked so it is not linked again', () => {
+    const editor = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
+    editor.update(() => {
+      const p = $createParagraphNode();
+      const link = $createAutoLinkNode('https://example.com');
+      const text = $createTextNode('https://example.com');
+      link.append(text);
+      p.append(link);
+      $getRoot().append(p);
+      text.select(3, 3);
+      expect($linkAt(text)).not.toBeNull();
+      expect($removeLink()).toBe(true);
+      expect($isAutoLinkNode(link) && link.getIsUnlinked()).toBe(true);
+      expect($linkAt(text)).toBeNull();
+    }, { discrete: true });
+  });
+});

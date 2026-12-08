@@ -36,6 +36,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Ctrl+Alt+2', label: 'Heading 2', group: 'Paragraph' },
   { keys: 'Ctrl+Alt+3', label: 'Heading 3', group: 'Paragraph' },
 
+  { keys: 'Ctrl+K', label: 'Insert or edit a link', group: 'Insert' },
   { keys: 'Ctrl+Enter', label: 'Page break', group: 'Insert' },
   { keys: 'Ctrl+Alt+F', label: 'Footnote', group: 'Insert' },
 

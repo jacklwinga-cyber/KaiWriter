@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { isApplePlatform } from '../../../lib/platform';
 import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
+import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
 import { INSERT_NOTE_COMMAND, INSERT_TOC_COMMAND, UPDATE_TOC_COMMAND } from '../references/ReferenceNodes';
 import { INSERT_DRAWING_COMMAND } from '../insert/drawingCommands';
@@ -60,6 +61,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Insert SmartArt', keywords: 'diagram org chart hierarchy process cycle', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultSmartArt('process'), width: 480, height: 260, edit: true }) },
     { label: 'Insert WordArt', keywords: 'decorative text title', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultShape('wordart'), ...defaultShapeSize('wordart'), edit: true }) },
     { label: 'Insert blank page', keywords: 'empty new page', run: upd(() => { const p = $createParagraphNode(); $insertNodeToNearestRoot($createPageBreakNode()).insertAfter(p); p.insertAfter($createPageBreakNode()); p.selectStart(); }) },
+    { label: 'Insert link', keywords: 'hyperlink url web address', run: cmd(OPEN_LINK_DIALOG_COMMAND) },
     { label: 'Insert footnote', keywords: 'note reference', run: cmd(INSERT_NOTE_COMMAND, 'footnote') },
     { label: 'Insert endnote', keywords: 'note reference', run: cmd(INSERT_NOTE_COMMAND, 'endnote') },
     { label: 'Insert table of contents', keywords: 'toc contents', run: cmd(INSERT_TOC_COMMAND, { levels: 3 }) },

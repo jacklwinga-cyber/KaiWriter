@@ -1,7 +1,7 @@
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
- WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, TableLayoutType,
+ WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, InternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
   LineNumberRestartFormat, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
@@ -10,7 +10,7 @@ import { buildThreads } from './commentThreads';
 import { parseTabs } from './paragraphFormat';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
-import { captionWrapped, finishReferences, headingWrapped, referenceRuns, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
+import { captionWrapped, finishReferences, headingWrapped, referenceRuns, wordBookmarkName, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
 import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
 export interface SerializedNode {
@@ -169,6 +169,8 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
   else if(child.type==='link'||child.type==='autolink') {
    const content=await inline(child.children,notes,tracked);
    if(/^(https?:|mailto:|tel:)/i.test(child.url??'')) runs.push(new ExternalHyperlink({link:child.url!,children:content}));
+   // A link to a heading in this document jumps to that heading's bookmark in Word.
+   else if(/^#[A-Za-z][\w-]{0,39}$/.test(child.url??'')) runs.push(new InternalHyperlink({anchor:wordBookmarkName(child.url!.slice(1)),children:content}));
    else runs.push(...content);
   } else runs.push(...await inline(child.children,notes,tracked));
  }

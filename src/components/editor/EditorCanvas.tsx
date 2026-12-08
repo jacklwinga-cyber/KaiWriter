@@ -1,3 +1,7 @@
+import { LinksPlugin } from './plugins/LinksPlugin';
+import { ContextMenuPlugin } from './plugins/ContextMenuPlugin';
+import { MiniToolbarPlugin } from './plugins/MiniToolbarPlugin';
+import { normalizeLinkUrl } from './links/linkUtils';
 import { WordShortcutsPlugin } from './shortcuts/WordShortcutsPlugin';
 import { ShortcutsDialog } from './shortcuts/ShortcutsDialog';
 import { TellMe } from './shortcuts/TellMe';
@@ -67,7 +71,10 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />
-        <LinkPlugin validateUrl={url=>/^(https?:|mailto:|tel:|#)/i.test(url)} attributes={{rel:"noopener noreferrer"}} />
+        <LinkPlugin validateUrl={url=>normalizeLinkUrl(url)===url} attributes={{rel:"noopener noreferrer"}} />
+        <LinksPlugin />
+        <ContextMenuPlugin />
+        <MiniToolbarPlugin />
         <TablePlugin />
         <ImagesPlugin />
         <ParagraphFormatPlugin /><RevisionDisplayPlugin/>
