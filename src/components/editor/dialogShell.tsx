@@ -1,10 +1,14 @@
-/** A plain modal dialog frame. */
+/**
+ * A plain modal dialog frame. It opens over the whole window (not inside the zoomed page,
+ * whose dark text colours would otherwise make the dialog's text unreadable).
+ */
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 
 export function Shell({ title, onClose, children, width = 380 }: { title: string; onClose: () => void; children: ReactNode; width?: number }) {
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         style={{ width, maxWidth: '100%', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 12, padding: 20, boxShadow: '0 12px 40px rgba(0,0,0,0.3)', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
@@ -14,7 +18,8 @@ export function Shell({ title, onClose, children, width = 380 }: { title: string
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

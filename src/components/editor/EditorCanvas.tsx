@@ -1,3 +1,6 @@
+import { WordShortcutsPlugin } from './shortcuts/WordShortcutsPlugin';
+import { ShortcutsDialog } from './shortcuts/ShortcutsDialog';
+import { TellMe } from './shortcuts/TellMe';
 import { MergeFieldHighlightPlugin } from './mailings/MergeFieldHighlightPlugin';
 import { pageBorderOf } from '../../lib/pageLayout';
 import { ReadModePlugin } from './view/ReadModePlugin';
@@ -80,6 +83,9 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <TabStopsPlugin />
         <ReadModePlugin />
         <MergeFieldHighlightPlugin />
+        <WordShortcutsPlugin />
+        <ShortcutsDialog />
+        <TellMe actions={[]} />
         <FormattingMarksShortcut />
       </div>
     </div>

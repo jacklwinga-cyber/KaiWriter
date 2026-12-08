@@ -1,9 +1,11 @@
+import { setTellMeOpen } from '../editor/shortcuts/tellMeState';
+import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
 import {ResizablePanel} from './ResizablePanel';
 import { dispatchFileAction } from '../../lib/useFileActions';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { User, ChevronLeft, Undo, Redo, Printer, Download, Share2 } from 'lucide-react';
+import { User, ChevronLeft, Undo, Redo, Printer, Download, Share2, Search } from 'lucide-react';
 import { ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
 import {useAuth} from '../../contexts/useAuth';
@@ -158,6 +160,7 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('saveas');}}>Save Word document (.docx)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('save-template');}}>Save as template…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('readonly');}}>Toggle read-only view</button>
+                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);setShortcutsDialogOpen(true);}}>Keyboard shortcuts (Ctrl+/)</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('compact');}}>Reduce file size — save compact copy…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('pagesetup');}}>Page setup…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('properties');}}>Document properties…</button>
@@ -183,6 +186,10 @@ export function MainLayout({
               )}
             </div>
           ))}
+          <button type="button" className={styles.tab} onClick={() => setTellMeOpen(true)} title="Tell me what you want to do (Alt+Q)" aria-label="Tell me what you want to do"
+            style={{ display: 'flex', alignItems: 'center', marginLeft: 4, color: 'var(--text-secondary)' }}>
+            <Search size={15} aria-hidden />
+          </button>
         </div>
         <div className={styles.title} style={{ flex: "0 1 240px", minWidth:0, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
           <input
