@@ -11,6 +11,7 @@ import { LayoutRibbon } from './ribbon/LayoutRibbon';
 import { ReviewRibbon } from './ribbon/ReviewRibbon';
 import { ViewRibbon } from './ribbon/ViewRibbon';
 import { TableRibbon } from './ribbon/TableRibbon';
+import { PictureRibbon } from './picture/PictureRibbon';
 
 export interface ToolbarPluginProps {
   activeTab?: string;branding?:DocumentBranding;documentName?:string;
@@ -59,6 +60,8 @@ export function ToolbarPlugin({
       return <TableRibbon part="design" />;
     case 'Table Layout':
       return <TableRibbon part="layout" />;
+    case 'Picture Format':
+      return <PictureRibbon />;
     case 'Mathematics':
       return <MathematicsRibbon/>;
     case 'Insert':

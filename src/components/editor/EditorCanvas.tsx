@@ -3,6 +3,7 @@ import { ContextMenuPlugin } from './plugins/ContextMenuPlugin';
 import { MiniToolbarPlugin } from './plugins/MiniToolbarPlugin';
 import { normalizeLinkUrl } from './links/linkUtils';
 import { WordShortcutsPlugin } from './shortcuts/WordShortcutsPlugin';
+import { PicturePanels } from './picture/PicturePanels';
 import { ShortcutsDialog } from './shortcuts/ShortcutsDialog';
 import { TellMe } from './shortcuts/TellMe';
 import { MergeFieldHighlightPlugin } from './mailings/MergeFieldHighlightPlugin';
@@ -92,6 +93,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
         <MergeFieldHighlightPlugin />
         <WordShortcutsPlugin />
         <ShortcutsDialog />
+        <PicturePanels />
         <TellMe actions={[]} />
         <FormattingMarksShortcut />
       </div>

@@ -3,7 +3,7 @@ import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
  WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, InternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
-  LineNumberRestartFormat, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
+  LineNumberRestartFormat, SimpleField, HorizontalPositionAlign, TextWrappingType, TextWrappingSide, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
 import type { DocumentComment } from './commentStore';
 import { buildThreads } from './commentThreads';
@@ -22,6 +22,9 @@ export interface SerializedNode {
  colSpan?:number;rowSpan?:number;backgroundColor?:string; colWidths?:number[];checked?:boolean;
  /** Track changes (tracked-insert/delete/format) and comment marks. */
  author?:string;date?:number;oldFormat?:number;oldStyle?:string;ids?:string[];
+ /** Pictures: text wrapping, rotation, flips, border, caption and decorative flag. */
+ layout?:{wrap?:string;align?:string};rotation?:number;flipH?:boolean;flipV?:boolean;
+ border?:{width:number;color:string}|null;caption?:string;decorative?:boolean;alignment?:string;
 }
 function css(style=''): Record<string,string> {
  return Object.fromEntries(style.split(';').map(p=>{const i=p.indexOf(':');return [p.slice(0,i).trim(),p.slice(i+1).trim()];}).filter(([k])=>k));
@@ -50,13 +53,56 @@ async function imageRun(node:SerializedNode):Promise<ImageRun> {
  else if(typeof Image!=='undefined' && typeof Image.prototype.decode==='function'){const img=new Image();img.src=src;await img.decode();naturalWidth=img.naturalWidth;naturalHeight=img.naturalHeight;}
  const width=node.width || Math.min(naturalWidth,620); const height=node.height || width*naturalHeight/naturalWidth;
  const scale=Math.min(1,620/width);
- return new ImageRun({...(node.offsetX||node.offsetY?{floating:{horizontalPosition:{relative:HorizontalPositionRelativeFrom.CHARACTER,offset:Math.round((node.offsetX??0)*9525)},verticalPosition:{relative:VerticalPositionRelativeFrom.LINE,offset:Math.round((node.offsetY??0)*9525)},allowOverlap:true}}:{}),type,data:bytes,transformation:{width:Math.round(width*scale),height:Math.round(height*scale)},altText:{title:node.altText??'Image',description:node.altText??'Image',name:'Image'}});
+ const rotation=typeof node.rotation==='number'?node.rotation:0;
+ const description=node.decorative?'':(node.altText??'Image');
+ const base={type,data:bytes,
+  transformation:{width:Math.round(width*scale),height:Math.round(height*scale),...(rotation?{rotation}:{}),...(node.flipH||node.flipV?{flip:{horizontal:Boolean(node.flipH),vertical:Boolean(node.flipV)}}:{})},
+  altText:{title:description,description,name:'Image'},
+  ...(node.border&&node.border.width>0?{outline:{type:'solidFill' as const,solidFillType:'rgb' as const,value:node.border.color.replace('#','').toUpperCase(),width:Math.round(node.border.width*9525)}}:{})};
+ const wrap=pictureWrap(node);
+ const align=node.layout?.align??(node.alignment==='right'?'right':node.alignment==='center'?'center':'left');
+ const horizontalAlign=align==='right'?HorizontalPositionAlign.RIGHT:align==='center'?HorizontalPositionAlign.CENTER:HorizontalPositionAlign.LEFT;
+ const gap=Math.round(0.125*914400); // 1/8 inch between the picture and the text
+ const ox=Math.round((node.offsetX??0)*9525),oy=Math.round((node.offsetY??0)*9525);
+ if(wrap==='square'||wrap==='topBottom') return new ImageRun({...base,floating:{
+  horizontalPosition:{relative:HorizontalPositionRelativeFrom.COLUMN,align:horizontalAlign},
+  verticalPosition:{relative:VerticalPositionRelativeFrom.PARAGRAPH,offset:oy},
+  wrap:wrap==='square'?{type:TextWrappingType.SQUARE,side:TextWrappingSide.BOTH_SIDES}:{type:TextWrappingType.TOP_AND_BOTTOM},
+  allowOverlap:false,margins:wrap==='square'?{left:gap,right:gap,top:0,bottom:gap}:{top:0,bottom:gap}}});
+ if(wrap==='behind'||wrap==='front') return new ImageRun({...base,floating:{
+  horizontalPosition:{relative:HorizontalPositionRelativeFrom.CHARACTER,offset:ox},
+  verticalPosition:{relative:VerticalPositionRelativeFrom.LINE,offset:oy},
+  wrap:{type:TextWrappingType.NONE},behindDocument:wrap==='behind',allowOverlap:true}});
+ return new ImageRun({...base,...(node.offsetX||node.offsetY?{floating:{horizontalPosition:{relative:HorizontalPositionRelativeFrom.CHARACTER,offset:ox},verticalPosition:{relative:VerticalPositionRelativeFrom.LINE,offset:oy},allowOverlap:true}}:{})});
+}
+/** Word text wrapping for a picture; older documents only stored left/right/centre. */
+function pictureWrap(node:SerializedNode):string{
+ if(node.layout?.wrap)return node.layout.wrap;
+ return node.alignment==='left'||node.alignment==='right'?'square':node.alignment==='center'?'topBottom':'inline';
+}
+/** Figure numbers for picture captions in the export in progress. */
+let figureNumber=0;
+/** "Figure N: caption" paragraphs for the captioned pictures in a block, in order. */
+function captionParagraphs(children:SerializedNode[]|undefined):Paragraph[]{
+ const out:Paragraph[]=[];
+ const walk=(nodes:SerializedNode[]|undefined)=>{for(const child of nodes??[]){
+  if(child.type==='image'&&child.caption){
+   figureNumber+=1;
+   out.push(new Paragraph({alignment:AlignmentType.CENTER,children:[
+    new TextRun({text:'Figure ',italics:true,size:18}),
+    // A real SEQ field (Word renumbers it), showing this number until fields update.
+    new SimpleField('SEQ Figure \\* ARABIC',String(figureNumber)),
+    new TextRun({text:`: ${child.caption}`,italics:true,size:18})]}));
+  } else if(child.type!=='image'&&child.children) walk(child.children);
+ }};
+ walk(children);
+ return out;
 }
 /** CSS relative positioning keeps the original inline box in the text flow.
  * Word floating drawings do not; reserve that same box so following dates stay put. */
 async function imageRuns(node:SerializedNode):Promise<ImageRun[]> {
  const drawing=await imageRun(node);
- if(!node.offsetX&&!node.offsetY)return [drawing];
+ if((!node.offsetX&&!node.offsetY)||pictureWrap(node)!=='inline')return [drawing];
  const transparent=dataUrlToUint8Array('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=');
  // Use the source dimensions, including the export width cap, for an invisible inline box.
  let naturalWidth=400,naturalHeight=240;
@@ -210,6 +256,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
    result.push(new Paragraph({...paragraphOptions(node),...paragraphMarkRevision(node),heading,children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
+   result.push(...captionParagraphs(node.children));
   } else if(node.type==='toc') {
    result.push(...tocParagraphs(refExport,node as RefNode));
   } else if(node.type==='list') {
@@ -234,7 +281,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
    }
    result.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15))}));
   } else if(node.type==='pagebreak') result.push(new Paragraph({children:[new PageBreak()]}));
-  else if(node.type==='image') result.push(new Paragraph({children:await imageRuns(node)}));
+  else if(node.type==='image') result.push(new Paragraph({children:await imageRuns(node)}),...captionParagraphs([node]));
   else result.push(...await blocks(node.children??[],level,notes));
  }
  return result;
@@ -352,7 +399,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const notes:NoteMap=new Map();const footnotes:Record<string,{children:Paragraph[]}>={};const endnotes:Record<string,{children:Paragraph[]}>={};
  const plain=(n:SerializedNode):string=>(n.text??'')+(n.children??[]).map(plain).join('');
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
- listConfigs=[];
+ listConfigs=[];figureNumber=0;
  const firstFree=Math.max(0,...Array.from(notes.values(),n=>n.id))+1;
  const {width,height,margins}=pageDimensions(layout);
  const columnCount=Math.min(3,Math.max(1,layout.columns??1));

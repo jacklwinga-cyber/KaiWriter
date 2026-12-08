@@ -119,7 +119,7 @@ export function $checkAccessibility(pageColor?: string): AccessibilityIssue[] {
   for (const { node } of $dfs()) {
     if ($isImageNode(node)) {
       const json = node.exportJSON();
-      if (!json.altText?.trim()) {
+      if (!json.altText?.trim() && !json.decorative) {
         const what = 'A picture';
         issues.push({
           id: `alt-text:${node.getKey()}`, rule: 'alt-text', severity: 'error', key: node.getKey(),

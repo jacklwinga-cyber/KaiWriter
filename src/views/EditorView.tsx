@@ -43,6 +43,7 @@ import { getTemplateById, getTemplateContent } from '../data/templates';
 import {EditorPreferencesProvider} from '../contexts/EditorPreferencesContext';
 import {useEditorPreferences} from '../contexts/useEditorPreferences';
 import { SearchPalette } from '../components/ui/SearchPalette';
+import { usePictureSelection } from '../components/editor/picture/pictureSelection';
 import { useSearchPalette } from '../components/ui/useSearchPalette';
 import { KaiAssistModal } from '../components/ui/KaiAssistModal';
 import {
@@ -247,6 +248,14 @@ function EditorLayout({
     read();
     return editor.registerUpdateListener(() => { read(); });
   }, [editor]);
+  // Picture Format is offered while a picture is selected (and stays while open).
+  const [pictureSelected] = usePictureSelection(editor);
+  const showTableTabs = inTable || activeTab === 'Table Design' || activeTab === 'Table Layout';
+  const showPictureTab = pictureSelected !== null || activeTab === 'Picture Format';
+  const contextTabs = useMemo(() => [
+    ...(showTableTabs ? ['Table Design', 'Table Layout'] : []),
+    ...(showPictureTab ? ['Picture Format'] : []),
+  ], [showTableTabs, showPictureTab]);
   const { zoom, viewMode } = useEditorPreferences();
   const { guides: pageGuides } = usePageGuides();
   const rulerPage = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins} as Parameters<typeof pageDimensions>[0]);
@@ -457,7 +466,7 @@ function EditorLayout({
       <MainLayout
         readOnly={readOnly}
         activeTab={activeTab}
-        contextTabs={inTable || activeTab === 'Table Design' || activeTab === 'Table Layout' ? ['Table Design', 'Table Layout'] : []}
+        contextTabs={contextTabs}
         onTabChange={onTabChange}
         documentName={documentName}
         onNameChange={onNameChange}

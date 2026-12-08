@@ -11,6 +11,7 @@ import { $isMarkNode } from '@lexical/mark';
 import { $isTableCellNode } from '@lexical/table';
 import { $createNodeSelection, $getNearestNodeFromDOMNode, $getNodeByKey, $setSelection, type NodeKey } from 'lexical';
 import { $isImageNode } from '../nodes/ImageNode';
+import { openImagePanel } from '../nodes/imagePanelEvent';
 import { $linkAt, $removeLink } from '../links/linkActions';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { openableUrl } from '../links/openableUrl';
@@ -91,6 +92,11 @@ export function ContextMenuPlugin() {
     entries.push(
       { label: 'Cut', keys: 'Ctrl+X', run: clipboard('cut') },
       { label: 'Copy', keys: 'Ctrl+C', run: clipboard('copy') },
+      'separator',
+      { label: 'Alt text and size…', run: () => openImagePanel(key, 'picture') },
+      { label: 'Wrap text…', run: () => openImagePanel(key, 'wrap') },
+      { label: 'Border…', run: () => openImagePanel(key, 'border') },
+      { label: 'Insert caption…', run: () => openImagePanel(key, 'caption') },
       'separator',
       { label: 'Delete picture', danger: true, run: () => editor.update(() => $getNodeByKey(key)?.remove()) },
     );

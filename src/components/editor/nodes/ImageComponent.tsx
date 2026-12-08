@@ -20,10 +20,38 @@ import {
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
 } from 'lexical';
-import type { NodeKey } from 'lexical';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { $getRoot, $isElementNode, type EditorState, type LexicalEditor, type LexicalNode, type NodeKey } from 'lexical';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Check, Crop, Move, X } from 'lucide-react';
-import { $isImageNode, type ImageAlignment } from './ImageNode';
+import { $isImageNode, type ImageAlignment, type ImageBorder, type ImageRotation, type ImageWrap } from './ImageNode';
+import { imageTransform, rotatedBox } from './imageLayout';
+import { OPEN_IMAGE_PANEL_EVENT, openImagePanel, type ImagePanel } from './imagePanelEvent';
+
+const figureCache = new WeakMap<EditorState, Map<string, number>>();
+
+/** "Figure N" for a captioned picture: its place among the captioned pictures in the document. */
+function useFigureNumber(editor: LexicalEditor, nodeKey: NodeKey, hasCaption: boolean): number | null {
+  const subscribe = useCallback((onChange: () => void) => editor.registerUpdateListener(() => { onChange(); }), [editor]);
+  const getSnapshot = useCallback(() => {
+    if (!hasCaption) return null;
+    const state = editor.getEditorState();
+    let map = figureCache.get(state);
+    if (!map) {
+      const keys: string[] = [];
+      state.read(() => {
+        const visit = (node: LexicalNode) => {
+          if ($isImageNode(node) && node.getCaption()) keys.push(node.getKey());
+          if ($isElementNode(node)) for (const child of node.getChildren()) visit(child);
+        };
+        visit($getRoot());
+      });
+      map = new Map(keys.map((k, i) => [k, i + 1]));
+      figureCache.set(state, map);
+    }
+    return map.get(nodeKey) ?? null;
+  }, [editor, nodeKey, hasCaption]);
+  return useSyncExternalStore(subscribe, getSnapshot);
+}
 import { OPEN_DRAWING_DIALOG_COMMAND } from '../insert/drawingCommands';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -133,7 +161,10 @@ function ToolbarBtn({
 export default function ImageComponent({
   src, altText, nodeKey, width, height, maxWidth, offsetX=0,offsetY=0,
   alignment: initialAlignment = 'inline',
+  wrap = 'inline', rotation = 0, flipH = false, flipV = false, border = null, caption = '', decorative = false,
 }: {
+  wrap?: ImageWrap; rotation?: ImageRotation; flipH?: boolean; flipV?: boolean;
+  border?: ImageBorder | null; caption?: string; decorative?: boolean;
   offsetX?:number;offsetY?:number;
   altText: string;
   height: 'inherit' | number;
@@ -145,6 +176,7 @@ export default function ImageComponent({
 }) {
   const [editor] = useLexicalComposerContext();
   const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
+  const figure = useFigureNumber(editor, nodeKey, Boolean(caption));
   const imgRef = useRef<HTMLImageElement>(null);
   const move=useRef<{x:number;y:number;ox:number;oy:number;scale:number}|null>(null);
 
@@ -306,7 +338,22 @@ export default function ImageComponent({
     setCropEnd(null);
   };
 
+  // The Picture Format tab and the right-click menu ask for cropping by event.
+  useEffect(() => {
+    const onPanel = (e: Event) => {
+      const { key, panel } = (e as CustomEvent<{ key: NodeKey; panel: ImagePanel }>).detail;
+      if (key === nodeKey && panel === 'crop') setCropMode(true);
+    };
+    window.addEventListener(OPEN_IMAGE_PANEL_EVENT, onPanel);
+    return () => window.removeEventListener(OPEN_IMAGE_PANEL_EVENT, onPanel);
+  }, [nodeKey]);
+
   // ── Render ────────────────────────────────────────────────────────────────
+
+  const transform = imageTransform(rotation, flipH, flipV);
+  // Turned a quarter: the box on the page takes the turned size, and the picture turns inside it.
+  const quarter = (rotation === 90 || rotation === 270) && typeof dispW === 'number' && typeof dispH === 'number';
+  const box = quarter ? rotatedBox(dispW as number, dispH as number, rotation) : null;
 
   const showHandles = isSelected && !cropMode;
 
@@ -342,6 +389,9 @@ export default function ImageComponent({
           </ToolbarBtn>
           <ToolbarBtn title="Center"      active={alignment === 'center'} onClick={() => applyAlignment('center')}>
             <AlignCenter size={13} />
+          </ToolbarBtn>
+          <ToolbarBtn title="More wrapping options…" active={wrap === 'behind' || wrap === 'front' || wrap === 'topBottom'} onClick={() => openImagePanel(nodeKey, 'wrap')}>
+            <span style={{ fontSize: 11 }}>Wrap…</span>
           </ToolbarBtn>
           <ToolbarBtn title="Float right" active={alignment === 'right'}  onClick={() => applyAlignment('right')}>
             <AlignRight size={13} />
@@ -457,10 +507,12 @@ export default function ImageComponent({
       )}
 
       {/* ── The image ────────────────────────────────────────────────────── */}
+      <div style={box ? { position: 'relative', width: box.width, height: box.height } : { display: 'contents' }}>
       <img
         ref={imgRef}
         src={src}
-        alt={altText}
+        alt={decorative ? '' : altText}
+        data-rotation={rotation || undefined}
         draggable={false}
         onDoubleClick={() => editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey)}
         style={{
@@ -477,8 +529,19 @@ export default function ImageComponent({
           borderRadius: 4,
           cursor: cropMode ? 'crosshair' : 'pointer',
           pointerEvents: cropMode ? 'none' : 'auto',
+          border: border ? `${border.width}px solid ${border.color}` : undefined,
+          boxSizing: border ? 'border-box' : undefined,
+          ...(box
+            ? { position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) ${transform}` }
+            : transform ? { transform } : {}),
         }}
       />
+      </div>
+      {caption && (
+        <div className="kw-figure-caption" style={{ fontSize: '0.85em', fontStyle: 'italic', textAlign: 'center', marginTop: 4, maxWidth: typeof dispW === 'number' ? Math.max(dispW, 120) : undefined }}>
+          Figure {figure ?? 1}: {caption}
+        </div>
+      )}
 
       {/* ── Resize handles ───────────────────────────────────────────────── */}
       {showHandles && (
