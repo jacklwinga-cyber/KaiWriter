@@ -38,7 +38,8 @@ interface MainLayoutProps {
   onExportDocx?: () => void;
   onExportTxt?: () => void;
   onExportFormat?: (format:'html'|'md') => void;
-  onExportPdf?: () => void;
+  /** Print (with preview and page range) or save a PDF. */
+  onExportPdf?: (mode?: 'print' | 'export') => void;
   onRequestUpgrade?: () => void;
   onOpenVersionHistory?: () => void;
   onConvert?:()=>void;onShare?:()=>void;shareReady?:boolean;shareError?:string;
@@ -180,7 +181,8 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('md');}}>Export Markdown (.md)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onShare?.();}}>Share…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportReview?.();}}>Save review copy…</button>
-                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf();else window.print();}}>Print / save PDF…</button>
+                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('export');else window.print();}}>Export as PDF…</button>
+                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('print');else window.print();}}>Print… (Ctrl+P)</button>
                   </div>
                 </>
               )}
@@ -227,7 +229,7 @@ export function MainLayout({
           <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/>Save</button>
           <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/>{shareReady?'Share':'Preparing share…'}</button>
           <button type="button" className={styles.saveAction} onClick={()=>onConvert?.()}>Convert</button>
-          <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf() : window.print()} title="Print / Export to PDF">
+          <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf('print') : window.print()} title="Print (Ctrl+P)" aria-label="Print">
             <Printer size={16} />
           </button>
           <button type="button" aria-label="Account" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'white' }} onClick={() => openAccount()}>

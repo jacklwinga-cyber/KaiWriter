@@ -23,6 +23,7 @@ import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { $createDesignedTable } from '../table/tableActions';
 import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import { $setLineSpacing, $toggleAlignment } from './paragraphShortcuts';
+import { OPEN_PRINT_EVENT } from '../print/printEvent';
 import { matchesQuery, setTellMeOpen, useTellMeOpen, type TellMeAction } from './tellMeState';
 import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { SHORTCUTS, shortcutKeysFor } from './shortcutList';
@@ -73,6 +74,8 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Redo', run: cmd(REDO_COMMAND) },
     { label: 'Check accessibility', keywords: 'alt text screen reader a11y', run: () => setAccessibilityPaneOpen(true) },
     { label: 'Keyboard shortcuts', keywords: 'keys hotkeys help', run: () => setShortcutsDialogOpen(true) },
+    { label: 'Print', keywords: 'printer preview page range paper', run: () => { window.dispatchEvent(new CustomEvent(OPEN_PRINT_EVENT, { detail: 'print' })); } },
+    { label: 'Export as PDF', keywords: 'save pdf download page range', run: () => { window.dispatchEvent(new CustomEvent(OPEN_PRINT_EVENT, { detail: 'export' })); } },
   ];
 }
 

@@ -43,6 +43,9 @@ import { getTemplateById, getTemplateContent } from '../data/templates';
 import {EditorPreferencesProvider} from '../contexts/EditorPreferencesContext';
 import {useEditorPreferences} from '../contexts/useEditorPreferences';
 import { SearchPalette } from '../components/ui/SearchPalette';
+import { PrintDialog } from '../components/editor/print/PrintDialog';
+import { OPEN_PRINT_EVENT } from '../components/editor/print/printEvent';
+import { caretPage } from '../lib/caretPage';
 import { usePictureSelection } from '../components/editor/picture/pictureSelection';
 import { useSearchPalette } from '../components/ui/useSearchPalette';
 import { KaiAssistModal } from '../components/ui/KaiAssistModal';
@@ -363,13 +366,16 @@ function EditorLayout({
     catch(error){setActionMessage(error instanceof Error?error.message:'Text export failed.');}
   };
 
-  const handleExportPdf = () => {
-    const {width,height,margins:m}=pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins});
-    let style=document.getElementById('kaiwriter-print-layout');
-    if(!style){style=document.createElement('style');style.id='kaiwriter-print-layout';document.head.append(style);}
-    style.textContent=`@page {size: ${width/1440}in ${height/1440}in; margin:${m.top/1440}in ${m.right/1440}in ${m.bottom/1440}in ${m.left/1440}in;}`;
-    recordEvent('export_pdf');window.print();
-  };
+  const [printMode,setPrintMode]=useState<'print'|'export'|null>(null);
+  const handleExportPdf = (mode:'print'|'export'='print') => { setPrintMode(mode); };
+  // Ctrl/⌘+P opens Print with its preview and page range, as in Word.
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();setPrintMode('print');}};
+    const onOpen=(e:Event)=>{const mode=(e as CustomEvent<'print'|'export'>).detail;setPrintMode(mode==='export'?'export':'print');};
+    window.addEventListener('keydown',onKey);window.addEventListener(OPEN_PRINT_EVENT,onOpen);
+    return()=>{window.removeEventListener('keydown',onKey);window.removeEventListener(OPEN_PRINT_EVENT,onOpen);};
+  },[]);
+  const makePdf=async()=>{const {editorToPdfBlob}=await import('../lib/documentPdf');return editorToPdfBlob(editor,documentName,{...layoutOptions,pageSize,orientation,margins} as PageLayout);};
 
   const saveNow=async(quiet=false)=>{
     if(!editor.isEditable()&&(!readOnly||saveStatus==='error'))throw new Error('Resolve the document conflict before saving.');
@@ -462,6 +468,9 @@ function EditorLayout({
   return (
     <>
       {propertiesOpen&&<DocumentProperties onClose={()=>setPropertiesOpen(false)} name={documentName} id={documentId} words={getPlainTextFromEditor(editor).trim().split(/\s+/).filter(Boolean).length} bytes={new Blob([JSON.stringify(editor.getEditorState().toJSON())]).size} layout={`${pageSize} · ${orientation} · ${margins} margins`}/>}
+      {printMode&&<PrintDialog mode={printMode} makePdf={makePdf} currentPage={caretPage(editor,{...layoutOptions,pageSize,orientation,margins} as PageLayout)} hasMarkup={false} commentCount={0}
+        onExport={pdf=>{void downloadBlob(pdf,exportFilename(documentName,'pdf')).then(saved=>{if(saved){recordEvent('export_pdf');setActionMessage('PDF prepared. Check the save confirmation below.');}else setActionMessage('Export cancelled.');});}}
+        onClose={()=>{setPrintMode(null);editor.focus();}}/>}
       {conversionOpen&&<ConvertDocumentModal current={{editor,name:documentName,layout:{...layoutOptions,pageSize,orientation,margins}}} onClose={()=>setConversionOpen(false)}/>}
       <MainLayout
         readOnly={readOnly}

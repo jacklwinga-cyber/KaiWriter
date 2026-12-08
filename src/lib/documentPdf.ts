@@ -20,6 +20,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   const className='kw-pdf-render';wrapper.className=className;
   scopedStyle.textContent=style.textContent!.replace(/(^|\})([^{}]+)\{/g,(_all,prefix,selectors)=>`${prefix}${selectors.split(',').map((selector:string)=>`.${className} ${selector.trim()}`).join(',')}{`);
   wrapper.append(scopedStyle,clone);document.body.append(wrapper);
+  paginate(clone,pageHeight,margins.top/15,margins.bottom/15);
   let canvas:HTMLCanvasElement;try{canvas=await html2canvas(clone,{scale,backgroundColor:'#ffffff',logging:false,useCORS:false,allowTaint:false,windowWidth:Math.ceil(pageWidth)});}finally{wrapper.remove();}
   if(signal?.aborted){canvas.width=canvas.height=0;throw new Error('Conversion cancelled.');}
   const pdf=new jsPDF({unit:'pt',format:[width/20,height/20],orientation:layout.orientation==='Landscape'?'landscape':'portrait',compress:true});pdf.setProperties({title,creator:'KaiWriter'});
@@ -39,4 +40,29 @@ export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:P
  const {withNotesHtml}=await import('../components/editor/references/notesHtml');
  const html=withNotesHtml(state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor);
  return htmlToPdfBlob(html,title,layout);
+}
+/**
+ * Lay the long page out as pages before it is cut into them: each page break
+ * starts a new page, and a paragraph that would run over a page's bottom
+ * margin moves to the next page, below its top margin (as in Word). Blocks
+ * taller than a page are left to run on.
+ */
+export function paginate(article:HTMLElement,pageHeight:number,marginTop:number,marginBottom:number):void{
+ if(!(pageHeight>0))return;
+ const usable=pageHeight-marginTop-marginBottom;
+ const spacer=(before:Element,height:number)=>{if(height<=0)return;const gap=document.createElement('div');gap.dataset.pdfGap='true';gap.style.cssText=`height:${height}px;margin:0;padding:0`;before.parentElement?.insertBefore(gap,before);};
+ for(const child of Array.from(article.children)){
+  const origin=article.getBoundingClientRect().top;
+  const box=child.getBoundingClientRect();
+  const top=box.top-origin,bottom=box.bottom-origin;
+  const page=Math.floor(top/pageHeight);
+  if(child.matches('[data-page-break], [style*="break-after: page"], [style*="break-after:page"]')){
+   const next=(page+1)*pageHeight+marginTop;
+   (child as HTMLElement).style.height=`${Math.max(0,next-top)}px`;
+   continue;
+  }
+  const pageTop=page*pageHeight+marginTop,limit=(page+1)*pageHeight-marginBottom;
+  if(page>0&&top<pageTop)spacer(child,pageTop-top);
+  else if(bottom>limit&&bottom-top<=usable)spacer(child,(page+1)*pageHeight+marginTop-top);
+ }
 }

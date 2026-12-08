@@ -49,6 +49,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
 
   { keys: 'Alt+Q', label: 'Tell me what you want to do', group: 'File and view' },
   { keys: 'Ctrl+/', label: 'Keyboard shortcuts (this list)', group: 'File and view' },
+  { keys: 'Ctrl+P', label: 'Print (with preview and page range)', group: 'File and view' },
   { keys: 'Ctrl+Shift+8', label: 'Show or hide formatting marks (¶)', group: 'File and view' },
 ];
 
