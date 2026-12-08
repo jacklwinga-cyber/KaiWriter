@@ -1,0 +1,222 @@
+/**
+ * Word import fidelity: what mammoth drops, put back.
+ *
+ * Before conversion (on the main thread, because the passes need DOMParser,
+ * which workers lack), document.xml gets invisible markers for paragraph
+ * formats, character formats, fields, notes, comments and picture layout,
+ * and styles.xml gives a style map. The conversion worker then runs as
+ * before. Afterwards the markers in the editor state become paragraph CSS,
+ * text styles, reference nodes, comment marks and picture layouts; table
+ * widths and shading and list formats come straight from the XML.
+ *
+ * Every pass is optional: if one fails, the document opens as it did before.
+ * Nothing leaves the device.
+ */
+import { openDocumentArchive } from './safeArchive';
+import { readDocxStyles, usedParagraphStyles } from './docxStyleImport';
+import type { SavedStyles } from './documentStyles';
+import { markParagraphFormats, applyParagraphMarkers } from './docxParagraphImport';
+import { markRunFormats, applyRunMarkers } from './docxRunImport';
+import { markImageLayouts, applyImageMarkers } from './docxImageImport';
+import { markReferenceFields, markReferenceHtml, applyReferenceMarkers } from './docxReferenceImport';
+import { markComments, readWordComments, applyCommentMarkers, type ImportedComment } from './docxCommentImport';
+import { readDocxListFormats, type DocxListFormat } from './docxListImport';
+import { listStyleInfo } from '../components/editor/lists/listStyles';
+
+export type { ImportedComment };
+
+export interface DocxPrepared {
+  /** The file to convert (with markers), or the original when nothing was marked. */
+  bytes: ArrayBuffer;
+  /** Extra mammoth style map lines (Word paragraph styles). */
+  styleMap: string[];
+  savedStyles: SavedStyles | null;
+  wordComments: ReturnType<typeof readWordComments>;
+  tables: DocxTableProps[];
+  lists: DocxListFormat[];
+}
+
+const NOTHING = (bytes: ArrayBuffer): DocxPrepared => ({ bytes, styleMap: [], savedStyles: null, wordComments: [], tables: [], lists: [] });
+
+/** Read styles, tables and lists, and mark document.xml, before conversion. */
+export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
+  try {
+    const zip = await openDocumentArchive(bytes.slice(0));
+    const read = (name: string) => zip.file(name)?.async('string') ?? Promise.resolve(undefined);
+    const [documentXml, stylesXml, numberingXml, commentsXml, extendedXml] = await Promise.all([
+      read('word/document.xml'), read('word/styles.xml'), read('word/numbering.xml'), read('word/comments.xml'), read('word/commentsExtended.xml'),
+    ]);
+    // The worker's safety check rejects these; don't parse them here.
+    if (!documentXml || /<!DOCTYPE|<!ENTITY/i.test(documentXml)) return NOTHING(bytes);
+    const out = NOTHING(bytes);
+    try {
+      const styles = stylesXml ? readDocxStyles(stylesXml, usedParagraphStyles(documentXml)) : null;
+      if (styles) { out.styleMap = styles.styleMap; out.savedStyles = styles.saved; }
+    } catch { /* default styles */ }
+    try { out.tables = readDocxTableProperties(documentXml); } catch { /* keep mammoth's tables */ }
+    try { if (numberingXml) out.lists = readDocxListFormats(documentXml, numberingXml); } catch { /* keep mammoth's lists */ }
+    try { if (commentsXml) out.wordComments = readWordComments(commentsXml, extendedXml ?? null); } catch { /* no comments */ }
+
+    let xml = documentXml;
+    const pass = (fn: (x: string) => string | null) => { try { xml = fn(xml) ?? xml; } catch { /* skip this pass */ } };
+    if (out.wordComments.length) pass(markComments);
+    pass(markReferenceFields);
+    pass(markParagraphFormats);
+    pass(markRunFormats);
+    pass(markImageLayouts);
+    if (xml !== documentXml) {
+      zip.file('word/document.xml', xml);
+      out.bytes = await zip.generateAsync({ type: 'arraybuffer' });
+    }
+    return out;
+  } catch {
+    return NOTHING(bytes);
+  }
+}
+
+/** mammoth's HTML, before it becomes an editor state: notes and bookmarks as markers. */
+export function markDocxHtml(html: string): string {
+  try { return markReferenceHtml(html); } catch { return html; }
+}
+
+/** The converted editor state with everything the markers and XML hold put back. */
+export function finishDocx(content: string, prepared: DocxPrepared): { content: string; comments: ImportedComment[] } {
+  const step = (fn: (s: string) => string) => { try { content = fn(content); } catch { /* keep the state from before this pass */ } };
+  step(applyRunMarkers);
+  step(applyImageMarkers);
+  let comments: ImportedComment[] = [];
+  step((s) => { const r = applyCommentMarkers(s, prepared.wordComments); comments = r.comments; return r.content; });
+  step(applyReferenceMarkers);
+  // The paragraph pass looks for "page-break" (not to add a second break before a paragraph that already follows one).
+  step((s) => toAppParagraphs(applyParagraphMarkers(s.split('"type":"pagebreak"').join('"type":"page-break"'))));
+  step((s) => applyTables(s, prepared.tables));
+  step((s) => applyLists(s, prepared.lists));
+  step(tidyPageBreaks);
+  // Any marker left over (in an unexpected place) is dropped rather than shown.
+  content = content.replace(/⁣KW[^⁣]*⁣(?:[^⁣"]*⁣)?/g, '');
+  return { content, comments };
+}
+
+interface JsonNode { type: string; children?: JsonNode[]; $?: Record<string, unknown>; [key: string]: unknown }
+
+/** The shared passes write origin's names: this app keeps paragraph CSS as "paragraphStyle" and page breaks as "pagebreak". */
+function toAppParagraphs(stateJson: string): string {
+  const state = JSON.parse(stateJson) as { root: JsonNode };
+  const walk = (n: JsonNode) => {
+    if (n.type === 'page-break') n.type = 'pagebreak';
+    if (n.$ && typeof n.$.kwPara === 'string') {
+      const { kwPara, ...rest } = n.$;
+      n.$ = { ...rest, paragraphStyle: kwPara };
+    }
+    n.children?.forEach(walk);
+  };
+  walk(state.root);
+  return JSON.stringify(state);
+}
+
+/** A Word paragraph holding only a page break comes out as an empty paragraph, the break and another empty paragraph: keep just the break. */
+export function tidyPageBreaks(stateJson: string): string {
+  if (!stateJson.includes('"pagebreak"')) return stateJson;
+  const state = JSON.parse(stateJson) as { root: JsonNode };
+  const blocks = state.root.children ?? [];
+  const empty = (b: JsonNode | undefined) => b?.type === 'paragraph' && !(b.children ?? []).length;
+  const out: JsonNode[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.type === 'pagebreak') {
+      if (empty(out[out.length - 1])) out.pop();
+      out.push(b);
+      if (empty(blocks[i + 1])) i++;
+      continue;
+    }
+    out.push(b);
+  }
+  state.root.children = out;
+  return JSON.stringify(state);
+}
+
+// ── Tables ──────────────────────────────────────────────────────────────
+
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+export interface DocxTableProps {
+  /** Column widths in CSS px (w:gridCol, twips / 15). */
+  colWidths: number[] | null;
+  /** Per row, per imported cell (vertically merged continuation cells are skipped, as mammoth does). */
+  cells: Array<Array<{ fill: string | null }>>;
+}
+
+/** Column widths and cell shading of each top-level table, in document order. */
+export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
+  if (!documentXml.includes('<w:tbl')) return [];
+  const doc = new DOMParser().parseFromString(documentXml, 'application/xml');
+  const attr = (el: Element | null | undefined, name: string) => el?.getAttributeNS(W_NS, name) ?? el?.getAttribute(`w:${name}`) ?? null;
+  const children = (el: Element, local: string) => Array.from(el.children).filter((c) => c.localName === local);
+  const body = doc.getElementsByTagNameNS(W_NS, 'body')[0];
+  if (!body) return [];
+  const tables: Element[] = [];
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      if (child.localName === 'tbl') tables.push(child);
+      else if (child.localName !== 'tc') walk(child);
+    }
+  };
+  walk(body);
+  return tables.map((tbl) => {
+    const grid = children(tbl, 'tblGrid')[0];
+    const twips = grid ? children(grid, 'gridCol').map((g) => Number(attr(g, 'w'))) : [];
+    const colWidths = twips.length && twips.every((w) => w > 0) ? twips.map((w) => Math.round(w / 15)) : null;
+    const cells = children(tbl, 'tr').map((tr) => children(tr, 'tc').flatMap((tc) => {
+      const tcPr = children(tc, 'tcPr')[0];
+      const vMerge = tcPr ? children(tcPr, 'vMerge')[0] : undefined;
+      if (vMerge && attr(vMerge, 'val') !== 'restart') return [];
+      const fillRaw = attr(tcPr ? children(tcPr, 'shd')[0] : undefined, 'fill');
+      return [{ fill: fillRaw && /^[0-9a-f]{6}$/i.test(fillRaw) ? `#${fillRaw.toLowerCase()}` : null }];
+    }));
+    return { colWidths, cells };
+  });
+}
+
+function applyTables(stateJson: string, props: DocxTableProps[]): string {
+  if (!props.length) return stateJson;
+  const state = JSON.parse(stateJson) as { root: JsonNode };
+  const tables = (state.root.children ?? []).filter((n) => n.type === 'table');
+  tables.forEach((table, i) => {
+    const p = props[i];
+    if (!p) return;
+    const rows = (table.children ?? []).filter((r) => r.type === 'tablerow');
+    const columns = Math.max(0, ...rows.map((r) => (r.children ?? []).reduce((n, c) => n + ((c.colSpan as number | undefined) ?? 1), 0)));
+    if (p.colWidths && p.colWidths.length === columns) table.colWidths = p.colWidths;
+    rows.forEach((row, r) => (row.children ?? []).forEach((cell, c) => {
+      const fill = p.cells[r]?.[c]?.fill;
+      if (fill && fill !== '#ffffff') cell.backgroundColor = fill;
+    }));
+  });
+  return JSON.stringify(state);
+}
+
+function applyLists(stateJson: string, formats: DocxListFormat[]): string {
+  if (!formats.length) return stateJson;
+  const state = JSON.parse(stateJson) as { root: JsonNode };
+  const lists = (state.root.children ?? []).filter((n) => n.type === 'list');
+  // Only when the lists line up one to one; otherwise keep mammoth's lists.
+  if (formats.length !== lists.length) return stateJson;
+  lists.forEach((list, i) => {
+    const { style, start } = formats[i];
+    const info = listStyleInfo(style);
+    if (info && (info.kind === 'number') === (list.listType === 'number')) list.$ = { ...(list.$ ?? {}), kwList: info.key };
+    if (list.listType === 'number' && start !== 1) list.start = start;
+  });
+  return JSON.stringify(state);
+}
+
+/**
+ * Fresh ids for imported comments (and the marks that anchor them), so opening
+ * the same Word file twice gives two documents with their own comments.
+ */
+export function freshCommentIds(content: string, comments: ImportedComment[], newId: () => string = () => crypto.randomUUID()): { content: string; comments: ImportedComment[] } {
+  if (!comments.length) return { content, comments };
+  const ids = new Map(comments.map((c) => [c.id, newId()]));
+  for (const [from, to] of ids) content = content.split(`"${from}"`).join(`"${to}"`);
+  return { content, comments: comments.map((c) => ({ ...c, id: ids.get(c.id)!, ...(c.parentId ? { parentId: ids.get(c.parentId) ?? c.parentId } : {}) })) };
+}

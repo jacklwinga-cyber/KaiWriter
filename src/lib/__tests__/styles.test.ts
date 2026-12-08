@@ -25,6 +25,14 @@ import {
   type StyleDef,
 } from '../documentStyles';
 import { lexicalToDocxBlob } from '../exportDocx';
+import { readDocxStyles } from '../docxStyleImport';
+import { importDocumentFile } from '../importDocument';
+import { File as NodeFile } from 'node:buffer';
+import { vi } from 'vitest';
+
+// jsdom has no Worker: run the Word converter's steps in place.
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
+const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
 
 const note: StyleDef = {
   id: 'Note', name: 'Note', block: 'p', basedOn: 'Normal', next: 'Normal', props: { italic: true, color: '#336699' }, builtIn: false,
@@ -167,6 +175,34 @@ describe('Styles in Word and PDF', () => {
     expect(styles).toContain('<w:name w:val="Note"/>');
   });
 
+  it('reads Word styles: built-ins by name, custom styles with formatting', () => {
+    const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const xml = `<w:styles ${w}>
+      <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>
+      <w:style w:type="paragraph" w:customStyle="1" w:styleId="Callout"><w:name w:val="Call out"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>
+        <w:pPr><w:jc w:val="center"/><w:spacing w:before="120" w:after="240"/></w:pPr>
+        <w:rPr><w:rFonts w:ascii="Georgia"/><w:b/><w:sz w:val="28"/><w:color w:val="1F3864"/></w:rPr></w:style>
+      <w:style w:type="paragraph" w:customStyle="1" w:styleId="BigHead"><w:name w:val="Big Head"/><w:basedOn w:val="Heading1"/></w:style>
+    </w:styles>`;
+    const { styleMap, saved } = readDocxStyles(xml);
+    expect(styleMap).toContain("p[style-name='Title'] => p.kwstyle-Title:fresh");
+    expect(styleMap).toContain("p[style-name='Big Head'] => h1.kwstyle-BigHead:fresh");
+    expect(saved?.styles.Callout).toEqual({
+      name: 'Call out', block: 'p', basedOn: 'Normal', next: 'Normal',
+      props: { align: 'center', spaceBeforePt: 6, spaceAfterPt: 12, font: 'Georgia', bold: true, sizePt: 14, color: '#1f3864' },
+    });
+  });
+
+  it('round-trips styles through a Word file', async () => {
+    const bytes = await readBlob(await lexicalToDocxBlob(styledDoc, 'D'));
+    const result = await importDocumentFile(new NodeFile([new Uint8Array(bytes)], 'styles.docx') as unknown as File);
+    const root = JSON.parse(result.content).root as { $?: { kwStyles?: { styles: Record<string, unknown> } }; children: Array<{ type: string; $?: { kwStyle?: string }; children?: Array<{ text?: string }> }> };
+    const byText = (t: string) => root.children.find((c) => c.children?.some((x) => x.text === t));
+    expect(byText('Annual report')).toMatchObject({ type: 'paragraph', $: { kwStyle: 'Title' } });
+    expect(byText('A note')).toMatchObject({ type: 'paragraph', $: { kwStyle: 'Note' } });
+    expect(byText('Plain heading')?.type).toBe('heading');
+    expect(root.$?.kwStyles?.styles.Note).toMatchObject({ name: 'Note', props: { italic: true, color: '#336699' } });
+  });
 });
 
 describe('Styles keep this editor’s own look', () => {

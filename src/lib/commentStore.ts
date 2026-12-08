@@ -108,3 +108,26 @@ export async function replaceCommentsForDocument(
     tx.onerror = () => reject(tx.error);
   });
 }
+
+/** Comments brought in with an imported document (from Word), saved in one go on this device. */
+export async function saveImportedComments(
+  documentId: string,
+  comments: Array<Omit<DocumentComment, 'documentId'>>,
+  scope = getStorageOwner(),
+): Promise<void> {
+  if (!comments.length) return;
+  const db = await openDb(scope);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    for (const c of comments) {
+      store.put({
+        id: c.id, documentId, authorName: c.authorName.slice(0, 200) || 'Word user', body: c.body.trim().slice(0, 10000),
+        resolved: Boolean(c.resolved), createdAt: Number.isFinite(c.createdAt) ? c.createdAt : Date.now(),
+        ...(c.parentId ? { parentId: c.parentId } : {}), ...(c.quote ? { quote: c.quote.slice(0, 500) } : {}),
+      } satisfies DocumentComment);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}

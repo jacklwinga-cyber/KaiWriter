@@ -1,7 +1,14 @@
 import {restoreWordImageLayout} from './wordImageLayout';
 import {revisionState,parseRevision} from './revisionState';
 import { validateDocumentContent,validateDocumentBranding } from './validateDocument';
-import { createEditor, $getRoot,TextNode,$isTextNode,$setState } from 'lexical';
+import { createEditor, $getRoot,TextNode,$isTextNode,$setState,$isParagraphNode } from 'lexical';
+import { $dfs } from '@lexical/utils';
+import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
+import { headingAnchorState } from '../components/editor/links/linkUtils';
+import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
+import type { SavedStyles } from './documentStyles';
+import { finishDocx, markDocxHtml, prepareDocx, type ImportedComment } from './docxFidelity';
+const IMG_SPACER='\uFEFF';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListNode, ListItemNode } from '@lexical/list';
 import { TableNode, TableRowNode, TableCellNode } from '@lexical/table';
@@ -40,16 +47,40 @@ function typographicSpan(element:HTMLElement){
   }};
  }};
 }
-export function htmlToEditorState(html:string):string {
+export function htmlToEditorState(html:string,savedStyles:SavedStyles|null=null):string {
  const editor=createEditor({namespace:'KaiWriterImport',nodes:IMPORT_NODES,html:{import:{span:typographicSpan}},onError:error=>{throw error;}});
  editor.update(()=>{
-  const dom=sanitizedDocumentDom(html);
+  // Bookmark ids move to a data attribute first: the sanitizer drops ids that clash with browser names ("target", "name"…).
+  const dom=sanitizedDocumentDom(html.replace(/<a id="([A-Za-z][\w-]{0,39})">/g,'<a data-kw-anchor="$1">'));
   if(dom.body.querySelectorAll('*').length>50000)throw new Error('This document contains too many elements. Split it into smaller files.');
+  // Word bookmarks (<a id> with no address) in headings become heading anchors, so links to them keep working.
+  const headingAnchors:Array<{text:string;anchor:string}>=[];
+  for(const a of Array.from(dom.querySelectorAll('a[data-kw-anchor]:not([href]),a[id]:not([href]),a[name]:not([href])'))){
+   const id=(a.getAttribute('data-kw-anchor')||a.getAttribute('id')||a.getAttribute('name')||'').trim();const heading=a.closest('h1,h2,h3,h4,h5,h6');
+   if(heading&&/^[A-Za-z][\w-]{0,39}$/.test(id))headingAnchors.push({text:(heading.textContent??'').trim(),anchor:id});
+   a.replaceWith(...Array.from(a.childNodes));
+  }
+  // Word paragraph styles ("kwstyle-<id>" classes), in document order.
+  const blockStyles:Array<{text:string;style:string}>=[];
+  for(const el of Array.from(dom.querySelectorAll('[class*="kwstyle-"]'))){const style=/(?:^|\s)kwstyle-([A-Za-z][A-Za-z0-9_-]{0,63})(?:\s|$)/.exec(el.className)?.[1];if(style)blockStyles.push({text:(el.textContent??'').trim(),style});}
+  // The importer drops a space next to a picture; a zero-width placeholder each side keeps it, then goes.
+  for(const img of Array.from(dom.querySelectorAll('img'))){img.before(IMG_SPACER);img.after(IMG_SPACER);}
   for(const marker of Array.from(dom.querySelectorAll('.kw-word-pagebreak'))){
    const block=marker.closest('p,h1,h2,h3,h4,h5,h6');const page=dom.createElement('div');page.setAttribute('data-page-break','true');
    if(block){const range=dom.createRange();range.setStartAfter(marker);range.setEnd(block,block.childNodes.length);const tail=block.cloneNode(false) as HTMLElement;tail.append(range.extractContents());marker.remove();block.after(page,tail);}else marker.replaceWith(page);
   }
   const nodes=$generateNodesFromDOM(editor,dom);$getRoot().clear();$getRoot().select();$getRoot().append(...nodes);
+  for(const {node} of $dfs()){if(!$isTextNode(node)||!node.getTextContent().includes(IMG_SPACER))continue;const text=node.getTextContent().split(IMG_SPACER).join('');if(text)node.setTextContent(text);else node.remove();}
+  const used=new Set<string>();
+  for(const {node} of $dfs()){if(!$isHeadingNode(node))continue;const text=node.getTextContent().trim();const match=headingAnchors.find(h=>h.text===text&&!used.has(h.anchor));if(match){used.add(match.anchor);$setState(node,headingAnchorState,match.anchor);}}
+  let next=0;
+  for(const {node} of $dfs()){
+   if(next>=blockStyles.length)break;
+   if(!$isParagraphNode(node)&&!$isHeadingNode(node)&&!$isQuoteNode(node))continue;
+   const text=node.getTextContent().trim();const at=blockStyles.findIndex((b,i)=>i>=next&&b.text===text);if(at<0)continue;
+   $setState(node,blockStyleState,blockStyles[at].style);next=at+1;
+  }
+  if(savedStyles)$setState($getRoot(),documentStylesState,savedStyles);
  },{discrete:true});
  return JSON.stringify(editor.getEditorState().toJSON());
 }
@@ -59,7 +90,9 @@ export async function readDocumentText(file:File):Promise<string> {
  const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';
  try{return new TextDecoder(encoding,{fatal:true}).decode(bytes);}catch{throw new Error('This text file uses an unsupported or damaged encoding. Save it as UTF-8 or UTF-16 and try again.');}
 }
-export interface ImportedDocument {branding?:import('./branding').DocumentBranding;content:string;name:string;warnings:string[];pageLayout:PageLayout;}
+export interface ImportedDocument {branding?:import('./branding').DocumentBranding;content:string;name:string;warnings:string[];pageLayout:PageLayout;
+ /** Word files: comment threads (their text is marked in `content`); saved once the document has an id. */
+ comments?:ImportedComment[];}
 async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgress?:(message:string)=>void):Promise<ImportedDocument> {
  if(file.size>25*1024*1024) throw new Error('Choose a document smaller than 25 MB.');
  const ext=file.name.split('.').pop()?.toLowerCase();const warnings:string[]=[];
@@ -74,22 +107,27 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   return {name:data.name,content:data.content,pageLayout,branding,warnings:['Opened a copy of your KaiWriter document. The original file is unchanged.']};
  }
 
- let content:string;let pageLayout={...DEFAULT_PAGE_LAYOUT};
+ let content:string;let pageLayout={...DEFAULT_PAGE_LAYOUT};let comments:ImportedComment[]|undefined;
  if(ext==='docx') {
   const arrayBuffer=await file.arrayBuffer();
   if(new TextDecoder().decode(arrayBuffer.slice(0,5))==='%PDF-')throw new Error('This is a PDF file with a Word filename. Renaming a PDF to .docx does not convert it. Export a genuine DOCX file from the original application.');
+  onProgress?.('Reading Word styles, notes and comments…');
+  const prepared=await prepareDocx(arrayBuffer);
+  if(signal?.aborted)throw new Error('Opening cancelled.');
   const {convertWordFile}=await import('./convertWordFile');
-  const result=await convertWordFile(arrayBuffer,signal,onProgress);
+  const result=await convertWordFile(prepared.bytes===arrayBuffer?arrayBuffer:prepared.bytes,signal,onProgress,prepared.styleMap);
   const xml=result.xml;
   const doc=parseDocumentXml(xml);
   onProgress?.('Preparing the editable document…');
   // Give progress and Cancel a chance to paint before building the editor tree.
   await new Promise<void>(resolve=>setTimeout(resolve,0));
   if(signal?.aborted)throw new Error('Opening cancelled.');
-  content=htmlToEditorState(restoreWordImageLayout(result.value,xml));
+  const finished=finishDocx(htmlToEditorState(markDocxHtml(restoreWordImageLayout(result.value,xml)),prepared.savedStyles),prepared);
+  content=finished.content;if(finished.comments.length)comments=finished.comments;
   warnings.push('Imported text, headings, lists, links, images and tables. Review page breaks, fonts and complex layouts before sending.');
   warnings.push(...result.messages.map(m=>m.message));
-  if(/<w:(commentRangeStart|footnoteReference|endnoteReference|fldChar)\b/.test(xml)) warnings.push('This file contains revisions, comments, notes or dynamic fields that are not fully editable here. Keep the original Word file.');
+  if(comments?.length)warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);
+  if(/<w:fldChar\b/.test(xml)) warnings.push('This file contains Word fields. Tables of contents, notes and cross-references are kept; other fields are kept as their last shown text. Keep the original Word file.');
   if(/<w:(ins|del)\b/.test(xml))warnings.push('Text revisions are preserved. Use Review → Word changes to accept or reject them. Structural revisions such as deleted rows require checking against the original.');
   const size=doc.getElementsByTagName('w:pgSz')[0];const margin=doc.getElementsByTagName('w:pgMar')[0];
   const width=Number(size?.getAttribute('w:w'));const height=Number(size?.getAttribute('w:h'));
@@ -106,7 +144,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
  } else if(ext==='html'||ext==='htm') {content=htmlToEditorState(await readDocumentText(file));warnings.push('External images and unsafe HTML were removed.');}
  else throw new Error('Choose a DOCX, ODT, KaiWriter, TXT, Markdown or HTML document. PDF, RTF and legacy .doc files need conversion to DOCX first. Legacy .doc files need to be saved as .docx first.');
  validateDocumentContent(content);
- return {content,name:file.name.replace(/\.[^.]+$/,''),warnings,pageLayout};
+ return {content,name:file.name.replace(/\.[^.]+$/,''),warnings,pageLayout,...(comments?.length?{comments}:{})};
 }
 
 /** Cache only completed, validated conversions; never trust filename or modification time alone. */

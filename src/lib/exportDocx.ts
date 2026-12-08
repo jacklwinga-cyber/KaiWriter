@@ -169,10 +169,12 @@ function unplacedCommentRuns():ParagraphChild[]{
  const out=c.unplaced.flatMap(id=>{const w=c.threads.get(id)!;return [...w.map(x=>new CommentRangeStart(x)),...commentEnd(w)];});
  c.unplaced=[];return out;
 }
+/** While writing a link's text: Word's Hyperlink character style gives it the blue underline. */
+let inLink=0;
 function textOptions(child:SerializedNode){
  const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
  const fontSize=parseFloat(style['font-size']);
- return {text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
+ return {...(inLink?{style:'Hyperlink'}:{}),text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
   subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
   size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
   smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
@@ -189,7 +191,7 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
    const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
    const fontSize=parseFloat(style['font-size']);
    const revision=child.$?.wordRevision;
-   const options={text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
+   const options={...(inLink?{style:'Hyperlink'}:{}),text:child.text??'',bold:f&1?true:undefined,italics:f&2?true:undefined,strike:f&4?true:undefined,underline:f&8?{}:undefined,
     subScript:!!(f&32),superScript:!!(f&64),font:style['font-family']?.split(',')[0].replace(/["']/g,''),
     size:Number.isFinite(fontSize)?fontSize*(style['font-size'].endsWith('pt')?2:1.5):undefined,
     smallCaps:/small-caps/.test(style['font-variant']??'')||undefined,allCaps:/uppercase/.test(style['text-transform']??'')||undefined,
@@ -214,7 +216,10 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
   else if(child.type==='linebreak') runs.push(tracked?(tracked.kind==='insert'?new InsertedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date}):new DeletedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date})):new TextRun({break:1}));
   else if(child.type==='image') runs.push(...await imageRuns(child));
   else if(child.type==='link'||child.type==='autolink') {
-   const content=await inline(child.children,notes,tracked);
+   const linked=/^(https?:|mailto:|tel:)/i.test(child.url??'')||/^#[A-Za-z][\w-]{0,39}$/.test(child.url??'');
+   if(linked)inLink++;
+   let content:ParagraphChild[];
+   try{content=await inline(child.children,notes,tracked);}finally{if(linked)inLink--;}
    if(/^(https?:|mailto:|tel:)/i.test(child.url??'')) runs.push(new ExternalHyperlink({link:child.url!,children:content}));
    // A link to a heading in this document jumps to that heading's bookmark in Word.
    else if(/^#[A-Za-z][\w-]{0,39}$/.test(child.url??'')) runs.push(new InternalHyperlink({anchor:wordBookmarkName(child.url!.slice(1)),children:content}));
