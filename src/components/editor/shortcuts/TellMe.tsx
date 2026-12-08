@@ -24,6 +24,7 @@ import { $createDesignedTable } from '../table/tableActions';
 import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import { $setLineSpacing, $toggleAlignment } from './paragraphShortcuts';
 import { OPEN_PRINT_EVENT } from '../print/printEvent';
+import { openAutoCorrectOptions } from '../autoformat/autoCorrectEvent';
 import { matchesQuery, setTellMeOpen, useTellMeOpen, type TellMeAction } from './tellMeState';
 import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { SHORTCUTS, shortcutKeysFor } from './shortcutList';
@@ -76,6 +77,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Keyboard shortcuts', keywords: 'keys hotkeys help', run: () => setShortcutsDialogOpen(true) },
     { label: 'Print', keywords: 'printer preview page range paper', run: () => { window.dispatchEvent(new CustomEvent(OPEN_PRINT_EVENT, { detail: 'print' })); } },
     { label: 'Export as PDF', keywords: 'save pdf download page range', run: () => { window.dispatchEvent(new CustomEvent(OPEN_PRINT_EVENT, { detail: 'export' })); } },
+    { label: 'AutoCorrect Options', keywords: 'autoformat smart quotes dashes capitalise typing corrections markdown lists', run: openAutoCorrectOptions },
   ];
 }
 

@@ -1,4 +1,4 @@
-const allowed=new Set(['root','paragraph','heading','quote','text','linebreak','tab','list','listitem','table','tablerow','tablecell','link','autolink','image','pagebreak','bookmark','note','caption-number','cross-ref','toc','tracked-insert','tracked-delete','tracked-format','para-mark','mark']);
+const allowed=new Set(['root','paragraph','heading','quote','text','linebreak','tab','list','listitem','table','tablerow','tablecell','link','autolink','image','pagebreak','bookmark','note','caption-number','cross-ref','toc','tracked-insert','tracked-delete','tracked-format','para-mark','mark','horizontalrule']);
 export function validateDocumentContent(content:string):void {
  if(content.length>15_000_000)throw new Error('This document is larger than the 15 MB editing limit.');
  const state=JSON.parse(content);if(state?.root?.type!=='root'||!Array.isArray(state.root.children))throw new Error('Invalid document structure in backup.');

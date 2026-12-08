@@ -17,7 +17,8 @@ import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
-import {AutoCorrectPlugin} from './plugins/AutoCorrectPlugin';
+import {AutoFormatPlugin} from './plugins/AutoFormatPlugin';
+import {PastePlugin} from './plugins/PastePlugin';
 import {useTrackChangesOn} from './review/trackingState';
 import {TabStopsPlugin} from './ruler/TabStopsPlugin';
 import {useEffect} from 'react';
@@ -69,7 +70,7 @@ export function EditorCanvas({columns=1,design}:{columns?:number;design?:PageLay
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        <HistoryPlugin /><AutoCorrectPlugin /><LiveCorrectionPlugin />
+        <HistoryPlugin /><AutoFormatPlugin trackChanges={tracking} /><PastePlugin /><LiveCorrectionPlugin />
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />

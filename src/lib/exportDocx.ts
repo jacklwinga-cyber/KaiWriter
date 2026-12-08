@@ -294,6 +294,8 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
    }
    result.push(new Table({rows,width:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15))}));
   } else if(node.type==='pagebreak') result.push(new Paragraph({children:[new PageBreak()]}));
+  // Word's border line: an empty paragraph with a bottom border.
+  else if(node.type==='horizontalrule') result.push(new Paragraph({children:[],border:{bottom:{style:BorderStyle.SINGLE,size:6,color:'auto',space:1}}}));
   else if(node.type==='image') result.push(new Paragraph({children:await imageRuns(node)}),...captionParagraphs([node]));
   else result.push(...await blocks(node.children??[],level,notes));
  }

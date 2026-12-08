@@ -7,14 +7,14 @@ import { ListNode, ListItemNode } from '@lexical/list';
 import { TableNode, TableRowNode, TableCellNode } from '@lexical/table';
 import { LinkNode, AutoLinkNode } from '@lexical/link';
 import { $generateNodesFromDOM } from '@lexical/html';
-import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import DOMPurify from 'dompurify';
 import {parseDocumentXml} from './safeArchive';
 import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
 import { ImageNode } from '../components/editor/nodes/ImageNode';
 import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_BORDER_WIDTHS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
 import { lexicalBuilder as b } from './lexicalBuilder';
-export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode];
+export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode,HorizontalRuleNode];
 import {MarkNode} from '@lexical/mark';
 import {ParagraphMarkNode,TrackedDeleteNode,TrackedFormatNode,TrackedInsertNode} from '../components/editor/nodes/TrackedChangeNodes';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
@@ -101,9 +101,8 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
  } else if(ext==='txt') content=b.buildEditorState(...(await readDocumentText(file)).split(/\r\n?|\n/).map(t=>b.paragraph(b.text(t))));
  else if(ext==='md'||ext==='markdown') {
-  const editor=createEditor({namespace:'KaiWriterMarkdown',nodes:IMPORT_NODES,onError:e=>{throw e;}});
-  const text=await readDocumentText(file);editor.update(()=>$convertFromMarkdownString(text,TRANSFORMERS),{discrete:true});
-  content=JSON.stringify(editor.getEditorState().toJSON());
+  const {markdownToEditorState}=await import('./markdownDocument');
+  content=markdownToEditorState(await readDocumentText(file));
  } else if(ext==='html'||ext==='htm') {content=htmlToEditorState(await readDocumentText(file));warnings.push('External images and unsafe HTML were removed.');}
  else throw new Error('Choose a DOCX, ODT, KaiWriter, TXT, Markdown or HTML document. PDF, RTF and legacy .doc files need conversion to DOCX first. Legacy .doc files need to be saved as .docx first.');
  validateDocumentContent(content);
