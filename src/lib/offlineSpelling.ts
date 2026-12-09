@@ -1,3 +1,4 @@
+import {englishVariantFor} from './englishVariants';
 import {addonWords} from './advancedWriting';
 import type {SpellingMatch} from './spellingEngine';
 import {loadWritingPreferences} from './writingPreferences';
@@ -10,6 +11,6 @@ export function offlineSpelling(text:string,language:string):Promise<SpellingMat
   const timer=setTimeout(()=>{stop();reject(new Error('Spelling check took too long. Select a shorter passage and try again.'));},30000);
   worker.onmessage=event=>{stop();if(event.data.error)reject(new Error(event.data.error));else resolve(event.data.matches);};
   worker.onerror=()=>{stop();reject(new Error('Offline spelling check could not start.'));};
-  worker.postMessage({text,language,words:[...loadWritingPreferences().words,...addonWords(language)]});
+  worker.postMessage({text,language:englishVariantFor(language)==='en-GB'?'en-GB':'en-US',words:[...loadWritingPreferences().words,...addonWords(language)]});
  });
 }

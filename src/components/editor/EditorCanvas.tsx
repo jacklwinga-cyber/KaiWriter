@@ -25,6 +25,7 @@ import {PastePlugin} from './plugins/PastePlugin';
 import {useTrackChangesOn} from './review/trackingState';
 import {TabStopsPlugin} from './ruler/TabStopsPlugin';
 import {useEffect} from 'react';
+import {useEditorPreferencesOptional} from '../../contexts/useEditorPreferences';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {COMMAND_PRIORITY_LOW,KEY_DOWN_COMMAND} from 'lexical';
 /** Ctrl+Shift+8 (⌘+Shift+8 on Mac): show or hide formatting marks, as in Word. */
@@ -60,6 +61,7 @@ function Placeholder() {
 
 export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?:number;design?:PageLayout;page?:PageBox;paged?:boolean;title?:string}) {
   const tracking=useTrackChangesOn();
+  const proofingLang=useEditorPreferencesOptional()?.localeId??'en-GB';
   const pageBorder=design?pageBorderOf(design):undefined;
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
   // Print Layout pages: newspaper columns flow as one long column set, so they stay on one continuous page.
@@ -75,7 +77,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
       {pages&&page?<PaginationPlugin page={page} layout={design??DEFAULT_PAGE_LAYOUT} showRuler={Boolean(guides.ruler)} pageColor={design?.pageColor} decor={decor} border={borderCss} title={title}/>:decor}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
-          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} {...(design?.hyphenation?{lang:'en','data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
+          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} lang={proofingLang} {...(design?.hyphenation?{'data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />

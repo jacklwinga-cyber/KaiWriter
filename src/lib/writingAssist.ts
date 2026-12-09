@@ -152,7 +152,7 @@ function localClarityIssues(text: string): WritingIssue[] {
   return issues;
 }
 
-async function checkWithLanguageTool(text: string, languageCode = 'en-US'): Promise<WritingIssue[]> {
+async function checkWithLanguageTool(text: string, languageCode = 'en-GB'): Promise<WritingIssue[]> {
   const body = new URLSearchParams({
     text,
     language: languageCode,
@@ -234,7 +234,7 @@ function dedupeIssues(issues: WritingIssue[]): WritingIssue[] {
   return result;
 }
 
-export function localGrammarIssues(text:string,language='en-US'):WritingIssue[] {
+export function localGrammarIssues(text:string,language='en-GB'):WritingIssue[] {
  const issues:WritingIssue[]=[];
  const add=(offset:number,original:string,suggestion:string,message:string,kind:WritingIssueKind='spelling')=>issues.push({id:`offline-${offset}-${issues.length}`,offset,length:original.length,original,suggestions:[suggestion],message,kind,context:snippet(text,offset,original.length),source:'local'});
  const corrections=TYPO_CORRECTIONS;const accepted=new Set([...loadWritingPreferences().words,...addonWords(language)].map(word=>word.toLowerCase()));
@@ -258,16 +258,16 @@ export async function analyzeWriting(
 
   const includeSuggestions = options.includeSuggestions ?? true;
   const prefs=loadAdvancedPreferences();
-  const acceptedWords=new Set([...loadWritingPreferences().words,...addonWords(options.languageCode??'en-US')].map(word=>word.toLowerCase()));
+  const acceptedWords=new Set([...loadWritingPreferences().words,...addonWords(options.languageCode??'en-GB')].map(word=>word.toLowerCase()));
   const filterIssues=(issues:WritingIssue[])=>dedupeIssues(issues).filter(issue=>!(issue.kind==='spelling'&&acceptedWords.has(issue.original.toLowerCase()))).filter(issue=>issue.kind==='spelling'||issue.kind==='grammar'&&prefs.grammar||issue.kind==='punctuation'&&prefs.punctuation||['style','clarity'].includes(issue.kind)&&prefs.clarity);
-  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-US',true)),...advancedGrammarIssues(text,options.languageCode??'en-US')]);
+  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-GB',true)),...advancedGrammarIssues(text,options.languageCode??'en-GB')]);
   if (LOCAL_ONLY || !options.online) {
-    const spelling=await offlineSpelling(text,options.languageCode??'en-US');
-    const basic=localGrammarIssues(text,options.languageCode??'en-US');
-    const rules=[...basic,...advancedGrammarIssues(text,options.languageCode??'en-US').filter(i=>!basic.some(b=>i.offset<b.offset+b.length&&i.offset+i.length>b.offset))];
-    return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?localClarityIssues(text):[]),...advancedGrammarIssues(text,options.languageCode??'en-US')]);
+    const spelling=await offlineSpelling(text,options.languageCode??'en-GB');
+    const basic=localGrammarIssues(text,options.languageCode??'en-GB');
+    const rules=[...basic,...advancedGrammarIssues(text,options.languageCode??'en-GB').filter(i=>!basic.some(b=>i.offset<b.offset+b.length&&i.offset+i.length>b.offset))];
+    return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?localClarityIssues(text):[]),...advancedGrammarIssues(text,options.languageCode??'en-GB')]);
   }
-  const grammarIssues = await checkWithLanguageTool(trimmed, options.languageCode ?? 'en-US');
+  const grammarIssues = await checkWithLanguageTool(trimmed, options.languageCode ?? 'en-GB');
   const localIssues = includeSuggestions ? localClarityIssues(trimmed) : [];
 
   let aiIssues: WritingIssue[] = [];

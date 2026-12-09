@@ -1,7 +1,8 @@
 import type {WritingIssue} from './writingAssist';
 import {loadAdvancedPreferences,activeDictionaryAddons} from './advancedWriting';
 import {englishGrammarFindings} from './grammarRules';
-export function advancedGrammarIssues(text:string,language='en-US'):WritingIssue[]{
+import {englishVariantFor,findVariantSpellings} from './englishVariants';
+export function advancedGrammarIssues(text:string,language='en-GB'):WritingIssue[]{
  const p=loadAdvancedPreferences(),issues:WritingIssue[]=[];
  const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
  const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind);};
@@ -19,6 +20,9 @@ export function advancedGrammarIssues(text:string,language='en-US'):WritingIssue
  if(p.clarity&&p.style==='business')rule(/\bat your earliest convenience\b/gi,()=> 'when you can','Consider clearer, more direct wording. Specify a deadline separately if needed.','style');
  if(p.clarity&&(p.strict||p.style==='academic'))for(const m of text.matchAll(/[^.!?]+[.!?]+|[^.!?]+$/g)){const original=m[0].trim();if(original.split(/\s+/).length>=25&&original.split(/\s+/).length<35)add(m.index!+m[0].indexOf(original),original,[],'Consider splitting this sentence to make the meaning easier to follow.','clarity');}
  for(const pack of activeDictionaryAddons(language))for(const preferred of pack.replacements){const escaped=preferred.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const pattern=new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`,'giu');for(const m of text.matchAll(pattern))add(m.index!+m[1].length,m[2],[preferred.to],`${pack.name}: ${preferred.message}`,'style');}
+ // UK or US spelling, to match the proofing language ("color" in a UK document).
+ const variant=englishVariantFor(language);
+ if(variant&&p.grammar)for(const m of findVariantSpellings(text,variant))add(m.offset,m.original,[m.replacement],variant==='en-GB'?'US spelling. In UK English this is spelled differently.':'UK spelling. In US English this is spelled differently.','spelling');
  // The fuller offline English rules (precise: they rarely flag correct writing).
  if(language.startsWith('en')){
   const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;

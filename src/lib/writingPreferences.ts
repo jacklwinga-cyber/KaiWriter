@@ -11,7 +11,7 @@ export function saveWritingPreferences(value:WritingPreferences){
  localStorage.setItem(key(),JSON.stringify({autoCorrect:value.autoCorrect,words}));window.dispatchEvent(new Event('kaiwriter-writing-changed'));
 }
 export const TYPO_CORRECTIONS:Record<string,string>={teh:'the',recieve:'receive',recieved:'received',seperate:'separate',definately:'definitely',occured:'occurred',adress:'address',buisness:'business',untill:'until',wich:'which',becuase:'because',accomodate:'accommodate',goverment:'government',acheive:'achieve',beleive:'believe',tommorow:'tomorrow',writting:'writing',wierd:'weird',thier:'their'};
-export function correctCommonTypo(word:string,preferences=loadWritingPreferences(),language='en-US'):string|null{
+export function correctCommonTypo(word:string,preferences=loadWritingPreferences(),language='en-GB'):string|null{
  if(!preferences.autoCorrect)return null;
  const fixed=Object.hasOwn(TYPO_CORRECTIONS,word.toLowerCase())?TYPO_CORRECTIONS[word.toLowerCase()]:null;
  if(!fixed||[...preferences.words,...addonWords(language)].some(w=>w.toLowerCase()===word.toLowerCase()))return null;

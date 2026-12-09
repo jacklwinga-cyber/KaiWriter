@@ -351,11 +351,8 @@ function EditorLayout({
 
   const exportInProgress=useRef(false);
   const handleExportDocx = async () => {
+    // Word export is free in every edition; it never asks for an upgrade.
     if(exportInProgress.current)return;
-    if (!isPro) {
-      setIsUpgradeOpen(true);
-      return;
-    }
     exportInProgress.current=true;
     const json = editor.getEditorState().toJSON();
     try {

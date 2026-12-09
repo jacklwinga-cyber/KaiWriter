@@ -33,10 +33,12 @@ export interface EditorPreferences {
   viewMode: EditorViewMode;
   detectLanguageAutomatically: boolean;
   disableSpellCheck: boolean;
+  /** Set once the person picks a proofing language themselves. */
+  localeChosen?: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
-  localeId: 'en-US',
+  localeId: 'en-GB',
   zoom: 100,
   viewMode: 'print',
   detectLanguageAutomatically: true,
@@ -47,7 +49,10 @@ export function loadEditorPreferences(): EditorPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_EDITOR_PREFERENCES;
-    return { ...DEFAULT_EDITOR_PREFERENCES, ...(JSON.parse(raw) as Partial<EditorPreferences>) };
+    const stored = JSON.parse(raw) as Partial<EditorPreferences>;
+    // Earlier versions saved English (US) as a default nobody chose; British English is now the default.
+    if (!stored.localeChosen && (stored.localeId === undefined || stored.localeId === 'en-US')) stored.localeId = 'en-GB';
+    return { ...DEFAULT_EDITOR_PREFERENCES, ...stored };
   } catch {
     return DEFAULT_EDITOR_PREFERENCES;
   }
@@ -58,7 +63,7 @@ export function saveEditorPreferences(prefs: EditorPreferences) {
 }
 
 export function getLocaleById(id: string): ProofingLocale {
-  return PROOFING_LOCALES.find((l) => l.id === id) ?? PROOFING_LOCALES[0];
+  return PROOFING_LOCALES.find((l) => l.id === id) ?? PROOFING_LOCALES[1];
 }
 
 export function clampZoom(value: number): number {

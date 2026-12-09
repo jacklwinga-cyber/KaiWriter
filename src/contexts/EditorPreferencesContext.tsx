@@ -32,7 +32,7 @@ export function EditorPreferencesProvider({ children }: { children: React.ReactN
   }, []);
 
   const setLocaleId = useCallback((localeId: string) => {
-    persist({ ...prefs, localeId });
+    persist({ ...prefs, localeId, localeChosen: true });
   }, [persist, prefs]);
 
   const setZoom = useCallback((zoom: number) => {
