@@ -45,6 +45,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Ctrl+Y', mac: 'Cmd+Shift+Z', label: 'Redo', group: 'Editing' },
   { keys: 'Ctrl+F', label: 'Find', group: 'Editing' },
   { keys: 'Ctrl+H', label: 'Find and replace', group: 'Editing' },
+  { keys: 'Ctrl+G', label: 'Go To (page, heading, table, picture, link)', group: 'Editing' },
 
   { keys: 'Ctrl+Alt+M', label: 'New comment', group: 'Review' },
 

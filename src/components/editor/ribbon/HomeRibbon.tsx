@@ -62,7 +62,8 @@ import {
   type ParagraphFormat,
 } from '../../../lib/paragraphFormat';
 import { ParagraphFormatPopover } from './ParagraphFormatPopover';
-import { PilcrowSquare } from 'lucide-react';
+import { PilcrowSquare, Search, Replace, CornerDownRight } from 'lucide-react';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 
 // ── Colour presets ─────────────────────────────────────────────────────────
 
@@ -614,6 +615,17 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
           <Brush size={20} style={{ color: 'var(--accent-primary)' }} />
           <span style={{ fontSize: '12px' }}>Styles</span>
         </RibbonIconButton>
+      </div>
+      {/* Editing, as in Word: Find, Replace and Go To. */}
+      <div className={styles.compactRibbonGroup} aria-label="Editing">
+        <div className={styles.ribbonColumn}>
+          {([['find', 'Find', 'Find (Ctrl+F)', Search], ['replace', 'Replace', 'Replace (Ctrl+H)', Replace], ['goto', 'Go To', 'Go To (Ctrl+G)', CornerDownRight]] as const).map(([mode, label, title, Icon]) => (
+            <button key={mode} type="button" title={title} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(OPEN_FIND_COMMAND, mode)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <Icon size={14} /><span>{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -202,3 +202,12 @@ html[data-theme="light"] body{background-color:#f3f1ec;color:#172235;color-schem
 .kw-section-break{border-top:3px double #8aa0b5;margin:22px 0;height:1px;position:relative;user-select:none}.kw-section-break:after{content:attr(data-label);font:11px Arial;color:#6b7f93;background:var(--bg-paper,#fff);position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:0 6px;white-space:nowrap}
 [data-kw-paged] > .kw-section-break{overflow:visible}[data-kw-paged] > .kw-section-break:after{top:-7px}
 @media print{.kw-section-break{border:0;margin:0;height:0}.kw-section-break[data-section-break=nextPage]{break-after:page}.kw-section-break:after{display:none}}
+
+/* Find & Replace: every match, and the current one. */
+::highlight(kw-find) {
+  background-color: rgba(255, 213, 0, 0.45);
+}
+::highlight(kw-find-current) {
+  background-color: rgba(255, 140, 0, 0.75);
+  color: #000;
+}

@@ -15,7 +15,7 @@ import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
 import { paragraphTarget, setParagraphFormat } from '../../../lib/paragraphStyleState';
-import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 
 const ALIGN_KEYS: Record<string, ElementFormatType> = { e: 'center', l: 'left', r: 'right', j: 'justify' };
 const SPACING_KEYS: Record<string, number> = { Digit1: 1, Digit2: 2, Digit5: 1.5 };
@@ -66,7 +66,8 @@ export function WordShortcutsPlugin() {
         const block = $isRangeSelection(after) ? paragraphTarget(after.anchor.getNode()) : null;
         if (block && $isElementNode(block)) setParagraphFormat(block, { columnBreak: true });
       });
-      if (!e.altKey && !e.shiftKey && key === 'h') { e.preventDefault(); editor.dispatchCommand(TOGGLE_FIND_REPLACE_COMMAND, undefined); return true; }
+      if (!e.altKey && !e.shiftKey && key === 'h') { e.preventDefault(); editor.dispatchCommand(OPEN_FIND_COMMAND, 'replace'); return true; }
+      if (!e.altKey && !e.shiftKey && key === 'g') { e.preventDefault(); editor.dispatchCommand(OPEN_FIND_COMMAND, 'goto'); return true; }
       if (!e.altKey && !e.shiftKey && ALIGN_KEYS[key]) return run(() => $toggleAlignment(ALIGN_KEYS[key]));
       if (!e.altKey && !e.shiftKey && SPACING_KEYS[e.code]) return run(() => $setLineSpacing(SPACING_KEYS[e.code]));
       if (e.altKey && !e.shiftKey && HEADING_KEYS[e.code]) {

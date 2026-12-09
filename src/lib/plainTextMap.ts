@@ -176,3 +176,46 @@ export function getSelectionPlainTextRange(editor: LexicalEditor): { start: numb
   });
   return range;
 }
+/** A piece of a plain-text range inside one text node. */
+export interface TextNodePiece {
+  key: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * For each range whose text still matches `original`, the text-node pieces it
+ * covers (a range can span several nodes). Ranges whose text changed since
+ * they were computed are left out, so stale suggestions are never highlighted.
+ */
+export function piecesForRanges<T extends { offset: number; length: number; original: string }>(
+  map: PlainTextMap,
+  ranges: T[],
+): Array<{ range: T; pieces: TextNodePiece[] }> {
+  const result: Array<{ range: T; pieces: TextNodePiece[] }> = [];
+  const { segments } = map;
+  for (const range of ranges) {
+    const end = range.offset + range.length;
+    if (range.length <= 0 || map.text.slice(range.offset, end) !== range.original) continue;
+    // Segments are in document order: binary-search the first one ending after the range start.
+    let lo = 0;
+    let hi = segments.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (segments[mid].end <= range.offset) lo = mid + 1;
+      else hi = mid;
+    }
+    const pieces: TextNodePiece[] = [];
+    for (let i = lo; i < segments.length && segments[i].start < end; i++) {
+      const segment = segments[i];
+      pieces.push({
+        key: segment.node.getKey(),
+        start: Math.max(range.offset, segment.start) - segment.start,
+        end: Math.min(end, segment.end) - segment.start,
+      });
+    }
+    if (pieces.length) result.push({ range, pieces });
+  }
+  return result;
+}
+

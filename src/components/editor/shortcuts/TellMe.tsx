@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { isApplePlatform } from '../../../lib/platform';
 import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
 import { $insertSectionBreak, openSectionSettings } from '../sections/sectionEvents';
@@ -80,7 +81,8 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Update table of contents', keywords: 'toc refresh', run: cmd(UPDATE_TOC_COMMAND, 'all') },
     { label: 'New comment', keywords: 'note remark annotate', run: cmd(NEW_COMMENT_COMMAND) },
     { label: 'Find', keywords: 'search', run: cmd(TOGGLE_FIND_REPLACE_COMMAND) },
-    { label: 'Replace', keywords: 'find and replace substitute', run: cmd(TOGGLE_FIND_REPLACE_COMMAND) },
+    { label: 'Replace', keywords: 'find and replace substitute match case whole words wildcards', run: () => editor.dispatchCommand(OPEN_FIND_COMMAND, 'replace') },
+    { label: 'Go To', keywords: 'go to page heading table picture link jump f5', run: () => editor.dispatchCommand(OPEN_FIND_COMMAND, 'goto') },
     { label: 'Undo', run: cmd(UNDO_COMMAND) },
     { label: 'Redo', run: cmd(REDO_COMMAND) },
     { label: 'Check accessibility', keywords: 'alt text screen reader a11y', run: () => setAccessibilityPaneOpen(true) },
