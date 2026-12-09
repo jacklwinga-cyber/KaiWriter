@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { fillFields, formatPageNumber, joinParts, pageHeaderFooter, splitParts } from '../headerFooter';
 import { normalizePageLayout } from '../pageLayout';
 import { normalizeSectionSettings, sectionLayouts } from '../sections';
-import { headerFooterText, readWordSections, sectionBreaks } from '../docxSectionImport';
+import { evenAndOddHeaders, headerFooterText, readWordSections, sectionBreaks } from '../docxSectionImport';
 import { lexicalToDocxBlob } from '../exportDocx';
 import { addPageHeadersFooters } from '../documentPdf';
 
@@ -91,6 +91,41 @@ describe('header and footer', () => {
     expect(pages).toBe(2);
     const rows = Array.from(article.querySelectorAll('[data-pdf-header-footer]')).map((r) => r.textContent);
     expect(rows).toEqual(['Plan', 'I of 2', 'Plan', 'Annex I']);
+    article.remove();
+  });
+
+  it('uses the even header and footer on even-numbered pages', () => {
+    const l = { headerText: 'Odd', footerText: '\t\t{page}', differentOddEven: true, evenHeaderText: 'Even', evenFooterText: '{page}', differentFirstPage: true, firstHeaderText: '' };
+    expect(pageHeaderFooter(l, true, 1).header).toBe('');
+    expect(pageHeaderFooter(l, false, 2)).toEqual({ header: 'Even', footer: '{page}' });
+    expect(pageHeaderFooter(l, false, 3)).toEqual({ header: 'Odd', footer: '\t\t{page}' });
+    expect(pageHeaderFooter({ headerText: 'Same' }, false, 2).header).toBe('Same');
+  });
+
+  it('exports and re-imports odd and even pages', async () => {
+    const layout = normalizePageLayout({ pageSize: 'A4', headerText: 'Odd page', differentOddEven: true, evenHeaderText: 'Even page', evenFooterText: '{page}\t\t' });
+    const doc = { root: { type: 'root', version: 1, children: [para('One')] } };
+    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Book', null, layout));
+    const settings = await zip.file('word/settings.xml')!.async('string');
+    expect(settings).toContain('evenAndOddHeaders');
+    expect(evenAndOddHeaders(settings)).toBe(true);
+    const documentXml = await zip.file('word/document.xml')!.async('string');
+    expect(documentXml).toMatch(/headerReference w:type="even"/);
+    const parts = new Map<string, string>();
+    for (const name of Object.keys(zip.files)) if (/^word\/(header|footer)\d+\.xml$/.test(name)) parts.set(name, await zip.file(name)!.async('string'));
+    const { sections } = readWordSections(documentXml, await zip.file('word/_rels/document.xml.rels')!.async('string'), parts);
+    expect(sections[0].settings).toMatchObject({ headerText: 'Odd page', evenHeaderText: 'Even page', evenFooterText: '{page}' });
+  });
+
+  it('draws even headers on even PDF pages', () => {
+    const article = document.createElement('article');
+    article.innerHTML = '<p>a</p><p>b</p><p>c</p>';
+    document.body.append(article);
+    const tops = [96, 1123 + 96, 2246 + 96];
+    Array.from(article.children).forEach((el, i) => { (el as HTMLElement).getBoundingClientRect = () => ({ top: tops[i], bottom: tops[i] + 20 } as DOMRect); });
+    article.getBoundingClientRect = () => ({ top: 0, bottom: 3369 } as DOMRect);
+    addPageHeadersFooters(article, normalizePageLayout({ headerText: 'Odd {page}', differentOddEven: true, evenHeaderText: 'Even {page}' }), 'T', 1123, { top: 96, right: 96, bottom: 96, left: 96 });
+    expect(Array.from(article.querySelectorAll('[data-pdf-header-footer]')).map((r) => r.textContent)).toEqual(['Odd 1', 'Even 2', 'Odd 3']);
     article.remove();
   });
 });

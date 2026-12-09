@@ -54,7 +54,7 @@ export function headerFooterText(xml: string): string {
     walk(p);
     // Centred or right-aligned text sits in the centre or right part (Word's header tab stops).
     const jc = attr(childOf(childOf(p, 'pPr'), 'jc'), 'val');
-    const text = line.replace(/^ +| +$/g, '');
+    const text = line.replace(/^ +| +$/g, '').replace(/[\t ]+$/, '');
     if (text.trim()) lines.push(text.includes('\t') ? text : jc === 'center' ? `\t${text}` : jc === 'right' || jc === 'end' ? `\t\t${text}` : text);
   }
   return lines.join('\n');
@@ -110,6 +110,10 @@ export function readWordSections(documentXml: string, rels: string | undefined, 
       settings.firstHeaderText = textOf(refs('headerReference').find((r) => attr(r, 'type') === 'first')) ?? '';
       settings.firstFooterText = textOf(refs('footerReference').find((r) => attr(r, 'type') === 'first')) ?? '';
     }
+    const evenHeader = textOf(refs('headerReference').find((r) => attr(r, 'type') === 'even'));
+    const evenFooter = textOf(refs('footerReference').find((r) => attr(r, 'type') === 'even'));
+    if (evenHeader !== undefined) settings.evenHeaderText = evenHeader;
+    if (evenFooter !== undefined) settings.evenFooterText = evenFooter;
     const fmt = attr(childOf(s, 'pgNumType'), 'fmt');
     if (isPageNumberFormat(fmt) && fmt !== 'decimal') settings.pageNumberFormat = fmt;
     const start = Number(attr(childOf(s, 'pgNumType'), 'start'));
@@ -143,6 +147,8 @@ export function sectionBreaks(sections: WordSection[]): SectionBreakInfo[] {
     // A header left out is linked to the previous section's.
     if (cur.headerText !== undefined) changed.headerText = cur.headerText;
     if (cur.footerText !== undefined) changed.footerText = cur.footerText;
+    if (cur.evenHeaderText !== undefined) changed.evenHeaderText = cur.evenHeaderText;
+    if (cur.evenFooterText !== undefined) changed.evenFooterText = cur.evenFooterText;
     if (cur.pageNumberStart !== undefined) changed.pageNumberStart = cur.pageNumberStart;
     // A different first page and the number format are each section's own in Word.
     if (Boolean(cur.differentFirstPage) !== Boolean(prev.differentFirstPage)) changed.differentFirstPage = Boolean(cur.differentFirstPage);
@@ -181,4 +187,12 @@ export function applySectionMarkers(stateJson: string, breaks: SectionBreakInfo[
   }
   state.root.children = out;
   return JSON.stringify(state);
+}
+
+/** Word's "Different Odd & Even Pages" is a document setting (w:evenAndOddHeaders in settings.xml). */
+export function evenAndOddHeaders(settingsXml: string | undefined | null): boolean {
+  if (!settingsXml) return false;
+  const doc = new DOMParser().parseFromString(settingsXml, 'application/xml');
+  const el = doc.getElementsByTagNameNS(W_NS, 'evenAndOddHeaders')[0];
+  return Boolean(el) && !/^(0|false|off)$/i.test(attr(el, 'val') ?? '');
 }

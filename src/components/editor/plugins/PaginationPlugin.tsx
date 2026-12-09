@@ -383,7 +383,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             {(() => {
               const sec = layouts[pageSections[k] ?? 0] ?? layout;
               const firstOfSection = k === 0 || pageSections[k - 1] !== pageSections[k];
-              const { header, footer } = pageHeaderFooter(sec, firstOfSection);
+              const { header, footer } = pageHeaderFooter(sec, firstOfSection, numbers[k] ?? k + 1);
               const ctx = { page: formatPageNumber(numbers[k] ?? k + 1, sec.pageNumberFormat), pages, title: title ?? '', date };
               const line = (text: string, cls: string, pos: React.CSSProperties) => {
                 if (!text) return null;

@@ -27,6 +27,8 @@ export interface SectionSettings {
   firstHeaderText?: string;
   firstFooterText?: string;
   pageNumberFormat?: PageNumberFormat;
+  evenHeaderText?: string;
+  evenFooterText?: string;
 }
 
 export interface SectionBreakInfo { start: SectionStart; settings: SectionSettings }

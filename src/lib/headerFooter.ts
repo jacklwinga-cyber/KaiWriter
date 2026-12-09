@@ -83,13 +83,18 @@ export interface HeaderFooterLayout {
   firstHeaderText?: string;
   firstFooterText?: string;
   pageNumberFormat?: PageNumberFormat;
+  /** Word's "Different Odd & Even Pages": even-numbered pages use the even header and footer. */
+  differentOddEven?: boolean;
+  evenHeaderText?: string;
+  evenFooterText?: string;
 }
 
 /** The header and footer text a page shows; legacy "show page numbers" adds the number on the right. */
-export function pageHeaderFooter(l: HeaderFooterLayout, firstOfSection: boolean): { header: string; footer: string } {
+export function pageHeaderFooter(l: HeaderFooterLayout, firstOfSection: boolean, pageNumber = 1): { header: string; footer: string } {
   if (l.differentFirstPage && firstOfSection) return { header: l.firstHeaderText ?? '', footer: l.firstFooterText ?? '' };
-  const header = l.headerText ?? '';
-  let footer = l.footerText ?? '';
+  const even = Boolean(l.differentOddEven) && pageNumber % 2 === 0;
+  const header = (even ? l.evenHeaderText : l.headerText) ?? '';
+  let footer = (even ? l.evenFooterText : l.footerText) ?? '';
   if (l.showPageNumbers && !/\{page\}/.test(`${header}${footer}`)) {
     const [a, b, c] = splitParts(footer);
     footer = joinParts([a, b, c ? `${c} {page}` : '{page}']);
@@ -99,7 +104,7 @@ export function pageHeaderFooter(l: HeaderFooterLayout, firstOfSection: boolean)
 
 /** Whether any page could show a header or footer. */
 export function hasHeaderFooter(l: HeaderFooterLayout): boolean {
-  return Boolean(l.headerText || l.footerText || l.showPageNumbers || (l.differentFirstPage && (l.firstHeaderText || l.firstFooterText)));
+  return Boolean(l.headerText || l.footerText || l.showPageNumbers || (l.differentFirstPage && (l.firstHeaderText || l.firstFooterText)) || (l.differentOddEven && (l.evenHeaderText || l.evenFooterText)));
 }
 
 /** Only the header-and-footer settings, checked (for page layouts and sections). */
@@ -109,5 +114,8 @@ export function normalizeHeaderFooterExtras(v: Record<string, unknown>): Partial
   if (typeof v.firstHeaderText === 'string') out.firstHeaderText = v.firstHeaderText.slice(0, 2000);
   if (typeof v.firstFooterText === 'string') out.firstFooterText = v.firstFooterText.slice(0, 2000);
   if (isPageNumberFormat(v.pageNumberFormat)) out.pageNumberFormat = v.pageNumberFormat;
+  if (typeof v.differentOddEven === 'boolean') out.differentOddEven = v.differentOddEven;
+  if (typeof v.evenHeaderText === 'string') out.evenHeaderText = v.evenHeaderText.slice(0, 2000);
+  if (typeof v.evenFooterText === 'string') out.evenFooterText = v.evenFooterText.slice(0, 2000);
   return out;
 }

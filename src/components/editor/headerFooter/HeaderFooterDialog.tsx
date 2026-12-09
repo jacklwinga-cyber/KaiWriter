@@ -12,7 +12,7 @@ import { HEADER_FIELDS, PAGE_NUMBER_FORMATS, fillFields, formatPageNumber, joinP
 import { OPEN_HEADER_FOOTER_EVENT, type HeaderFooterPart } from './headerFooterEvents';
 
 type Parts = [string, string, string];
-type Key = 'header' | 'footer' | 'firstHeader' | 'firstFooter';
+type Key = 'header' | 'footer' | 'firstHeader' | 'firstFooter' | 'evenHeader' | 'evenFooter';
 
 const field: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, flex: 1, minWidth: 0 };
 const input: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'inherit', font: 'inherit', minWidth: 0 };
@@ -57,6 +57,9 @@ export function HeaderFooterDialog({ layout, title, focus, onChange, onClose }: 
   const [differentFirst, setDifferentFirst] = useState(Boolean(layout.differentFirstPage));
   const [firstHeader, setFirstHeader] = useState<Parts>(splitParts(layout.firstHeaderText));
   const [firstFooter, setFirstFooter] = useState<Parts>(splitParts(layout.firstFooterText));
+  const [oddEven, setOddEven] = useState(Boolean(layout.differentOddEven));
+  const [evenHeader, setEvenHeader] = useState<Parts>(splitParts(layout.evenHeaderText));
+  const [evenFooter, setEvenFooter] = useState<Parts>(splitParts(layout.evenFooterText));
   const [format, setFormat] = useState<PageNumberFormat>(layout.pageNumberFormat ?? 'decimal');
   const [start, setStart] = useState(layout.pageNumberStart !== undefined ? String(layout.pageNumberStart) : '');
   const [showNumbers, setShowNumbers] = useState(Boolean(layout.showPageNumbers));
@@ -69,7 +72,7 @@ export function HeaderFooterDialog({ layout, title, focus, onChange, onClose }: 
   }, [focus]);
 
   const setters: Record<Key, [Parts, (p: Parts) => void]> = {
-    header: [header, setHeader], footer: [footer, setFooter], firstHeader: [firstHeader, setFirstHeader], firstFooter: [firstFooter, setFirstFooter],
+    header: [header, setHeader], footer: [footer, setFooter], firstHeader: [firstHeader, setFirstHeader], firstFooter: [firstFooter, setFirstFooter], evenHeader: [evenHeader, setEvenHeader], evenFooter: [evenFooter, setEvenFooter],
   };
   const onFocus = (key: Key, index: number, el: HTMLInputElement) => { last.current = { key, index, el }; };
   const insertField = (token: string) => {
@@ -100,6 +103,9 @@ export function HeaderFooterDialog({ layout, title, focus, onChange, onClose }: 
       differentFirstPage: differentFirst,
       firstHeaderText: joinParts(firstHeader),
       firstFooterText: joinParts(firstFooter),
+      differentOddEven: oddEven,
+      evenHeaderText: joinParts(evenHeader),
+      evenFooterText: joinParts(evenFooter),
     };
     if (start.trim() !== '' && Number.isInteger(startNum) && startNum >= 0 && startNum <= 9999) next.pageNumberStart = startNum;
     else delete next.pageNumberStart;
@@ -131,6 +137,17 @@ export function HeaderFooterDialog({ layout, title, focus, onChange, onClose }: 
             <PartsRow id="firstHeader" label="First page header" parts={firstHeader} onChange={setFirstHeader} onFocus={onFocus} />
             <PartsRow id="firstFooter" label="First page footer" parts={firstFooter} onChange={setFirstFooter} onFocus={onFocus} />
             <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)' }}>Leave these empty for a title page with no header or footer.</p>
+          </>
+        )}
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input type="checkbox" checked={oddEven} onChange={(e) => setOddEven(e.target.checked)} /> Different odd &amp; even pages
+        </label>
+        {oddEven && (
+          <>
+            <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)' }}>The header and footer above are for odd pages; these are for even pages (as in a printed book, often mirrored: page numbers on the outside edge).</p>
+            <div><button type="button" className="kw-button" style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => { setEvenHeader([header[2], header[1], header[0]]); setEvenFooter([footer[2], footer[1], footer[0]]); }}>Mirror the odd pages</button></div>
+            <PartsRow id="evenHeader" label="Even page header" parts={evenHeader} onChange={setEvenHeader} onFocus={onFocus} />
+            <PartsRow id="evenFooter" label="Even page footer" parts={evenFooter} onChange={setEvenFooter} onFocus={onFocus} />
           </>
         )}
         <p style={legend}>Page numbers</p>

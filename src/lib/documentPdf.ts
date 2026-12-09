@@ -104,7 +104,7 @@ export function addPageHeadersFooters(article:HTMLElement,layout:PageLayout,titl
  };
  for(let k=0;k<pages;k++){
   const sec=layouts[pageSections[k]]??layout;
-  const {header,footer}=pageHeaderFooter(sec,k===0||pageSections[k-1]!==pageSections[k]);
+  const {header,footer}=pageHeaderFooter(sec,k===0||pageSections[k-1]!==pageSections[k],numbers[k]??k+1);
   if(!header&&!footer)continue;
   const ctx={page:formatPageNumber(numbers[k]??k+1,sec.pageNumberFormat),pages,title,date};
   const box=document.createElement('div');box.style.cssText=`position:absolute;top:${k*pageHeight}px;left:0;right:0;height:${pageHeight}px;pointer-events:none`;

@@ -22,7 +22,7 @@ import { markReferenceFields, markReferenceHtml, applyReferenceMarkers } from '.
 import { markComments, readWordComments, applyCommentMarkers, type ImportedComment } from './docxCommentImport';
 import { readDocxListFormats, type DocxListFormat } from './docxListImport';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
-import { applySectionMarkers, readWordSections, sectionBreaks, type WordSection } from './docxSectionImport';
+import { applySectionMarkers, evenAndOddHeaders, readWordSections, sectionBreaks, type WordSection } from './docxSectionImport';
 import type { SectionBreakInfo } from './sections';
 
 export type { ImportedComment };
@@ -39,6 +39,8 @@ export interface DocxPrepared {
   /** Word sections, in order (the first is the document's page layout). */
   sections: WordSection[];
   breaks: SectionBreakInfo[];
+  /** Word's "Different Odd & Even Pages". */
+  evenAndOdd?: boolean;
 }
 
 const NOTHING = (bytes: ArrayBuffer): DocxPrepared => ({ bytes, styleMap: [], savedStyles: null, wordComments: [], tables: [], lists: [], sections: [], breaks: [] });
@@ -71,6 +73,7 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
       const found = readWordSections(xml, rels, parts);
       out.sections = found.sections;
       out.breaks = sectionBreaks(found.sections);
+      out.evenAndOdd = evenAndOddHeaders(await read('word/settings.xml'));
       if (found.xml) xml = found.xml;
     } catch { /* one section */ }
     const pass = (fn: (x: string) => string | null) => { try { xml = fn(xml) ?? xml; } catch { /* skip this pass */ } };
