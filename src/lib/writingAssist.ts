@@ -263,7 +263,8 @@ export async function analyzeWriting(
   if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-US',true)),...advancedGrammarIssues(text,options.languageCode??'en-US')]);
   if (LOCAL_ONLY || !options.online) {
     const spelling=await offlineSpelling(text,options.languageCode??'en-US');
-    const rules=localGrammarIssues(text,options.languageCode??'en-US');
+    const basic=localGrammarIssues(text,options.languageCode??'en-US');
+    const rules=[...basic,...advancedGrammarIssues(text,options.languageCode??'en-US').filter(i=>!basic.some(b=>i.offset<b.offset+b.length&&i.offset+i.length>b.offset))];
     return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?localClarityIssues(text):[]),...advancedGrammarIssues(text,options.languageCode??'en-US')]);
   }
   const grammarIssues = await checkWithLanguageTool(trimmed, options.languageCode ?? 'en-US');

@@ -1,4 +1,5 @@
 import { LinksPlugin } from './plugins/LinksPlugin';
+import { WordCountPlugin } from './review/WordCountPlugin';
 import { ContextMenuPlugin } from './plugins/ContextMenuPlugin';
 import { MiniToolbarPlugin } from './plugins/MiniToolbarPlugin';
 import { normalizeLinkUrl } from './links/linkUtils';
@@ -100,6 +101,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
         <NotesList />
         <TabStopsPlugin />
         <SectionsPlugin />
+        <WordCountPlugin />
         <ReadModePlugin />
         <MergeFieldHighlightPlugin />
         <WordShortcutsPlugin />

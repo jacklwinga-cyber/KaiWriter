@@ -1,9 +1,10 @@
 /** The Review tab: proofing, comments, track changes, compare and accessibility. */
+import { openWordCount } from '../review/wordCountEvents';
 import { useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight,
-  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2,
+  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2, Hash,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { Dropdown } from './RibbonDropdown';
@@ -67,6 +68,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
           <Small icon={<Accessibility {...smallIcon} />} label="Check Accessibility" title="Find things that make the document hard to read with a screen reader"
             onClick={() => setAccessibilityPaneOpen(true)} />
           <Small icon={<ClipboardCheck {...smallIcon} />} label="Check document" title="Check before sending" onClick={onCheckDocument} />
+          <Small icon={<Hash {...smallIcon} />} label="Word Count" title="Words, characters and readability (Ctrl+Shift+G)" onClick={openWordCount} />
           <Small icon={<Wand2 {...smallIcon} />} label="AutoCorrect Options" title="Smart quotes, dashes, capitals, automatic lists and the corrections list" onClick={openAutoCorrectOptions} />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import {extractBracketTokens} from '../../../lib/mergeFields';
+import { openWordCount } from '../review/wordCountEvents';
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot } from 'lexical';
@@ -80,7 +81,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
       <div className={styles.statusBar}>
         <div className={styles.statusLeft}>
           {pageInfo ? <span aria-live="polite">Page {pageInfo.current} of {pageInfo.total}</span> : <span>Approx. {pageCount} {pageCount===1?'page':'pages'}</span>}
-          <span>{wordCount} words</span>
+          <button type="button" className={styles.statusBtn} title="Word count and readability (Ctrl+Shift+G)" onClick={openWordCount}>{wordCount} words</button>
           <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
             {localeLabel}
           </button>

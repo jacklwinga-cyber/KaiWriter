@@ -1,5 +1,6 @@
 import type {WritingIssue} from './writingAssist';
 import {loadAdvancedPreferences,activeDictionaryAddons} from './advancedWriting';
+import {englishGrammarFindings} from './grammarRules';
 export function advancedGrammarIssues(text:string,language='en-US'):WritingIssue[]{
  const p=loadAdvancedPreferences(),issues:WritingIssue[]=[];
  const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
@@ -18,5 +19,15 @@ export function advancedGrammarIssues(text:string,language='en-US'):WritingIssue
  if(p.clarity&&p.style==='business')rule(/\bat your earliest convenience\b/gi,()=> 'when you can','Consider clearer, more direct wording. Specify a deadline separately if needed.','style');
  if(p.clarity&&(p.strict||p.style==='academic'))for(const m of text.matchAll(/[^.!?]+[.!?]+|[^.!?]+$/g)){const original=m[0].trim();if(original.split(/\s+/).length>=25&&original.split(/\s+/).length<35)add(m.index!+m[0].indexOf(original),original,[],'Consider splitting this sentence to make the meaning easier to follow.','clarity');}
  for(const pack of activeDictionaryAddons(language))for(const preferred of pack.replacements){const escaped=preferred.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const pattern=new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`,'giu');for(const m of text.matchAll(pattern))add(m.index!+m[1].length,m[2],[preferred.to],`${pack.name}: ${preferred.message}`,'style');}
+ // The fuller offline English rules (precise: they rarely flag correct writing).
+ if(language.startsWith('en')){
+  const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;
+  const taken=issues.map(i=>[i.offset,i.offset+i.length] as const);
+  for(const f of englishGrammarFindings(text)){
+   if(issues.length>=150)break;
+   if(!wanted(f.kind)||taken.some(([a,b])=>f.offset<b&&f.offset+f.length>a))continue;
+   add(f.offset,f.original,f.suggestions,f.message,f.kind);taken.push([f.offset,f.offset+f.length]);
+  }
+ }
  return issues;
 }

@@ -3,6 +3,7 @@
  * (Ctrl+1/2/5), Normal (Ctrl+Shift+N) and Heading 1–3 (Ctrl+Alt+1/2/3), plus
  * Ctrl+/ for the Keyboard Shortcuts dialog. (Ctrl+Shift+8 for ¶ marks lives with the page view.) On a Mac, Cmd and Option.
  */
+import { openWordCount } from '../review/wordCountEvents';
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $createParagraphNode, $getSelection, $insertNodes, $isElementNode, $isRangeSelection, COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, REDO_COMMAND, UNDO_COMMAND, type ElementFormatType } from 'lexical';
@@ -73,6 +74,7 @@ export function WordShortcutsPlugin() {
         editor.dispatchCommand(APPLY_STYLE_COMMAND, HEADING_KEYS[e.code]);
         return true;
       }
+      if (!e.altKey && e.shiftKey && key === 'g') { e.preventDefault(); openWordCount(); return true; }
       if (!e.altKey && e.shiftKey && key === 'n') {
         e.preventDefault();
         editor.dispatchCommand(APPLY_STYLE_COMMAND, 'Normal');
