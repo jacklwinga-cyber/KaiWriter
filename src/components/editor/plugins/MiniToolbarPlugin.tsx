@@ -58,7 +58,10 @@ export function MiniToolbarPlugin() {
       setPos({ top, left: Math.min(Math.max(8, rect.left + rect.width / 2 - 190), window.innerWidth - 390) });
     };
     // Shown after a mouse selection (as in Word), not while selecting with the keyboard.
-    const onMouseUp = () => setTimeout(show, 0);
+    // Only a selection made with the mouse in the text shows it: a click on the ribbon
+    // or a menu also ends in a mouseup, while the text selection is still there.
+    let downInText = false;
+    const onMouseUp = () => { if (downInText) setTimeout(show, 0); downInText = false; };
     const onKeyDown = (e: KeyboardEvent) => { if (!['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) hide(); };
     const onScroll = () => hide();
     let root: HTMLElement | null = null;
@@ -77,8 +80,9 @@ export function MiniToolbarPlugin() {
       return false;
     }, COMMAND_PRIORITY_LOW);
     const onDocMouseDown = (e: MouseEvent) => {
+      downInText = !!root?.contains(e.target as Node);
       if (barRef.current?.contains(e.target as Node)) return;
-      if (root?.contains(e.target as Node)) return; // a new selection decides
+      if (downInText) return; // a new selection decides
       hide();
     };
     document.addEventListener('mousedown', onDocMouseDown);
