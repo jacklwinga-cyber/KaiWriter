@@ -20,4 +20,4 @@ jobs:
       - run: npm test
       # build = tsc -b && vite build
       - run: npm run build
-      # Lint is not gated yet: ~43 pre-existing react-hooks errors. Add `npm run lint` once cleared.
+      - run: npm run lint

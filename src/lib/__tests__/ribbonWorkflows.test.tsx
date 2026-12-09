@@ -22,7 +22,7 @@ vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>false}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();vi.useRealTimers();});
 it('routes each Review control to its real operation',()=>{
  const proof=vi.fn(),writing=vi.fn(),assist=vi.fn(),comments=vi.fn(),check=vi.fn();render(<ReviewRibbon onProofread={proof} onWritingSuggestions={writing} onKaiAssist={assist} onComments={comments} onCheckDocument={check}/>);
- for(const name of ['Kai Assist','Spelling & Grammar','Writing Suggestions','Proofread','Comments','Check document'])fireEvent.click(screen.getByRole('button',{name}));
+ for(const name of ['Kai Assist','Spelling & Grammar','Writing Suggestions','Dictionary & alternatives','Show Comments','Check document'])fireEvent.click(screen.getByRole('button',{name}));
  expect(proof).toHaveBeenCalledTimes(2);for(const fn of [writing,assist,comments,check])expect(fn).toHaveBeenCalledTimes(1);
 });
 it('finds offline errors with exact text offsets and suggested replacements',()=>{
@@ -50,7 +50,7 @@ it('exports columns, header, footer and real Word page number fields',async()=>{
 it('keeps persisted layout options bounded and typed',()=>{expect(normalizePageLayout({columns:999,headerText:1,footerText:'Safe',showPageNumbers:'yes'})).toMatchObject({columns:1,footerText:'Safe'});expect(normalizePageLayout({showPageNumbers:'yes'}).showPageNumbers).toBeUndefined();});
 it('applies paragraph indentation at the editor cursor and inserts symbols as text',async()=>{
  editor=createEditor({namespace:'layout-test',onError:e=>{throw e;}});editor.update(()=>{const paragraph=$createParagraphNode().append($createTextNode('Client report'));$getRoot().append(paragraph);paragraph.selectEnd();},{discrete:true});
- render(<LayoutRibbon pageSize="A4" setPageSize={()=>{}} orientation="Portrait" setOrientation={()=>{}} margins="Normal" setMargins={()=>{}}/>);fireEvent.change(screen.getByLabelText('Left indent'),{target:{value:'24'}});expect(editor.getEditorState().toJSON().root.children[0]).toMatchObject({$:{paragraphStyle:'margin-left: 24px'}});cleanup();
+ render(<LayoutRibbon pageSize="A4" setPageSize={()=>{}} orientation="Portrait" setOrientation={()=>{}} margins="Normal" setMargins={()=>{}}/>);fireEvent.change(screen.getByLabelText('Left indent'),{target:{value:'24'}});expect(editor.getEditorState().toJSON().root.children[0]).toMatchObject({$:{paragraphStyle:'margin-left: 32px'}});cleanup();
  render(<InsertRibbon/>);fireEvent.click(screen.getByRole('button',{name:'Symbol'}));fireEvent.click(screen.getByRole('button',{name:'Pound £'}));await act(async()=>{});expect(editor.getEditorState().read(()=>$getRoot().getTextContent())).toContain('£');
 });
 

@@ -10,6 +10,7 @@ import {analyzeWriting} from '../writingAssist';
 import {requestTemplateAssist} from '../aiTemplateAssist';
 import {startProCheckout,openBillingPortal} from '../stripe';
 const mocks=vi.hoisted(()=>({client:vi.fn(()=>{throw new Error('Cloud client must not initialize');}),flush:vi.fn()}));
+vi.mock('../offlineSpelling',()=>({offlineSpelling:async()=>[]}));
 vi.mock('../supabase',()=>({isSupabaseConfigured:()=>true,getSupabase:mocks.client}));
 vi.mock('../cloudSync',()=>({flushSyncQueue:mocks.flush,fetchSubscriptionDetails:vi.fn(),mergeCloudIntoLocal:vi.fn()}));
 function State(){const auth=useAuth();return <p>{auth.isSupabaseEnabled?'cloud':'local'}:{auth.isCloudAccount?'account':'device'}</p>;}
@@ -36,7 +37,9 @@ it('does not unlock a PIN workspace from a saved workspace preference',async()=>
 });
 it('blocks external proofreading, template AI and billing even with online flags and a token',async()=>{
  const network=vi.fn();vi.stubGlobal('fetch',network);
- const issues=await analyzeWriting('We need to utilize the the report.',{online:true,accessToken:'unused'});expect(issues.some(i=>i.source==='local')).toBe(true);
+ // The online check needs the user's own LanguageTool Premium account; without one it refuses rather than sending anything.
+ await expect(analyzeWriting('We need to utilize the the report.',{online:true,accessToken:'unused'})).rejects.toThrow('Connect your LanguageTool Premium');
+ const issues=await analyzeWriting('We need to utilize the the report.',{accessToken:'unused'});expect(issues.some(i=>i.source==='local')).toBe(true);
  const draft=await requestTemplateAssist({plainText:'[Project Title]',brief:'Local report',online:true,accessToken:'unused'});expect(draft.replacements['[Project Title]']).toBe('Local report');
  await expect(startProCheckout('monthly','unused')).rejects.toThrow('paused');await expect(openBillingPortal('unused')).rejects.toThrow('paused');expect(network).not.toHaveBeenCalled();
 });
