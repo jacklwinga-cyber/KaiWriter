@@ -10,13 +10,14 @@
  * Lexical editor, so typing, selection and undo work as before. Printing and
  * the exports are unaffected (the style sheet is for the screen only).
  */
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { flowPages, type FlowBlock, type LineBoxes } from '../../../lib/pagination';
 import { setPageLocator } from '../references/referenceStore';
 import { VerticalRuler } from '../ruler/VerticalRuler';
+import { fillPageFields, normalizeSectionSettings, normalizeSectionStart, pageNumbers, sectionLayouts, type SectionBreakInfo, type SectionLayout } from '../../../lib/sections';
 
 /** Space between pages in Print Layout, in CSS px. */
 export const PAGE_GAP = 24;
@@ -78,9 +79,8 @@ function tableOf(el: HTMLElement): HTMLElement | null {
 
 interface Props {
   page: PageBox;
-  headerText?: string;
-  footerText?: string;
-  showPageNumbers?: boolean;
+  /** The document's page layout: the first section's header, footer and numbering. */
+  layout: SectionLayout;
   showRuler?: boolean;
   pageColor?: string;
   /** Drawn on every page, behind the text (watermark, page frame, grid). */
@@ -89,9 +89,12 @@ interface Props {
   border?: string;
 }
 
-export function PaginationPlugin({ page, headerText, footerText, showPageNumbers, showRuler, pageColor, decor, border }: Props) {
+export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, border }: Props) {
   const [editor] = useLexicalComposerContext();
   const [pages, setPages] = useState(1);
+  // The section each page starts in, and the section breaks' settings (as a key, so re-renders are cheap).
+  const [pageSections, setPageSections] = useState<number[]>([0]);
+  const [breaksKey, setBreaksKey] = useState('[]');
   const [caretPage, setCaretPage] = useState(1);
   const scope = useId().replace(/[^a-zA-Z0-9]/g, '');
   const { height, margins } = page;
@@ -168,10 +171,12 @@ export function PaginationPlugin({ page, headerText, footerText, showPageNumbers
           const tag = child.tagName;
           const isList = tag === 'UL' || tag === 'OL';
           const isTable = Boolean(tableOf(child));
+          const section = child.getAttribute('data-section-break');
           return {
             top: (rect.top - rootRect.top) / scale,
-            bottom: (rect.bottom - rootRect.top) / scale,
-            isPageBreak: child.classList.contains('kw-page-break'),
+            // A section break mark takes no room on the page, as in Word.
+            bottom: ((section ? rect.top : rect.bottom) - rootRect.top) / scale,
+            isPageBreak: child.classList.contains('kw-page-break') || section === 'nextPage',
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
             minPerPage: isList || isTable ? 1 : 2,
@@ -237,18 +242,40 @@ export function PaginationPlugin({ page, headerText, footerText, showPageNumbers
           const gap = i > 0 ? blocks[i].top - blocks[i - 1].bottom : 0;
           rules.push(`${sel(i)}{margin-top:${(gap + push).toFixed(2)}px !important}`);
         }
-        // A page break takes no room on the page: it only ends it.
-        rules.push(`[data-kw-paged="${scope}"] > .kw-page-break{margin:0 !important;border:0 !important;height:0 !important}`);
         const next = rules.join('\n');
         const changed = next !== css || flow.pages !== pageCount;
         if (next !== css) { css = next; sheet.textContent = css; }
         sheet.disabled = false;
         pageCount = flow.pages;
-        const nextSize = `[data-kw-paged="${scope}"]{min-height:${((pageCount - 1) * stride + contentHeight).toFixed(2)}px !important}`;
+        // Page and section breaks take no room on the page: they only end it (on while measuring too).
+        const nextSize = `[data-kw-paged="${scope}"]{min-height:${((pageCount - 1) * stride + contentHeight).toFixed(2)}px !important}
+[data-kw-paged="${scope}"] > .kw-page-break,[data-kw-paged="${scope}"] > .kw-section-break{margin:0 !important;border:0 !important;height:0 !important}`;
         if (nextSize !== sizeCss) { sizeCss = nextSize; sizeSheet.textContent = sizeCss; }
         root.dataset.kwPages = String(pageCount);
         lastWidth = root.offsetWidth;
         setPages(pageCount);
+        // Sections: the breaks' settings, and the section each page starts in.
+        const breaks: SectionBreakInfo[] = [];
+        const childSection: number[] = [];
+        for (const child of children) {
+          childSection.push(breaks.length);
+          const start = child.getAttribute('data-section-break');
+          if (start !== null) {
+            let settings = {};
+            try { settings = normalizeSectionSettings(JSON.parse(child.getAttribute('data-section') ?? '{}')); } catch { /* none */ }
+            breaks.push({ start: normalizeSectionStart(start), settings });
+          }
+        }
+        const sectionsOnPages: number[] = [];
+        flow.blockPages.forEach((pg, i) => {
+          // A break belongs to the section before it; the page goes with the first block on it.
+          const sec = children[i].hasAttribute('data-section-break') ? childSection[i] + 1 : childSection[i];
+          if (sectionsOnPages[pg - 1] === undefined && !children[i].hasAttribute('data-section-break')) sectionsOnPages[pg - 1] = sec;
+        });
+        for (let k = 0; k < pageCount; k++) if (sectionsOnPages[k] === undefined) sectionsOnPages[k] = k > 0 ? sectionsOnPages[k - 1] : 0;
+        sectionsOnPages.length = pageCount;
+        setPageSections((prev) => (prev.join(',') === sectionsOnPages.join(',') ? prev : sectionsOnPages));
+        setBreaksKey(JSON.stringify(breaks));
         let current = info.current || 1;
         if (caretAt !== null) {
           // Measured without the gaps: find the caret's block, and its page.
@@ -311,6 +338,8 @@ export function PaginationPlugin({ page, headerText, footerText, showPageNumbers
     };
   }, [editor, scope, contentHeight, stride]);
 
+  const layouts = useMemo(() => sectionLayouts(layout, JSON.parse(breaksKey) as SectionBreakInfo[]), [layout, breaksKey]);
+  const numbers = useMemo(() => pageNumbers(pageSections, layouts), [pageSections, layouts]);
   const list = Array.from({ length: pages }, (_, k) => k);
   const textLeft = margins.left;
   const textRight = margins.right;
@@ -324,15 +353,25 @@ export function PaginationPlugin({ page, headerText, footerText, showPageNumbers
           <div key={k} className="kw-page-sheet" data-page={k + 1} style={{ top: k * stride, height, background: paper }}>
             {decor}
             {border && <div className="kw-page-sheet-border" style={{ border }} />}
-            {headerText && (
-              <div className="kw-page-header" style={{ top: headerTop, left: textLeft, right: textRight }}>{headerText}</div>
-            )}
-            {(footerText || showPageNumbers) && (
-              <div className="kw-page-footer" style={{ bottom: footerBottom, left: textLeft, right: textRight }}>
-                <span>{footerText}</span>
-                {showPageNumbers && <span className="kw-page-number">{k + 1}</span>}
-              </div>
-            )}
+            {(() => {
+              const sec = layouts[pageSections[k] ?? 0] ?? layout;
+              const n = numbers[k] ?? k + 1;
+              const fill = (t?: string) => (t ? fillPageFields(t, n, pages) : '');
+              const tokens = /\{page\}/.test(sec.footerText ?? '') || /\{page\}/.test(sec.headerText ?? '');
+              return (
+                <>
+                  {sec.headerText && (
+                    <div className="kw-page-header" style={{ top: headerTop, left: textLeft, right: textRight }}>{fill(sec.headerText)}</div>
+                  )}
+                  {(sec.footerText || (sec.showPageNumbers && !tokens)) && (
+                    <div className="kw-page-footer" style={{ bottom: footerBottom, left: textLeft, right: textRight }}>
+                      <span>{fill(sec.footerText)}</span>
+                      {sec.showPageNumbers && !tokens && <span className="kw-page-number">{n}</span>}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         ))}
       </div>

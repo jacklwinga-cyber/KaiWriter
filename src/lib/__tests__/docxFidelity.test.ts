@@ -108,13 +108,20 @@ const CHECKS: Record<string, (p: Pass) => void> = {
     expect(links.map((l) => l.url)).toEqual(['https://example.com/page', '#target']);
     expect(blockWith(root, 'Link target heading')?.$).toMatchObject({ kwAnchor: 'target' });
   },
-  // Sections, per-section headers and page numbering come with Stage H; for now the text is kept.
-  '09-headers-footers-sections': ({ root }) => {
+  '09-headers-footers-sections': ({ root, doc }) => {
     expect(blockWith(root, 'Section one body.')).toBeTruthy();
     expect(blockWith(root, 'Section two body.')).toBeTruthy();
+    expect(doc.pageLayout.headerText).toContain('Header of section one');
+    const breaks = ofType(root, 'sectionbreak');
+    expect(breaks.length).toBe(1);
+    expect(JSON.stringify(breaks[0].settings)).toContain('Header of section two');
+    expect(JSON.stringify(breaks[0].settings)).toContain('Footer of section two');
   },
-  '10-page-numbers': ({ root }) => {
+  '10-page-numbers': ({ root, doc }) => {
     expect(blockWith(root, 'A document whose pages start at 5.')).toBeTruthy();
+    expect(doc.pageLayout.pageNumberStart).toBe(5);
+    expect(doc.pageLayout.footerText).toContain('{page}');
+    expect(doc.pageLayout.footerText).toContain('{pages}');
   },
   '11-footnotes': ({ root }) => {
     const notes = ofType(root, 'note');
@@ -150,9 +157,17 @@ const CHECKS: Record<string, (p: Pass) => void> = {
   },
   '15-columns': ({ root }) => {
     expect(blockWith(root, 'Single-column introduction.')).toBeTruthy();
+    const brk = ofType(root, 'sectionbreak')[0];
+    expect(brk).toMatchObject({ start: 'continuous' });
+    expect((brk.settings as { columns?: number }).columns).toBe(2);
   },
   '16-section-breaks': ({ root }) => {
     expect(['Portrait section.', 'Landscape section.', 'Continuous section after it.'].every((t) => blockWith(root, t))).toBe(true);
+    const breaks = ofType(root, 'sectionbreak');
+    expect(breaks.map((b) => b.start)).toEqual(['nextPage', 'continuous']);
+    expect((breaks[0].settings as { orientation?: string }).orientation).toBe('Landscape');
+    expect((breaks[1].settings as { orientation?: string }).orientation).toBe('Portrait');
+    expect(textOf(root)).not.toContain('KW-SECT');
   },
   '17-page-breaks': ({ root }) => {
     expect((root.children ?? []).map((c) => (c.type === 'pagebreak' ? '|' : textOf(c)))).toEqual([

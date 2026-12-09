@@ -1,7 +1,7 @@
 import {FONT_CATALOG} from './fonts';
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {CitationSource} from './documentTools';
-export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;pageBorderStyle?:PageBorderStyle;pageBorderWidth?:number;pageBorderColor?:string;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;watermarkLayout?:'diagonal'|'horizontal';watermarkColor?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
+export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean;/** First page number (Word's "Start at"); 1 when absent. */pageNumberStart?:number; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;pageBorderStyle?:PageBorderStyle;pageBorderWidth?:number;pageBorderColor?:string;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;watermarkLayout?:'diagonal'|'horizontal';watermarkColor?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
 export type PageBorderStyle='single'|'double'|'dashed'|'dotted';
 /** Page border widths offered, in points (as Word's Borders and Shading box). */
 export const PAGE_BORDER_WIDTHS=[0.5,0.75,1,1.5,2.25,3,4.5,6];
@@ -62,9 +62,21 @@ export function normalizePageLayout(value:unknown):PageLayout {
  const custom=validMargins(v.customMargins);if(custom)extra.customMargins=custom;
  if(v.lineNumbers==='continuous'||v.lineNumbers==='page')extra.lineNumbers=v.lineNumbers;
  if(typeof v.hyphenation==='boolean')extra.hyphenation=v.hyphenation;
+ if(v.pageNumberStart!==undefined&&Number.isInteger(Number(v.pageNumberStart))&&Number(v.pageNumberStart)>=0&&Number(v.pageNumberStart)<=9999)extra.pageNumberStart=Number(v.pageNumberStart);
  if(typeof v.watermark==='string')extra.watermark=v.watermark.slice(0,80);
  if(['author-date','numeric'].includes(String(v.citationStyle)))extra.citationStyle=String(v.citationStyle);
  if(Array.isArray(v.sources))extra.sources=v.sources.slice(0,300).filter(s=>s&&typeof s==='object'&&['id','author','year','title','publisher','url'].every(k=>typeof s[k]==='string')).map(s=>Object.fromEntries(Object.entries(s).map(([k,val])=>[k,String(val).slice(0,2000)])) as unknown as CitationSource);
  if(Array.isArray(v.indexEntries))extra.indexEntries=v.indexEntries.filter(s=>typeof s==='string').slice(0,500).map(s=>s.slice(0,100));
  return {...extra,pageSize:Object.hasOwn(PAGE_SIZES,String(v.pageSize))?String(v.pageSize):'A4',orientation:v.orientation==='Landscape'?'Landscape':'Portrait',margins:Object.hasOwn(MARGIN_PRESETS,String(v.margins))||(v.margins==='Custom'&&custom)?String(v.margins):'Normal',...(v.columns!==undefined?{columns:[1,2,3].includes(Number(v.columns))?Number(v.columns):1}:{}),...(typeof v.headerText==='string'?{headerText:v.headerText.slice(0,2000)}:{}),...(typeof v.footerText==='string'?{footerText:v.footerText.slice(0,2000)}:{}),...(typeof v.showPageNumbers==='boolean'?{showPageNumbers:v.showPageNumbers}:{})};
+}
+
+/** A Word section's page size, orientation and margins (twips) as a page layout. */
+export function wordPageLayout(width:number,height:number,margin:Element|undefined):PageLayout {
+ const [short,long]=[Math.min(width,height),Math.max(width,height)];
+ const size=Object.entries(PAGE_SIZES).find(([,p])=>Math.abs(p.width-short)<100&&Math.abs(p.height-long)<100)?.[0]??(Math.abs(short-11906)<Math.abs(short-12240)?'A4':'Letter');
+ const side=(name:string,fallback:number)=>{const v=Number(margin?.getAttribute(`w:${name}`));return Number.isFinite(v)&&v>=0&&v<=5760&&margin?.hasAttribute(`w:${name}`)?Math.round(v):fallback;};
+ const m={top:side('top',1440),right:side('right',1440),bottom:side('bottom',1440),left:side('left',1440)};
+ const close=(a:number,b:number)=>Math.abs(a-b)<20;
+ const preset=Object.entries(MARGIN_PRESETS).find(([,p])=>close(p.margins.top,m.top)&&close(p.margins.right,m.right)&&close(p.margins.bottom,m.bottom)&&close(p.margins.left,m.left))?.[0];
+ return {pageSize:size,orientation:width>height?'Landscape':'Portrait',margins:preset??'Custom',...(preset?{}:{customMargins:m})};
 }

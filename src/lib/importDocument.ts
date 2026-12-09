@@ -18,10 +18,11 @@ import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
 import DOMPurify from 'dompurify';
 import {parseDocumentXml} from './safeArchive';
 import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
+import { SectionBreakNode } from '../components/editor/nodes/SectionBreakNode';
 import { ImageNode } from '../components/editor/nodes/ImageNode';
-import { DEFAULT_PAGE_LAYOUT, MARGIN_PRESETS, PAGE_BORDER_WIDTHS, PAGE_SIZES, normalizePageLayout,type PageLayout } from './pageLayout';
+import { DEFAULT_PAGE_LAYOUT, PAGE_BORDER_WIDTHS, normalizePageLayout,type PageLayout } from './pageLayout';
 import { lexicalBuilder as b } from './lexicalBuilder';
-export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode,HorizontalRuleNode];
+export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode,TableRowNode,TableCellNode,LinkNode,AutoLinkNode,ImageNode,PageBreakNode,SectionBreakNode,BookmarkNode,NoteNode,CaptionNumberNode,CrossRefNode,TocNode,TrackedInsertNode,TrackedDeleteNode,TrackedFormatNode,ParagraphMarkNode,MarkNode,HorizontalRuleNode];
 import {MarkNode} from '@lexical/mark';
 import {ParagraphMarkNode,TrackedDeleteNode,TrackedFormatNode,TrackedInsertNode} from '../components/editor/nodes/TrackedChangeNodes';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
@@ -133,6 +134,10 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const width=Number(size?.getAttribute('w:w'));const height=Number(size?.getAttribute('w:h'));
   if(width&&height){pageLayout=wordPageLayout(width,height,margin);const lines=doc.getElementsByTagName('w:lnNumType')[0];if(lines)pageLayout.lineNumbers=lines.getAttribute('w:restart')==='continuous'?'continuous':'page';}
   Object.assign(pageLayout,wordPageBackground(xml,await wordHeaderParts(arrayBuffer)));
+  // The first section's header, footer, numbering and columns are the document's.
+  const first=prepared.sections[0]?.settings;
+  if(first){if(first.headerText)pageLayout.headerText=first.headerText;if(first.footerText)pageLayout.footerText=first.footerText;if(first.pageNumberStart!==undefined)pageLayout.pageNumberStart=first.pageNumberStart;if(first.columns&&first.columns>1)pageLayout.columns=first.columns;}
+  if(prepared.breaks.length)warnings.push(`Imported ${prepared.breaks.length+1} sections. Their headers, footers and page numbers show in Print Layout; orientation and columns per section are kept for Word export.`);
  } else if(ext==='odt') {
   const {importOpenDocument}=await import('./openDocument');
   content=htmlToEditorState(await importOpenDocument(await file.arrayBuffer()));
@@ -196,12 +201,5 @@ export function wordPageBackground(documentXml:string,headerXml:string[]=[]):Par
 }
 
 /** A Word page (w:pgSz, w:pgMar in twips) as KaiWriter's page layout: nearest paper size, a margin preset when it matches, else custom margins. */
-export function wordPageLayout(width:number,height:number,margin:Element|undefined):PageLayout {
- const [short,long]=[Math.min(width,height),Math.max(width,height)];
- const size=Object.entries(PAGE_SIZES).find(([,p])=>Math.abs(p.width-short)<100&&Math.abs(p.height-long)<100)?.[0]??(Math.abs(short-11906)<Math.abs(short-12240)?'A4':'Letter');
- const side=(name:string,fallback:number)=>{const v=Number(margin?.getAttribute(`w:${name}`));return Number.isFinite(v)&&v>=0&&v<=5760&&margin?.hasAttribute(`w:${name}`)?Math.round(v):fallback;};
- const m={top:side('top',1440),right:side('right',1440),bottom:side('bottom',1440),left:side('left',1440)};
- const close=(a:number,b:number)=>Math.abs(a-b)<20;
- const preset=Object.entries(MARGIN_PRESETS).find(([,p])=>close(p.margins.top,m.top)&&close(p.margins.right,m.right)&&close(p.margins.bottom,m.bottom)&&close(p.margins.left,m.left))?.[0];
- return {pageSize:size,orientation:width>height?'Landscape':'Portrait',margins:preset??'Custom',...(preset?{}:{customMargins:m})};
-}
+import { wordPageLayout } from './pageLayout';
+export { wordPageLayout };

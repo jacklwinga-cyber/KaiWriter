@@ -198,3 +198,7 @@ html[data-theme="light"] body{background-color:#f3f1ec;color:#172235;color-schem
 .kw-page-gaps{position:absolute;inset:0;pointer-events:none;z-index:3}
 .kw-page-gap{position:absolute;left:-1px;right:-1px;background:var(--bg-primary)}
 @media print{.kw-page-layer,.kw-page-gaps,[data-vertical-ruler]{display:none!important}}
+/* Layout ▸ Breaks ▸ Section breaks: a double dotted line with Word's label. */
+.kw-section-break{border-top:3px double #8aa0b5;margin:22px 0;height:1px;position:relative;user-select:none}.kw-section-break:after{content:attr(data-label);font:11px Arial;color:#6b7f93;background:var(--bg-paper,#fff);position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:0 6px;white-space:nowrap}
+[data-kw-paged] > .kw-section-break{overflow:visible}[data-kw-paged] > .kw-section-break:after{top:-7px}
+@media print{.kw-section-break{border:0;margin:0;height:0}.kw-section-break[data-section-break=nextPage]{break-after:page}.kw-section-break:after{display:none}}

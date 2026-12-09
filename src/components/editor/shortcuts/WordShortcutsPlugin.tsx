@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $createParagraphNode, $getSelection, $insertNodes, $isRangeSelection, COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, REDO_COMMAND, UNDO_COMMAND, type ElementFormatType } from 'lexical';
+import { $createParagraphNode, $getSelection, $insertNodes, $isElementNode, $isRangeSelection, COMMAND_PRIORITY_EDITOR, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, REDO_COMMAND, UNDO_COMMAND, type ElementFormatType } from 'lexical';
 import { $setBlocksType } from '@lexical/selection';
 import { $createHeadingNode, $createQuoteNode } from '@lexical/rich-text';
 import { isApplePlatform } from '../../../lib/platform';
@@ -13,6 +13,7 @@ import { $setLineSpacing, $toggleAlignment } from './paragraphShortcuts';
 import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
+import { paragraphTarget, setParagraphFormat } from '../../../lib/paragraphStyleState';
 import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
 
 const ALIGN_KEYS: Record<string, ElementFormatType> = { e: 'center', l: 'left', r: 'right', j: 'justify' };
@@ -55,6 +56,15 @@ export function WordShortcutsPlugin() {
         return true;
       };
       if (!e.altKey && !e.shiftKey && e.key === 'Enter') return run(() => { if (editor.isEditable()) $insertNodes([$createPageBreakNode(), $createParagraphNode()]); });
+      // Ctrl+Shift+Enter: column break, as in Word (the text after the cursor starts the next column).
+      if (!e.altKey && e.shiftKey && e.key === 'Enter') return run(() => {
+        const selection = $getSelection();
+        if (!editor.isEditable() || !$isRangeSelection(selection)) return;
+        selection.insertParagraph();
+        const after = $getSelection();
+        const block = $isRangeSelection(after) ? paragraphTarget(after.anchor.getNode()) : null;
+        if (block && $isElementNode(block)) setParagraphFormat(block, { columnBreak: true });
+      });
       if (!e.altKey && !e.shiftKey && key === 'h') { e.preventDefault(); editor.dispatchCommand(TOGGLE_FIND_REPLACE_COMMAND, undefined); return true; }
       if (!e.altKey && !e.shiftKey && ALIGN_KEYS[key]) return run(() => $toggleAlignment(ALIGN_KEYS[key]));
       if (!e.altKey && !e.shiftKey && SPACING_KEYS[e.code]) return run(() => $setLineSpacing(SPACING_KEYS[e.code]));

@@ -1,7 +1,7 @@
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
- WidthType, LevelFormat, Header, Footer, ImageRun, ExternalHyperlink, InternalHyperlink, TableLayoutType,
+ WidthType, LevelFormat, Header, Footer, SectionType, ImageRun, ExternalHyperlink, InternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
   LineNumberRestartFormat, SimpleField, HorizontalPositionAlign, TextWrappingType, TextWrappingSide, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
@@ -14,6 +14,7 @@ import { captionWrapped, finishReferences, headingWrapped, referenceRuns, wordBo
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
+import { normalizeSectionSettings, normalizeSectionStart, sectionLayouts, type SectionBreakInfo, type SectionLayout } from './sections';
 export interface SerializedNode {
  $?:{kwStyle?:string;kwStyles?:unknown;paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
  offsetX?:number;offsetY?:number;
@@ -421,6 +422,21 @@ function documentStylesFor(root:SerializedNode|undefined,layout:PageLayout){
  const doc=own.default.document;
  return {...own,default:{...own.default,document:{run:{...base.run,...doc?.run},paragraph:{...base.paragraph,...doc?.paragraph}}}} as unknown as import('docx').IStylesOptions;
 }
+/** Header and footer text as runs: {page} and {pages} become Word page-number fields. */
+function fieldRuns(text:string):TextRun[]{
+ return text.split(/(\{pages?\})/).filter(Boolean).map(part=>part==='{page}'?new TextRun({children:[PageNumber.CURRENT]}):part==='{pages}'?new TextRun({children:[PageNumber.TOTAL_PAGES]}):new TextRun(part));
+}
+/** One Word section: its page size, margins, columns, header, footer and numbering. */
+function sectionOptions(l:SectionLayout,start:'nextPage'|'continuous'|undefined,children:Awaited<ReturnType<typeof blocks>>,{border,branding,watermarkText}:{border:import('docx').IBorderOptions|undefined;branding:DocumentBranding|null|undefined;watermarkText:string|undefined}){
+ const {width,height,margins}=pageDimensions(l);
+ const tokens=/\{page\}/.test(`${l.headerText??''}${l.footerText??''}`);
+ const numbers=Boolean(l.showPageNumbers)&&!tokens;
+ return {properties:{...(start?{type:start==='continuous'?SectionType.CONTINUOUS:SectionType.NEXT_PAGE}:{}),column:{count:Math.min(3,Math.max(1,l.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:l.orientation==='Landscape'?{width:height,height:width,orientation:PageOrientation.LANDSCAPE}:{width,height,orientation:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right},...(l.pageNumberStart!==undefined?{pageNumbers:{start:l.pageNumberStart}}:{})},
+   ...(l.lineNumbers?{lineNumbers:{countBy:1,restart:l.lineNumbers==='page'?LineNumberRestartFormat.NEW_PAGE:LineNumberRestartFormat.CONTINUOUS}}:{})},
+   headers:l.headerText?{default:new Header({children:[new Paragraph({children:fieldRuns(l.headerText)})]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:watermarkText?{default:new Header({children:[new Paragraph('')]})}:undefined,
+   footers:(l.footerText||numbers)?{default:new Footer({children:[new Paragraph({children:[...fieldRuns(l.footerText??''),...(numbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
+   children:children.length?children:[new Paragraph('')]};
+}
 export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT, extras:{comments?:DocumentComment[]}={}):Promise<Blob> {
  const root=(editorStateJson as {root?:SerializedNode}).root;
  exportComments=prepareComments(root,extras.comments??[]);
@@ -430,10 +446,15 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
  listConfigs=[];figureNumber=0;
  const firstFree=Math.max(0,...Array.from(notes.values(),n=>n.id))+1;
- const {width,height,margins}=pageDimensions(layout);
+ const {width,margins}=pageDimensions(layout);
  const columnCount=Math.min(3,Math.max(1,layout.columns??1));
  refExport=startReferenceExport(root as RefNode|undefined,footnotes,endnotes,firstFree,Math.round((width-margins.left-margins.right-(columnCount-1)*720)/columnCount));
- const children=await blocks(root?.children??[],0,notes);
+ // Sections: the blocks between section breaks, each with its own page setup.
+ const groups:SerializedNode[][]=[[]];const breaks:SectionBreakInfo[]=[];
+ for(const node of root?.children??[]){if(node.type==='sectionbreak'){const n=node as SerializedNode&{start?:unknown;settings?:unknown};breaks.push({start:normalizeSectionStart(n.start),settings:normalizeSectionSettings(n.settings)});groups.push([]);}else groups[groups.length-1].push(node);}
+ const layouts=sectionLayouts(layout,breaks);
+ const sectionChildren:Awaited<ReturnType<typeof blocks>>[]=[];
+ for(const group of groups)sectionChildren.push(await blocks(group,0,notes));
  const frame=boundaryDesign(layout.boundaryDesign);
  const pageBorder=pageBorderOf(layout);
  const watermarkText=layout.watermark?.trim();
@@ -441,11 +462,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const doc=new Document({title,creator:'KaiWriter',...(refExport.hasFields?{features:{updateFields:true}}:{}),...(layout.hyphenation?{hyphenation:{autoHyphenation:true}}:{}),footnotes,endnotes,...(exportComments?{comments:{children:exportComments.options}}:{}),background:layout.pageColor?{color:layout.pageColor.slice(1)}:undefined,
   styles:documentStylesFor(root,layout),
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
-  sections:[{properties:{column:{count:Math.min(3,Math.max(1,layout.columns??1)),space:720},page:{borders:border?{pageBorderTop:border,pageBorderRight:border,pageBorderBottom:border,pageBorderLeft:border}:undefined,size:layout.orientation==='Landscape'?{width:height,height:width,orientation:PageOrientation.LANDSCAPE}:{width,height,orientation:PageOrientation.PORTRAIT},margin:{top:margins.top,bottom:margins.bottom,left:margins.left,right:margins.right}},
-   ...(layout.lineNumbers?{lineNumbers:{countBy:1,restart:layout.lineNumbers==='page'?LineNumberRestartFormat.NEW_PAGE:LineNumberRestartFormat.CONTINUOUS}}:{})},
-   headers:layout.headerText?{default:new Header({children:[new Paragraph(layout.headerText)]})}:branding&&hasBranding(branding)?{default:buildBrandingHeader(branding)}:watermarkText?{default:new Header({children:[new Paragraph('')]})}:undefined,
-   footers:(layout.footerText||layout.showPageNumbers)?{default:new Footer({children:[new Paragraph({children:[new TextRun(layout.footerText??''),...(layout.showPageNumbers?[new TextRun({children:['  ',PageNumber.CURRENT]})]:[])]})]})}:branding&&hasBranding(branding)?{default:buildBrandingFooter(branding)}:undefined,
-   children:children.length?children:[new Paragraph('')]}]});
+  sections:layouts.map((l,k)=>sectionOptions(l,k===0?undefined:breaks[k-1].start,sectionChildren[k],{border,branding,watermarkText}))});
  let blob=await Packer.toBlob(doc);
  // Bookmarks need their own ids, and the contents a real Word field.
  if(/"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{})))blob=await finishReferences(blob);

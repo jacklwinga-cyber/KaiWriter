@@ -10,6 +10,7 @@ import {$createLineBreakNode,$createParagraphNode,$getSelection,$insertNodes,$is
 import {parseParagraphStyle,DEFAULT_PARAGRAPH_FORMAT,type ParagraphFormat} from '../../../lib/paragraphFormat';
 import {MARGIN_PRESETS,PAGE_SIZES,pageMargins,type PageLayout,type PageMargins,type LineNumbering} from '../../../lib/pageLayout';
 import {$createPageBreakNode} from '../nodes/PageBreakNode';
+import {$insertSectionBreak,openSectionSettings} from '../sections/sectionEvents';
 import {showEditorNotice} from '../editorNotice';
 import styles from '../../layout/MainLayout.module.css';
 
@@ -78,6 +79,10 @@ export function LayoutRibbon({pageSize,setPageSize,orientation,setOrientation,ma
     <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createPageBreakNode(),$createParagraphNode()]));close();editor.focus();}}><span><strong>Page</strong><span style={hint}>Text after the cursor starts on the next page</span></span></button>
     <button type="button" role="menuitem" style={menuItem} onClick={()=>{apply('columnBreak',!format.columnBreak);if(!format.columnBreak&&columns<2)showEditorNotice('Column break added. It takes effect when the page has two or more columns (Layout ▸ Columns).');close();editor.focus();}}><span><strong>{format.columnBreak?'Remove column break':'Column'}</strong><span style={hint}>This paragraph starts at the top of the next column</span></span></button>
     <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createLineBreakNode()]));close();editor.focus();}}><span><strong>Text wrapping</strong><span style={hint}>A new line in the same paragraph (Shift+Enter)</span></span></button>
+    <div style={{fontSize:11,fontWeight:600,color:'var(--text-secondary)',padding:'6px 8px 2px',borderTop:'1px solid var(--border-color)',marginTop:4}}>Section Breaks</div>
+    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('nextPage'));close();editor.focus();}}><span><strong>Next Page</strong><span style={hint}>A new section, starting on the next page</span></span></button>
+    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('continuous'));close();editor.focus();}}><span><strong>Continuous</strong><span style={hint}>A new section, starting on the same page</span></span></button>
+    <button type="button" role="menuitem" style={menuItem} onClick={()=>{close();openSectionSettings();}}><span><strong>Section Settings…</strong><span style={hint}>Orientation, columns, header, footer and page numbers of this section</span></span></button>
    </div>}</Dropdown>
    {layoutOptions&&<Dropdown small label="Line Numbers" icon={<ListOrdered size={14} aria-hidden/>} active={Boolean(layoutOptions.lineNumbers)} title="Number the lines in the left margin">{close=><div role="menu" aria-label="Line Numbers">
     {([[undefined,'None'],['continuous','Continuous'],['page','Restart each page']] as [LineNumbering|undefined,string][]).map(([v,name])=><button key={name} type="button" role="menuitemradio" aria-checked={layoutOptions.lineNumbers===v} style={picked(layoutOptions.lineNumbers===v)} onClick={()=>{setOption({lineNumbers:v});close();}}>{name}</button>)}

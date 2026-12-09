@@ -14,6 +14,7 @@ import { APPLY_STYLE_COMMAND } from '../styles/styleState';
 import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
+import { $insertSectionBreak, openSectionSettings } from '../sections/sectionEvents';
 import { INSERT_NOTE_COMMAND, INSERT_TOC_COMMAND, UPDATE_TOC_COMMAND } from '../references/ReferenceNodes';
 import { INSERT_DRAWING_COMMAND } from '../insert/drawingCommands';
 import { defaultShape, defaultShapeSize, defaultSmartArt } from '../../../lib/drawings';
@@ -60,6 +61,9 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Check list', keywords: 'checkbox todo tasks', run: cmd(INSERT_CHECK_LIST_COMMAND) },
     { label: 'Insert table', keywords: 'grid rows columns', run: upd(() => { const t = $createDesignedTable(3, 3, true); $insertNodeToNearestRoot(t); t.selectStart(); }) },
     { label: 'Insert page break', keywords: 'new page', run: upd(() => $insertNodes([$createPageBreakNode(), $createParagraphNode()])) },
+    { label: 'Insert section break (next page)', keywords: 'section new page layout', run: upd(() => $insertSectionBreak('nextPage')) },
+    { label: 'Insert section break (continuous)', keywords: 'section same page layout columns', run: upd(() => $insertSectionBreak('continuous')) },
+    { label: 'Section settings', keywords: 'section orientation landscape columns header footer page numbers', run: () => openSectionSettings() },
     { label: 'Insert SmartArt', keywords: 'diagram org chart hierarchy process cycle', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultSmartArt('process'), width: 480, height: 260, edit: true }) },
     { label: 'Insert WordArt', keywords: 'decorative text title', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultShape('wordart'), ...defaultShapeSize('wordart'), edit: true }) },
     { label: 'Insert blank page', keywords: 'empty new page', run: upd(() => { const p = $createParagraphNode(); $insertNodeToNearestRoot($createPageBreakNode()).insertAfter(p); p.insertAfter($createPageBreakNode()); p.selectStart(); }) },

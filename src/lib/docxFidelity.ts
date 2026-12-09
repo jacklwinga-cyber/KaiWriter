@@ -22,6 +22,8 @@ import { markReferenceFields, markReferenceHtml, applyReferenceMarkers } from '.
 import { markComments, readWordComments, applyCommentMarkers, type ImportedComment } from './docxCommentImport';
 import { readDocxListFormats, type DocxListFormat } from './docxListImport';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
+import { applySectionMarkers, readWordSections, sectionBreaks, type WordSection } from './docxSectionImport';
+import type { SectionBreakInfo } from './sections';
 
 export type { ImportedComment };
 
@@ -34,9 +36,12 @@ export interface DocxPrepared {
   wordComments: ReturnType<typeof readWordComments>;
   tables: DocxTableProps[];
   lists: DocxListFormat[];
+  /** Word sections, in order (the first is the document's page layout). */
+  sections: WordSection[];
+  breaks: SectionBreakInfo[];
 }
 
-const NOTHING = (bytes: ArrayBuffer): DocxPrepared => ({ bytes, styleMap: [], savedStyles: null, wordComments: [], tables: [], lists: [] });
+const NOTHING = (bytes: ArrayBuffer): DocxPrepared => ({ bytes, styleMap: [], savedStyles: null, wordComments: [], tables: [], lists: [], sections: [], breaks: [] });
 
 /** Read styles, tables and lists, and mark document.xml, before conversion. */
 export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
@@ -58,6 +63,16 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
     try { if (commentsXml) out.wordComments = readWordComments(commentsXml, extendedXml ?? null); } catch { /* no comments */ }
 
     let xml = documentXml;
+    try {
+      const rels = await read('word/_rels/document.xml.rels');
+      const names = Object.keys(zip.files).filter((n) => /^word\/(header|footer)\d*\.xml$/.test(n)).slice(0, 40);
+      const parts = new Map<string, string>();
+      for (const n of names) parts.set(n, await zip.file(n)!.async('string'));
+      const found = readWordSections(xml, rels, parts);
+      out.sections = found.sections;
+      out.breaks = sectionBreaks(found.sections);
+      if (found.xml) xml = found.xml;
+    } catch { /* one section */ }
     const pass = (fn: (x: string) => string | null) => { try { xml = fn(xml) ?? xml; } catch { /* skip this pass */ } };
     if (out.wordComments.length) pass(markComments);
     pass(markReferenceFields);
@@ -87,6 +102,7 @@ export function finishDocx(content: string, prepared: DocxPrepared): { content: 
   let comments: ImportedComment[] = [];
   step((s) => { const r = applyCommentMarkers(s, prepared.wordComments); comments = r.comments; return r.content; });
   step(applyReferenceMarkers);
+  step((s) => applySectionMarkers(s, prepared.breaks));
   // The paragraph pass looks for "page-break" (not to add a second break before a paragraph that already follows one).
   step((s) => toAppParagraphs(applyParagraphMarkers(s.split('"type":"pagebreak"').join('"type":"page-break"'))));
   step((s) => applyTables(s, prepared.tables));
