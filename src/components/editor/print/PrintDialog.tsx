@@ -106,13 +106,56 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
 
   useEffect(() => { dialogRef.current?.focus(); }, []);
 
+  // Print: draw the chosen pages for printing in the background, so the Print button
+  // can open the browser's print dialog straight away (still part of the click).
+  const frameRef = useRef<{ key: string; frame: import('../../../lib/pdfPreview').PrintFrame } | null>(null);
+  useEffect(() => {
+    if (mode !== 'print' || !pdf || !pages.length || pages.length > 60 || pdf.lib.printsFramesBadly()) return;
+    let cancelled = false;
+    const key = pagesKey;
+    const timer = window.setTimeout(() => {
+      void pdf.lib.preparePrintFrame(pdf.doc, pages).then((frame) => {
+        if (cancelled) { frame.dispose(); return; }
+        frameRef.current?.frame.dispose();
+        frameRef.current = { key, frame };
+      }).catch((err) => console.warn('[KaiWriter] Print pages not prepared ahead:', err));
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, pdf, pagesKey]);
+  // The frame stays a minute after closing, in case the print dialog is still open.
+  useEffect(() => () => { const f = frameRef.current?.frame; if (f) setTimeout(() => f.dispose(), 60_000); }, []);
+
+  /** Open the PDF in a new tab, to print from the browser's PDF viewer. */
+  const openPdfToPrint = () => {
+    if (!pdf || !pages.length) return;
+    // Opened now, during the click, so pop-up blockers allow it; filled once the PDF is ready.
+    const tab = window.open('', '_blank');
+    void pdf.lib.selectPdfPages(pdf.blob, pages).then((blob) => {
+      const url = URL.createObjectURL(blob);
+      if (tab) { tab.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 120_000); onClose(); }
+      else { URL.revokeObjectURL(url); onExport(blob); setError('Your browser blocked the new tab, so the PDF was saved instead. Open it and print from there.'); }
+    }).catch((err) => {
+      tab?.close();
+      console.error('[KaiWriter] Opening the PDF failed:', err);
+      setError('The PDF could not be opened.');
+    });
+  };
+
   const go = async () => {
     if (!pdf || !pages.length) return;
     try {
       if (mode === 'print') {
+        if (pdf.lib.printsFramesBadly()) { openPdfToPrint(); return; }
+        const ready = frameRef.current;
+        if (ready && ready.key === pagesKey) {
+          if (!ready.frame.print()) setError('Your browser did not open its print dialog. Use "Open PDF to print" below.');
+          return;
+        }
         setBusy(`Preparing ${pages.length} page${pages.length === 1 ? '' : 's'} for printing…`);
-        await pdf.lib.printPdfPages(pdf.doc, pages, (done) => setBusy(`Preparing page ${done} of ${pages.length}…`));
+        const ok = await pdf.lib.printPdfPages(pdf.doc, pages, (done) => setBusy(`Preparing page ${done} of ${pages.length}…`));
         setBusy(null);
+        if (!ok) setError('Your browser did not open its print dialog. Use "Open PDF to print" below.');
       } else {
         setBusy('Saving…');
         onExport(await pdf.lib.selectPdfPages(pdf.blob, pages));
@@ -178,6 +221,11 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
             {busy ?? (pages.length ? `${pages.length === total ? 'All' : describePages(pages)} · ${pages.length} page${pages.length === 1 ? '' : 's'}` : '')}
           </div>
           {error && <div role="alert" style={{ color: '#b42318', fontSize: 13 }}>{error}</div>}
+          {mode === 'print' && (
+            <button type="button" onClick={openPdfToPrint} disabled={!pdf || !pages.length} style={{ alignSelf: 'flex-start', background: 'none', border: 0, padding: 0, color: 'var(--brand-primary)', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}>
+              Open PDF to print (if the print dialog doesn't appear)
+            </button>
+          )}
           <div style={{ marginTop: 'auto', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button type="button" onClick={onClose} style={{ ...field, cursor: 'pointer' }}>Cancel</button>
             <button
