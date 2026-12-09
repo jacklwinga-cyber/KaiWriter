@@ -1,10 +1,11 @@
 /** The Review tab: proofing, comments, track changes, compare and accessibility. */
 import { openWordCount } from '../review/wordCountEvents';
+import { openRewrite } from '../plugins/rewriteEvents';
 import { useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight,
-  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2, Hash,
+  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2, Hash, PenLine,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { Dropdown } from './RibbonDropdown';
@@ -64,6 +65,9 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
           <Small icon={<BookOpenCheck {...smallIcon} />} label="Dictionary & alternatives" onClick={onProofread} />
           <Small icon={<Sparkles {...smallIcon} />} label="Kai Assist" onClick={onKaiAssist} />
         </div>
+        <button type="button" className={styles.largeToolBtn} style={large} onClick={openRewrite} title="Rewrite the selected text with AI">
+          <PenLine {...icon} /><span>Rewrite with AI</span>
+        </button>
         <div className={styles.ribbonColumn} style={column}>
           <Small icon={<Accessibility {...smallIcon} />} label="Check Accessibility" title="Find things that make the document hard to read with a screen reader"
             onClick={() => setAccessibilityPaneOpen(true)} />

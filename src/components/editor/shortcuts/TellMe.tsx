@@ -3,6 +3,7 @@
  * tabs): type a few words, pick a command, and it runs on the selection.
  */
 import { openWordCount } from '../review/wordCountEvents';
+import { openRewrite } from '../plugins/rewriteEvents';
 import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -65,6 +66,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Insert page break', keywords: 'new page', run: upd(() => $insertNodes([$createPageBreakNode(), $createParagraphNode()])) },
     { label: 'Insert section break (next page)', keywords: 'section new page layout', run: upd(() => $insertSectionBreak('nextPage')) },
     { label: 'Insert section break (continuous)', keywords: 'section same page layout columns', run: upd(() => $insertSectionBreak('continuous')) },
+    { label: 'Rewrite with AI', keywords: 'ai claude rewrite improve shorten simplify expand summarise summarize tone professional friendly paraphrase', run: () => openRewrite() },
     { label: 'Word Count', keywords: 'words characters statistics readability reading ease grade level reading time', run: () => openWordCount() },
     { label: 'Header & Footer', keywords: 'header footer page numbers first page different title date roman', run: () => openHeaderFooter('header') },
     { label: 'Section settings', keywords: 'section orientation landscape columns header footer page numbers', run: () => openSectionSettings() },

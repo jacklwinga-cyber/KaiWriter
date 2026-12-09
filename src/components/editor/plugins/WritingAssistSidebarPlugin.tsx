@@ -1,6 +1,7 @@
 import {rebaseWritingIssues} from '../../../lib/rebaseWritingIssues';
 import {premiumConnected} from '../../../lib/languageToolPremium';
 import {WritingTools} from './WritingTools';
+import {RewritePanel} from './RewritePanel';
 import {loadWritingPreferences,saveWritingPreferences} from '../../../lib/writingPreferences';
 import { LOCAL_ONLY } from '../../../lib/deploymentMode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ import {
 } from '../../../lib/plainTextMap';
 
 type CheckScope = 'document' | 'selection';
-type AssistTab = 'grammar' | 'suggestions';
+type AssistTab = 'grammar' | 'suggestions' | 'rewrite';
 
 interface WritingAssistSidebarPluginProps {
   onClose?: () => void;
@@ -114,7 +115,7 @@ export function WritingAssistSidebarPlugin({
   }, [editor, scope, tab, accessToken, online, languageToolCode]);
 
   useEffect(() => {
-    if (!autoRun || autoRan.current) return;
+    if (!autoRun || autoRan.current || initialTab === 'rewrite') return;
     autoRan.current = true;
     void runCheck('document', initialTab);
   }, [autoRun, initialTab, runCheck]);
@@ -178,7 +179,16 @@ export function WritingAssistSidebarPlugin({
           Suggestions
           {suggestionCount > 0 && <span className={assistStyles.tabBadge}>{suggestionCount}</span>}
         </button>
+        <button
+          type="button"
+          className={`${assistStyles.tab} ${tab === 'rewrite' ? assistStyles.tabActive : ''}`}
+          onClick={() => setTab('rewrite')}
+        >
+          Rewrite
+        </button>
       </div>
+
+      {tab === 'rewrite' ? <RewritePanel languageCode={languageToolCode} /> : <>
 
       <WritingTools/>
       <div className={assistStyles.controls}>
@@ -234,6 +244,7 @@ export function WritingAssistSidebarPlugin({
           />
         ))}
       </div>
+      </>}
     </div>
   );
 }

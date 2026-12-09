@@ -52,6 +52,10 @@ let tracking: (() => ChangeInfo) | null = null;
 export function setTrackingInfo(info: (() => ChangeInfo) | null): void {
   tracking = info;
 }
+/** Author and time for a change made now, or undefined while tracking is off. */
+export function currentTrackingInfo(): ChangeInfo | undefined {
+  return tracking ? tracking() : undefined;
+}
 export function isTracking(): boolean {
   return tracking !== null;
 }

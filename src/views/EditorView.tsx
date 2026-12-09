@@ -37,6 +37,7 @@ import {EditorChromeProvider} from '../contexts/EditorChromeContext';
 import {useEditorChrome} from '../contexts/useEditorChrome';
 import { CommentsSidebarPlugin } from '../components/editor/plugins/CommentsSidebarPlugin';
 import { WritingAssistSidebarPlugin } from '../components/editor/plugins/WritingAssistSidebarPlugin';
+import { OPEN_REWRITE_EVENT } from '../components/editor/plugins/rewriteEvents';
 import { BrandHeader } from '../components/editor/BrandHeader';
 import type { DocumentBranding } from '../lib/branding';
 import { getTemplateById, getTemplateContent } from '../data/templates';
@@ -299,7 +300,7 @@ function EditorLayout({
   const templateMeta = templateId ? getTemplateById(templateId) : undefined;
   const [leftPane, setLeftPane] = useState<'navigation' | 'comments' | 'writing'>('navigation');
   const [writingAssistSession, setWritingAssistSession] = useState(0);
-  const [writingAssistTab, setWritingAssistTab] = useState<'grammar' | 'suggestions'>('grammar');
+  const [writingAssistTab, setWritingAssistTab] = useState<'grammar' | 'suggestions' | 'rewrite'>('grammar');
   const [writingAssistAutoRun, setWritingAssistAutoRun] = useState(false);
 
   useEffect(()=>{
@@ -307,7 +308,7 @@ function EditorLayout({
     window.addEventListener('kaiwriter-conflict',notice);return()=>window.removeEventListener('kaiwriter-conflict',notice);
   },[documentId]);
 
-  const openWritingAssist = (tab: 'grammar' | 'suggestions', autoRun = true) => {
+  const openWritingAssist = (tab: 'grammar' | 'suggestions' | 'rewrite', autoRun = true) => {
     setIsFocusMode(false);
     setWritingAssistTab(tab);
     setWritingAssistAutoRun(autoRun);
@@ -316,6 +317,19 @@ function EditorLayout({
     setIsLeftSidebarOpen(true);
     onTabChange('Review');
   };
+  // Review ▸ Rewrite with AI (and Tell Me) open the side pane on its Rewrite tab.
+  useEffect(() => {
+    const open = () => {
+      setIsFocusMode(false);
+      setWritingAssistTab('rewrite');
+      setWritingAssistAutoRun(false);
+      setWritingAssistSession((n) => n + 1);
+      setLeftPane('writing');
+      setIsLeftSidebarOpen(true);
+    };
+    window.addEventListener(OPEN_REWRITE_EVENT, open);
+    return () => window.removeEventListener(OPEN_REWRITE_EVENT, open);
+  }, [setIsFocusMode, setIsLeftSidebarOpen]);
 
   useEffect(() => {
     const updatePlaceholders = () => {

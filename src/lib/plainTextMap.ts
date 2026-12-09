@@ -157,3 +157,22 @@ export function getSelectedPlainTextOffset(editor: LexicalEditor): number | null
  });
  return result;
 }
+/** Plain-text offsets of the current selection, or null if nothing is selected. */
+export function getSelectionPlainTextRange(editor: LexicalEditor): { start: number; end: number } | null {
+  let range: { start: number; end: number } | null = null;
+  editor.getEditorState().read(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection) || selection.isCollapsed()) return;
+    const map = buildPlainTextMap();
+    const toOffset = (key: string, offset: number, type: 'text' | 'element') => {
+      if (type !== 'text') return null;
+      const segment = map.segments.find((s) => s.node.getKey() === key);
+      return segment ? segment.start + offset : null;
+    };
+    const a = toOffset(selection.anchor.key, selection.anchor.offset, selection.anchor.type);
+    const b = toOffset(selection.focus.key, selection.focus.offset, selection.focus.type);
+    if (a === null || b === null) return;
+    range = { start: Math.min(a, b), end: Math.max(a, b) };
+  });
+  return range;
+}
