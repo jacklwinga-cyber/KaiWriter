@@ -41,13 +41,17 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<PdfDoc | null>(null);
+  // The editor re-renders often (status, autosave) and passes a new makePdf each time;
+  // only the options should make the PDF again, or a slow PDF never finishes.
+  const makePdfRef = useRef(makePdf);
+  useEffect(() => { makePdfRef.current = makePdf; }, [makePdf]);
 
   // Make the PDF again when the options change.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const [lib, blob] = await Promise.all([import('../../../lib/pdfPreview'), makePdf(options)]);
+        const [lib, blob] = await Promise.all([import('../../../lib/pdfPreview'), makePdfRef.current(options)]);
         const doc = await lib.openPdf(blob);
         if (cancelled) { void doc.destroy(); return; }
         void docRef.current?.destroy();
@@ -60,7 +64,7 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
       }
     })();
     return () => { cancelled = true; };
-  }, [makePdf, options]);
+  }, [options]);
 
   useEffect(() => () => { void docRef.current?.destroy(); }, []);
 
