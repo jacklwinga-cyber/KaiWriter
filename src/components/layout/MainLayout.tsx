@@ -1,4 +1,5 @@
 import { setTellMeOpen } from '../editor/shortcuts/tellMeState';
+import { useRibbonFit } from './useRibbonFit';
 import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
 import {ResizablePanel} from './ResizablePanel';
 import { dispatchFileAction } from '../../lib/useFileActions';
@@ -94,6 +95,8 @@ export function MainLayout({
 
   // When the tab strip has to scroll (Table Design and Table Layout added), keep the active tab, or the new tabs, in view.
   const tabStrip = useRef<HTMLDivElement>(null);
+  const ribbonHost = useRef<HTMLDivElement>(null);
+  useRibbonFit(ribbonHost, tabStrip);
   const crowded = contextTabs.length > 0;
   useEffect(() => {
     const strip = tabStrip.current;
@@ -243,7 +246,7 @@ export function MainLayout({
       </div>
 
       <div className={styles.ribbonContainer}>
-        <div inert={readOnly&&!['View','Mathematics'].includes(activeTab??'')} style={{opacity:readOnly&&!['View','Mathematics'].includes(activeTab??'') ? .45 : 1}}>{toolbar}</div>
+        <div ref={ribbonHost} inert={readOnly&&!['View','Mathematics'].includes(activeTab??'')} style={{opacity:readOnly&&!['View','Mathematics'].includes(activeTab??'') ? .45 : 1}}>{toolbar}</div>
       </div>
 
       <div className={styles.workspace}>
