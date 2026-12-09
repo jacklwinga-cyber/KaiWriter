@@ -57,7 +57,7 @@ function Placeholder() {
   return <div className={styles.placeholder}>Start typing...</div>;
 }
 
-export function EditorCanvas({columns=1,design,page,paged=false}:{columns?:number;design?:PageLayout;page?:PageBox;paged?:boolean}) {
+export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?:number;design?:PageLayout;page?:PageBox;paged?:boolean;title?:string}) {
   const tracking=useTrackChangesOn();
   const pageBorder=design?pageBorderOf(design):undefined;
   const {guides}=usePageGuides();const frame=boundaryDesign(design?.printBoundary?design.boundaryDesign:guides.boundaryDesign);const frameWidth=boundaryThickness(design?.printBoundary?design.boundaryThickness:guides.boundaryThickness)*96/72;
@@ -71,7 +71,7 @@ export function EditorCanvas({columns=1,design,page,paged=false}:{columns?:numbe
   </>;
   return (
     <div className={`${styles.editorContainer} ${guides.marks?styles.showMarks:''} ${guides.tableGridlines!==false?styles.showGridlines:''} ${pages?'kw-paged':''}`} style={{backgroundColor:design?.pageColor??'var(--bg-paper)',border:pages?undefined:borderCss}}>
-      {pages&&page?<PaginationPlugin page={page} layout={design??DEFAULT_PAGE_LAYOUT} showRuler={Boolean(guides.ruler)} pageColor={design?.pageColor} decor={decor} border={borderCss}/>:decor}
+      {pages&&page?<PaginationPlugin page={page} layout={design??DEFAULT_PAGE_LAYOUT} showRuler={Boolean(guides.ruler)} pageColor={design?.pageColor} decor={decor} border={borderCss} title={title}/>:decor}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
           contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} {...(design?.hyphenation?{lang:'en','data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}

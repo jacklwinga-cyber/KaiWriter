@@ -2,6 +2,7 @@
  * "Tell me what you want to do" (Alt+Q, or the search box beside the ribbon
  * tabs): type a few words, pick a command, and it runs on the selection.
  */
+import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $createParagraphNode, $insertNodes, FORMAT_TEXT_COMMAND, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical';
@@ -63,6 +64,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Insert page break', keywords: 'new page', run: upd(() => $insertNodes([$createPageBreakNode(), $createParagraphNode()])) },
     { label: 'Insert section break (next page)', keywords: 'section new page layout', run: upd(() => $insertSectionBreak('nextPage')) },
     { label: 'Insert section break (continuous)', keywords: 'section same page layout columns', run: upd(() => $insertSectionBreak('continuous')) },
+    { label: 'Header & Footer', keywords: 'header footer page numbers first page different title date roman', run: () => openHeaderFooter('header') },
     { label: 'Section settings', keywords: 'section orientation landscape columns header footer page numbers', run: () => openSectionSettings() },
     { label: 'Insert SmartArt', keywords: 'diagram org chart hierarchy process cycle', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultSmartArt('process'), width: 480, height: 260, edit: true }) },
     { label: 'Insert WordArt', keywords: 'decorative text title', run: cmd(INSERT_DRAWING_COMMAND, { drawing: defaultShape('wordart'), ...defaultShapeSize('wordart'), edit: true }) },

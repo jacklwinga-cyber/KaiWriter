@@ -1,7 +1,8 @@
+import { normalizeHeaderFooterExtras, type PageNumberFormat } from './headerFooter';
 import {FONT_CATALOG} from './fonts';
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {CitationSource} from './documentTools';
-export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean;/** First page number (Word's "Start at"); 1 when absent. */pageNumberStart?:number; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;pageBorderStyle?:PageBorderStyle;pageBorderWidth?:number;pageBorderColor?:string;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;watermarkLayout?:'diagonal'|'horizontal';watermarkColor?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
+export interface PageLayout { pageSize: string; orientation: string; margins: string; columns?:number;headerText?:string;footerText?:string;showPageNumbers?:boolean;/** First page number (Word's "Start at"); 1 when absent. */pageNumberStart?:number;differentFirstPage?:boolean;firstHeaderText?:string;firstFooterText?:string;pageNumberFormat?:PageNumberFormat; designFont?:string;accentColor?:string;pageColor?:string;pageBorder?:boolean;pageBorderStyle?:PageBorderStyle;pageBorderWidth?:number;pageBorderColor?:string;printBoundary?:boolean;boundaryDesign?:string;boundaryThickness?:number;watermark?:string;watermarkLayout?:'diagonal'|'horizontal';watermarkColor?:string;customMargins?:PageMargins;lineNumbers?:LineNumbering;hyphenation?:boolean;citationStyle?:string;sources?:CitationSource[];indexEntries?:string[]; }
 export type PageBorderStyle='single'|'double'|'dashed'|'dotted';
 /** Page border widths offered, in points (as Word's Borders and Shading box). */
 export const PAGE_BORDER_WIDTHS=[0.5,0.75,1,1.5,2.25,3,4.5,6];
@@ -67,6 +68,7 @@ export function normalizePageLayout(value:unknown):PageLayout {
  if(['author-date','numeric'].includes(String(v.citationStyle)))extra.citationStyle=String(v.citationStyle);
  if(Array.isArray(v.sources))extra.sources=v.sources.slice(0,300).filter(s=>s&&typeof s==='object'&&['id','author','year','title','publisher','url'].every(k=>typeof s[k]==='string')).map(s=>Object.fromEntries(Object.entries(s).map(([k,val])=>[k,String(val).slice(0,2000)])) as unknown as CitationSource);
  if(Array.isArray(v.indexEntries))extra.indexEntries=v.indexEntries.filter(s=>typeof s==='string').slice(0,500).map(s=>s.slice(0,100));
+ Object.assign(extra,normalizeHeaderFooterExtras(v));
  return {...extra,pageSize:Object.hasOwn(PAGE_SIZES,String(v.pageSize))?String(v.pageSize):'A4',orientation:v.orientation==='Landscape'?'Landscape':'Portrait',margins:Object.hasOwn(MARGIN_PRESETS,String(v.margins))||(v.margins==='Custom'&&custom)?String(v.margins):'Normal',...(v.columns!==undefined?{columns:[1,2,3].includes(Number(v.columns))?Number(v.columns):1}:{}),...(typeof v.headerText==='string'?{headerText:v.headerText.slice(0,2000)}:{}),...(typeof v.footerText==='string'?{footerText:v.footerText.slice(0,2000)}:{}),...(typeof v.showPageNumbers==='boolean'?{showPageNumbers:v.showPageNumbers}:{})};
 }
 

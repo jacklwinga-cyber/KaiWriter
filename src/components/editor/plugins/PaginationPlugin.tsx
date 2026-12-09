@@ -10,14 +10,16 @@
  * Lexical editor, so typing, selection and undo work as before. Printing and
  * the exports are unaffected (the style sheet is for the screen only).
  */
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { flowPages, type FlowBlock, type LineBoxes } from '../../../lib/pagination';
 import { setPageLocator } from '../references/referenceStore';
 import { VerticalRuler } from '../ruler/VerticalRuler';
-import { fillPageFields, normalizeSectionSettings, normalizeSectionStart, pageNumbers, sectionLayouts, type SectionBreakInfo, type SectionLayout } from '../../../lib/sections';
+import { fillFields, formatPageNumber, pageHeaderFooter, splitParts, todayText } from '../../../lib/headerFooter';
+import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
+import { normalizeSectionSettings, normalizeSectionStart, pageNumbers, sectionLayouts, type SectionBreakInfo, type SectionLayout } from '../../../lib/sections';
 
 /** Space between pages in Print Layout, in CSS px. */
 export const PAGE_GAP = 24;
@@ -87,9 +89,11 @@ interface Props {
   decor?: ReactNode;
   /** Page border, as CSS. */
   border?: string;
+  /** The document's name, for the {title} field. */
+  title?: string;
 }
 
-export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, border }: Props) {
+export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, border, title }: Props) {
   const [editor] = useLexicalComposerContext();
   const [pages, setPages] = useState(1);
   // The section each page starts in, and the section breaks' settings (as a key, so re-renders are cheap).
@@ -100,6 +104,28 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
   const { height, margins } = page;
   const contentHeight = Math.max(48, height - margins.top - margins.bottom);
   const stride = height + PAGE_GAP;
+  const layerRef = useRef<HTMLDivElement>(null);
+
+  // Double-clicking the top or bottom margin of a page opens Header & Footer, as in Word.
+  useEffect(() => {
+    const host = layerRef.current?.parentElement;
+    if (!host) return;
+    const onDbl = (e: MouseEvent) => {
+      const layer = layerRef.current;
+      if (!layer) return;
+      const box = layer.getBoundingClientRect();
+      const scale = box.width / Math.max(1, layer.offsetWidth) || 1;
+      const y = (e.clientY - box.top) / scale;
+      if (y < 0) return;
+      const k = Math.floor(y / stride);
+      const within = y - k * stride;
+      if (within > height) return;
+      if (within < margins.top) { e.preventDefault(); openHeaderFooter('header'); }
+      else if (within > height - margins.bottom) { e.preventDefault(); openHeaderFooter('footer'); }
+    };
+    host.addEventListener('dblclick', onDbl);
+    return () => host.removeEventListener('dblclick', onDbl);
+  }, [stride, height, margins.top, margins.bottom]);
 
   useEffect(() => {
     // The gaps (off while measuring) and the root's height (kept on, so the page doesn't jump).
@@ -345,30 +371,33 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
   const textRight = margins.right;
   const headerTop = Math.max(6, Math.min(HEADER_DISTANCE, margins.top - 24));
   const footerBottom = Math.max(6, Math.min(HEADER_DISTANCE, margins.bottom - 24));
+  const date = todayText();
   const paper = pageColor ?? 'var(--bg-paper, #fff)';
   return (
     <>
-      <div className="kw-page-layer" aria-hidden="true" data-page-count={pages}>
+      <div ref={layerRef} className="kw-page-layer" aria-hidden="true" data-page-count={pages}>
         {list.map((k) => (
           <div key={k} className="kw-page-sheet" data-page={k + 1} style={{ top: k * stride, height, background: paper }}>
             {decor}
             {border && <div className="kw-page-sheet-border" style={{ border }} />}
             {(() => {
               const sec = layouts[pageSections[k] ?? 0] ?? layout;
-              const n = numbers[k] ?? k + 1;
-              const fill = (t?: string) => (t ? fillPageFields(t, n, pages) : '');
-              const tokens = /\{page\}/.test(sec.footerText ?? '') || /\{page\}/.test(sec.headerText ?? '');
+              const firstOfSection = k === 0 || pageSections[k - 1] !== pageSections[k];
+              const { header, footer } = pageHeaderFooter(sec, firstOfSection);
+              const ctx = { page: formatPageNumber(numbers[k] ?? k + 1, sec.pageNumberFormat), pages, title: title ?? '', date };
+              const line = (text: string, cls: string, pos: React.CSSProperties) => {
+                if (!text) return null;
+                const [a, b, c] = splitParts(fillFields(text, ctx));
+                return (
+                  <div className={cls} style={{ ...pos, left: textLeft, right: textRight }}>
+                    <span>{a}</span><span className="kw-page-center">{b}</span><span className="kw-page-right">{c}</span>
+                  </div>
+                );
+              };
               return (
                 <>
-                  {sec.headerText && (
-                    <div className="kw-page-header" style={{ top: headerTop, left: textLeft, right: textRight }}>{fill(sec.headerText)}</div>
-                  )}
-                  {(sec.footerText || (sec.showPageNumbers && !tokens)) && (
-                    <div className="kw-page-footer" style={{ bottom: footerBottom, left: textLeft, right: textRight }}>
-                      <span>{fill(sec.footerText)}</span>
-                      {sec.showPageNumbers && !tokens && <span className="kw-page-number">{n}</span>}
-                    </div>
-                  )}
+                  {line(header, 'kw-page-header', { top: headerTop })}
+                  {line(footer, 'kw-page-footer', { bottom: footerBottom })}
                 </>
               );
             })()}

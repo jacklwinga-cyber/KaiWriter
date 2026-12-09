@@ -11,6 +11,7 @@ import { Shell } from '../dialogShell';
 import { $isSectionBreakNode, SectionBreakNode } from '../nodes/SectionBreakNode';
 import { normalizeSectionSettings, type SectionSettings, type SectionStart } from '../../../lib/sections';
 import { OPEN_SECTION_SETTINGS_EVENT } from './sectionEvents';
+import { PAGE_NUMBER_FORMATS } from '../../../lib/headerFooter';
 
 /** The section break that starts the cursor's section, if it isn't the first. */
 function $breakBeforeCursor(): SectionBreakNode | null {
@@ -39,6 +40,8 @@ function SectionDialog({ nodeKey, start: start0, settings: s0, onClose }: { node
   const [footer, setFooter] = useState(s0.footerText ?? '');
   const [numbers, setNumbers] = useState(s0.showPageNumbers === undefined ? '' : s0.showPageNumbers ? 'show' : 'hide');
   const [restart, setRestart] = useState(s0.pageNumberStart !== undefined ? String(s0.pageNumberStart) : '');
+  const [format, setFormat] = useState<string>(s0.pageNumberFormat ?? '');
+  const [firstPage, setFirstPage] = useState(s0.differentFirstPage === undefined ? '' : s0.differentFirstPage ? 'yes' : 'no');
 
   if (!nodeKey) {
     return (
@@ -52,6 +55,10 @@ function SectionDialog({ nodeKey, start: start0, settings: s0, onClose }: { node
 
   const save = () => {
     const settings = normalizeSectionSettings({
+      ...(s0.firstHeaderText !== undefined ? { firstHeaderText: s0.firstHeaderText } : {}),
+      ...(s0.firstFooterText !== undefined ? { firstFooterText: s0.firstFooterText } : {}),
+      ...(format ? { pageNumberFormat: format } : {}),
+      ...(firstPage ? { differentFirstPage: firstPage === 'yes' } : {}),
       ...(orientation ? { orientation } : {}),
       ...(columns ? { columns: Number(columns) } : {}),
       ...(ownHeader ? { headerText: header } : {}),
@@ -99,6 +106,19 @@ function SectionDialog({ nodeKey, start: start0, settings: s0, onClose }: { node
         </label>
         <label style={{ ...field, flex: 1 }}>Start numbering at
           <input style={input} type="number" min="0" max="9999" value={restart} onChange={(e) => setRestart(e.target.value)} placeholder="Continue" />
+        </label>
+      </div>
+      <div style={{ display: 'flex', gap: 12 }}>
+        <label style={{ ...field, flex: 1 }}>Number format
+          <select style={input} value={format} onChange={(e) => setFormat(e.target.value)}>
+            <option value="">Same as previous</option>
+            {PAGE_NUMBER_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
+        </label>
+        <label style={{ ...field, flex: 1 }}>First page of the section
+          <select style={input} value={firstPage} onChange={(e) => setFirstPage(e.target.value)}>
+            <option value="">Same as previous</option><option value="no">Same header and footer</option><option value="yes">No header or footer</option>
+          </select>
         </label>
       </div>
       <p style={{ margin: 0, fontSize: 11, color: 'var(--text-secondary)' }}>Orientation and columns apply in Word export. On screen, pages keep the document's size.</p>

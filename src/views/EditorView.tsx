@@ -44,6 +44,7 @@ import {EditorPreferencesProvider} from '../contexts/EditorPreferencesContext';
 import {useEditorPreferences} from '../contexts/useEditorPreferences';
 import { SearchPalette } from '../components/ui/SearchPalette';
 import { PrintDialog } from '../components/editor/print/PrintDialog';
+import { HeaderFooterHost } from '../components/editor/headerFooter/HeaderFooterDialog';
 import { OPEN_PRINT_EVENT } from '../components/editor/print/printEvent';
 import { caretPage } from '../lib/caretPage';
 import { usePictureSelection } from '../components/editor/picture/pictureSelection';
@@ -473,6 +474,7 @@ function EditorLayout({
   return (
     <>
       {propertiesOpen&&<DocumentProperties onClose={()=>setPropertiesOpen(false)} name={documentName} id={documentId} words={getPlainTextFromEditor(editor).trim().split(/\s+/).filter(Boolean).length} bytes={new Blob([JSON.stringify(editor.getEditorState().toJSON())]).size} layout={`${pageSize} · ${orientation} · ${margins} margins`}/>}
+      <HeaderFooterHost layout={layoutOptions} title={documentName} onChange={onLayoutOptionsChange} onClosed={()=>editor.focus()}/>
       {printMode&&<PrintDialog mode={printMode} makePdf={makePdf} currentPage={caretPage(editor,{...layoutOptions,pageSize,orientation,margins} as PageLayout)} hasMarkup={false} commentCount={0}
         onExport={pdf=>{void downloadBlob(pdf,exportFilename(documentName,'pdf')).then(saved=>{if(saved){recordEvent('export_pdf');setActionMessage('PDF prepared. Check the save confirmation below.');}else setActionMessage('Export cancelled.');});}}
         onClose={()=>{setPrintMode(null);editor.focus();}}/>}
@@ -596,7 +598,7 @@ function EditorLayout({
           >
             <BrandHeader branding={branding} />
             {!pagedView&&layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
-            <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} />
+            <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} title={documentName} />
             <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
             <DrawingPlugin />
             {!pagedView&&(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers show in Print Layout and in Word export</span>}</div>}

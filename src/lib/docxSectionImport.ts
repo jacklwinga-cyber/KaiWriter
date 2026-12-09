@@ -9,6 +9,7 @@
  */
 import { normalizeSectionSettings, type SectionBreakInfo, type SectionSettings, type SectionStart } from './sections';
 import { wordPageLayout } from './pageLayout';
+import { isPageNumberFormat } from './headerFooter';
 
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -32,7 +33,7 @@ export function headerFooterText(xml: string): string {
     let line = '';
     let instr = '';
     let skipping = false;
-    const field = (code: string) => (/^\s*NUMPAGES\b/i.test(code) ? '{pages}' : /^\s*PAGE\b/i.test(code) ? '{page}' : null);
+    const field = (code: string) => (/^\s*(NUMPAGES|SECTIONPAGES)\b/i.test(code) ? '{pages}' : /^\s*PAGE\b/i.test(code) ? '{page}' : /^\s*TITLE\b/i.test(code) ? '{title}' : /^\s*(DATE|CREATEDATE|SAVEDATE|PRINTDATE|TIME)\b/i.test(code) ? '{date}' : null);
     const walk = (el: Element) => {
       for (const c of Array.from(el.children)) {
         const n = c.localName;
@@ -51,7 +52,10 @@ export function headerFooterText(xml: string): string {
       }
     };
     walk(p);
-    if (line.trim()) lines.push(line.trim());
+    // Centred or right-aligned text sits in the centre or right part (Word's header tab stops).
+    const jc = attr(childOf(childOf(p, 'pPr'), 'jc'), 'val');
+    const text = line.replace(/^ +| +$/g, '');
+    if (text.trim()) lines.push(text.includes('\t') ? text : jc === 'center' ? `\t${text}` : jc === 'right' || jc === 'end' ? `\t\t${text}` : text);
   }
   return lines.join('\n');
 }
@@ -100,6 +104,14 @@ export function readWordSections(documentXml: string, rels: string | undefined, 
     const footer = textOf(refs('footerReference').find((r) => (attr(r, 'type') ?? 'default') === 'default'));
     if (header !== undefined) settings.headerText = header;
     if (footer !== undefined) settings.footerText = footer;
+    const titlePg = childOf(s, 'titlePg');
+    if (titlePg && !/^(0|false|off)$/i.test(attr(titlePg, 'val') ?? '')) {
+      settings.differentFirstPage = true;
+      settings.firstHeaderText = textOf(refs('headerReference').find((r) => attr(r, 'type') === 'first')) ?? '';
+      settings.firstFooterText = textOf(refs('footerReference').find((r) => attr(r, 'type') === 'first')) ?? '';
+    }
+    const fmt = attr(childOf(s, 'pgNumType'), 'fmt');
+    if (isPageNumberFormat(fmt) && fmt !== 'decimal') settings.pageNumberFormat = fmt;
     const start = Number(attr(childOf(s, 'pgNumType'), 'start'));
     if (attr(childOf(s, 'pgNumType'), 'start') !== null && Number.isInteger(start)) settings.pageNumberStart = start;
     return { start: attr(childOf(s, 'type'), 'val') === 'continuous' ? 'continuous' : 'nextPage', settings };
@@ -132,6 +144,10 @@ export function sectionBreaks(sections: WordSection[]): SectionBreakInfo[] {
     if (cur.headerText !== undefined) changed.headerText = cur.headerText;
     if (cur.footerText !== undefined) changed.footerText = cur.footerText;
     if (cur.pageNumberStart !== undefined) changed.pageNumberStart = cur.pageNumberStart;
+    // A different first page and the number format are each section's own in Word.
+    if (Boolean(cur.differentFirstPage) !== Boolean(prev.differentFirstPage)) changed.differentFirstPage = Boolean(cur.differentFirstPage);
+    if (cur.differentFirstPage) { changed.firstHeaderText = cur.firstHeaderText ?? ''; changed.firstFooterText = cur.firstFooterText ?? ''; }
+    if ((cur.pageNumberFormat ?? 'decimal') !== (prev.pageNumberFormat ?? 'decimal')) changed.pageNumberFormat = cur.pageNumberFormat ?? 'decimal';
     out.push({ start: sections[k].start, settings: normalizeSectionSettings(changed) });
   }
   return out;

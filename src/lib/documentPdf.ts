@@ -2,6 +2,8 @@ import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {LexicalEditor,EditorState} from 'lexical';
 import type {PageLayout} from './pageLayout';
 import {DEFAULT_PAGE_LAYOUT,pageDimensions} from './pageLayout';
+import {fillFields,formatPageNumber,pageHeaderFooter,splitParts,todayText} from './headerFooter';
+import {normalizeSectionSettings,normalizeSectionStart,pageNumbers,sectionLayouts,type SectionBreakInfo} from './sections';
 /** Render a separate, inert document, leaving the live editor and its selection untouched. */
 export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,signal?:AbortSignal):Promise<Blob>{
  const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
@@ -21,6 +23,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   scopedStyle.textContent=style.textContent!.replace(/(^|\})([^{}]+)\{/g,(_all,prefix,selectors)=>`${prefix}${selectors.split(',').map((selector:string)=>`.${className} ${selector.trim()}`).join(',')}{`);
   wrapper.append(scopedStyle,clone);document.body.append(wrapper);
   paginate(clone,pageHeight,margins.top/15,margins.bottom/15);
+  addPageHeadersFooters(clone,layout,title,pageHeight,{top:margins.top/15,right:margins.right/15,bottom:margins.bottom/15,left:margins.left/15});
   let canvas:HTMLCanvasElement;try{canvas=await html2canvas(clone,{scale,backgroundColor:'#ffffff',logging:false,useCORS:false,allowTaint:false,windowWidth:Math.ceil(pageWidth)});}finally{wrapper.remove();}
   if(signal?.aborted){canvas.width=canvas.height=0;throw new Error('Conversion cancelled.');}
   const pdf=new jsPDF({unit:'pt',format:[width/20,height/20],orientation:layout.orientation==='Landscape'?'landscape':'portrait',compress:true});pdf.setProperties({title,creator:'KaiWriter'});
@@ -65,4 +68,41 @@ export function paginate(article:HTMLElement,pageHeight:number,marginTop:number,
   if(page>0&&top<pageTop)spacer(child,pageTop-top);
   else if(bottom>limit&&bottom-top<=usable)spacer(child,(page+1)*pageHeight+marginTop-top);
  }
+}
+/**
+ * Each page's header, footer and page number, drawn on the laid-out page
+ * (after paginate) so they print and appear in the PDF as on screen. Section
+ * breaks in the page give later pages their own header, footer and numbering.
+ */
+export function addPageHeadersFooters(article:HTMLElement,layout:PageLayout,title:string,pageHeight:number,margins:{top:number;right:number;bottom:number;left:number}):number{
+ if(!(pageHeight>0))return 0;
+ const origin=article.getBoundingClientRect().top;
+ const breakEls=Array.from(article.querySelectorAll<HTMLElement>(':scope > [data-section-break]'));
+ const breaks:SectionBreakInfo[]=breakEls.map(el=>{let settings={};try{settings=JSON.parse(el.dataset.section||'{}');}catch{/* ignore */}return {start:normalizeSectionStart(el.dataset.sectionBreak),settings:normalizeSectionSettings(settings)};});
+ const layouts=sectionLayouts(layout,breaks);
+ const breakTops=breakEls.map(el=>el.getBoundingClientRect().top-origin);
+ let bottom=0;for(const child of Array.from(article.children))bottom=Math.max(bottom,child.getBoundingClientRect().bottom-origin);
+ const pages=Math.max(1,Math.ceil((bottom-0.5)/pageHeight));
+ const pageSections=Array.from({length:pages},(_,k)=>breakTops.filter(t=>t<k*pageHeight+margins.top).length);
+ const numbers=pageNumbers(pageSections,layouts);
+ const date=todayText();
+ const headerTop=Math.max(6,Math.min(48,margins.top-24)),footerBottom=Math.max(6,Math.min(48,margins.bottom-24));
+ article.style.position='relative';article.style.minHeight=`${pages*pageHeight}px`;
+ const line=(text:string,ctx:Parameters<typeof fillFields>[1],pos:string)=>{
+  if(!text)return null;
+  const row=document.createElement('div');row.dataset.pdfHeaderFooter='true';
+  row.style.cssText=`position:absolute;${pos};left:${margins.left}px;right:${margins.right}px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;font:12px/1.4 Arial,sans-serif;color:#43586c;white-space:pre-wrap;overflow:hidden;max-height:3em`;
+  splitParts(fillFields(text,ctx)).forEach((part,i)=>{const span=document.createElement('span');span.textContent=part;span.style.textAlign=i===0?'left':i===1?'center':'right';row.append(span);});
+  return row;
+ };
+ for(let k=0;k<pages;k++){
+  const sec=layouts[pageSections[k]]??layout;
+  const {header,footer}=pageHeaderFooter(sec,k===0||pageSections[k-1]!==pageSections[k]);
+  if(!header&&!footer)continue;
+  const ctx={page:formatPageNumber(numbers[k]??k+1,sec.pageNumberFormat),pages,title,date};
+  const box=document.createElement('div');box.style.cssText=`position:absolute;top:${k*pageHeight}px;left:0;right:0;height:${pageHeight}px;pointer-events:none`;
+  const h=line(header,ctx,`top:${headerTop}px`);const f=line(footer,ctx,`bottom:${footerBottom}px`);
+  if(h)box.append(h);if(f)box.append(f);article.append(box);
+ }
+ return pages;
 }

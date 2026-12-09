@@ -7,6 +7,7 @@
  * the settings of the section after it; what it leaves out carries on from
  * the section before (as Word's "Link to Previous").
  */
+import { normalizeHeaderFooterExtras, type PageNumberFormat } from './headerFooter';
 import { MARGIN_PRESETS, PAGE_SIZES, type PageLayout, type PageMargins } from './pageLayout';
 
 export type SectionStart = 'nextPage' | 'continuous';
@@ -22,6 +23,10 @@ export interface SectionSettings {
   showPageNumbers?: boolean;
   /** Restart page numbering at this number. */
   pageNumberStart?: number;
+  differentFirstPage?: boolean;
+  firstHeaderText?: string;
+  firstFooterText?: string;
+  pageNumberFormat?: PageNumberFormat;
 }
 
 export interface SectionBreakInfo { start: SectionStart; settings: SectionSettings }
@@ -56,6 +61,7 @@ export function normalizeSectionSettings(input: unknown): SectionSettings {
   if (typeof v.showPageNumbers === 'boolean') out.showPageNumbers = v.showPageNumbers;
   const start = Number(v.pageNumberStart);
   if (v.pageNumberStart !== undefined && Number.isInteger(start) && start >= 0 && start <= 9999) out.pageNumberStart = start;
+  Object.assign(out, normalizeHeaderFooterExtras(v));
   return out;
 }
 
