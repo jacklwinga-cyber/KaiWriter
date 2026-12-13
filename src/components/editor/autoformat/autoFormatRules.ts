@@ -171,6 +171,8 @@ export function autoFormatEdit(before: string, options: AutoFormatOptions, conte
         } else if (options.capitalizeI && word === 'i') {
           replacement = 'I';
         }
+        // Never touch the start of an address: http:, https:, ftp:, mailto:, www.
+        if (/^(https?|ftp|mailto|www)$/i.test(word) && (typed === ':' || typed === '.')) return null;
         if (options.capitalizeSentences && /^\p{Ll}/u.test(replacement ?? word) && startsSentence(head.slice(0, start))) {
           const w = replacement ?? word;
           replacement = w[0].toUpperCase() + w.slice(1);

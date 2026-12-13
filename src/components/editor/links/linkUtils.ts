@@ -3,7 +3,6 @@
  * (headings get a stable anchor), and matchers for typed web/email addresses.
  */
 import { $isHeadingNode, type HeadingNode } from '@lexical/rich-text';
-import { createLinkMatcherWithRegExp } from '@lexical/link';
 import { $dfs } from '@lexical/utils';
 import { $getState, $setState, createState, type LexicalNode } from 'lexical';
 
@@ -92,10 +91,63 @@ export function $findHeadingByAnchor(anchor: string): HeadingNode | null {
 }
 
 // Typed addresses become links (AutoLinkPlugin).
-const URL_REGEX = /((https?:\/\/(www\.)?)|(www\.))[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)(?<![-.,:;!?)])/;
-const EMAIL_REGEX = /(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
+/** Top-level domains a bare address like "example.com" must end in to be linked. */
+const TLDS = new Set(
+  // Endings that are also common words (it, me, in, at, no, is, …) are left out, so "done.It was" stays text.
+  ('com net org edu gov mil int info biz io co ai app dev uk ca au nz ie de fr es nl ch se dk fi pl cz pt gr ru ua jp cn kr sg hk tw ph za ng ke tz ug gh rw zm zw eg br mx ar cl pe ae sa tr eu asia mobi xyz online site tech blog cloud')
+    .split(' '),
+);
 
-export const AUTO_LINK_MATCHERS = [
-  createLinkMatcherWithRegExp(URL_REGEX, (text) => (text.startsWith('http') ? text : `https://${text}`)),
-  createLinkMatcherWithRegExp(EMAIL_REGEX, (text) => `mailto:${text}`),
+/** Characters allowed in the rest of an address (path, query, fragment). */
+const TAIL = String.raw`(?:[/?#][^\s<>"'“”‘’]*)?`;
+const HOST = String.raw`(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}`;
+const PATTERNS: { re: RegExp; url: (t: string) => string | null }[] = [
+  // With a scheme: https://… or http://… (also localhost and IP addresses, with a port).
+  // ftp:// is left as text: the editor only opens web, e-mail and phone links.
+  { re: new RegExp(String.raw`\bhttps?://(?:${HOST}|localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?${TAIL}`, 'iu'), url: (t) => t.replace(/^[a-z]+/i, (m) => m.toLowerCase()) },
+  { re: /\bmailto:[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,24}\b/iu, url: (t) => 'mailto:' + t.slice(7) },
+  // www.example.com
+  { re: new RegExp(String.raw`\bwww\.${HOST}(?::\d{1,5})?${TAIL}`, 'iu'), url: (t) => `https://${t[0].toLowerCase()}${t.slice(1)}` },
+  // someone@example.com
+  { re: /[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,24}\b/iu, url: (t) => `mailto:${t}` },
+  // example.com, example.co.uk/page (only known endings, so "file.txt" or "e.g." stay text)
+  {
+    re: new RegExp(String.raw`(?<![\w@./:-])${HOST}(?::\d{1,5})?${TAIL}`, 'iu'),
+    url: (t) => {
+      const host = t.split(/[/?#:]/)[0];
+      const tld = host.slice(host.lastIndexOf('.') + 1).toLowerCase();
+      return TLDS.has(tld) ? `https://${t}` : null;
+    },
+  },
 ];
+
+/** Trailing punctuation that ends a sentence rather than the address ("see example.com."). */
+function trimAddress(text: string): string {
+  let t = text;
+  for (;;) {
+    const last = t[t.length - 1];
+    if (/[.,;:!?'"”’]/.test(last)) t = t.slice(0, -1);
+    else if (last === ')' && (t.match(/\(/g)?.length ?? 0) < (t.match(/\)/g)?.length ?? 0)) t = t.slice(0, -1);
+    else return t;
+  }
+}
+
+/** The first web or e-mail address in `text`, in any common form, or null. */
+export function findAddress(text: string): { index: number; length: number; text: string; url: string } | null {
+  let best: { index: number; length: number; text: string; url: string } | null = null;
+  for (const { re, url } of PATTERNS) {
+    const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+    for (let m = g.exec(text); m; m = g.exec(text)) {
+      const found = trimAddress(m[0]);
+      // An address directly followed by "@" is the start of an e-mail, not a web address.
+      if (text[m.index + found.length] === '@') continue;
+      const href = url(found);
+      if (!href) continue;
+      if (!best || m.index < best.index || (m.index === best.index && found.length > best.length)) best = { index: m.index, length: found.length, text: found, url: href };
+      break;
+    }
+  }
+  return best;
+}
+
+export const AUTO_LINK_MATCHERS = [findAddress];
