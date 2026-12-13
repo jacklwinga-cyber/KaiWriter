@@ -1,6 +1,7 @@
 import {LOCAL_ONLY} from '../../../lib/deploymentMode';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef, useCallback, useState } from 'react';
+import type { EditorState } from 'lexical';
 import {useEditorChrome} from '../../../contexts/useEditorChrome';
 import { saveDocument, setOnSyncStatusChange, type StoredDocument } from '../../../lib/documentStore';
 import { maybeAutoSaveVersion } from '../../../lib/versionStore';
@@ -83,8 +84,11 @@ export function DocumentSavePlugin({
   }, [documentId, templateId, setSaveStatus, scope]);
 
   // ── Debounced wrapper — stable identity across renders ──
-  const debouncedPersist = useRef<ReturnType<typeof debounce<typeof persistFn>> | null>(null);
-  useEffect(()=>{debouncedPersist.current=debounce(persistFn,DEBOUNCE_MS);return()=>debouncedPersist.current?.cancel();},[persistFn]);
+  // Takes the editor state while typing and turns it into text only when the save runs:
+  // serialising a long document on every keystroke made typing slow.
+  const persistLatest = useCallback((latest: EditorState | string) => persistFn(typeof latest === 'string' ? latest : JSON.stringify(latest.toJSON())), [persistFn]);
+  const debouncedPersist = useRef<ReturnType<typeof debounce<typeof persistLatest>> | null>(null);
+  useEffect(()=>{debouncedPersist.current=debounce(persistLatest,DEBOUNCE_MS);return()=>debouncedPersist.current?.cancel();},[persistLatest]);
 
   useEffect(() => {
     const handleConflict=(event:Event)=>{if((event as CustomEvent).detail?.documentId!==documentId)return;conflict.current=true;debouncedPersist.current?.cancel();editor.setEditable(false);setSaveStatus('error');};
@@ -97,8 +101,7 @@ export function DocumentSavePlugin({
     return editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
       if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
       setSaveStatus('saving');
-      const content = JSON.stringify(editorState.toJSON());
-      debouncedPersist.current?.(content);
+      debouncedPersist.current?.(editorState);
     });
   }, [editor, setSaveStatus, debouncedPersist]);
 

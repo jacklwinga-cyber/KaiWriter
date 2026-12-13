@@ -11,6 +11,9 @@ import { LanguageModal } from '../../ui/LanguageModal';
 import {useEditorPreferences} from '../../../contexts/useEditorPreferences';
 import { PAGE_INFO_EVENT, type PageInfo } from './PaginationPlugin';
 
+/** How long typing must pause before the word and page counts are refreshed. */
+const STATS_DELAY_MS = 250;
+
 interface StatusBarPluginProps {
   isFocusMode?: boolean;
   onToggleFocus?: () => void;
@@ -73,7 +76,15 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
     };
 
     updateStats();
-    return editor.registerUpdateListener(({dirtyElements,dirtyLeaves}) => {if(dirtyElements.size||dirtyLeaves.size)updateStats();});
+    // Counting every word and measuring the page is slow in long documents, so it
+    // waits for a short pause in typing instead of running on every keystroke.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unregister = editor.registerUpdateListener(({dirtyElements,dirtyLeaves}) => {
+      if(!dirtyElements.size&&!dirtyLeaves.size)return;
+      clearTimeout(timer);
+      timer=setTimeout(updateStats,STATS_DELAY_MS);
+    });
+    return () => { clearTimeout(timer); unregister(); };
   }, [editor]);
 
   return (
