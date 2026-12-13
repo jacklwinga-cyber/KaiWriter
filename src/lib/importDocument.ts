@@ -8,6 +8,7 @@ import { headingAnchorState } from '../components/editor/links/linkUtils';
 import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import type { SavedStyles } from './documentStyles';
 import { finishDocx, markDocxHtml, prepareDocx, type ImportedComment } from './docxFidelity';
+export { freshCommentIds } from './docxFidelity';
 const IMG_SPACER='\uFEFF';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListNode, ListItemNode } from '@lexical/list';
@@ -15,7 +16,7 @@ import { TableNode, TableRowNode, TableCellNode } from '@lexical/table';
 import { LinkNode, AutoLinkNode } from '@lexical/link';
 import { $generateNodesFromDOM } from '@lexical/html';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
-import DOMPurify from 'dompurify';
+import {sanitizedDocumentDom,sanitizeDocumentHtml} from './sanitizeDocumentHtml';
 import {parseDocumentXml} from './safeArchive';
 import { PageBreakNode } from '../components/editor/nodes/PageBreakNode';
 import { SectionBreakNode } from '../components/editor/nodes/SectionBreakNode';
@@ -26,15 +27,7 @@ export const IMPORT_NODES=[HeadingNode,QuoteNode,ListNode,ListItemNode,TableNode
 import {MarkNode} from '@lexical/mark';
 import {ParagraphMarkNode,TrackedDeleteNode,TrackedFormatNode,TrackedInsertNode} from '../components/editor/nodes/TrackedChangeNodes';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../components/editor/references/ReferenceNodes';
-function sanitizedDocumentDom(html:string):Document {
- const clean=DOMPurify.sanitize(html,{FORBID_TAGS:['style','iframe','object','embed','form','input','svg','math','link','meta','base','video','audio','source'],FORBID_ATTR:['srcset']});
- const doc=new DOMParser().parseFromString(clean,'text/html');
- for(const styled of doc.querySelectorAll('[style]')) if(/url\s*\(|expression\s*\(|@import/i.test(styled.getAttribute('style')??''))styled.removeAttribute('style');
- for(const image of doc.querySelectorAll('img')) if(!/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(image.getAttribute('src')??'')) image.replaceWith(doc.createTextNode('[External image omitted]'));
- for(const link of doc.querySelectorAll('a')) if(!/^(https?:|mailto:|tel:|#)/i.test(link.getAttribute('href')??'')) link.removeAttribute('href');
- return doc;
-}
-export function sanitizeDocumentHtml(html:string):string{return sanitizedDocumentDom(html).body.innerHTML;}
+export {sanitizeDocumentHtml};
 function typographicSpan(element:HTMLElement){
  const base=TextNode.importDOM()?.span?.(element);if(!base)return null;
  return {priority:1 as const,conversion:(dom:HTMLElement)=>{

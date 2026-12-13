@@ -26,10 +26,10 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
   if(isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderFile(file);return;}
   const abort=new AbortController();controller.current=abort;setBusy(true);setMessage(`Opening ${file.name}…`);const scope=getStorageOwner();
   try {
-   const {importDocumentFile}=await import('./importDocument');const result=await importDocumentFile(file,abort.signal,message=>{if(!abort.signal.aborted)setMessage(message);});
+   const {importDocumentFile,freshCommentIds}=await import('./importDocument');const result=await importDocumentFile(file,abort.signal,message=>{if(!abort.signal.aborted)setMessage(message);});
    if(abort.signal.aborted)return;
    await before.current?.();if(abort.signal.aborted)return;
-   setMessage('Saving your local copy…');const id=crypto.randomUUID();const {comments:wordComments,...imported}=result;const {freshCommentIds}=await import('./docxFidelity');const fresh=freshCommentIds(imported.content,wordComments??[]);await saveDocument({id,...imported,content:fresh.content,importWarnings:result.warnings,lastModified:Date.now()},scope);if(fresh.comments.length){const {saveImportedComments}=await import('./commentStore');await saveImportedComments(id,fresh.comments,scope);}
+   setMessage('Saving your local copy…');const id=crypto.randomUUID();const {comments:wordComments,...imported}=result;const fresh=freshCommentIds(imported.content,wordComments??[]);await saveDocument({id,...imported,content:fresh.content,importWarnings:result.warnings,lastModified:Date.now()},scope);if(fresh.comments.length){const {saveImportedComments}=await import('./commentStore');await saveImportedComments(id,fresh.comments,scope);}
    setMessage('');navigate(`/doc/${id}?imported=1`);
   }catch(error){if(!abort.signal.aborted)setMessage(error instanceof Error?error.message:'Could not open this file. Your original is unchanged.');}
   finally{controller.current=null;setBusy(false);}

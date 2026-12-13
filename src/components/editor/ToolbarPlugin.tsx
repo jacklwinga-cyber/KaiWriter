@@ -1,17 +1,32 @@
-import { MailingsRibbon } from './mailings/MailingsRibbon';
-import { DesignRibbon } from './ribbon/DesignRibbon';
-import {MathematicsRibbon} from './ribbon/MathematicsRibbon';
+import { lazy, Suspense, useEffect } from 'react';
+// Home opens with the editor; the other tabs load the first time they are opened,
+// and are fetched in the background once the editor is idle so switching stays instant.
+const TAB_LOADERS = {
+  MailingsRibbon: () => import('./mailings/MailingsRibbon'),
+  DesignRibbon: () => import('./ribbon/DesignRibbon'),
+  MathematicsRibbon: () => import('./ribbon/MathematicsRibbon'),
+  InsertRibbon: () => import('./ribbon/InsertRibbon'),
+  ReferencesRibbon: () => import('./ribbon/ReferencesRibbon'),
+  LayoutRibbon: () => import('./ribbon/LayoutRibbon'),
+  ReviewRibbon: () => import('./ribbon/ReviewRibbon'),
+  ViewRibbon: () => import('./ribbon/ViewRibbon'),
+  TableRibbon: () => import('./ribbon/TableRibbon'),
+  PictureRibbon: () => import('./picture/PictureRibbon'),
+};
+const MailingsRibbon = lazy(() => TAB_LOADERS.MailingsRibbon().then((m) => ({ default: m.MailingsRibbon })));
+const DesignRibbon = lazy(() => TAB_LOADERS.DesignRibbon().then((m) => ({ default: m.DesignRibbon })));
+const MathematicsRibbon = lazy(() => TAB_LOADERS.MathematicsRibbon().then((m) => ({ default: m.MathematicsRibbon })));
+const InsertRibbon = lazy(() => TAB_LOADERS.InsertRibbon().then((m) => ({ default: m.InsertRibbon })));
+const ReferencesRibbon = lazy(() => TAB_LOADERS.ReferencesRibbon().then((m) => ({ default: m.ReferencesRibbon })));
+const LayoutRibbon = lazy(() => TAB_LOADERS.LayoutRibbon().then((m) => ({ default: m.LayoutRibbon })));
+const ReviewRibbon = lazy(() => TAB_LOADERS.ReviewRibbon().then((m) => ({ default: m.ReviewRibbon })));
+const ViewRibbon = lazy(() => TAB_LOADERS.ViewRibbon().then((m) => ({ default: m.ViewRibbon })));
+const TableRibbon = lazy(() => TAB_LOADERS.TableRibbon().then((m) => ({ default: m.TableRibbon })));
+const PictureRibbon = lazy(() => TAB_LOADERS.PictureRibbon().then((m) => ({ default: m.PictureRibbon })));
 import type {DocumentBranding} from '../../lib/branding';
 import {DocumentToolsRibbon} from './ribbon/DocumentToolsRibbon';
 import type {PageLayout} from '../../lib/pageLayout';
 import { HomeRibbon } from './ribbon/HomeRibbon';
-import { InsertRibbon } from './ribbon/InsertRibbon';
-import { ReferencesRibbon } from './ribbon/ReferencesRibbon';
-import { LayoutRibbon } from './ribbon/LayoutRibbon';
-import { ReviewRibbon } from './ribbon/ReviewRibbon';
-import { ViewRibbon } from './ribbon/ViewRibbon';
-import { TableRibbon } from './ribbon/TableRibbon';
-import { PictureRibbon } from './picture/PictureRibbon';
 
 export interface ToolbarPluginProps {
   activeTab?: string;branding?:DocumentBranding;documentName?:string;
@@ -55,6 +70,12 @@ export function ToolbarPlugin({
   isFocusMode,
   onToggleFocus,
 }: ToolbarPluginProps) {
+  useEffect(() => {
+    const load = () => { for (const loader of Object.values(TAB_LOADERS)) void loader().catch(() => {}); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const id = idle ? idle(load) : window.setTimeout(load, 1500);
+    return () => { if (!idle) window.clearTimeout(id); };
+  }, []);
   const standard=()=>{switch (activeTab) {
     case 'Table Design':
       return <TableRibbon part="design" />;
@@ -112,5 +133,5 @@ export function ToolbarPlugin({
       return <HomeRibbon onOpenStyles={onOpenStyles} />;
   }};
   const tools=activeTab==='References';
-  return <><div hidden={!tools} style={activeTab==='References'?{display:'flex',alignItems:'stretch',overflowX:'auto'}:undefined}>{activeTab==='References'&&<ReferencesRibbon/>}{layoutOptions&&onLayoutOptionsChange&&<DocumentToolsRibbon branding={branding} documentName={documentName} tab={activeTab} layout={layoutOptions} onChange={onLayoutOptionsChange}/>}</div>{!tools&&standard()}</>;
+  return <Suspense fallback={<div className="kw-ribbon-loading" role="status" aria-label="Loading tab" style={{minHeight:72}}/>}><div hidden={!tools} style={activeTab==='References'?{display:'flex',alignItems:'stretch',overflowX:'auto'}:undefined}>{activeTab==='References'&&<ReferencesRibbon/>}{layoutOptions&&onLayoutOptionsChange&&<DocumentToolsRibbon branding={branding} documentName={documentName} tab={activeTab} layout={layoutOptions} onChange={onLayoutOptionsChange}/>}</div>{!tools&&standard()}</Suspense>;
 }

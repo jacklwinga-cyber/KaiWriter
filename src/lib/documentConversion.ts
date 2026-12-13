@@ -1,12 +1,12 @@
 import { withNotesHtml } from '../components/editor/references/notesHtml';
 import {createEditor} from 'lexical';
 import {$generateHtmlFromNodes} from '@lexical/html';
-import {IMPORT_NODES,importDocumentFile,sanitizeDocumentHtml} from './importDocument';
 import {lexicalToPlainText,exportFilename} from './exportPlainText';
-import {lexicalToDocxBlob} from './exportDocx';
 import {DEFAULT_PAGE_LAYOUT} from './pageLayout';
 import {loadPdfRuntime} from './pdfRuntime';
-import {htmlToPdfBlob} from './documentPdf';
+import {sanitizeDocumentHtml} from './sanitizeDocumentHtml';
+// The import engine, Word writer and PDF maker load only when a conversion runs.
+const docx=()=>import('./exportDocx');
 export type ConversionFormat='docx'|'pdf'|'txt'|'html';
 export type PdfWordMode='editable'|'appearance'|'ocr';
 export const CONVERSION_ACCEPT='.pdf,.docx,.odt,.kaiwriter,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp';
@@ -44,21 +44,22 @@ export async function convertDocument(file:File,format:ConversionFormat,mode:Pdf
   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});
   const image=new Image();image.src=data;await image.decode();const width=Math.min(620,image.naturalWidth),height=width*image.naturalHeight/image.naturalWidth;
   state={root:{type:'root',version:1,children:[{type:'paragraph',version:1,children:[{type:'image',version:1,src:data,width,height,altText:name}]}]}};
- }else{const imported=await importDocumentFile(file,signal,progress);state=JSON.parse(imported.content);layout=imported.pageLayout??DEFAULT_PAGE_LAYOUT;}
+ }else{const {importDocumentFile}=await import('./importDocument');const imported=await importDocumentFile(file,signal,progress);state=JSON.parse(imported.content);layout=imported.pageLayout??DEFAULT_PAGE_LAYOUT;}
  if(signal?.aborted)throw new Error('Conversion cancelled.');progress?.(`Creating ${format.toUpperCase()} copy…`);let blob:Blob;
- if(format==='docx')blob=await lexicalToDocxBlob(state,name,undefined,layout);
+ if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state,name,undefined,layout);
  else if(format==='txt')blob=new Blob([lexicalToPlainText(state)],{type:'text/plain;charset=utf-8'});
  else{
+  const {IMPORT_NODES}=await import('./importDocument');
   const editor=createEditor({namespace:'KaiWriterConvert',nodes:IMPORT_NODES,onError:error=>{throw error;}});editor.setEditorState(editor.parseEditorState(JSON.stringify(state)));
   const html=withNotesHtml(editor.getEditorState().read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor);
-  blob=format==='pdf'?await htmlToPdfBlob(html,name,layout,signal):new Blob([`<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`],{type:'text/html;charset=utf-8'});
+  blob=format==='pdf'?await (await import('./documentPdf')).htmlToPdfBlob(html,name,layout,signal):new Blob([`<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`],{type:'text/html;charset=utf-8'});
  }
  if(signal?.aborted)throw new Error('Conversion cancelled.');return new File([blob],exportFilename(name,format),{type:blob.type});
 }
 export async function convertOpenDocument(editor:import('lexical').LexicalEditor,name:string,format:ConversionFormat,layout=DEFAULT_PAGE_LAYOUT):Promise<File>{
  const state=editor.getEditorState();let blob:Blob;
  if(format==='pdf'){const {editorToPdfBlob}=await import('./documentPdf');blob=await editorToPdfBlob(editor,name,layout,state);}
- else if(format==='docx')blob=await lexicalToDocxBlob(state.toJSON(),name,undefined,layout);
+ else if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state.toJSON(),name,undefined,layout);
  else if(format==='txt')blob=new Blob([lexicalToPlainText(state.toJSON())],{type:'text/plain;charset=utf-8'});
  else blob=new Blob([state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor})],{type:'text/html;charset=utf-8'});
  return new File([blob],exportFilename(name,format),{type:blob.type});

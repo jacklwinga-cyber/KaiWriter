@@ -2,7 +2,7 @@ import { withNotesHtml } from '../components/editor/references/notesHtml';
 import type {LexicalEditor} from 'lexical';
 import {$generateHtmlFromNodes} from '@lexical/html';
 import {editorStateToMarkdown} from './markdownDocument';
-import {sanitizeDocumentHtml} from './importDocument';
+import {sanitizeDocumentHtml} from './sanitizeDocumentHtml';
 import {downloadBlob,exportFilename} from './exportPlainText';
 const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 export function createHtmlDocument(editor:LexicalEditor,name:string):string {

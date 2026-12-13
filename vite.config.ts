@@ -19,4 +19,20 @@ export default defineConfig({
     strictPort: true,
   },
   envPrefix: ['VITE_', 'TAURI_'],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Shared libraries get their own long-cached files, so the editor download stays small
+        // and an app update only re-downloads what changed.
+        codeSplitting: {
+          groups: [
+            { name: 'lexical', test: /node_modules[\\/](lexical|@lexical)[\\/]/ },
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+            { name: 'cloud', test: /node_modules[\\/]@supabase[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 })

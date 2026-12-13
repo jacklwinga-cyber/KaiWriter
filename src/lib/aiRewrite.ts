@@ -6,7 +6,8 @@
  * to storage, and is forgotten on sign-out, account switch or reload. Only the
  * text the person selected is sent, and only when they click a rewrite style.
  */
-import Anthropic from '@anthropic-ai/sdk';
+// Types only here: the SDK itself loads when a rewrite is requested, so it isn't part of the editor download.
+import type Anthropic from '@anthropic-ai/sdk';
 import { getStorageOwner } from './idb';
 import {
   buildRewriteMessage,
@@ -81,7 +82,8 @@ export async function requestRewrite(
   const key = anthropicKeyConnected() ? session!.apiKey : null;
   if (!options.client && !key) throw new RewriteError('no_key', 'Add your Anthropic API key to use AI rewriting.');
   // The key is the person's own, typed into this page, so calling the API from the browser is intended.
-  const client = options.client ?? new Anthropic({ apiKey: key!, dangerouslyAllowBrowser: true, timeout: TIMEOUT_MS, maxRetries: 1 });
+  const { default: SDK } = await import('@anthropic-ai/sdk');
+  const client = options.client ?? new SDK({ apiKey: key!, dangerouslyAllowBrowser: true, timeout: TIMEOUT_MS, maxRetries: 1 });
 
   let response: Anthropic.Beta.BetaMessage;
   try {
@@ -95,15 +97,15 @@ export async function requestRewrite(
       messages: [{ role: 'user', content: buildRewriteMessage(text) }],
     }, { signal: options.signal });
   } catch (err) {
-    if (err instanceof Anthropic.APIUserAbortError) throw err;
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+    if (err instanceof SDK.APIUserAbortError) throw new DOMException('The rewrite was cancelled.', 'AbortError');
+    if (err instanceof SDK.AuthenticationError || err instanceof SDK.PermissionDeniedError) {
       throw new RewriteError('bad_key', 'Anthropic did not accept this API key. Check the key, or that its account has credit.');
     }
-    if (err instanceof Anthropic.RateLimitError) throw new RewriteError('rate_limited', 'Anthropic’s request limit was reached. Wait a moment and try again.');
-    if (err instanceof Anthropic.APIConnectionTimeoutError) throw new RewriteError('timeout', 'Claude took too long to reply. Try a shorter passage.');
-    if (err instanceof Anthropic.APIConnectionError) throw new RewriteError('network', 'Couldn’t reach Anthropic. Check your connection.');
-    if (err instanceof Anthropic.BadRequestError) throw new RewriteError('upstream', `Anthropic rejected the request: ${err.message}`.slice(0, 300));
-    if (err instanceof Anthropic.APIError) throw new RewriteError('upstream', 'Anthropic had a problem with this request. Try again shortly.');
+    if (err instanceof SDK.RateLimitError) throw new RewriteError('rate_limited', 'Anthropic’s request limit was reached. Wait a moment and try again.');
+    if (err instanceof SDK.APIConnectionTimeoutError) throw new RewriteError('timeout', 'Claude took too long to reply. Try a shorter passage.');
+    if (err instanceof SDK.APIConnectionError) throw new RewriteError('network', 'Couldn’t reach Anthropic. Check your connection.');
+    if (err instanceof SDK.BadRequestError) throw new RewriteError('upstream', `Anthropic rejected the request: ${err.message}`.slice(0, 300));
+    if (err instanceof SDK.APIError) throw new RewriteError('upstream', 'Anthropic had a problem with this request. Try again shortly.');
     throw err;
   }
 
@@ -119,5 +121,5 @@ export async function requestRewrite(
 }
 
 export function isAbort(err: unknown): boolean {
-  return err instanceof Anthropic.APIUserAbortError || (err instanceof DOMException && err.name === 'AbortError');
+  return err instanceof DOMException && err.name === 'AbortError';
 }
