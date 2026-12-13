@@ -69,3 +69,30 @@ export function formatResult(n: number, format: string): string {
   const grouped = format.includes(',') ? whole.replace(/\B(?=(\d{3})+$)/g, ',') + (frac !== undefined ? `.${frac}` : '') : fixed;
   return pct ? `${grouped}%` : grouped;
 }
+
+// ── Formula fields (stored beside the result; Word's = field) ──
+
+export interface FormulaField { formula: string; format: string }
+
+const FORMULA_RE = /^\s*=?\s*[A-Z]+\s*\(\s*(ABOVE|BELOW|LEFT|RIGHT)\s*\)\s*$/i;
+const FORMAT_RE = /^[#0,.%]{0,12}$/;
+
+export function normalizeFormulaField(v: unknown): FormulaField | null {
+  const o = v as { formula?: unknown; format?: unknown } | null;
+  if (!o || typeof o.formula !== 'string' || !FORMULA_RE.test(o.formula)) return null;
+  const format = typeof o.format === 'string' && FORMAT_RE.test(o.format) ? o.format : '';
+  const formula = '=' + o.formula.replace(/^\s*=?\s*/, '').replace(/\s+/g, '').toUpperCase();
+  return { formula, format };
+}
+
+/** Word field instruction for a formula, e.g. `= SUM(ABOVE) \# "#,##0.00"`. */
+export function wordFormulaInstruction(field: FormulaField): string {
+  return `${field.formula.replace(/^=/, '= ')}${field.format ? ` \\# "${field.format}"` : ''}`;
+}
+
+/** A Word = field instruction as a formula field KaiWriter can recalculate; null for other formulas. */
+export function formulaFromWord(instruction: string): FormulaField | null {
+  const m = /^=\s*(.+?)\s*(?:\\#\s*"?([^"\\]*)"?)?\s*$/.exec(instruction.trim());
+  if (!m) return null;
+  return normalizeFormulaField({ formula: m[1], format: (m[2] ?? '').trim() });
+}

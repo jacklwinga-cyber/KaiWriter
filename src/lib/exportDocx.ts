@@ -1,3 +1,4 @@
+import { normalizeFormulaField, wordFormulaInstruction } from '../components/editor/table/tableFormula';
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import {indentOfJson} from '../components/editor/table/tableIndent';
 import {cellBordersFromJson,cellLook,cellTextDirFromJson,contrastText,designFromJson,marginsFromJson,rowCantSplitFromJson,type BorderSide as CellBorderSide} from '../components/editor/table/tableDesign';
@@ -20,7 +21,7 @@ import { docxStyles, parseSavedStyles } from './documentStyles';
 import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
 import { normalizeSectionSettings, normalizeSectionStart, sectionLayouts, type SectionBreakInfo, type SectionLayout } from './sections';
 export interface SerializedNode {
- $?:{kwStyle?:string;kwStyles?:unknown;paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
+ $?:{kwFormula?:unknown;kwStyle?:string;kwStyles?:unknown;paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
  offsetX?:number;offsetY?:number;
  type:string; children?:SerializedNode[]; text?:string; format?:number|string; tag?:string;
  listType?:string; direction?:string|null; indent?:number; src?:string;altText?:string;
@@ -214,6 +215,9 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
   if(child.type==='text') {
    const note=notes.get((child.$?.generatedReference??'').replace(/-ref$/,''));
    if(note&&child.$?.generatedReference?.endsWith('-ref')){runs.push(note.type==='footnote'?new FootnoteReferenceRun(note.id):new TextRun({children:[new EndnoteIdReference(note.id)]}));continue;}
+   // A table formula: a real Word = field showing the current result (F9 in Word recalculates it).
+   const formulaField=!tracked?normalizeFormulaField(child.$?.kwFormula):null;
+   if(formulaField){runs.push(new SimpleField(wordFormulaInstruction(formulaField),child.text??''));continue;}
    if(tracked){const o={...textOptions(child),id:++revisionId,author:tracked.author,date:tracked.date};runs.push(tracked.kind==='insert'?new InsertedTextRun(o):new DeletedTextRun(o));continue;}
    const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
    const fontSize=parseFloat(style['font-size']);

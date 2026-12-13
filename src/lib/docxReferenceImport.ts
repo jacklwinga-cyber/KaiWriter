@@ -9,6 +9,7 @@
  *     are tied to what their Word bookmarks point at.
  */
 import { UK_DATE } from './dateFormat';
+import { formulaFromWord, normalizeFormulaField } from '../components/editor/table/tableFormula';
 import { ommlToLatex } from './equations';
 import { BOOKMARK_NAME, isCaptionLabel, newReferenceId, type CrossRefShow, type CrossRefTarget, type TocEntry } from './references';
 
@@ -28,6 +29,9 @@ function fieldMarker(instruction: string, cached: string): string | null {
   const instr = instruction.trim();
   const date = /^(DATE|TIME)\b/i.exec(instr);
   if (date) return markerRun('date', /\\@\s*"([^"]*)"/.exec(instr)?.[1] ?? (date[1].toUpperCase() === 'TIME' ? 'HH:mm' : UK_DATE), cached);
+  // Table formulas ({ = SUM(ABOVE) \# "0.00" }) KaiWriter can recalculate.
+  const formula = formulaFromWord(instr);
+  if (formula) return markerRun('formula', formula.formula, cached, formula.format);
   const seq = /^SEQ\s+("?)([^\s"\\]+)\1/i.exec(instr);
   if (seq) return markerRun('seq', seq[2], cached);
   const ref = /^(REF|PAGEREF|NOTEREF)\s+([^\s\\]+)/i.exec(instr);
@@ -181,7 +185,7 @@ export function applyReferenceMarkers(stateJson: string): string {
       const c = holder.children![i];
       if (c.children && !BLOCKS.has(c.type)) { visitBlock(block, c); continue; }
       if (c.type !== '__kwr') continue;
-      const [kind, a = '', b = ''] = c.parts as string[];
+      const [kind, a = '', b = '', d = ''] = c.parts as string[];
       if (kind === 'hb') {
         pending.push(a);
         hidden.set(a, { target: block.type === 'heading' ? { kind: 'heading', id: '' } : null, block, holder, node: c });
@@ -200,6 +204,9 @@ export function applyReferenceMarkers(stateJson: string): string {
         for (const n of pending) hidden.get(n)!.target = { kind: 'caption', id };
         pending.length = 0;
         holder.children![i] = { type: 'caption-number', version: 1, label: a, captionId: id };
+      } else if (kind === 'formula') {
+        const field = normalizeFormulaField({ formula: a, format: d });
+        holder.children![i] = field ? { ...textNode(c, b), mode: 'token', $: { kwFormula: field } } : textNode(c, b);
       } else if (kind === 'date') {
         // The date as Word last showed it (this editor has no date field).
         holder.children![i] = textNode(c, b);

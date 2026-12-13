@@ -3,6 +3,7 @@ import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
 import { EquationPlugin } from '../components/editor/equations/EquationPlugin';
 import { $tableContext } from '../components/editor/table/tableActions';
 import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
+import { FormulaFieldsPlugin } from '../components/editor/table/FormulaFieldsPlugin';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
 import {PREPARE_APP_UPDATE,type AppUpdatePreparation} from '../lib/prepareAppUpdate';
 import {useDocumentShare} from '../lib/useDocumentShare';
@@ -614,6 +615,7 @@ function EditorLayout({
             {!pagedView&&layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
             <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} title={documentName} />
             <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
+            <FormulaFieldsPlugin />
             <DrawingPlugin />
             <EquationPlugin />
             {!pagedView&&(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers show in Print Layout and in Word export</span>}</div>}

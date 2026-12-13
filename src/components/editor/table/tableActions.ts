@@ -48,6 +48,7 @@ import {
   $setCellTextDir,
 } from './tableDesign';
 import { evaluateFormula, formatResult } from './tableFormula';
+import { $createFormulaText, normalizeFormulaField } from './formulaField';
 
 // ── Finding the table and cells ───────────────────────────────────────────
 
@@ -668,7 +669,10 @@ export function $insertFormulaResult(formula: string, format: string): string | 
   const result = evaluateFormula(formula, at.grid, at.row, at.col);
   if (typeof result !== 'number') return result.error;
   const selection = $getSelection();
-  if ($isRangeSelection(selection)) selection.insertText(formatResult(result, format));
-  else return 'Put the cursor in a table cell first.';
+  const field = normalizeFormulaField({ formula, format });
+  if (!$isRangeSelection(selection)) return 'Put the cursor in a table cell first.';
+  // A field, as in Word: it keeps the formula and updates as the table changes (F9 updates it now).
+  if (field) selection.insertNodes([$createFormulaText(formatResult(result, field.format), field)]);
+  else selection.insertText(formatResult(result, format));
   return null;
 }
