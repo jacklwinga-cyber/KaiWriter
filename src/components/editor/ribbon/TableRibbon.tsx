@@ -6,11 +6,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isTableRowNode, getDOMCellFromTarget, getTableElement, getTableObserverFromTableElement } from '@lexical/table';
-import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
 import {
-  ArrowDownAZ, ArrowUpZA, MousePointer2, ArrowUpToLine, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Maximize2,
+  ArrowDownAZ, ArrowUpZA, MousePointer2, Settings2, Eraser, Square, ArrowRightLeft, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowUpToLine, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Maximize2,
   Columns3, Combine, Rows3, SplitSquareHorizontal, Trash2, PaintBucket, Grid3x3,
-  SplitSquareVertical, Pilcrow, PenLine, Brush, Check, PencilRuler, Table2, AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
+  SplitSquareVertical, Pilcrow, PenLine, Brush, Check, PencilRuler, Table2,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import '../table/tableRibbon.css';
@@ -18,6 +17,7 @@ import { Dropdown } from './RibbonDropdown';
 import {
   $applyBorders,
   $bordersState,
+  $cycleTextDirection,
   $cellTextAlign,
   $selectTablePart,
   $setCellTextAlign,
@@ -29,9 +29,9 @@ import {
   type BorderPreset,
 } from '../table/tableActions';
 import {
+  $getCellTextDir,
   $getRowCantSplit,
   $getTableDesign,
-  $setRowCantSplit,
   cellLook,
   DEFAULT_DESIGN,
   TABLE_STYLE_IDS,
@@ -43,8 +43,10 @@ import {
 } from '../table/tableDesign';
 import { $measureColumnWidths } from '../table/tableDom';
 import { useTableCommand } from '../table/useTableCommand';
-import { BORDER_STYLES_GALLERY, DEFAULT_PEN, LINE_STYLES, WEIGHTS, lineSample, penLabel, useBorderPainter } from '../table/tableDesignParts';
+import { BORDER_STYLES_GALLERY, DEFAULT_PEN, LINE_STYLES, WEIGHTS, lineSample, penLabel, useBorderPainter, useTableEraser } from '../table/tableDesignParts';
 import { ColourPalette } from '../table/ColourPalette';
+import { CellMarginsPanel, FormulaPanel, TablePropertiesPanel } from '../table/TableLayoutPanels';
+import { showEditorNotice } from '../editorNotice';
 import { DrawTableOverlay } from '../table/DrawTableOverlay';
 import { usePageGuides } from '../../../lib/usePageGuides';
 
@@ -54,6 +56,7 @@ interface Snapshot {
   design: TableDesign;
   valign: string;
   halign: string;
+  textDir: string;
   cantSplit: boolean;
   widthCm: string;
   heightCm: string;
@@ -102,6 +105,10 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
   const { guides, update: updateGuides } = usePageGuides();
   const stopPainting = useCallback(() => setPainting(false), []);
   useBorderPainter(editor, painting && part === 'design', border, stopPainting);
+  const [erasing, setErasing] = useState(false);
+  const stopErasing = useCallback(() => setErasing(false), []);
+  const eraseRefused = useCallback(() => showEditorNotice('The Eraser merges two cells that line up exactly; these two don\'t.'), []);
+  useTableEraser(editor, erasing && part === 'layout', stopErasing, eraseRefused);
 
   // Follow the cursor's table.
   useEffect(() => {
@@ -119,6 +126,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
         design: $getTableDesign(ctx.table) ?? { ...DEFAULT_DESIGN, headerRow: ctx.table.getFirstDescendant() ? ctx.anchor.hasHeader() : false, bandedRows: false },
         valign: ctx.anchor.getVerticalAlign() ?? 'top',
         halign: $cellTextAlign(ctx.anchor),
+        textDir: $getCellTextDir(ctx.anchor) ?? '',
         cantSplit: $isTableRowNode(row) ? $getRowCantSplit(row) : false,
         widthCm: ((widths[0] && cellEl ? cellEl.offsetWidth : 0) / PX_PER_CM).toFixed(2),
         heightCm: (((row && editor.getElementByKey(row.getKey())?.offsetHeight) || 0) / PX_PER_CM).toFixed(2),
@@ -317,25 +325,18 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
         <button type="button" className="kw-tl-small" aria-pressed={guides.tableGridlines !== false} onMouseDown={(e) => e.preventDefault()} onClick={() => updateGuides('tableGridlines', guides.tableGridlines === false)}>
           <Table2 size={14} aria-hidden /> View Gridlines
         </button>
-        <Dropdown small label="Position" icon={<AlignHorizontalJustifyCenter size={14} />} title="Where the table sits across the page">
-          {(close) => (
-            <>
-              {([['', 'Table on the left', AlignHorizontalJustifyStart], ['center', 'Table in the centre', AlignHorizontalJustifyCenter], ['right', 'Table on the right', AlignHorizontalJustifyEnd]] as const).map(([value, label, Icon]) => (
-                <button key={value || 'left'} type="button" className="kw-tl-small" aria-label={label} aria-pressed={snap.tableAlign === value}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => { close(); update(() => { const ctx = $tableContext(); if (!ctx) return; if (ctx.table.getFormatType() !== value) ctx.table.setFormat(value); if ($getTableIndent(ctx.table)) $setTableIndent(ctx.table, 0); }); }}>
-                  <Icon size={14} /> {label}{snap.tableAlign === value ? ' ✓' : ''}
-                </button>
-              ))}
-            </>
-          )}
+        <Dropdown small label="Properties" icon={<Settings2 size={14} />} title="Table, row, column and cell settings">
+          {(close) => <TablePropertiesPanel close={close} />}
         </Dropdown>
       </div>
 
       {/* Draw */}
-      <div className={styles.compactRibbonGroup} role="group" aria-label="Draw" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-        <button type="button" className="kw-tl-big" aria-pressed={drawing} onMouseDown={(e) => e.preventDefault()} onClick={() => setDrawing((d) => !d)}>
-          <PencilRuler size={22} aria-hidden />Draw<br />Table
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Draw" style={{ display: 'flex', flexDirection: 'column', gap: 1, justifyContent: 'center' }}>
+        <button type="button" className="kw-tl-small" aria-pressed={drawing} onMouseDown={(e) => e.preventDefault()} onClick={() => setDrawing((d) => !d)}>
+          <PencilRuler size={14} aria-hidden /> Draw Table
+        </button>
+        <button type="button" className="kw-tl-small" aria-pressed={erasing} title="Click the line between two cells to merge them (Esc to stop)" onMouseDown={(e) => e.preventDefault()} onClick={() => setErasing((on) => !on)}>
+          <Eraser size={14} aria-hidden /> Eraser
         </button>
       </div>
 
@@ -406,6 +407,14 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
             );
           }))}
         </div>
+        <button type="button" className="kw-tl-big" title="Change the direction of the text in the selected cells" onMouseDown={(e) => e.preventDefault()} onClick={() => update(() => $cycleTextDirection())}>
+          <span aria-hidden style={{ display: 'inline-flex', height: 22, alignItems: 'center', color: 'var(--accent-primary)' }}>
+            {snap.textDir === 'tbrl' ? <ArrowDownWideNarrow size={22} /> : snap.textDir === 'btlr' ? <ArrowUpWideNarrow size={22} /> : <ArrowRightLeft size={22} />}
+          </span>Text<br />Direction
+        </button>
+        <Dropdown label="Cell Margins" caption={<>Cell<br />Margins</>} icon={<Square size={22} />} title="Space between the cell edges and the text">
+          {(close) => <CellMarginsPanel close={close} />}
+        </Dropdown>
       </div>
 
       {/* Data */}
@@ -422,21 +431,14 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
           <button type="button" className="kw-tl-small" aria-pressed={design.repeatHeader} disabled={!design.headerRow}
             title={design.headerRow ? 'Repeat the header row at the top of each page' : 'Turn on Header Row on the Table Design tab first'}
             onMouseDown={(e) => e.preventDefault()} onClick={() => setOption('repeatHeader', !design.repeatHeader)}>
-            <Rows3 size={14} aria-hidden /> Repeat Header Rows{design.repeatHeader ? ' ✓' : ''}
-          </button>
-          <button type="button" className="kw-tl-small" aria-pressed={snap.cantSplit}
-            title="Keep this row on one page"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => update(() => {
-              const ctx = $tableContext();
-              const row = ctx?.anchor.getParent();
-              if ($isTableRowNode(row)) $setRowCantSplit(row, !snap.cantSplit);
-            })}>
-            <Rows3 size={14} aria-hidden /> Keep Row Together{snap.cantSplit ? ' ✓' : ''}
+            <Rows3 size={14} aria-hidden /> Repeat Header Rows
           </button>
           <button type="button" className="kw-tl-small" title="Convert the table to text, cells separated by tabs" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('toText')}>
             <Pilcrow size={14} aria-hidden /> Convert to Text
           </button>
+          <Dropdown small label="Formula" icon={<span aria-hidden style={{ fontSize: 13, fontStyle: 'italic', fontFamily: 'serif', color: 'var(--accent-primary)', width: 14 }}>fx</span>} title="Work out a sum, average and more from the numbers in the table">
+            {(close) => <FormulaPanel close={close} />}
+          </Dropdown>
         </div>
       </div>
       {drawing && <DrawTableOverlay onDone={() => setDrawing(false)} />}
@@ -454,7 +456,7 @@ function SizeFields({ widthCm, heightCm, onApply }: { widthCm: string; heightCm:
     const hn = Number(h);
     onApply(wn > 0 && w !== widthCm ? wn : null, hn > 0 && h !== heightCm ? hn : null);
   };
-  const field: React.CSSProperties = { width: 52, fontSize: 11, padding: '1px 3px' };
+  const field: React.CSSProperties = { width: 46, fontSize: 11, padding: '1px 3px' };
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}>
       <label>W <input aria-label="Column width in centimetres" type="number" step="0.1" min="0.6" value={w} onChange={(e) => setW(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} style={field} /> cm</label>

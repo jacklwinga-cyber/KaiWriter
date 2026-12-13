@@ -48,8 +48,35 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
 export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,state:EditorState=editor.getEditorState()){
  const {$generateHtmlFromNodes}=await import('@lexical/html');const {sanitizeDocumentHtml}=await import('./importDocument');
  const {withNotesHtml}=await import('../components/editor/references/notesHtml');
- const html=withNotesHtml(state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor);
+ const html=withTableLooks(withNotesHtml(state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor),editor);
  return htmlToPdfBlob(html,title,layout);
+}
+
+/** Cell styles the editor paints (table style, banding, borders, margins, text direction). */
+const CELL_LOOK=['background-color','color','font-weight','border-top','border-right','border-bottom','border-left','padding','writing-mode','vertical-align'];
+
+/**
+ * The HTML export has only the cells' own settings; a table's style and the
+ * cells' borders are painted in the editor. Copy that look across, table by
+ * table and cell by cell, so the PDF shows the tables as they are on screen.
+ */
+export function withTableLooks(html:string,editor:LexicalEditor):string{
+ const live=Array.from(editor.getRootElement()?.querySelectorAll('table')??[]);
+ if(!live.length||!html.includes('<table'))return html;
+ const doc=new DOMParser().parseFromString(`<body>${html}</body>`,'text/html');
+ const out=Array.from(doc.querySelectorAll('table'));
+ if(out.length!==live.length)return html;
+ out.forEach((table,t)=>{
+  const from=Array.from(live[t].rows),to=Array.from(table.rows);
+  if(from.length!==to.length)return;
+  to.forEach((row,r)=>{
+   const a=Array.from(from[r].cells),b=Array.from(row.cells);
+   if(a.length!==b.length)return;
+   b.forEach((cell,c)=>{for(const prop of CELL_LOOK){const v=a[c].style.getPropertyValue(prop);if(v)cell.style.setProperty(prop,v);}});
+  });
+  const indent=live[t].style.marginLeft;if(indent)table.style.marginLeft=indent;
+ });
+ return doc.body.innerHTML;
 }
 /**
  * Lay the long page out as pages before it is cut into them: each page break

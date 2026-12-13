@@ -1,10 +1,10 @@
 /** Pieces of Word's Table Design tab: colour palettes, line styles and weights, and the Border Painter. */
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { $getNearestNodeFromDOMNode, type LexicalEditor } from 'lexical';
 import { $findMatchingParent } from '@lexical/utils';
-import { $isTableCellNode } from '@lexical/table';
+import { $isTableCellNode, type TableCellNode } from '@lexical/table';
 import { borderCss, type BorderSide, type BorderStyle } from './tableDesign';
-import { $paintCellEdge } from './tableActions';
+import { $eraseCellEdge, $paintCellEdge } from './tableActions';
 
 const THEME = ['#ffffff', '#000000', '#e7e6e6', '#44546a', '#4472c4', '#ed7d31', '#a5a5a5', '#ffc000', '#5b9bd5', '#70ad47'];
 export const STANDARD_COLOURS = ['#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0'];
@@ -44,13 +44,18 @@ export const lineSample = (pen: BorderSide, width = 90): React.CSSProperties => 
  * While on, clicking near a cell's edge draws the pen there (as Word's Border
  * Painter); Esc stops it.
  */
-export function useBorderPainter(editor: LexicalEditor, on: boolean, pen: BorderSide, stop: () => void): void {
+/**
+ * A click on a cell edge while a table tool is on (the Border Painter or the
+ * Eraser): finds the nearest edge of the clicked cell and hands it on.
+ * Esc turns the tool off.
+ */
+function useCellEdgeTool(editor: LexicalEditor, on: boolean, mode: string, act: (cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => void, stop: () => void): void {
   useEffect(() => {
     const root = editor.getRootElement();
     if (!on || !root) return;
     const previous = root.style.cursor;
     root.style.cursor = 'crosshair';
-    root.setAttribute('data-kw-border-painter', 'true');
+    root.setAttribute('data-kw-border-painter', mode);
     const down = (e: MouseEvent) => {
       const cellEl = (e.target as Element | null)?.closest?.('td,th') as HTMLElement | null;
       if (!cellEl || !root.contains(cellEl)) return;
@@ -62,7 +67,7 @@ export function useBorderPainter(editor: LexicalEditor, on: boolean, pen: Border
       editor.update(() => {
         const node = $getNearestNodeFromDOMNode(cellEl);
         const cell = node && ($isTableCellNode(node) ? node : $findMatchingParent(node, $isTableCellNode));
-        if (cell) $paintCellEdge(cell, side, pen);
+        if (cell && $isTableCellNode(cell)) act(cell, side);
       });
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') stop(); };
@@ -74,5 +79,17 @@ export function useBorderPainter(editor: LexicalEditor, on: boolean, pen: Border
       root.removeEventListener('mousedown', down, true);
       document.removeEventListener('keydown', key);
     };
-  }, [editor, on, pen, stop]);
+  }, [editor, on, mode, act, stop]);
+}
+
+/** Border Painter: paints the clicked cell edge with the pen. */
+export function useBorderPainter(editor: LexicalEditor, on: boolean, pen: BorderSide, stop: () => void): void {
+  const act = useCallback((cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => { $paintCellEdge(cell, side, pen); }, [pen]);
+  useCellEdgeTool(editor, on, 'painter', act, stop);
+}
+
+/** Eraser, as in Word: clicking the line between two cells merges them. */
+export function useTableEraser(editor: LexicalEditor, on: boolean, stop: () => void, refused: () => void): void {
+  const act = useCallback((cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => { if (!$eraseCellEdge(cell, side)) refused(); }, [refused]);
+  useCellEdgeTool(editor, on, 'eraser', act, stop);
 }

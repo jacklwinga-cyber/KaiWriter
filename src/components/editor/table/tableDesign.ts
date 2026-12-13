@@ -59,9 +59,33 @@ export interface RowOptions {
   cantSplit: boolean;
 }
 
+/** Text direction in a cell, as Word's Text Direction button: down (tbRl) or up (btLr). */
+export type CellTextDir = 'tbrl' | 'btlr';
+
 export interface CellOptions {
   borders: CellBorders;
+  textDir?: CellTextDir;
 }
+
+/** Space between a cell's edge and its text (Word's Cell Margins), in CSS px. */
+export interface CellMargins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** Word's default cell margins: 0 top and bottom, 0.19 cm left and right. */
+export const DEFAULT_CELL_MARGINS: CellMargins = { top: 0, right: 7, bottom: 0, left: 7 };
+
+export function normalizeMargins(value: unknown): CellMargins | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(200, Math.max(0, Math.round(x * 10) / 10)) : 0);
+  return { top: n(v.top), right: n(v.right), bottom: n(v.bottom), left: n(v.left) };
+}
+
+const textDirOf = (v: unknown): CellTextDir | undefined => (v === 'tbrl' || v === 'btlr' ? v : undefined);
 
 interface StylePreset {
   label: string;
@@ -282,8 +306,15 @@ export const tableDesignState = createState('kwTable', {
 export const cellOptionsState = createState('kwCell', {
   parse: (v): CellOptions | null => {
     const borders = normalizeBorders((v as { borders?: unknown } | null)?.borders);
-    return Object.keys(borders).length ? { borders } : null;
+    const textDir = textDirOf((v as { textDir?: unknown } | null)?.textDir);
+    if (!Object.keys(borders).length && !textDir) return null;
+    return textDir ? { borders, textDir } : { borders };
   },
+});
+
+/** Cell margins for the whole table; null = Word's defaults. */
+export const tableMarginsState = createState('kwTableMargins', {
+  parse: (v): CellMargins | null => normalizeMargins(v),
 });
 
 export const rowOptionsState = createState('kwRow', {
@@ -305,7 +336,27 @@ export function $getCellBorders(cell: LexicalNode): CellBorders {
 
 export function $setCellBorders(cell: LexicalNode, borders: CellBorders): void {
   const normalized = normalizeBorders(borders);
-  $setState(cell, cellOptionsState, Object.keys(normalized).length ? { borders: normalized } : null);
+  const textDir = $getCellTextDir(cell);
+  $setState(cell, cellOptionsState, Object.keys(normalized).length || textDir ? { borders: normalized, ...(textDir ? { textDir } : {}) } : null);
+}
+
+export function $getCellTextDir(cell: LexicalNode): CellTextDir | undefined {
+  return $getState(cell, cellOptionsState)?.textDir;
+}
+
+export function $setCellTextDir(cell: LexicalNode, textDir: CellTextDir | undefined): void {
+  const borders = $getCellBorders(cell);
+  $setState(cell, cellOptionsState, Object.keys(borders).length || textDir ? { borders, ...(textDir ? { textDir } : {}) } : null);
+}
+
+export function $getTableMargins(table: LexicalNode): CellMargins {
+  return $getState(table, tableMarginsState) ?? DEFAULT_CELL_MARGINS;
+}
+
+export function $setTableMargins(table: LexicalNode, margins: CellMargins | null): void {
+  const m = normalizeMargins(margins);
+  const isDefault = !m || (['top', 'right', 'bottom', 'left'] as const).every((k) => m[k] === DEFAULT_CELL_MARGINS[k]);
+  $setState(table, tableMarginsState, isDefault ? null : m);
 }
 
 export function $getRowCantSplit(row: LexicalNode): boolean {
@@ -423,6 +474,14 @@ export function designFromJson(node: WithState): TableDesign | null {
 
 export function cellBordersFromJson(node: WithState): CellBorders {
   return normalizeBorders((node.$?.kwCell as { borders?: unknown } | undefined)?.borders);
+}
+
+export function cellTextDirFromJson(node: WithState): CellTextDir | undefined {
+  return textDirOf((node.$?.kwCell as { textDir?: unknown } | undefined)?.textDir);
+}
+
+export function marginsFromJson(node: WithState): CellMargins | null {
+  return normalizeMargins(node.$?.kwTableMargins);
 }
 
 export function rowCantSplitFromJson(node: WithState): boolean {

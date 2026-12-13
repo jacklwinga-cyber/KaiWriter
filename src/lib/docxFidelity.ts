@@ -162,14 +162,38 @@ export interface DocxTableProps {
   /** Column widths in CSS px (w:gridCol, twips / 15). */
   colWidths: number[] | null;
   /** Per row, per imported cell (vertically merged continuation cells are skipped, as mammoth does). */
-  cells: Array<Array<{ fill: string | null }>>;
+  cells: Array<Array<DocxCellProps>>;
+  /** Cell margins for the whole table (w:tblCellMar), CSS px; null = Word's defaults. */
+  margins: { top: number; right: number; bottom: number; left: number } | null;
   /** Where the table sits across the page (w:tblPr/w:jc): '' (left), 'center' or 'right'. */
   align: '' | 'center' | 'right';
   /** Indent from the left margin (w:tblPr/w:tblInd), CSS px. */
   indent: number;
 }
 
-/** Column widths and cell shading of each top-level table, in document order. */
+type Side = 'top' | 'right' | 'bottom' | 'left';
+type WordBorder = { width: number; color: string; style: 'solid' | 'dashed' | 'dotted' | 'double' | 'none' };
+
+export interface DocxCellProps {
+  fill: string | null;
+  /** Borders set on the cell, or on the table, as KaiWriter's own cell borders. */
+  borders: Partial<Record<Side, WordBorder>>;
+  valign: 'middle' | 'bottom' | null;
+  textDir: 'tbrl' | 'btlr' | null;
+}
+
+/** A w:top / w:insideH style border element as a cell border (sz is eighths of a point). */
+function readBorder(el: Element | undefined, attr: (el: Element | null | undefined, name: string) => string | null): WordBorder | undefined {
+  if (!el) return undefined;
+  const val = attr(el, 'val') ?? 'single';
+  if (val === 'nil' || val === 'none') return { width: 0, color: '#000000', style: 'none' };
+  const sz = Number(attr(el, 'sz'));
+  const raw = attr(el, 'color');
+  const style = val === 'dashed' || val === 'dashSmallGap' || val === 'dotDash' ? 'dashed' : val === 'dotted' ? 'dotted' : val === 'double' ? 'double' : 'solid';
+  return { width: Math.max(0.25, Math.round(((sz > 0 ? sz : 4) / 6) * 100) / 100), color: raw && /^[0-9a-f]{6}$/i.test(raw) ? `#${raw.toLowerCase()}` : '#000000', style };
+}
+
+/** Column widths, cell shading, borders, alignment and margins of each top-level table, in document order. */
 export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
   if (!documentXml.includes('<w:tbl')) return [];
   const doc = new DOMParser().parseFromString(documentXml, 'application/xml');
@@ -194,15 +218,56 @@ export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
       const vMerge = tcPr ? children(tcPr, 'vMerge')[0] : undefined;
       if (vMerge && attr(vMerge, 'val') !== 'restart') return [];
       const fillRaw = attr(tcPr ? children(tcPr, 'shd')[0] : undefined, 'fill');
-      return [{ fill: fillRaw && /^[0-9a-f]{6}$/i.test(fillRaw) ? `#${fillRaw.toLowerCase()}` : null }];
+      const tcBorders = tcPr ? children(tcPr, 'tcBorders')[0] : undefined;
+      const borders: DocxCellProps['borders'] = {};
+      if (tcBorders) {
+        for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+          const el = children(tcBorders, side)[0] ?? children(tcBorders, side === 'left' ? 'start' : side === 'right' ? 'end' : side)[0];
+          const b = readBorder(el, attr);
+          if (b) borders[side] = b;
+        }
+      }
+      const vAlign = attr(tcPr ? children(tcPr, 'vAlign')[0] : undefined, 'val');
+      const dir = attr(tcPr ? children(tcPr, 'textDirection')[0] : undefined, 'val');
+      return [{
+        fill: fillRaw && /^[0-9a-f]{6}$/i.test(fillRaw) ? `#${fillRaw.toLowerCase()}` : null,
+        borders,
+        valign: vAlign === 'center' ? 'middle' : vAlign === 'bottom' ? 'bottom' : null,
+        textDir: dir === 'tbRl' || dir === 'tbRlV' ? 'tbrl' : dir === 'btLr' ? 'btlr' : null,
+      } satisfies DocxCellProps];
     }));
     const tblPr = children(tbl, 'tblPr')[0];
+    // Borders set on the whole table apply to each cell that doesn't set its own.
+    const tblBorders = tblPr ? children(tblPr, 'tblBorders')[0] : undefined;
+    if (tblBorders) {
+      const get = (name: string) => readBorder(children(tblBorders, name)[0], attr);
+      const outer = { top: get('top'), bottom: get('bottom'), left: get('left') ?? get('start'), right: get('right') ?? get('end') };
+      const insideH = get('insideH');
+      const insideV = get('insideV');
+      cells.forEach((row, r) => row.forEach((cell, c) => {
+        const edge: Record<Side, WordBorder | undefined> = {
+          top: r === 0 ? outer.top : insideH,
+          bottom: r === cells.length - 1 ? outer.bottom : insideH,
+          left: c === 0 ? outer.left : insideV,
+          right: c === row.length - 1 ? outer.right : insideV,
+        };
+        for (const side of ['top', 'right', 'bottom', 'left'] as const) if (!cell.borders[side] && edge[side]) cell.borders[side] = edge[side];
+      }));
+    }
+    const mar = tblPr ? children(tblPr, 'tblCellMar')[0] : undefined;
+    const marOf = (name: string, alt: string) => {
+      const el = mar ? children(mar, name)[0] ?? children(mar, alt)[0] : undefined;
+      const w = Number(attr(el, 'w'));
+      return el && (attr(el, 'type') ?? 'dxa') === 'dxa' && w >= 0 ? Math.round((w / 15) * 10) / 10 : null;
+    };
+    const m = mar ? { top: marOf('top', 'top'), right: marOf('right', 'end'), bottom: marOf('bottom', 'bottom'), left: marOf('left', 'start') } : null;
+    const margins = m ? { top: m.top ?? 0, right: m.right ?? 7, bottom: m.bottom ?? 0, left: m.left ?? 7 } : null;
     const jc = attr(tblPr ? children(tblPr, 'jc')[0] : undefined, 'val');
     const align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : '';
     const ind = tblPr ? children(tblPr, 'tblInd')[0] : undefined;
     const indTwips = Number(attr(ind, 'w'));
     const indent = ind && (attr(ind, 'type') ?? 'dxa') === 'dxa' && indTwips > 0 ? Math.round(indTwips / 15) : 0;
-    return { colWidths, cells, align, indent };
+    return { colWidths, cells, align, indent, margins };
   });
 }
 
@@ -218,9 +283,16 @@ function applyTables(stateJson: string, props: DocxTableProps[]): string {
     if (p.colWidths && p.colWidths.length === columns) table.colWidths = p.colWidths;
     if (p.align) table.format = p.align;
     else if (p.indent) table.$ = { ...((table.$ as Record<string, unknown> | undefined) ?? {}), kwTableIndent: p.indent };
+    if (p.margins) table.$ = { ...((table.$ as Record<string, unknown> | undefined) ?? {}), kwTableMargins: p.margins };
     rows.forEach((row, r) => (row.children ?? []).forEach((cell, c) => {
-      const fill = p.cells[r]?.[c]?.fill;
-      if (fill && fill !== '#ffffff') cell.backgroundColor = fill;
+      const props = p.cells[r]?.[c];
+      if (!props) return;
+      if (props.fill && props.fill !== '#ffffff') cell.backgroundColor = props.fill;
+      if (props.valign) cell.verticalAlign = props.valign;
+      const kwCell: Record<string, unknown> = {};
+      if (Object.keys(props.borders).length) kwCell.borders = props.borders;
+      if (props.textDir) kwCell.textDir = props.textDir;
+      if (Object.keys(kwCell).length) cell.$ = { ...((cell.$ as Record<string, unknown> | undefined) ?? {}), kwCell };
     }));
   });
   return JSON.stringify(state);

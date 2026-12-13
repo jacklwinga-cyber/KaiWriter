@@ -107,6 +107,8 @@ export function TableCellResizerPlugin() {
 
       const onHover = (event: PointerEvent) => {
         if (drag || event.buttons) return;
+        // The Border Painter and the Eraser use clicks on the lines themselves.
+        if (root.hasAttribute('data-kw-border-painter')) return;
         // Only near a table: elsewhere there is nothing to grab and nothing to measure.
         const near = event.target instanceof Element && (event.target.closest('table') || root.contains(event.target));
         const edge = near ? edgeAt(event, root) : null;
@@ -115,7 +117,7 @@ export function TableCellResizerPlugin() {
       };
 
       const onDown = (event: PointerEvent) => {
-        if (event.button !== 0 || !editor.isEditable()) return;
+        if (event.button !== 0 || !editor.isEditable() || root.hasAttribute('data-kw-border-painter')) return;
         const edge = edgeAt(event, root);
         if (!edge) return;
         // Don't start a text or cell selection.

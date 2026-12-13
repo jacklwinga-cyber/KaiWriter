@@ -44,7 +44,10 @@ import {
   type BorderSide,
   type CellBorders,
   type TableDesign,
+  $getCellTextDir,
+  $setCellTextDir,
 } from './tableDesign';
+import { evaluateFormula, formatResult } from './tableFormula';
 
 // ── Finding the table and cells ───────────────────────────────────────────
 
@@ -601,4 +604,67 @@ export function $cellTextAlign(cell: TableCellNode): 'left' | 'center' | 'right'
   const first = cell.getFirstChild();
   const f = first && $isElementNode(first) ? first.getFormatType() : '';
   return f === 'center' ? 'center' : f === 'right' || f === 'end' ? 'right' : 'left';
+}
+
+/**
+ * Word's Eraser: remove the line between this cell and the one beyond the
+ * given edge by merging the two. Only when they line up exactly (the same
+ * height for a side-by-side pair, the same width for a stacked pair).
+ */
+export function $eraseCellEdge(cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left'): boolean {
+  const table = $findMatchingParent(cell, $isTableNode) as TableNode | null;
+  if (!table) return false;
+  const map = $tableMap(table);
+  let pos: { r: number; c: number } | null = null;
+  map.forEach((row, r) => row.forEach((m, c) => { if (!pos && m.cell.is(cell)) pos = { r, c }; }));
+  if (!pos) return false;
+  const { r, c } = pos as { r: number; c: number };
+  const rs = cell.getRowSpan();
+  const cs = cell.getColSpan();
+  const at = (rr: number, cc: number) => map[rr]?.[cc] ?? null;
+  const other = side === 'right' ? at(r, c + cs) : side === 'left' ? at(r, c - 1) : side === 'bottom' ? at(r + rs, c) : at(r - 1, c);
+  if (!other || other.cell.is(cell)) return false;
+  const o = other.cell;
+  const sideways = side === 'left' || side === 'right';
+  const lined = sideways
+    ? other.startRow === r && o.getRowSpan() === rs
+    : other.startColumn === c && o.getColSpan() === cs;
+  if (!lined) return false;
+  const merged = $mergeCells([cell, o]);
+  return merged !== null;
+}
+
+/** Word's Text Direction button: across, then down, then up, then back across. */
+export function $cycleTextDirection(): void {
+  const ctx = $tableContext();
+  if (!ctx) return;
+  const current = $getCellTextDir(ctx.anchor);
+  const next = !current ? 'tbrl' : current === 'tbrl' ? 'btlr' : undefined;
+  for (const cell of ctx.cells) $setCellTextDir(cell, next);
+}
+
+/** The text of each grid position (a merged cell's text only at its top-left), and where the cursor cell is. */
+export function $tableTextGrid(): { grid: string[][]; row: number; col: number } | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const map = $tableMap(ctx.table);
+  let row = -1;
+  let col = -1;
+  const grid = map.map((cells, r) => cells.map((m, c) => {
+    if (row < 0 && m.cell.is(ctx.anchor)) { row = r; col = c; }
+    return m.startRow === r && m.startColumn === c ? m.cell.getTextContent() : '';
+  }));
+  return row < 0 ? null : { grid, row, col };
+}
+
+/** Table Layout ▸ Formula: put the result at the cursor. Returns a message when it can't. */
+export function $insertFormulaResult(formula: string, format: string): string | null {
+  const at = $tableTextGrid();
+  if (!at) return 'Put the cursor in a table cell first.';
+  const result = evaluateFormula(formula, at.grid, at.row, at.col);
+  if (typeof result !== 'number') return result.error;
+  const selection = $getSelection();
+  if ($isRangeSelection(selection)) selection.insertText(formatResult(result, format));
+  else return 'Put the cursor in a table cell first.';
+  return null;
 }

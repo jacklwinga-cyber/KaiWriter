@@ -1,11 +1,12 @@
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import {indentOfJson} from '../components/editor/table/tableIndent';
+import {cellBordersFromJson,cellLook,cellTextDirFromJson,contrastText,designFromJson,marginsFromJson,rowCantSplitFromJson,type BorderSide as CellBorderSide} from '../components/editor/table/tableDesign';
 import {pageHeaderFooter,todayText} from './headerFooter';
 import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
  WidthType, LevelFormat, Header, Footer, SectionType, ImageRun, ExternalHyperlink, InternalHyperlink, TableLayoutType,
  HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, BorderStyle, PageNumber, PageOrientation, ShadingType, PageBreak, type ParagraphChild, type IParagraphOptions,
-  LineNumberRestartFormat, SimpleField, HorizontalPositionAlign, TextWrappingType, TextWrappingSide, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
+  LineNumberRestartFormat, SimpleField, TextDirection, VerticalAlignTable, HorizontalPositionAlign, TextWrappingType, TextWrappingSide, ColumnBreak, Tab, TabStopType, LeaderType, CommentRangeStart, CommentRangeEnd, CommentReference,
 } from 'docx';
 import type { DocumentComment } from './commentStore';
 import { buildThreads } from './commentThreads';
@@ -298,6 +299,43 @@ function listReference(top:SerializedNode):string{
  listConfigs.push({reference,levels:listLevels(top as unknown as SavedList).map(({level,style,start})=>({level,format:DOCX_FORMATS[style.docxFormat],text:style.docxText(level),start,alignment:AlignmentType.START,style:{paragraph:{indent:{left:720*(level+1),hanging:360}}}}))});
  return reference;
 }
+/** Where each cell sits in the table grid, allowing for merged cells. */
+function tableGrid(table:SerializedNode):Array<{cell:SerializedNode;row:number;col:number;colSpan:number}> {
+ const taken=new Set<string>();
+ const out:Array<{cell:SerializedNode;row:number;col:number;colSpan:number}>=[];
+ (table.children??[]).forEach((row,r)=>{
+  let c=0;
+  for(const cell of row.children??[]) {
+   while(taken.has(`${r},${c}`))c++;
+   const cs=cell.colSpan??1, rs=cell.rowSpan??1;
+   for(let i=0;i<rs;i++)for(let j=0;j<cs;j++)taken.add(`${r+i},${c+j}`);
+   out.push({cell,row:r,col:c,colSpan:cs});
+   c+=cs;
+  }
+ });
+ return out;
+}
+
+/** Word border for a cell side (size in eighths of a point). */
+function wordBorder(b:CellBorderSide|null) {
+ if(!b||b.width<=0||b.style==='none')return {style:BorderStyle.NONE,size:0,color:'auto'};
+ const style=b.style==='dashed'?BorderStyle.DASHED:b.style==='dotted'?BorderStyle.DOTTED:b.style==='double'?BorderStyle.DOUBLE:BorderStyle.SINGLE;
+ return {style,size:Math.max(2,Math.min(96,Math.round(b.width*6))),color:/^#[0-9a-f]{6}$/i.test(b.color)?b.color.slice(1).toUpperCase():'auto'};
+}
+
+/** A table style's bold or coloured text (a header row, say), written onto the cell's text. */
+function styleCellText(nodes:SerializedNode[],bold:boolean,colour:string|null):SerializedNode[] {
+ if(!bold&&!colour)return nodes;
+ return nodes.map(n=>{
+  if(n.type==='text'){
+   const format=typeof n.format==='number'?n.format:0;
+   const style=n.style??'';
+   return {...n,format:bold?format|1:format,style:colour&&!/(^|;)\s*color\s*:/.test(style)?`${style}${style&&!style.trim().endsWith(';')?';':''}color: ${colour};`:style};
+  }
+  return n.children?{...n,children:styleCellText(n.children,bold,colour)}:n;
+ });
+}
+
 async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),listRef?:string):Promise<(Paragraph|Table)[]> {
  const result:(Paragraph|Table)[]=[];
  for(const node of nodes) {
@@ -320,22 +358,39 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
    }
   } else if(node.type==='table') {
    const rows:TableRow[]=[];
-   for(const row of node.children??[]) {
+   // The same look as on screen: table style, banding, the cells' own shading and borders.
+   const design=designFromJson(node as {$?:Record<string,unknown>});
+   const positions=tableGrid(node);
+   const rowCount=(node.children??[]).length;
+   const colCount=Math.max(1,...positions.map(p=>p.col+p.colSpan));
+   for(const [r,row] of (node.children??[]).entries()) {
     const cells:TableCell[]=[];
     for(const cell of row.children??[]) {
-     const content=await blocks(cell.children??[],0,notes);
+     const pos=positions.find(p=>p.cell===cell);
+     const look=cellLook(design,{row:pos?.row??r,col:pos?.col??0,rowSpan:cell.rowSpan??1,colSpan:cell.colSpan??1,rows:rowCount,cols:colCount},
+      {backgroundColor:cell.backgroundColor,borders:cellBordersFromJson(cell as {$?:Record<string,unknown>}),isHeader:!!cell.headerState});
+     const fill=color(look.fill??undefined);
+     const textColour=look.color??(fill?contrastText(`#${fill}`):null);
+     const content=await blocks(styleCellText(cell.children??[],look.bold,textColour&&textColour!=='#000000'?textColour:null),0,notes);
+     const dir=cellTextDirFromJson(cell as {$?:Record<string,unknown>});
+     const valign=(cell as {verticalAlign?:string}).verticalAlign;
      cells.push(new TableCell({children:content.length?content:[new Paragraph('')],columnSpan:cell.colSpan,rowSpan:cell.rowSpan,
-      shading:color(cell.backgroundColor)?{fill:color(cell.backgroundColor)}:cell.headerState?{fill:'F1EDF8'}:undefined}));
+      shading:fill?{type:ShadingType.CLEAR,fill,color:'auto'}:undefined,
+      borders:{top:wordBorder(look.borders.top),bottom:wordBorder(look.borders.bottom),left:wordBorder(look.borders.left),right:wordBorder(look.borders.right)},
+      ...(valign==='middle'?{verticalAlign:VerticalAlignTable.CENTER}:valign==='bottom'?{verticalAlign:VerticalAlignTable.BOTTOM}:{}),
+      ...(dir?{textDirection:dir==='tbrl'?TextDirection.TOP_TO_BOTTOM_RIGHT_TO_LEFT:TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT}:{})}));
     }
-    rows.push(new TableRow({children:cells,tableHeader:(row.children??[]).every(c=>!!c.headerState)}));
+    const header=design?design.headerRow&&design.repeatHeader&&r===0:(row.children??[]).every(c=>!!c.headerState);
+    rows.push(new TableRow({children:cells,tableHeader:header,cantSplit:rowCantSplitFromJson(row as {$?:Record<string,unknown>})||undefined}));
    }
+   const cellMargins=marginsFromJson(node as {$?:Record<string,unknown>});
    // A table moved to the centre or right keeps its own width there, as in Word.
    const tableAlign=node.format==='center'?AlignmentType.CENTER:node.format==='right'?AlignmentType.RIGHT:undefined;
    const ownWidth=tableAlign&&node.colWidths?.length?Math.round(node.colWidths.reduce((a,b)=>a+b,0)*15):0;
    // An indent from the left (dragging the table's left edge) also keeps the table's own width.
    const indent=tableAlign?0:indentOfJson(node as {$?:Record<string,unknown>});
    const fixedWidth=(tableAlign||indent)&&node.colWidths?.length?Math.round(node.colWidths.reduce((a,b)=>a+b,0)*15):ownWidth;
-   result.push(new Table({rows,width:fixedWidth?{size:fixedWidth,type:WidthType.DXA}:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15)),...(tableAlign?{alignment:tableAlign}:{}),...(indent?{indent:{size:indent*15,type:WidthType.DXA}}:{})}));
+   result.push(new Table({rows,width:fixedWidth?{size:fixedWidth,type:WidthType.DXA}:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15)),...(tableAlign?{alignment:tableAlign}:{}),...(indent?{indent:{size:indent*15,type:WidthType.DXA}}:{}),...(cellMargins?{margins:{marginUnitType:WidthType.DXA,top:Math.round(cellMargins.top*15),bottom:Math.round(cellMargins.bottom*15),left:Math.round(cellMargins.left*15),right:Math.round(cellMargins.right*15)}}:{})}));
   } else if(node.type==='pagebreak') result.push(new Paragraph({children:[new PageBreak()]}));
   // Word's border line: an empty paragraph with a bottom border.
   else if(node.type==='horizontalrule') result.push(new Paragraph({children:[],border:{bottom:{style:BorderStyle.SINGLE,size:6,color:'auto',space:1}}}));
