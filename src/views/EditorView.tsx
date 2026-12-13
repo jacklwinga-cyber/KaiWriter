@@ -1,5 +1,6 @@
 import { ReadModeBar } from '../components/editor/view/ReadModePlugin';
 import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
+import { EquationPlugin } from '../components/editor/equations/EquationPlugin';
 import { $tableContext } from '../components/editor/table/tableActions';
 import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
@@ -98,6 +99,7 @@ const editorTheme = {
   tableAlignment: { center: editorStyles.tableAlignCenter, right: editorStyles.tableAlignRight },
   tableCell: editorStyles.tableCell,
   tableCellHeader: editorStyles.tableCellHeader,
+  tableCellSelected: editorStyles.tableCellSelected,
   tableRow: editorStyles.tableRow,
   image: editorStyles.image,
 };
@@ -613,6 +615,7 @@ function EditorLayout({
             <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} title={documentName} />
             <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
             <DrawingPlugin />
+            <EquationPlugin />
             {!pagedView&&(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers show in Print Layout and in Word export</span>}</div>}
           </div>
         </div>

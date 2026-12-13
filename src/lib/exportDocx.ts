@@ -10,6 +10,7 @@ import {
 import type { DocumentComment } from './commentStore';
 import { buildThreads } from './commentThreads';
 import { parseTabs } from './paragraphFormat';
+import { mathmlToOmml } from './equations';
 import type { DocumentBranding } from './branding';
 import { hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, wordBookmarkName, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
@@ -174,6 +175,28 @@ function unplacedCommentRuns():ParagraphChild[]{
 }
 /** While writing a link's text: Word's Hyperlink character style gives it the blue underline. */
 let inLink=0;
+/** Word equations (OMML) for this export: by LaTeX, and in the order they are written. */
+let equationOmml=new Map<string,string>();
+let equationXml:string[]=[];
+const EQUATION_MARK='KWMATH';
+const equationKey=(latex:string,display:boolean)=>`${display?'d':'i'}:${latex}`;
+/** Converts every equation to Word's equation XML (KaTeX is loaded only when there are some). */
+async function prepareEquations(root:SerializedNode|undefined):Promise<Map<string,string>>{
+ const found:{latex:string;display:boolean}[]=[];
+ const walk=(n:SerializedNode|undefined)=>{if(!n)return;const e=n as SerializedNode&{latex?:unknown;display?:unknown};if(n.type==='equation'&&typeof e.latex==='string'&&e.latex.trim())found.push({latex:e.latex,display:e.display===true});n.children?.forEach(walk);};
+ walk(root);
+ const out=new Map<string,string>();
+ if(!found.length)return out;
+ const katex=(await import('katex')).default;
+ for(const {latex,display} of found){const key=equationKey(latex,display);if(out.has(key))continue;
+  try{out.set(key,mathmlToOmml(katex.renderToString(latex,{output:'mathml',throwOnError:false,strict:'ignore',maxExpand:1000}),display));}catch{/* written as text */}}
+ return out;
+}
+/** Swaps equation markers for Word equations. */
+function applyEquations(xml:string,equations:string[]):string{
+ if(!equations.length)return xml;
+ return xml.replace(new RegExp(`<w:r>(?:(?!<w:r>)[\\s\\S])*?<w:t[^>]*>${EQUATION_MARK}(\\d+)</w:t></w:r>`,'g'),(whole,n:string)=>equations[Number(n)]??whole);
+}
 function textOptions(child:SerializedNode){
  const f=typeof child.format==='number'?child.format:0;const style=css(child.style);
  const fontSize=parseFloat(style['font-size']);
@@ -214,6 +237,12 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
    }
   }
   else if(child.type==='mark') runs.push(...commentRuns(child,await inline(child.children,notes,tracked)));
+  else if(child.type==='equation'){
+   const e=child as SerializedNode&{latex?:unknown;display?:unknown};const latex=typeof e.latex==='string'?e.latex:'';
+   const omml=equationOmml.get(equationKey(latex,e.display===true));
+   if(omml){equationXml.push(omml);runs.push(new TextRun(`${EQUATION_MARK}${equationXml.length-1}`));}
+   else if(latex)runs.push(new TextRun({text:latex,font:'Cambria Math'}));
+  }
   else if(child.type==='para-mark') continue;
   else if(child.type==='tab') runs.push(new TextRun({...textOptions(child),text:undefined,children:[new Tab()]}));
   else if(child.type==='linebreak') runs.push(tracked?(tracked.kind==='insert'?new InsertedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date}):new DeletedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date})):new TextRun({break:1}));
@@ -461,6 +490,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
  const plain=(n:SerializedNode):string=>(n.text??'')+(n.children??[]).map(plain).join('');
  for(const node of root?.children??[]){const key=node.$?.generatedReference??'';const m=key.match(/^(footnote|endnote)-(\d+)$/);if(m&&refs.has(key)){const id=Number(m[2]);notes.set(key,{id,type:m[1]});(m[1]==='footnote'?footnotes:endnotes)[String(id)]={children:[new Paragraph(plain(node).replace(/^(Footnote|Endnote) \d+:\s*/,''))]};}}
  listConfigs=[];figureNumber=0;
+ equationOmml=await prepareEquations(root);equationXml=[];
  const firstFree=Math.max(0,...Array.from(notes.values(),n=>n.id))+1;
  const {width,margins}=pageDimensions(layout);
  const columnCount=Math.min(3,Math.max(1,layout.columns??1));
@@ -480,6 +510,7 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:layouts.map((l,k)=>sectionOptions(l,k===0?undefined:breaks[k-1].start,sectionChildren[k],{border,branding,watermarkText,title}))});
  let blob=await Packer.toBlob(doc);
+ if(equationXml.length){const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(blob);const f=zip.file('word/document.xml');if(f){let xml=applyEquations(await f.async('string'),equationXml);const open=xml.match(/<w:document\b[^>]*>/);if(open&&!open[0].includes('xmlns:m='))xml=xml.replace(open[0],open[0].replace(/>$/,' xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">'));zip.file('word/document.xml',xml);blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}}
  // Bookmarks need their own ids, and the contents a real Word field.
  if(/"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{})))blob=await finishReferences(blob);
  // Word keeps its watermark as a shape in the page header.

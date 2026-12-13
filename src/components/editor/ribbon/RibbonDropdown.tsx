@@ -10,13 +10,17 @@ const panelStyle: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 8,
 };
 
-export function Dropdown({ label, icon, children, active, small, title }: {
+export function Dropdown({ label, icon, children, active, small, title, disabled, caption }: {
   label: string;
   icon: React.ReactNode;
   active?: boolean;
   /** A small inline button (icon, label and arrow on one line), as Word's Line Numbers and Hyphenation. */
   small?: boolean;
   title?: string;
+  /** Greyed out, as Word's Arrange buttons with no picture selected. */
+  disabled?: boolean;
+  /** Two-line label under a large button (Word's "Bring Forward"); defaults to the label. */
+  caption?: React.ReactNode;
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -30,6 +34,8 @@ export function Dropdown({ label, icon, children, active, small, title }: {
     const button = ref.current?.getBoundingClientRect();
     if (!button) return;
     el.style.position = 'fixed';
+    // Marks the panel as pinned, which also turns off the ribbon's edge fade (a CSS mask would clip it).
+    el.dataset.kwPinned = '';
     el.style.top = `${button.bottom + 2}px`;
     el.style.left = `${Math.max(8, Math.min(button.left, window.innerWidth - 8 - el.offsetWidth))}px`;
     el.style.maxHeight = `${Math.max(160, window.innerHeight - button.bottom - 16)}px`;
@@ -46,18 +52,18 @@ export function Dropdown({ label, icon, children, active, small, title }: {
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       {small ? (
-        <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title}
-          onClick={() => setOpen((o) => !o)}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}
+          style={{ opacity: disabled ? 0.45 : 1, display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {icon}
           <span>{label}</span>
           <ChevronDown size={10} aria-hidden />
         </button>
       ) : (
-        <button type="button" className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title}
-          onClick={() => setOpen((o) => !o)} style={{ border: 'none', background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit' }}>
-          {icon}
-          <span>{label} <ChevronDown size={10} /></span>
+        <button type="button" className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled} aria-label={caption ? label : undefined}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)} style={{ border: 'none', background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', opacity: disabled ? 0.45 : 1 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{icon}<ChevronDown size={10} aria-hidden /></span>
+          <span>{caption ?? label}</span>
         </button>
       )}
       {open && <div ref={panel} role="dialog" aria-label={label} style={panelStyle}>{children(() => setOpen(false))}</div>}

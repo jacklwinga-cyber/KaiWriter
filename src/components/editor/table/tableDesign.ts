@@ -32,7 +32,15 @@ export type TableStyleId =
   | 'banded-green'
   | 'banded-orange'
   | 'banded-gray'
-  | 'list-blue';
+  | 'list-blue'
+  | 'plain-1'
+  | 'grid-1-light'
+  | 'grid-5-dark'
+  | 'banded-gold'
+  | 'banded-teal'
+  | 'list-green'
+  | 'list-orange'
+  | 'list-gray';
 
 export interface TableDesign {
   style: TableStyleId;
@@ -143,6 +151,73 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
     total: { bold: true, top: line(2, '#4472c4') },
     firstColumnBold: true,
   },
+  // More of Word's gallery: Plain Table 1, Grid Table 1 Light, Grid Table 5 Dark and accent colours.
+  'plain-1': {
+    label: 'Plain Table 1',
+    grid: line(1, '#bfbfbf'),
+    header: { bold: true },
+    band: '#f2f2f2',
+    total: { bold: true, top: line(2, '#bfbfbf') },
+    firstColumnBold: true,
+  },
+  'grid-1-light': {
+    label: 'Grid Table 1 Light',
+    grid: line(1, '#999999'),
+    header: { bold: true, bottom: line(2, '#666666') },
+    total: { bold: true, top: line(3, '#666666') },
+    firstColumnBold: true,
+  },
+  'grid-5-dark': {
+    label: 'Grid Table 5 Dark',
+    grid: line(1, '#ffffff'),
+    header: { fill: '#000000', color: '#ffffff', bold: true },
+    band: '#cccccc',
+    total: { fill: '#000000', bold: true },
+    firstColumnBold: true,
+  },
+  'banded-gold': {
+    label: 'Banded Gold',
+    grid: line(1, '#ffd966'),
+    header: { fill: '#ffc000', color: '#ffffff', bold: true },
+    band: '#fff2cc',
+    total: { bold: true, top: line(2, '#ffc000') },
+    firstColumnBold: true,
+  },
+  'banded-teal': {
+    label: 'Banded Teal',
+    grid: line(1, '#92cddc'),
+    header: { fill: '#4bacc6', color: '#ffffff', bold: true },
+    band: '#daeef3',
+    total: { bold: true, top: line(2, '#4bacc6') },
+    firstColumnBold: true,
+  },
+  'list-green': {
+    label: 'List Green',
+    grid: null,
+    outer: line(1, '#70ad47'),
+    header: { fill: '#70ad47', color: '#ffffff', bold: true },
+    band: '#e2efd9',
+    total: { bold: true, top: line(2, '#70ad47') },
+    firstColumnBold: true,
+  },
+  'list-orange': {
+    label: 'List Orange',
+    grid: null,
+    outer: line(1, '#ed7d31'),
+    header: { fill: '#ed7d31', color: '#ffffff', bold: true },
+    band: '#fbe4d5',
+    total: { bold: true, top: line(2, '#ed7d31') },
+    firstColumnBold: true,
+  },
+  'list-gray': {
+    label: 'List Grey',
+    grid: null,
+    outer: line(1, '#7f7f7f'),
+    header: { fill: '#7f7f7f', color: '#ffffff', bold: true },
+    band: '#f2f2f2',
+    total: { bold: true, top: line(2, '#7f7f7f') },
+    firstColumnBold: true,
+  },
 };
 
 export const TABLE_STYLE_IDS = Object.keys(TABLE_STYLES) as TableStyleId[];
@@ -164,7 +239,8 @@ const BORDER_STYLES: BorderStyle[] = ['solid', 'dashed', 'dotted', 'double', 'no
 export function normalizeBorderSide(value: unknown): BorderSide | undefined {
   const v = value as Partial<BorderSide> | null | undefined;
   if (!v || typeof v !== 'object') return undefined;
-  const width = Math.max(0, Math.min(12, Math.round(Number(v.width) || 0)));
+  // Word's weights go down to ¼ pt (a third of a pixel), so keep two decimals.
+  const width = Math.max(0, Math.min(12, Math.round((Number(v.width) || 0) * 100) / 100));
   const style = BORDER_STYLES.includes(v.style as BorderStyle) ? (v.style as BorderStyle) : 'solid';
   const color = typeof v.color === 'string' && COLOR.test(v.color) ? v.color.toLowerCase() : '#000000';
   return { width, color, style };

@@ -65,8 +65,9 @@
 
 .tableCell {
   border: 1px solid var(--text-muted);
-  padding: 8px 12px;
-  min-width: 50px;
+  /* Word's default cell margins: 0.19 cm left and right, none above or below. */
+  padding: 0 7px;
+  min-width: 24px;
   vertical-align: top;
   position: relative;
   outline: none;
@@ -77,8 +78,9 @@
   font-weight: 600;
   text-align: left;
   border: 1px solid var(--text-muted);
-  padding: 8px 12px;
-  min-width: 50px;
+  /* Word's default cell margins: 0.19 cm left and right, none above or below. */
+  padding: 0 7px;
+  min-width: 24px;
   vertical-align: top;
   position: relative;
   outline: none;
@@ -86,6 +88,12 @@
 
 .tableRow {
   /* optional row styling */
+}
+
+/* Inside a cell a paragraph has no space after it, as in Word's Table Grid: a new row is one line high. */
+.tableCell > .paragraph,
+.tableCellHeader > .paragraph {
+  margin: 0;
 }
 
 /* Optional: resize handle styles if we add resizing later */
@@ -522,3 +530,7 @@
 
 /* Mailings ▸ Highlight Merge Fields (CSS Custom Highlight API) */
 :global(::highlight(kw-merge-field)){background-color:#d9d9d9;color:inherit}
+
+/* Selected table cells (drag across cells, or Table Layout ▸ Select), shaded like Word. */
+.tableCellSelected { box-shadow: inset 0 0 0 9999px rgba(46, 116, 230, 0.22); caret-color: transparent; }
+.tableCellSelected ::selection { background: transparent; }

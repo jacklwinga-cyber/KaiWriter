@@ -144,7 +144,7 @@ export function MainLayout({
           </div>
         </div>
 
-        <div ref={tabStrip} className={`${styles.ribbonTabs} ${contextTabs.length ? styles.tabsCrowded : ''}`}>
+        <div ref={tabStrip} data-kw-equation-tool="" className={`${styles.ribbonTabs} ${contextTabs.length ? styles.tabsCrowded : ''}`}>
           {[...RIBBON_TABS, ...contextTabs].map((tab) => (
             <div key={tab} style={{ position: 'relative' }}>
               <button

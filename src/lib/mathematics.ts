@@ -1,7 +1,7 @@
 import {parse,format,unit,type MathNode} from 'mathjs';
 export type MathRequest={mode:string;expression:string;a:string;b:string;c:string;values:string;from:string;to:string};
 export type MathAnswer={answer:string;steps:string[]};
-const functions=new Set(['sqrt','cbrt','sin','cos','tan','asin','acos','atan','log','log10','exp','abs','round','floor','ceil','factorial','gcd','lcm','det','inv','transpose','mean','median','sum','std','variance','max','min','pow']);
+const functions=new Set(['sqrt','cbrt','sin','cos','tan','asin','acos','atan','log','log10','exp','abs','round','floor','ceil','factorial','gcd','lcm','det','inv','transpose','mean','median','sum','std','variance','max','min','pow','nthRoot']);
 const print=(n:unknown)=>{if(typeof n==='function'||typeof n==='string')throw new Error('Enter a numeric calculation.');const text=format(n as number,{precision:12});if(/Infinity|NaN|undefined/.test(text))throw new Error('No finite result. Check division by zero and the function domain.');return text;};
 function number(s:string){if(!s.trim()||!Number.isFinite(Number(s)))throw new Error('Enter a finite number in every required field.');return Number(s);}
 export function calculateMath(r:MathRequest):MathAnswer{

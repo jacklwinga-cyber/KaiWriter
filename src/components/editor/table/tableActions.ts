@@ -5,6 +5,7 @@
  */
 import {
   $computeTableMap,
+  $createTableSelectionFrom,
   $createTableNode,
   $createTableNodeWithDimensions,
   $deleteTableColumnAtSelection,
@@ -28,6 +29,7 @@ import {
   $createTabNode,
   $createTextNode,
   $getSelection,
+  $setSelection,
   $isElementNode,
   $isRangeSelection,
   $parseSerializedNode,
@@ -293,7 +295,7 @@ export function $setVerticalAlign(align: 'top' | 'middle' | 'bottom'): void {
   for (const cell of ctx.cells) cell.setVerticalAlign(align);
 }
 
-export type BorderPreset = 'all' | 'outside' | 'inside' | 'top' | 'bottom' | 'left' | 'right' | 'none';
+export type BorderPreset = 'all' | 'outside' | 'inside' | 'insideH' | 'insideV' | 'top' | 'bottom' | 'left' | 'right' | 'none';
 
 /**
  * Apply a border to the selected cells, as Word's Borders menu does: "all",
@@ -324,6 +326,8 @@ export function $applyBorders(preset: BorderPreset, side: BorderSide): void {
         case 'all': (['top', 'right', 'bottom', 'left'] as const).forEach(set); break;
         case 'outside': (['top', 'right', 'bottom', 'left'] as const).forEach((s) => { if (edge[s]) set(s); }); break;
         case 'inside': (['top', 'right', 'bottom', 'left'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
+        case 'insideH': (['top', 'bottom'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
+        case 'insideV': (['left', 'right'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
         case 'top': case 'bottom': case 'left': case 'right': if (edge[preset]) set(preset); break;
         case 'none': break;
       }
@@ -501,4 +505,100 @@ function $createTableRowLike(cells: number) {
   const row = table.getFirstChildOrThrow();
   row.remove();
   return row;
+}
+
+/**
+ * Table Design ▸ Border Painter: draws the pen on one edge of a cell (the edge
+ * nearest where it was clicked), and on the same edge of the cell next to it,
+ * so the line shows whichever cell draws it. Returns false outside a table cell.
+ */
+export function $paintCellEdge(cell: LexicalNode, side: 'top' | 'right' | 'bottom' | 'left', pen: BorderSide): boolean {
+  if (!$isTableCellNode(cell)) return false;
+  const table = $findMatchingParent(cell, $isTableNode);
+  if (!$isTableNode(table)) return false;
+  const map = $tableMap(table);
+  let at: { row: number; col: number } | null = null;
+  map.forEach((row, r) => row.forEach((entry, c) => { if (!at && entry?.cell.is(cell)) at = { row: r, col: c }; }));
+  $setCellBorders(cell, { ...$getCellBorders(cell), [side]: { ...pen } });
+  if (!at) return true;
+  const { row, col } = at as { row: number; col: number };
+  const neighbour = side === 'top' ? map[row - 1]?.[col]
+    : side === 'bottom' ? map[row + cell.getRowSpan()]?.[col]
+      : side === 'left' ? map[row]?.[col - 1]
+        : map[row]?.[col + cell.getColSpan()];
+  const opposite = ({ top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const)[side];
+  if (neighbour && !neighbour.cell.is(cell)) $setCellBorders(neighbour.cell, { ...$getCellBorders(neighbour.cell), [opposite]: { ...pen } });
+  return true;
+}
+
+/**
+ * Which of Word's Borders menu items are on for the selected cells (the ticks
+ * in that menu): an edge counts when every cell along it has its own border there.
+ */
+export function $bordersState(): Partial<Record<BorderPreset, boolean>> {
+  const ctx = $tableContext();
+  if (!ctx) return {};
+  const map = $tableMap(ctx.table);
+  const rect = rectOf(map, ctx.cells);
+  if (!rect) return {};
+  const on = { top: true, bottom: true, left: true, right: true, insideH: true, insideV: true };
+  let insideHSeen = false;
+  let insideVSeen = false;
+  let any = false;
+  const has = (b: BorderSide | undefined) => Boolean(b && b.width > 0 && b.style !== 'none');
+  for (let r = rect.top; r <= rect.bottom; r += 1) {
+    for (let c = rect.left; c <= rect.right; c += 1) {
+      const entry = map[r]?.[c];
+      if (!entry) continue;
+      const b = $getCellBorders(entry.cell);
+      if (Object.values(b).some(has)) any = true;
+      if (r === rect.top && !has(b.top)) on.top = false;
+      if (r === rect.bottom && !has(b.bottom)) on.bottom = false;
+      if (c === rect.left && !has(b.left)) on.left = false;
+      if (c === rect.right && !has(b.right)) on.right = false;
+      if (r < rect.bottom) { insideHSeen = true; if (!has(b.bottom)) on.insideH = false; }
+      if (c < rect.right) { insideVSeen = true; if (!has(b.right)) on.insideV = false; }
+    }
+  }
+  const insideH = insideHSeen && on.insideH;
+  const insideV = insideVSeen && on.insideV;
+  const outside = on.top && on.bottom && on.left && on.right;
+  const inside = (insideH || !insideHSeen) && (insideV || !insideVSeen) && (insideHSeen || insideVSeen);
+  return { top: on.top, bottom: on.bottom, left: on.left, right: on.right, insideH, insideV, outside, inside, all: outside && inside, none: !any };
+}
+
+/** Word's Select menu: the cell, its row, its column, or the whole table. */
+export function $selectTablePart(part: 'cell' | 'row' | 'column' | 'table'): { table: TableNode; anchor: TableCellNode; focus: TableCellNode } | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const map = $tableMap(ctx.table);
+  if (!map.length) return null;
+  let r = -1;
+  let c = -1;
+  map.forEach((row, ri) => row.forEach((m, ci) => { if (r < 0 && m.cell.is(ctx.anchor)) { r = ri; c = ci; } }));
+  if (r < 0) return null;
+  const last = map.length - 1;
+  const lastCol = map[0].length - 1;
+  const [r1, c1, r2, c2] = part === 'cell' ? [r, c, r, c] : part === 'row' ? [r, 0, r, lastCol] : part === 'column' ? [0, c, last, c] : [0, 0, last, lastCol];
+  const anchor = map[r1][c1].cell;
+  const focus = map[r2][c2].cell;
+  $setSelection($createTableSelectionFrom(ctx.table, anchor, focus));
+  return { table: ctx.table, anchor, focus };
+}
+
+/** Horizontal alignment of the text in the selected cells (Word's cell alignment grid). */
+export function $setCellTextAlign(align: 'left' | 'center' | 'right'): void {
+  const ctx = $tableContext();
+  if (!ctx) return;
+  for (const cell of ctx.cells) {
+    for (const child of cell.getChildren()) {
+      if ($isElementNode(child)) child.setFormat(align === 'left' ? '' : align);
+    }
+  }
+}
+
+export function $cellTextAlign(cell: TableCellNode): 'left' | 'center' | 'right' {
+  const first = cell.getFirstChild();
+  const f = first && $isElementNode(first) ? first.getFormatType() : '';
+  return f === 'center' ? 'center' : f === 'right' || f === 'end' ? 'right' : 'left';
 }

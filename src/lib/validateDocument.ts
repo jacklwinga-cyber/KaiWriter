@@ -1,4 +1,4 @@
-const allowed=new Set(['root','paragraph','heading','quote','text','linebreak','tab','list','listitem','table','tablerow','tablecell','link','autolink','image','pagebreak','sectionbreak','bookmark','note','caption-number','cross-ref','toc','tracked-insert','tracked-delete','tracked-format','para-mark','mark','horizontalrule']);
+const allowed=new Set(['root','paragraph','heading','quote','text','linebreak','tab','list','listitem','table','tablerow','tablecell','link','autolink','image','pagebreak','sectionbreak','bookmark','note','caption-number','cross-ref','toc','tracked-insert','tracked-delete','tracked-format','para-mark','mark','horizontalrule','equation']);
 export function validateDocumentContent(content:string):void {
  if(content.length>15_000_000)throw new Error('This document is larger than the 15 MB editing limit.');
  const state=JSON.parse(content);if(state?.root?.type!=='root'||!Array.isArray(state.root.children))throw new Error('Invalid document structure in backup.');
@@ -9,6 +9,7 @@ export function validateDocumentContent(content:string):void {
   if((node.type==='link'||node.type==='autolink')&&(typeof node.url!=='string'||! /^(https?:|mailto:|tel:|#)/i.test(node.url)))throw new Error('Document contains an unsafe link.');
   if(node.style!==undefined&&(typeof node.style!=='string'||/url\s*\(|expression\s*\(|@import|[<>]/i.test(node.style)))throw new Error('Document contains unsafe styling.');
   if(node.type==='tracked-format'&&node.oldStyle!==undefined&&(typeof node.oldStyle!=='string'||/url\s*\(|expression\s*\(|@import|[<>]/i.test(node.oldStyle)))throw new Error('Document contains unsafe styling.');
+  if(node.type==='equation'&&(typeof node.latex!=='string'||node.latex.length>4000||(node.display!==undefined&&typeof node.display!=='boolean')))throw new Error('Invalid equation.');
   if(node.type==='mark'&&(!Array.isArray(node.ids)||node.ids.some(id=>typeof id!=='string')))throw new Error('Invalid comment anchor.');
   if(node.type==='text'&&typeof node.text!=='string')throw new Error('Invalid document text.');
   if(node.type==='image'&&(typeof node.src!=='string'||!/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(node.src)))throw new Error('Backup contains an external or unsupported image. Embed it in the original document before backing up.');

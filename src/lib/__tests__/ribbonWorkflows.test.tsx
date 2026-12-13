@@ -50,7 +50,7 @@ it('exports columns, header, footer and real Word page number fields',async()=>{
 it('keeps persisted layout options bounded and typed',()=>{expect(normalizePageLayout({columns:999,headerText:1,footerText:'Safe',showPageNumbers:'yes'})).toMatchObject({columns:1,footerText:'Safe'});expect(normalizePageLayout({showPageNumbers:'yes'}).showPageNumbers).toBeUndefined();});
 it('applies paragraph indentation at the editor cursor and inserts symbols as text',async()=>{
  editor=createEditor({namespace:'layout-test',onError:e=>{throw e;}});editor.update(()=>{const paragraph=$createParagraphNode().append($createTextNode('Client report'));$getRoot().append(paragraph);paragraph.selectEnd();},{discrete:true});
- render(<LayoutRibbon pageSize="A4" setPageSize={()=>{}} orientation="Portrait" setOrientation={()=>{}} margins="Normal" setMargins={()=>{}}/>);fireEvent.change(screen.getByLabelText('Left indent'),{target:{value:'24'}});expect(editor.getEditorState().toJSON().root.children[0]).toMatchObject({$:{paragraphStyle:'margin-left: 32px'}});cleanup();
+ render(<LayoutRibbon pageSize="A4" setPageSize={()=>{}} orientation="Portrait" setOrientation={()=>{}} margins="Normal" setMargins={()=>{}}/>);fireEvent.change(screen.getByLabelText('Left indent'),{target:{value:'2.54'}});expect(editor.getEditorState().toJSON().root.children[0]).toMatchObject({$:{paragraphStyle:'margin-left: 96px'}});cleanup();
  render(<InsertRibbon/>);fireEvent.click(screen.getByRole('button',{name:'Symbol'}));fireEvent.click(screen.getByRole('button',{name:'Pound £'}));await act(async()=>{});expect(editor.getEditorState().read(()=>$getRoot().getTextContent())).toContain('£');
 });
 

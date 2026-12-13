@@ -9,6 +9,7 @@ import { ImageNode } from './ImageNode';
 import { PageBreakNode } from './PageBreakNode';
 import { SectionBreakNode } from './SectionBreakNode';
 import { ParagraphMarkNode, TrackedDeleteNode, TrackedFormatNode, TrackedInsertNode } from './TrackedChangeNodes';
+import { EquationNode } from '../equations/EquationNode';
 import { BookmarkNode, CaptionNumberNode, CrossRefNode, NoteNode, TocNode } from '../references/ReferenceNodes';
 
 /** Every node type a KaiWriter document can contain. */
@@ -17,5 +18,5 @@ export const EDITOR_NODES: Array<Klass<LexicalNode>> = [
   LinkNode, AutoLinkNode, TableNode, TableCellNode, TableRowNode, ImageNode, PageBreakNode, SectionBreakNode,
   BookmarkNode, NoteNode, CaptionNumberNode, CrossRefNode, TocNode,
   TrackedInsertNode, TrackedDeleteNode, TrackedFormatNode, ParagraphMarkNode,
-  MarkNode, HorizontalRuleNode,
+  MarkNode, HorizontalRuleNode, EquationNode,
 ];

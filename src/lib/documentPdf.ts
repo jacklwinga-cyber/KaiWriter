@@ -10,7 +10,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
  const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
  const {width,height,margins}=pageDimensions(layout);const pageWidth=width/15,pageHeight=height/15,padding=`${margins.top/15}px ${margins.right/15}px ${margins.bottom/15}px ${margins.left/15}px`;
  const frame=document.createElement('div');frame.dataset.conversionStage='true';frame.setAttribute('aria-hidden','true');frame.style.cssText=`position:fixed;left:-20000px;top:0;width:${pageWidth}px;background:white;color:#172033;pointer-events:none;z-index:-1`;
- const shadow=frame.attachShadow({mode:'open'});const style=document.createElement('style');style.textContent=`*{box-sizing:border-box}article{font:16px Arial,sans-serif;line-height:1.5;width:${pageWidth}px;min-height:${pageHeight}px;padding:${padding};background:white;color:#172033;overflow-wrap:anywhere}p{margin:0 0 12px}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}h1,h2,h3{line-height:1.3}img{max-width:100%;vertical-align:middle}table{border-collapse:collapse;width:100%}td,th{border:1px solid #64748b;padding:6px}blockquote{border-left:3px solid #94a3b8;margin-left:0;padding-left:14px}`;
+ const shadow=frame.attachShadow({mode:'open'});const style=document.createElement('style');style.textContent=`*{box-sizing:border-box}article{font:16px Arial,sans-serif;line-height:1.5;width:${pageWidth}px;min-height:${pageHeight}px;padding:${padding};background:white;color:#172033;overflow-wrap:anywhere}p{margin:0 0 12px}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}h1,h2,h3{line-height:1.3}img{max-width:100%;vertical-align:middle}table{border-collapse:collapse;width:100%}td,th{border:1px solid #64748b;padding:0 7px;vertical-align:top}td>p,th>p{margin:0}blockquote{border-left:3px solid #94a3b8;margin-left:0;padding-left:14px}`;
  const article=document.createElement('article');article.innerHTML=html;shadow.append(style,article);document.body.append(frame);
  try{
   await document.fonts.ready;await Promise.all(Array.from(article.querySelectorAll('img')).map(image=>image.decode()));
@@ -23,6 +23,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   const className='kw-pdf-render';wrapper.className=className;
   scopedStyle.textContent=style.textContent!.replace(/(^|\})([^{}]+)\{/g,(_all,prefix,selectors)=>`${prefix}${selectors.split(',').map((selector:string)=>`.${className} ${selector.trim()}`).join(',')}{`);
   wrapper.append(scopedStyle,clone);document.body.append(wrapper);
+  if(clone.querySelector('[data-latex]')){const {renderEquationsIn}=await import('../components/editor/equations/katexLoader');await renderEquationsIn(clone);}
   paginate(clone,pageHeight,margins.top/15,margins.bottom/15);
   addPageHeadersFooters(clone,layout,title,pageHeight,{top:margins.top/15,right:margins.right/15,bottom:margins.bottom/15,left:margins.left/15});
   // Selectable text, links and bookmarks, read from the same layout as the page pictures.

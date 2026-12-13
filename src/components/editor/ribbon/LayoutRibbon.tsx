@@ -1,7 +1,7 @@
-import {PageViewControls} from '../PageViewControls';
-import {Columns2, FileText, ListOrdered, MoveHorizontal, RectangleHorizontal, RectangleVertical, Scaling, SeparatorHorizontal, WholeWord, X} from 'lucide-react';
+import {ArrowDownToLine, ArrowUpToLine, Columns2, ListIndentDecrease, ListIndentIncrease, ListOrdered, RectangleHorizontal, RectangleVertical, Scaling, SeparatorHorizontal, WholeWord, X} from 'lucide-react';
 import './layoutRibbon.css';
 import {RibbonIconButton} from './RibbonIconButton';
+import {ArrangeGroup} from './ArrangeGroup';
 import {Dropdown} from './RibbonDropdown';
 import {getParagraphStyle,setParagraphFormat,paragraphTarget} from '../../../lib/paragraphStyleState';
 import {useEffect,useRef,useState} from 'react';
@@ -59,7 +59,7 @@ export function LayoutRibbon({pageSize,setPageSize,orientation,setOrientation,ma
  const columns=layoutOptions?.columns??1;
  const current=pageMargins({margins,customMargins:layoutOptions?.customMargins});
  return <fieldset disabled={!editable} className={`${styles.ribbonToolbar} kw-layout-ribbon`} style={{border:0,margin:0}}>
- <div className="kw-layout-section"><div className="kw-layout-caption"><FileText size={17}/> Page setup</div><div className="kw-layout-controls" style={{alignItems:'center',gap:2}}>
+ <div className="kw-lr-group" role="group" aria-label="Page Setup">
   <Dropdown label="Margins" icon={<MarginIcon m={current}/>} title="Margins: the blank space around the text">{close=><div role="menu" aria-label="Margins">
    {Object.entries(MARGIN_PRESETS).map(([name,p])=><button key={name} type="button" role="menuitemradio" aria-checked={margins===name} style={picked(margins===name)} onClick={()=>{setMargins(name);close();}}><MarginIcon m={p.margins}/><span><strong>{name}</strong><span style={hint}>{p.hint}</span></span></button>)}
    {margins==='Custom'&&<div style={{...picked(true),cursor:'default'}}><MarginIcon m={current}/><span><strong>Custom</strong><span style={hint}>Top {cm(current.top)} · bottom {cm(current.bottom)} · left {cm(current.left)} · right {cm(current.right)} cm</span></span></div>}
@@ -74,16 +74,17 @@ export function LayoutRibbon({pageSize,setPageSize,orientation,setOrientation,ma
   {layoutOptions&&<Dropdown label="Columns" icon={<Columns2 size={24}/>} title="Split the text into columns">{close=><div role="menu" aria-label="Columns">
    {([[1,'One'],[2,'Two'],[3,'Three']] as const).map(([n,name])=><button key={n} type="button" role="menuitemradio" aria-checked={columns===n} style={picked(columns===n)} onClick={()=>{setOption({columns:n});close();}}><svg width="24" height="28" viewBox="0 0 24 28" aria-hidden="true"><rect x=".5" y=".5" width="23" height="27" fill="none" stroke="currentColor" strokeOpacity=".5"/>{Array.from({length:n},(_,i)=><rect key={i} x={3+i*(18/n)+(i?1:0)} y="4" width={18/n-(n>1?1:0)} height="20" fill="var(--accent-primary)" fillOpacity=".35"/>)}</svg>{name}</button>)}
   </div>}</Dropdown>}
-  <div className={styles.ribbonColumn} style={{display:'flex',flexDirection:'column',alignItems:'flex-start',gap:2}}>
-   <Dropdown small label="Breaks" icon={<SeparatorHorizontal size={14} aria-hidden/>} title="Start a new page or column, or a new line in the same paragraph">{close=><div role="menu" aria-label="Breaks">
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createPageBreakNode(),$createParagraphNode()]));close();editor.focus();}}><span><strong>Page</strong><span style={hint}>Text after the cursor starts on the next page</span></span></button>
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{apply('columnBreak',!format.columnBreak);if(!format.columnBreak&&columns<2)showEditorNotice('Column break added. It takes effect when the page has two or more columns (Layout ▸ Columns).');close();editor.focus();}}><span><strong>{format.columnBreak?'Remove column break':'Column'}</strong><span style={hint}>This paragraph starts at the top of the next column</span></span></button>
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createLineBreakNode()]));close();editor.focus();}}><span><strong>Text wrapping</strong><span style={hint}>A new line in the same paragraph (Shift+Enter)</span></span></button>
-    <div style={{fontSize:11,fontWeight:600,color:'var(--text-secondary)',padding:'6px 8px 2px',borderTop:'1px solid var(--border-color)',marginTop:4}}>Section Breaks</div>
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('nextPage'));close();editor.focus();}}><span><strong>Next Page</strong><span style={hint}>A new section, starting on the next page</span></span></button>
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('continuous'));close();editor.focus();}}><span><strong>Continuous</strong><span style={hint}>A new section, starting on the same page</span></span></button>
-    <button type="button" role="menuitem" style={menuItem} onClick={()=>{close();openSectionSettings();}}><span><strong>Section Settings…</strong><span style={hint}>Orientation, columns, header, footer and page numbers of this section</span></span></button>
-   </div>}</Dropdown>
+  <Dropdown label="Breaks" icon={<SeparatorHorizontal size={24} aria-hidden/>} title="Start a new page or column, or a new line in the same paragraph">{close=><div role="menu" aria-label="Breaks">
+   <div style={{fontSize:11,fontWeight:600,color:'var(--text-secondary)',padding:'4px 8px 2px'}}>Page Breaks</div>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createPageBreakNode(),$createParagraphNode()]));close();editor.focus();}}><span><strong>Page</strong><span style={hint}>Text after the cursor starts on the next page</span></span></button>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{apply('columnBreak',!format.columnBreak);if(!format.columnBreak&&columns<2)showEditorNotice('Column break added. It takes effect when the page has two or more columns (Layout ▸ Columns).');close();editor.focus();}}><span><strong>{format.columnBreak?'Remove column break':'Column'}</strong><span style={hint}>This paragraph starts at the top of the next column</span></span></button>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertNodes([$createLineBreakNode()]));close();editor.focus();}}><span><strong>Text wrapping</strong><span style={hint}>A new line in the same paragraph (Shift+Enter)</span></span></button>
+   <div style={{fontSize:11,fontWeight:600,color:'var(--text-secondary)',padding:'6px 8px 2px',borderTop:'1px solid var(--border-color)',marginTop:4}}>Section Breaks</div>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('nextPage'));close();editor.focus();}}><span><strong>Next Page</strong><span style={hint}>A new section, starting on the next page</span></span></button>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{atCursor(()=>$insertSectionBreak('continuous'));close();editor.focus();}}><span><strong>Continuous</strong><span style={hint}>A new section, starting on the same page</span></span></button>
+   <button type="button" role="menuitem" style={menuItem} onClick={()=>{close();openSectionSettings();}}><span><strong>Section Settings…</strong><span style={hint}>Orientation, columns, header, footer and page numbers of this section</span></span></button>
+  </div>}</Dropdown>
+  <div className="kw-lr-stack">
    {layoutOptions&&<Dropdown small label="Line Numbers" icon={<ListOrdered size={14} aria-hidden/>} active={Boolean(layoutOptions.lineNumbers)} title="Number the lines in the left margin">{close=><div role="menu" aria-label="Line Numbers">
     {([[undefined,'None'],['continuous','Continuous'],['page','Restart each page']] as [LineNumbering|undefined,string][]).map(([v,name])=><button key={name} type="button" role="menuitemradio" aria-checked={layoutOptions.lineNumbers===v} style={picked(layoutOptions.lineNumbers===v)} onClick={()=>{setOption({lineNumbers:v});close();}}>{name}</button>)}
    </div>}</Dropdown>}
@@ -91,10 +92,19 @@ export function LayoutRibbon({pageSize,setPageSize,orientation,setOrientation,ma
     {([[false,'None'],[true,'Automatic']] as const).map(([v,name])=><button key={name} type="button" role="menuitemradio" aria-checked={Boolean(layoutOptions.hyphenation)===v} style={picked(Boolean(layoutOptions.hyphenation)===v)} onClick={()=>{setOption({hyphenation:v||undefined});close();}}>{name}</button>)}
    </div>}</Dropdown>}
   </div>
- </div></div>
- <div className="kw-layout-section"><div className="kw-layout-caption"><MoveHorizontal size={17}/> Paragraph indents & spacing</div><div className="kw-layout-controls">{([['indentLeft','Left indent'],['indentRight','Right indent'],['spaceBefore','Space before'],['spaceAfter','Space after']] as const).map(([key,label])=><label key={key} style={{display:'flex',flexDirection:'column',gap:4,fontSize:12}}>{label}<input title={`${label} in points; applies to the selected paragraph`} aria-label={label} type="number" min="0" max="360" step="1" value={Math.round(format[key]*.75*10)/10} onChange={e=>apply(key,Number(e.target.value)/.75)} style={{width:76}}/><span className="kw-layout-unit">pt</span></label>)}</div><small>Indent moves text inward · Before/after adds space between paragraphs</small></div>
- <PageViewControls layout={layoutOptions} onChange={onLayoutOptionsChange}/>
- <RibbonIconButton type="button" className={styles.largeToolBtn} onClick={onOpenBranding}>Document branding</RibbonIconButton>
+ </div>
+ <div className="kw-lr-group kw-lr-paragraph" role="group" aria-label="Paragraph">
+  <div className="kw-lr-head">Indent</div><div className="kw-lr-head">Spacing</div>
+  {([['indentLeft','Left','Left indent',<ListIndentIncrease key="l" size={16} aria-hidden/>],['spaceBefore','Before','Space before',<ArrowUpToLine key="b" size={16} aria-hidden/>],['indentRight','Right','Right indent',<ListIndentDecrease key="r" size={16} aria-hidden/>],['spaceAfter','After','Space after',<ArrowDownToLine key="a" size={16} aria-hidden/>]] as const).map(([key,short,label,glyph])=>{
+   const inCm=key.startsWith('indent');
+   const shown=inCm?Math.round(format[key]*2.54/96*100)/100:Math.round(format[key]*.75*100)/100;
+   return <label key={key} className="kw-lr-field" title={`${label} in ${inCm?'centimetres':'points'}; applies to the selected paragraph`}>
+    <span className="kw-lr-icon">{glyph}</span><span className="kw-lr-name">{short}:</span>
+    <span className="kw-lr-spin"><input aria-label={label} type="number" min="0" max={inCm?9.5:270} step={inCm?0.1:6} value={shown} onChange={e=>{const v=Number(e.target.value);apply(key,inCm?v*96/2.54:v/.75);}}/><span className="kw-lr-unit">{inCm?'cm':'pt'}</span></span>
+   </label>;})}
+ </div>
+ <div className="kw-lr-group" role="group" aria-label="Arrange"><ArrangeGroup disabled={!editable}/></div>
+ <div className="kw-lr-group" role="group" aria-label="Branding" style={{borderRight:'none'}}><RibbonIconButton type="button" className={styles.largeToolBtn} onClick={onOpenBranding}>Document branding</RibbonIconButton></div>
  {customOpen&&<CustomMarginsDialog initial={current} onClose={()=>setCustomOpen(false)} onApply={m=>{setOption({customMargins:m});setMargins('Custom');}}/>}
  </fieldset>;
 }

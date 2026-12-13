@@ -38,6 +38,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
 
   { keys: 'Ctrl+K', label: 'Insert or edit a link', group: 'Insert' },
   { keys: 'Ctrl+Enter', label: 'Page break', group: 'Insert' },
+  { keys: 'Alt+=', label: 'Insert a new equation', group: 'Insert' },
   { keys: 'Ctrl+Shift+Enter', label: 'Column break (in a table: split the table)', group: 'Insert' },
   { keys: 'Ctrl+Alt+F', label: 'Footnote', group: 'Insert' },
 

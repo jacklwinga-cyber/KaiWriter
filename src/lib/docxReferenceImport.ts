@@ -9,6 +9,7 @@
  *     are tied to what their Word bookmarks point at.
  */
 import { UK_DATE } from './dateFormat';
+import { ommlToLatex } from './equations';
 import { BOOKMARK_NAME, isCaptionLabel, newReferenceId, type CrossRefShow, type CrossRefTarget, type TocEntry } from './references';
 
 const MARK = '\u2063';
@@ -37,7 +38,15 @@ function fieldMarker(instruction: string, cached: string): string | null {
 /** document.xml with fields KaiWriter understands swapped for markers; null when there are none. */
 export function markReferenceFields(documentXml: string): string | null {
   let changed = false;
-  // Word equations are left to the converter (this editor has no equation node).
+  // Word equations (mammoth drops them): on their own line (oMathPara) or in the text (oMath).
+  const equation = (omml: string, display: boolean) => {
+    changed = true;
+    const latex = ommlToLatex(omml);
+    return latex ? markerRun('eq', latex, display ? '1' : '0') : '';
+  };
+  documentXml = documentXml
+    .replace(/<m:oMathPara\b[\s\S]*?<\/m:oMathPara>/g, (m) => equation(m, true))
+    .replace(/<m:oMath\b[\s\S]*?<\/m:oMath>/g, (m) => equation(m, false));
   // Simple fields: <w:fldSimple w:instr="…">result runs</w:fldSimple>.
   let xml = documentXml.replace(/<w:fldSimple\b([^>]*?)(\/>|>([\s\S]*?)<\/w:fldSimple>)/g, (_whole, attrs: string, _end: string, inner: string | undefined) => {
     const instr = unescapeXml(/w:instr="([^"]*)"/.exec(attrs)?.[1] ?? '');
@@ -194,6 +203,8 @@ export function applyReferenceMarkers(stateJson: string): string {
       } else if (kind === 'date') {
         // The date as Word last showed it (this editor has no date field).
         holder.children![i] = textNode(c, b);
+      } else if (kind === 'eq') {
+        holder.children![i] = { type: 'equation', version: 1, latex: a.slice(0, 4000), display: b === '1' };
       } else if (kind === 'ref' || kind === 'pageref' || kind === 'noteref') {
         refs.push({ holder, node: c });
       }

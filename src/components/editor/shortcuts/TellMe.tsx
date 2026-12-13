@@ -27,6 +27,7 @@ import { $createPageBreakNode } from '../nodes/PageBreakNode';
 import { $insertSectionBreak, openSectionSettings } from '../sections/sectionEvents';
 import { INSERT_NOTE_COMMAND, INSERT_TOC_COMMAND, UPDATE_TOC_COMMAND } from '../references/ReferenceNodes';
 import { INSERT_DRAWING_COMMAND } from '../insert/drawingCommands';
+import { INSERT_EQUATION_COMMAND } from '../equations/EquationNode';
 import { defaultShape, defaultShapeSize, defaultSmartArt } from '../../../lib/drawings';
 import { NEW_COMMENT_COMMAND } from '../comments/commentCommands';
 import { CHANGE_CASE_COMMAND } from '../textTools/formatPainter';
@@ -70,6 +71,8 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Numbered list', keywords: 'numbering ordered', run: cmd(INSERT_ORDERED_LIST_COMMAND) },
     { label: 'Check list', keywords: 'checkbox todo tasks', run: cmd(INSERT_CHECK_LIST_COMMAND) },
     { label: 'Insert table', keywords: 'grid rows columns', run: upd(() => { const t = $createDesignedTable(3, 3, true); $insertNodeToNearestRoot(t); t.selectStart(); }) },
+    { label: 'Insert equation', keywords: 'equation maths math formula latex fraction integral alt+=', run: cmd(INSERT_EQUATION_COMMAND, { latex: '', display: true }) },
+    { label: 'Insert equation in the line of text', keywords: 'inline equation maths math formula', run: cmd(INSERT_EQUATION_COMMAND, { latex: '', display: false }) },
     { label: 'Insert page break', keywords: 'new page', run: upd(() => $insertNodes([$createPageBreakNode(), $createParagraphNode()])) },
     { label: 'Insert section break (next page)', keywords: 'section new page layout', run: upd(() => $insertSectionBreak('nextPage')) },
     { label: 'Insert section break (continuous)', keywords: 'section same page layout columns', run: upd(() => $insertSectionBreak('continuous')) },

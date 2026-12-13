@@ -5,3 +5,16 @@
 .kw-layout-controls label{display:flex;flex-direction:column;gap:4px;font-size:11px;position:relative}
 .kw-layout-controls select{min-height:32px;max-width:145px}.kw-layout-controls input{min-height:30px;padding-right:22px!important}
 .kw-layout-unit{font-size:9px;color:var(--text-secondary)}.kw-layout-section small{font-size:10px;color:var(--text-secondary);max-width:420px}
+/* Word's Layout tab: Page Setup · Paragraph · Arrange, divided by thin lines. */
+.kw-layout-ribbon{gap:0;padding:6px 8px!important;min-height:0;align-items:center!important}
+.kw-lr-group{display:flex;align-items:center;gap:2px;flex-shrink:0;padding:0 10px;border-right:1px solid var(--border-color);min-height:62px}
+.kw-lr-group:first-child{padding-left:2px}
+.kw-lr-stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-left:4px}
+.kw-lr-paragraph{display:grid;grid-template-columns:auto auto;grid-auto-flow:row;column-gap:18px;row-gap:3px;align-content:center}
+.kw-lr-head{font-size:12px;color:var(--text-secondary);padding-left:2px}
+.kw-lr-field{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.kw-lr-icon{display:inline-flex;color:var(--accent-primary);width:18px;justify-content:center}
+.kw-lr-name{min-width:40px}
+.kw-lr-spin{position:relative;display:inline-flex;align-items:center}
+.kw-lr-spin input{width:92px;min-height:24px!important;padding:2px 40px 2px 8px!important;border:1px solid var(--border-color);border-radius:5px;background:var(--bg-primary);color:var(--text-primary);font-size:12px;text-align:left}
+.kw-lr-unit{position:absolute;right:22px;font-size:11px;color:var(--text-secondary);pointer-events:none}
