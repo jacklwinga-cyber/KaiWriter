@@ -50,3 +50,17 @@ it('opens a Word file with macros, objects, charts, text boxes and controls, and
   // The converter's technical messages are replaced by the plain notes above.
   expect(out.warnings.some((w) => /unrecognised element|Image of type/.test(w))).toBe(false);
 });
+
+it('turns the converter\'s technical messages into plain notes', async () => {
+  const { remainingConverterMessages } = await import('../wordFidelityReport');
+  expect(remainingConverterMessages([
+    'An unrecognised element was ignored: w:tblPrEx',
+    'An unrecognised element was ignored: w:smartTagPr',
+    'An unrecognised element was ignored: {http://schemas.microsoft.com/office/word/2010/wordml}glow',
+    "Unrecognised paragraph style: 'List Paragraph' (Style ID: ListParagraph)",
+    "Unrecognised run style: 'Internet Link' (Style ID: InternetLink)",
+  ])).toEqual([
+    'These Word styles have no match in KaiWriter, so their text opened as normal text: List Paragraph, Internet Link.',
+    'Some Word-only formatting was left out (glow). The text is kept.',
+  ]);
+});

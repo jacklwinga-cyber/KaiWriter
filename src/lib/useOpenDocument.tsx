@@ -70,7 +70,8 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
   setMessage('');
   if(isTauri()) {
    void (async()=>{try{
-    if(navigator.platform.toLowerCase().includes('mac')){const {invoke}=await import('@tauri-apps/api/core');const result=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');if(result)await importFile(new File([new Uint8Array(result.bytes)],result.name));return;}
+    // The Mac's own file window first; if this build lacks it or it fails, use the dialog plugin instead.
+    if(navigator.platform.toLowerCase().includes('mac')){setMessage('Opening the file window…');let native=true;try{const {invoke}=await import('@tauri-apps/api/core');const result=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');setMessage('');if(result)await importFile(new File([new Uint8Array(result.bytes)],result.name));}catch{native=false;setMessage('');}if(native)return;}
     const {open:pick}=await import('@tauri-apps/plugin-dialog');const path=await pick({multiple:false,directory:false,filters:[{name:'Documents',extensions:['docx','odt','kaiwriter','txt','md','markdown','html','htm',...READER_EXTENSIONS]}]});if(!path||Array.isArray(path))return;
     const {stat,readFile}=await import('@tauri-apps/plugin-fs');if((await stat(path)).size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
     const bytes=await readFile(path);await importFile(new File([bytes],path.split(/[\\/]/).pop()??'Document'));
@@ -78,12 +79,15 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
    return;
   }
   // Open the system picker in the original click task, before any asynchronous import.
-  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.odt','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');picker.hidden=true;
+  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.odt','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');// Kept in the page but out of sight: Safari will not open the window for a hidden input.
+  picker.setAttribute('aria-hidden','true');picker.tabIndex=-1;Object.assign(picker.style,{position:'fixed',left:'-9999px',top:'0',width:'1px',height:'1px',opacity:'0'});
   picker.onchange=()=>{setChoosing(false);setMessage('');const file=picker.files?.[0];picker.remove();input.current=null;if(file)void importFile(file);};
   picker.oncancel=()=>{setChoosing(false);setMessage('');picker.remove();input.current=null;};document.body.append(picker);
   // showPicker asks the browser directly, without dispatching a synthetic click.
   // Both paths stay in the user's original gesture; no downloads or imports run first.
-  try{if(typeof picker.showPicker==='function')picker.showPicker();else picker.click();}
+  // Safari and the Mac's web view open it reliably with click(); other browsers with showPicker.
+  const webkit=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg|OPR|jsdom/.test(navigator.userAgent);
+  try{if(!webkit&&typeof picker.showPicker==='function')picker.showPicker();else picker.click();}
   catch{try{picker.click();}catch{picker.remove();input.current=null;setChoosing(false);setMessage('The file window could not open. Try Open again.');}}
  },[importFile]);
  const status=message?<div className="kw-notice" role={busy||choosing?'status':'alert'}>{message} {choosing?<><button onClick={open}>Try again</button><button onClick={()=>{input.current?.remove();input.current=null;setChoosing(false);setMessage('');}}>Cancel</button></>:busy?<button onClick={()=>{controller.current?.abort();setMessage('Opening cancelled. Your original is unchanged.');}}>Cancel opening</button>:<button onClick={()=>setMessage('')}>Dismiss</button>}</div>:null;

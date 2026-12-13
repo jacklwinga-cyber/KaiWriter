@@ -34,15 +34,21 @@ export function wordFidelityNotes(partNames: string[], documentXml: string, conv
 
 /** The converter's own messages, minus the ones the report above already explains in plain words. */
 export function remainingConverterMessages(messages: string[]): string[] {
-  const explained = /^Image of type .* is unlikely to display|OLEObject|\}(?:wsp|txbx|chart|relIds|checkbox)\b/;
+  const explained = /^Image of type .* is unlikely to display|OLEObject|(?:\}|\bw:)(?:wsp|txbx|chart|relIds|checkbox)\b/;
+  // Word's own housekeeping (proofing marks, smart tags, revision ids): nothing a reader would miss.
+  const housekeeping = /^(?:tblPrEx|smartTag|smartTagPr|proofErr|lastRenderedPageBreak|bookmarkStart|bookmarkEnd|permStart|permEnd|customXml|customXmlPr|noBreakHyphen|softHyphen|ptab|rsid\w*)$/;
   const ignored = new Set<string>();
+  const styles = new Set<string>();
   const out: string[] = [];
   for (const m of messages) {
     if (explained.test(m)) continue;
-    const element = m.match(/^An unrecognised element was ignored: \{[^}]*\}(.+)$/);
-    if (element) { ignored.add(element[1]); continue; }
+    const element = m.match(/^An unrecognised element was ignored: (?:\{[^}]*\}|\w+:)?(.+)$/);
+    if (element) { if (!housekeeping.test(element[1])) ignored.add(element[1]); continue; }
+    const style = m.match(/^Unrecognised (?:paragraph|run|table) style: '([^']+)'/);
+    if (style) { styles.add(style[1]); continue; }
     out.push(m);
   }
-  if (ignored.size) out.push(`Word-only formatting that was left out: ${[...ignored].slice(0, 8).join(', ')}.`);
+  if (styles.size) out.push(`These Word styles have no match in KaiWriter, so their text opened as normal text: ${[...styles].slice(0, 8).join(', ')}.`);
+  if (ignored.size) out.push(`Some Word-only formatting was left out (${[...ignored].slice(0, 8).join(', ')}). The text is kept.`);
   return out;
 }

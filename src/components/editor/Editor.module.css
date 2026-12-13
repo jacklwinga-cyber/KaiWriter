@@ -372,13 +372,15 @@
 }
 
 /* Keep document ink and paper predictable in either workspace theme. */
-.editorContainer,.brandHeader{--bg-paper:#fff;--bg-hover:#edf2f6;--text-primary:#172c42;--text-secondary:#43586c;--text-muted:#64778a;background-color:#fff;color:#172c42;color-scheme:light}.editorInput{color:#172c42}.table,.tableCell,.tableCellHeader{border-color:#a6b7c7}.tableCellHeader{background:#edf2f6}.brandTagline{color:#43586c}.placeholder{color:#64778a}
+.editorContainer,.brandHeader{--bg-paper:#fff;--bg-hover:#edf2f6;--text-primary:#000;--text-secondary:#43586c;--text-muted:#64778a;background-color:#fff;color:#000;color-scheme:light}.editorInput{color:#000}.table,.tableCell,.tableCellHeader{border-color:#a6b7c7}.tableCellHeader{background:#edf2f6}.brandTagline{color:#43586c}.placeholder{color:#64778a}
 
 @media screen and (max-width:700px){.pageStack{width:100%!important;min-width:0}.editorContainer{width:100%;padding:24px 18px;min-height:70dvh}.editorScrollInner{align-items:flex-start;transform-origin:top left}.editorInput{overflow-wrap:anywhere}.editorInput table{max-width:none}.placeholder{left:18px;top:24px}}
 
 @media screen and (max-width:700px){.editorContainer{padding:0}.editorInner{padding:24px 18px}.editorInput{min-height:65dvh}}
 
-:global(html[data-theme="light"]) .editorContainer,:global(html[data-theme="light"]) .brandHeader{--bg-paper:#f3f1ec;background-color:#f3f1ec;color:#172235;color-scheme:only light}
+:global(html[data-theme="light"]) .editorContainer,:global(html[data-theme="light"]) .brandHeader{--bg-paper:#f3f1ec;--text-primary:#000;background-color:#f3f1ec;color:#000;color-scheme:only light}
+/* Document text is black, as Word's "Automatic" colour: the dark navy looked grey on the page. */
+:global(html[data-theme="light"]) .editorInput{color:#000}
 
 /* Insert ▸ Drop Cap */
 .editorInput [data-kw-drop-cap]::first-letter {

@@ -1,3 +1,4 @@
+import { MAX_TABLE_NESTING, tableNestingDepth } from './wordPreflight';
 /**
  * Word import fidelity: what mammoth drops, put back.
  *
@@ -54,7 +55,7 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
       read('word/document.xml'), read('word/styles.xml'), read('word/numbering.xml'), read('word/comments.xml'), read('word/commentsExtended.xml'),
     ]);
     // The worker's safety check rejects these; don't parse them here.
-    if (!documentXml || /<!DOCTYPE|<!ENTITY/i.test(documentXml)) return NOTHING(bytes);
+    if (!documentXml || /<!DOCTYPE|<!ENTITY/i.test(documentXml) || tableNestingDepth(documentXml) > MAX_TABLE_NESTING) return NOTHING(bytes);
     const out = NOTHING(bytes);
     try {
       const styles = stylesXml ? readDocxStyles(stylesXml, usedParagraphStyles(documentXml)) : null;
