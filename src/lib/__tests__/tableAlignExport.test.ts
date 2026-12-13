@@ -1,4 +1,8 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
+import { File as NodeFile } from 'node:buffer';
+import { importDocumentFile } from '../importDocument';
+
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
 import JSZip from 'jszip';
 import { lexicalToDocxBlob } from '../exportDocx';
 
@@ -18,4 +22,13 @@ it('exports a table moved to the centre or right with that alignment and its own
   const left = await tablePr('');
   expect(left).not.toContain('<w:jc ');
   expect(left).toContain('w:type="pct"');
+});
+
+it('reads the table position back when the Word file is opened', async () => {
+  for (const format of ['center', 'right', '']) {
+    const bytes = new Uint8Array(await readBlob(await lexicalToDocxBlob(state(format))));
+    const opened = await importDocumentFile(new NodeFile([bytes], 'table.docx') as unknown as File);
+    const table = (JSON.parse(opened.content) as { root: { children: Array<{ type: string; format?: string }> } }).root.children.find((n) => n.type === 'table');
+    expect(table?.format ?? '').toBe(format);
+  }
 });

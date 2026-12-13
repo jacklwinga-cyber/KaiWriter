@@ -163,6 +163,8 @@ export interface DocxTableProps {
   colWidths: number[] | null;
   /** Per row, per imported cell (vertically merged continuation cells are skipped, as mammoth does). */
   cells: Array<Array<{ fill: string | null }>>;
+  /** Where the table sits across the page (w:tblPr/w:jc): '' (left), 'center' or 'right'. */
+  align: '' | 'center' | 'right';
 }
 
 /** Column widths and cell shading of each top-level table, in document order. */
@@ -192,7 +194,10 @@ export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
       const fillRaw = attr(tcPr ? children(tcPr, 'shd')[0] : undefined, 'fill');
       return [{ fill: fillRaw && /^[0-9a-f]{6}$/i.test(fillRaw) ? `#${fillRaw.toLowerCase()}` : null }];
     }));
-    return { colWidths, cells };
+    const tblPr = children(tbl, 'tblPr')[0];
+    const jc = attr(tblPr ? children(tblPr, 'jc')[0] : undefined, 'val');
+    const align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : '';
+    return { colWidths, cells, align };
   });
 }
 
@@ -206,6 +211,7 @@ function applyTables(stateJson: string, props: DocxTableProps[]): string {
     const rows = (table.children ?? []).filter((r) => r.type === 'tablerow');
     const columns = Math.max(0, ...rows.map((r) => (r.children ?? []).reduce((n, c) => n + ((c.colSpan as number | undefined) ?? 1), 0)));
     if (p.colWidths && p.colWidths.length === columns) table.colWidths = p.colWidths;
+    if (p.align) table.format = p.align;
     rows.forEach((row, r) => (row.children ?? []).forEach((cell, c) => {
       const fill = p.cells[r]?.[c]?.fill;
       if (fill && fill !== '#ffffff') cell.backgroundColor = fill;

@@ -9,6 +9,7 @@ import { $isTableRowNode } from '@lexical/table';
 import {
   AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDownAZ, ArrowUpZA,
   Columns3, Combine, Rows3, SplitSquareHorizontal, Trash2, PaintBucket, Grid3x3,
+  AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { Dropdown } from './RibbonDropdown';
@@ -46,6 +47,8 @@ interface Snapshot {
   cantSplit: boolean;
   widthCm: string;
   heightCm: string;
+  /** Where the table sits across the page: '' (left), 'center' or 'right'. */
+  tableAlign: string;
 }
 
 function StylePreview({ id, design }: { id: TableStyleId; design: TableDesign }) {
@@ -101,6 +104,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
         cantSplit: $isTableRowNode(row) ? $getRowCantSplit(row) : false,
         widthCm: ((widths[0] && cellEl ? cellEl.offsetWidth : 0) / PX_PER_CM).toFixed(2),
         heightCm: (((row && editor.getElementByKey(row.getKey())?.offsetHeight) || 0) / PX_PER_CM).toFixed(2),
+        tableAlign: ctx.table.getFormatType() === 'center' || ctx.table.getFormatType() === 'right' ? ctx.table.getFormatType() : '',
       });
     });
     read();
@@ -253,6 +257,21 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
         <div style={{ display: 'flex', gap: 2 }}>
           {btn('AutoFit contents', () => runCommand('autofitContents'))}
           {btn('AutoFit window', () => runCommand('autofitWindow'))}
+        </div>
+      </div>
+
+      {/* Where the table sits across the page, as in Word's Table Properties. */}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Table position" style={{ display: 'flex', flexDirection: 'column', gap: 2, justifyContent: 'center' }}>
+        <span style={small}>Table position</span>
+        <div style={{ display: 'flex', gap: 2 }}>
+          {([['', 'Table on the left', AlignHorizontalJustifyStart], ['center', 'Table in the centre', AlignHorizontalJustifyCenter], ['right', 'Table on the right', AlignHorizontalJustifyEnd]] as const).map(([value, label, Icon]) => (
+            <button key={value || 'left'} type="button" className={styles.toolbarBtn} title={label} aria-label={label} aria-pressed={snap.tableAlign === value}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => update(() => { const ctx = $tableContext(); if (ctx && ctx.table.getFormatType() !== value) ctx.table.setFormat(value); })}
+              style={snap.tableAlign === value ? { background: 'var(--accent-light)' } : undefined}>
+              <Icon size={14} />
+            </button>
+          ))}
         </div>
       </div>
 
