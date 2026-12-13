@@ -18,6 +18,8 @@ import {
   $mergeSelectedCells,
   $setColumnWidths,
   $sortByColumn,
+  $splitTable,
+  $convertTableToText,
   $splitSelectedCell,
   $tableContext,
 } from './tableActions';
@@ -30,11 +32,11 @@ export type TableCommand =
   | 'deleteRow' | 'deleteColumn' | 'deleteTable'
   | 'merge' | 'split'
   | 'distributeRows' | 'distributeColumns' | 'autofitContents' | 'autofitWindow'
-  | 'sortAsc' | 'sortDesc';
+  | 'sortAsc' | 'sortDesc' | 'splitTable' | 'toText';
 
 const STRUCTURAL: ReadonlySet<TableCommand> = new Set([
   'insertRowAbove', 'insertRowBelow', 'insertColumnLeft', 'insertColumnRight',
-  'deleteRow', 'deleteColumn', 'deleteTable', 'merge', 'split', 'sortAsc', 'sortDesc',
+  'deleteRow', 'deleteColumn', 'deleteTable', 'merge', 'split', 'sortAsc', 'sortDesc', 'splitTable', 'toText',
 ]);
 
 /** Run a table command on the cursor's table (or selected cells). */
@@ -78,6 +80,13 @@ export function useTableCommand(trackChanges: boolean) {
           if (widths && widths.length === ctx.table.getColumnCount()) $setColumnWidths(widths);
           break;
         }
+        case 'splitTable': {
+          const result = $splitTable();
+          if (result === 'first-row') message = 'Put the cursor in the row that should start the second table (not the first row).';
+          else if (result === 'merged') message = 'A merged cell spans this row. Split those cells first, then split the table.';
+          break;
+        }
+        case 'toText': $convertTableToText(); break;
         case 'sortAsc':
         case 'sortDesc':
           if ($sortByColumn(command === 'sortDesc') === 'merged') message = 'Tables with merged cells can’t be sorted. Split the cells first.';

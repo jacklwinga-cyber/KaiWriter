@@ -16,6 +16,9 @@ import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { $createPageBreakNode } from '../nodes/PageBreakNode';
 import { paragraphTarget, setParagraphFormat } from '../../../lib/paragraphStyleState';
 import { OPEN_FIND_COMMAND } from '../find/findCommands';
+import { $cellFromNode, $splitTable } from '../table/tableActions';
+import { currentTrackingInfo } from '../trackChanges';
+import { showEditorNotice } from '../editorNotice';
 
 const ALIGN_KEYS: Record<string, ElementFormatType> = { e: 'center', l: 'left', r: 'right', j: 'justify' };
 const SPACING_KEYS: Record<string, number> = { Digit1: 1, Digit2: 2, Digit5: 1.5 };
@@ -57,10 +60,18 @@ export function WordShortcutsPlugin() {
         return true;
       };
       if (!e.altKey && !e.shiftKey && e.key === 'Enter') return run(() => { if (editor.isEditable()) $insertNodes([$createPageBreakNode(), $createParagraphNode()]); });
-      // Ctrl+Shift+Enter: column break, as in Word (the text after the cursor starts the next column).
+      // Ctrl+Shift+Enter: column break, as in Word (the text after the cursor starts the next column);
+      // in a table it splits the table above the cursor's row, also as in Word.
       if (!e.altKey && e.shiftKey && e.key === 'Enter') return run(() => {
         const selection = $getSelection();
         if (!editor.isEditable() || !$isRangeSelection(selection)) return;
+        if ($cellFromNode(selection.anchor.getNode())) {
+          if (currentTrackingInfo()) { showEditorNotice('Tables can’t be split while Track Changes is on. Turn it off on the Review tab first.'); return; }
+          const result = $splitTable();
+          if (result === 'first-row') showEditorNotice('Put the cursor in the row that should start the second table (not the first row).');
+          else if (result === 'merged') showEditorNotice('A merged cell spans this row. Split those cells first, then split the table.');
+          return;
+        }
         selection.insertParagraph();
         const after = $getSelection();
         const block = $isRangeSelection(after) ? paragraphTarget(after.anchor.getNode()) : null;

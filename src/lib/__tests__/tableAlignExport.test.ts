@@ -32,3 +32,13 @@ it('reads the table position back when the Word file is opened', async () => {
     expect(table?.format ?? '').toBe(format);
   }
 });
+
+it('keeps a table indent (from dragging its left edge) through Word export and import', async () => {
+  const indented = { root: { ...state('').root, children: [{ ...state('').root.children[0], $: { kwTableIndent: 48 } }] } };
+  const bytes = new Uint8Array(await readBlob(await lexicalToDocxBlob(indented)));
+  const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+  expect(xml).toContain('<w:tblInd w:type="dxa" w:w="720"/>');
+  const opened = await importDocumentFile(new NodeFile([bytes], 'indent.docx') as unknown as File);
+  const table = (JSON.parse(opened.content) as { root: { children: Array<{ type: string; $?: { kwTableIndent?: number } }> } }).root.children.find((n) => n.type === 'table');
+  expect(table?.$?.kwTableIndent).toBe(48);
+});

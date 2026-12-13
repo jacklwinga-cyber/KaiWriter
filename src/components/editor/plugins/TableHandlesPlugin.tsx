@@ -13,6 +13,7 @@ import { $findMatchingParent } from '@lexical/utils';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getRoot, $getSelection, $setSelection, type NodeKey } from 'lexical';
 import { Move } from 'lucide-react';
 import { MIN_ROW_HEIGHT, scaleTable } from '../../../lib/tableLayout';
+import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
 
 interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number }
 
@@ -182,7 +183,11 @@ export function TableHandlesPlugin() {
             else anchor.insertAfter(table);
           }
         }
-        if (format !== null && table.getFormatType() !== format) table.setFormat(format);
+        if (format !== null) {
+          if (table.getFormatType() !== format) table.setFormat(format);
+          // Lined up with the left, centre or right: any indent from the left edge goes.
+          if ($getTableIndent(table)) $setTableIndent(table, 0);
+        }
         // The cursor goes with the table, into its first cell.
         table.selectStart();
       });

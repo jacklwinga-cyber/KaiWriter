@@ -5,6 +5,7 @@
  */
 import {
   $computeTableMap,
+  $createTableNode,
   $createTableNodeWithDimensions,
   $deleteTableColumnAtSelection,
   $deleteTableRowAtSelection,
@@ -24,11 +25,14 @@ import {
 import { $findMatchingParent } from '@lexical/utils';
 import {
   $createParagraphNode,
+  $createTabNode,
   $createTextNode,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
+  $parseSerializedNode,
   type LexicalNode,
+  type SerializedLexicalNode,
 } from 'lexical';
 import {
   $getCellBorders,
@@ -156,6 +160,72 @@ export function $splitSelectedCell(): boolean {
     }
   }
   return split;
+}
+
+// ── Split table and convert to text ───────────────────────────────────────
+
+/**
+ * A fresh copy of a node and everything in it. Rows and text are copied out of a
+ * table rather than moved: the table library keeps watching a table's page
+ * elements and fails if nodes move between tables (for example on Undo).
+ */
+function $deepCopy<T extends LexicalNode>(node: T): T {
+  const serialize = (n: LexicalNode): SerializedLexicalNode => ({
+    ...n.exportJSON(),
+    ...($isElementNode(n) ? { children: n.getChildren().map(serialize) } : {}),
+  } as SerializedLexicalNode);
+  return $parseSerializedNode(serialize(node)) as T;
+}
+
+/**
+ * Word's Split Table: the cursor's row and the rows below it become a second
+ * table, with an empty paragraph between the two. Refused when a merged cell
+ * spans the split.
+ */
+export function $splitTable(): 'ok' | 'first-row' | 'merged' | 'none' {
+  const ctx = $tableContext();
+  if (!ctx) return 'none';
+  const { table, anchor } = ctx;
+  const rows = table.getChildren().filter($isTableRowNode);
+  const [map, cellMap] = $computeTableMap(table, anchor, anchor);
+  const at = cellMap.startRow;
+  if (at === 0) return 'first-row';
+  // A cell above the split may not reach into or below it.
+  for (const row of map.slice(0, at)) for (const entry of row) if (entry && entry.startRow + entry.cell.getRowSpan() > at) return 'merged';
+  const second = $createTableNode();
+  const widths = table.getColWidths();
+  if (widths) second.setColWidths([...widths]);
+  second.setFormat(table.getFormatType());
+  const design = $getTableDesign(table);
+  if (design) $setTableDesign(second, design);
+  for (const row of rows.slice(at)) { second.append($deepCopy(row)); row.remove(); }
+  const gap = $createParagraphNode();
+  table.insertAfter(gap);
+  gap.insertAfter(second);
+  gap.select();
+  return 'ok';
+}
+
+/** Word's Convert Table to Text: each row becomes a paragraph, its cells separated by tabs. */
+export function $convertTableToText(): boolean {
+  const ctx = $tableContext();
+  if (!ctx) return false;
+  const paragraphs = ctx.table.getChildren().filter($isTableRowNode).map((row) => {
+    const paragraph = $createParagraphNode();
+    row.getChildren().filter($isTableCellNode).forEach((cell, i) => {
+      if (i) paragraph.append($createTabNode());
+      cell.getChildren().forEach((block, j) => {
+        if (j) paragraph.append($createTextNode(' '));
+        if ($isElementNode(block)) paragraph.append(...block.getChildren().map($deepCopy));
+      });
+    });
+    return paragraph;
+  });
+  let last: LexicalNode = ctx.table;
+  for (const paragraph of paragraphs) { last.insertAfter(paragraph); last = paragraph; }
+  ctx.table.remove();
+  (paragraphs[0] ?? null)?.selectStart();
+  return paragraphs.length > 0;
 }
 
 // ── Size ──────────────────────────────────────────────────────────────────

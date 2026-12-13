@@ -6,10 +6,11 @@
 import { useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isTableRowNode } from '@lexical/table';
+import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
 import {
   AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDownAZ, ArrowUpZA,
   Columns3, Combine, Rows3, SplitSquareHorizontal, Trash2, PaintBucket, Grid3x3,
-  AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
+  SplitSquareVertical, Pilcrow, AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { Dropdown } from './RibbonDropdown';
@@ -235,6 +236,8 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
       <div className={styles.compactRibbonGroup} role="group" aria-label="Merge" style={{ display: 'flex', flexDirection: 'column', gap: 2, justifyContent: 'center' }}>
         {btn('Merge cells', () => runCommand('merge'), <Combine size={13} />)}
         {btn('Split cell', () => runCommand('split'), <SplitSquareHorizontal size={13} />)}
+        {btn('Split table', () => runCommand('splitTable'), <SplitSquareVertical size={13} />, 'Split the table above this row (Ctrl+Shift+Enter)')}
+        {btn('Convert to text', () => runCommand('toText'), <Pilcrow size={13} />, 'Convert the table to text, cells separated by tabs')}
         {btn('Delete table', () => runCommand('deleteTable'), <Trash2 size={13} />)}
       </div>
 
@@ -267,7 +270,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
           {([['', 'Table on the left', AlignHorizontalJustifyStart], ['center', 'Table in the centre', AlignHorizontalJustifyCenter], ['right', 'Table on the right', AlignHorizontalJustifyEnd]] as const).map(([value, label, Icon]) => (
             <button key={value || 'left'} type="button" className={styles.toolbarBtn} title={label} aria-label={label} aria-pressed={snap.tableAlign === value}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => update(() => { const ctx = $tableContext(); if (ctx && ctx.table.getFormatType() !== value) ctx.table.setFormat(value); })}
+              onClick={() => update(() => { const ctx = $tableContext(); if (!ctx) return; if (ctx.table.getFormatType() !== value) ctx.table.setFormat(value); if ($getTableIndent(ctx.table)) $setTableIndent(ctx.table, 0); })}
               style={snap.tableAlign === value ? { background: 'var(--accent-light)' } : undefined}>
               <Icon size={14} />
             </button>

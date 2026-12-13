@@ -165,6 +165,8 @@ export interface DocxTableProps {
   cells: Array<Array<{ fill: string | null }>>;
   /** Where the table sits across the page (w:tblPr/w:jc): '' (left), 'center' or 'right'. */
   align: '' | 'center' | 'right';
+  /** Indent from the left margin (w:tblPr/w:tblInd), CSS px. */
+  indent: number;
 }
 
 /** Column widths and cell shading of each top-level table, in document order. */
@@ -197,7 +199,10 @@ export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
     const tblPr = children(tbl, 'tblPr')[0];
     const jc = attr(tblPr ? children(tblPr, 'jc')[0] : undefined, 'val');
     const align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : '';
-    return { colWidths, cells, align };
+    const ind = tblPr ? children(tblPr, 'tblInd')[0] : undefined;
+    const indTwips = Number(attr(ind, 'w'));
+    const indent = ind && (attr(ind, 'type') ?? 'dxa') === 'dxa' && indTwips > 0 ? Math.round(indTwips / 15) : 0;
+    return { colWidths, cells, align, indent };
   });
 }
 
@@ -212,6 +217,7 @@ function applyTables(stateJson: string, props: DocxTableProps[]): string {
     const columns = Math.max(0, ...rows.map((r) => (r.children ?? []).reduce((n, c) => n + ((c.colSpan as number | undefined) ?? 1), 0)));
     if (p.colWidths && p.colWidths.length === columns) table.colWidths = p.colWidths;
     if (p.align) table.format = p.align;
+    else if (p.indent) table.$ = { ...((table.$ as Record<string, unknown> | undefined) ?? {}), kwTableIndent: p.indent };
     rows.forEach((row, r) => (row.children ?? []).forEach((cell, c) => {
       const fill = p.cells[r]?.[c]?.fill;
       if (fill && fill !== '#ffffff') cell.backgroundColor = fill;

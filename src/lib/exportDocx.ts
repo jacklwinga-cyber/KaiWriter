@@ -1,4 +1,5 @@
 import {boundaryDesign,boundaryThickness} from './pageBoundary';
+import {indentOfJson} from '../components/editor/table/tableIndent';
 import {pageHeaderFooter,todayText} from './headerFooter';
 import {
  InsertedTextRun,DeletedTextRun, FootnoteReferenceRun, EndnoteIdReference, Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
@@ -302,7 +303,10 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
    // A table moved to the centre or right keeps its own width there, as in Word.
    const tableAlign=node.format==='center'?AlignmentType.CENTER:node.format==='right'?AlignmentType.RIGHT:undefined;
    const ownWidth=tableAlign&&node.colWidths?.length?Math.round(node.colWidths.reduce((a,b)=>a+b,0)*15):0;
-   result.push(new Table({rows,width:ownWidth?{size:ownWidth,type:WidthType.DXA}:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15)),...(tableAlign?{alignment:tableAlign}:{})}));
+   // An indent from the left (dragging the table's left edge) also keeps the table's own width.
+   const indent=tableAlign?0:indentOfJson(node as {$?:Record<string,unknown>});
+   const fixedWidth=(tableAlign||indent)&&node.colWidths?.length?Math.round(node.colWidths.reduce((a,b)=>a+b,0)*15):ownWidth;
+   result.push(new Table({rows,width:fixedWidth?{size:fixedWidth,type:WidthType.DXA}:{size:100,type:WidthType.PERCENTAGE},layout:TableLayoutType.FIXED,columnWidths:node.colWidths?.map(w=>Math.round(w*15)),...(tableAlign?{alignment:tableAlign}:{}),...(indent?{indent:{size:indent*15,type:WidthType.DXA}}:{})}));
   } else if(node.type==='pagebreak') result.push(new Paragraph({children:[new PageBreak()]}));
   // Word's border line: an empty paragraph with a bottom border.
   else if(node.type==='horizontalrule') result.push(new Paragraph({children:[],border:{bottom:{style:BorderStyle.SINGLE,size:6,color:'auto',space:1}}}));
