@@ -7,6 +7,7 @@ import {
   $isTableCellNode,
   $isTableNode,
   $isTableRowNode,
+  TableCellHeaderStates,
   type TableCellNode,
   type TableNode,
 } from '@lexical/table';
@@ -102,6 +103,8 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
   const cols = map[0]?.length ?? 0;
   tableEl.style.border = 'none';
   tableEl.setAttribute('data-kw-table-style', design?.style ?? 'grid');
+  // PDF and print repeat the header row on each page, as Word does, when the table asks for it.
+  if (design ? design.headerRow && design.repeatHeader : (map[0] ?? []).length > 0 && (map[0] ?? []).every((entry) => entry && entry.cell.getHeaderStyles() & TableCellHeaderStates.ROW)) tableEl.setAttribute('data-kw-repeat-header', 'true'); else tableEl.removeAttribute('data-kw-repeat-header');
   const margins = $getTableMargins(table);
   const seen = new Set<string>();
   map.forEach((row) => row.forEach((entry) => {

@@ -9,8 +9,8 @@ import {normalizeSectionSettings,normalizeSectionStart,pageNumbers,sectionLayout
 export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,signal?:AbortSignal):Promise<Blob>{
  const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
  const {width,height,margins}=pageDimensions(layout);const pageWidth=width/15,pageHeight=height/15,padding=`${margins.top/15}px ${margins.right/15}px ${margins.bottom/15}px ${margins.left/15}px`;
- const frame=document.createElement('div');frame.dataset.conversionStage='true';frame.setAttribute('aria-hidden','true');frame.style.cssText=`position:fixed;left:-20000px;top:0;width:${pageWidth}px;background:white;color:#172033;pointer-events:none;z-index:-1`;
- const shadow=frame.attachShadow({mode:'open'});const style=document.createElement('style');style.textContent=`*{box-sizing:border-box}article{font:16px Arial,sans-serif;line-height:1.5;width:${pageWidth}px;min-height:${pageHeight}px;padding:${padding};background:white;color:#172033;overflow-wrap:anywhere}p{margin:0 0 12px}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}h1,h2,h3{line-height:1.3}img{max-width:100%;vertical-align:middle}table{border-collapse:collapse;width:100%}td,th{border:1px solid #64748b;padding:0 7px;vertical-align:top}td>p,th>p{margin:0}blockquote{border-left:3px solid #94a3b8;margin-left:0;padding-left:14px}`;
+ const frame=document.createElement('div');frame.dataset.conversionStage='true';frame.setAttribute('aria-hidden','true');frame.style.cssText=`position:fixed;left:-20000px;top:0;width:${pageWidth}px;background:white;color:#000;pointer-events:none;z-index:-1`;
+ const shadow=frame.attachShadow({mode:'open'});const style=document.createElement('style');style.textContent=`*{box-sizing:border-box}article{font:16px Inter,Arial,sans-serif;line-height:1.5;width:${pageWidth}px;min-height:${pageHeight}px;padding:${padding};background:white;color:#000;overflow-wrap:anywhere}p{margin:0 0 12px}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}h1,h2,h3{line-height:1.3}img{max-width:100%;vertical-align:middle}table{border-collapse:collapse;width:100%}td,th{border:1px solid #64748b;padding:0 7px;vertical-align:top}td>p,th>p{margin:0}blockquote{border-left:3px solid #94a3b8;margin-left:0;padding-left:14px}`;
  const article=document.createElement('article');article.innerHTML=html;shadow.append(style,article);document.body.append(frame);
  try{
   await document.fonts.ready;await Promise.all(Array.from(article.querySelectorAll('img')).map(image=>image.decode()));
@@ -75,6 +75,7 @@ export function withTableLooks(html:string,editor:LexicalEditor):string{
    b.forEach((cell,c)=>{for(const prop of CELL_LOOK){const v=a[c].style.getPropertyValue(prop);if(v)cell.style.setProperty(prop,v);}});
   });
   const indent=live[t].style.marginLeft;if(indent)table.style.marginLeft=indent;
+  if(live[t].hasAttribute('data-kw-repeat-header'))table.setAttribute('data-kw-repeat-header','true');
  });
  return doc.body.innerHTML;
 }
@@ -99,8 +100,36 @@ export function paginate(article:HTMLElement,pageHeight:number,marginTop:number,
    continue;
   }
   const pageTop=page*pageHeight+marginTop,limit=(page+1)*pageHeight-marginBottom;
+  const table=child.matches('table')?child as HTMLTableElement:child.querySelector('table');
   if(page>0&&top<pageTop)spacer(child,pageTop-top);
   else if(bottom>limit&&bottom-top<=usable)spacer(child,(page+1)*pageHeight+marginTop-top);
+  // A table taller than the room left breaks between its rows, inside the margins.
+  else if(table&&bottom>limit)paginateRows(article,table,pageHeight,marginTop,marginBottom);
+ }
+}
+/** Breaks a long table between rows: a row never runs into a margin, and the header row repeats when the table asks for it. */
+function paginateRows(article:HTMLElement,table:HTMLTableElement,pageHeight:number,marginTop:number,marginBottom:number):void{
+ const usable=pageHeight-marginTop-marginBottom;
+ const rows=Array.from(table.rows);if(!rows.length)return;
+ const columns=Math.max(1,...rows.map(r=>Array.from(r.cells).reduce((n,c)=>n+(c.colSpan||1),0)));
+ const header=table.hasAttribute('data-kw-repeat-header')&&rows.length>1?rows[0]:null;
+ // Cells carry the borders; a border on the table itself would run down the margins between pages.
+ table.style.border='none';table.style.outline='none';table.style.boxShadow='none';
+ const gapRow=(before:HTMLTableRowElement,height:number)=>{
+  const tr=document.createElement('tr');tr.dataset.pdfGap='true';
+  const td=document.createElement('td');td.colSpan=columns;td.style.cssText=`height:${height}px;padding:0;border-top:none;border-bottom:none;border-left:hidden;border-right:hidden;background:transparent`;
+  tr.append(td);before.parentElement?.insertBefore(tr,before);return tr;
+ };
+ for(const row of rows.slice(header?1:0)){
+  const origin=article.getBoundingClientRect().top;const box=row.getBoundingClientRect();
+  const top=box.top-origin,bottom=box.bottom-origin;
+  const page=Math.floor(top/pageHeight);const pageTop=page*pageHeight+marginTop,limit=(page+1)*pageHeight-marginBottom;
+  let next:number|null=null;
+  if(top<pageTop)next=pageTop;
+  else if(bottom>limit+0.5&&bottom-top<=usable)next=(page+1)*pageHeight+marginTop;
+  if(next===null)continue;
+  gapRow(row,next-top);
+  if(header){const copy=header.cloneNode(true) as HTMLTableRowElement;copy.dataset.pdfRepeat='true';row.parentElement?.insertBefore(copy,row);}
  }
 }
 /**

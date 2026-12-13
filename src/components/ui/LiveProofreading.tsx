@@ -20,7 +20,7 @@ export function LiveProofreading(){
    const node=eligible(event.target);clearTimeout(timer);const id=++ticket;setSummary('');setSuggestion(null);if(!node)return;
    node.spellcheck=true;
    timer=setTimeout(()=>{
-    const snapshot=node instanceof HTMLInputElement||node instanceof HTMLTextAreaElement?node.value:node.innerText;const text=snapshot.slice(-12000);const base=snapshot.length-text.length;
+    const snapshot=node instanceof HTMLInputElement||node instanceof HTMLTextAreaElement?node.value:node.innerText;const text=maskNonProse(node,snapshot).slice(-12000);const base=snapshot.length-text.length;
     if(!text.trim())return;
     const language=node.closest('[lang]')?.getAttribute('lang')||'en-GB';
     const grammar=advancedGrammarIssues(text,language);
@@ -35,4 +35,16 @@ export function LiveProofreading(){
   return()=>{ticket++;clearTimeout(timer);document.removeEventListener('input',run,true);document.removeEventListener('focusin',run,true);};
  },[]);
  return summary?<aside aria-label="Automatic writing check" style={{position:'fixed',bottom:38,right:16,zIndex:15000,maxWidth:340,padding:'8px 12px',background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border-color)',borderRadius:8,fontSize:12}}>{summary}{suggestion&&<div><span>“{suggestion.original}” → </span><button onMouseDown={e=>e.preventDefault()} onClick={apply}>{suggestion.replacement}</button></div>}<button aria-label="Dismiss writing check" onClick={()=>setSummary('')}>×</button></aside>:null;
+}
+
+/** Equations and code are not prose: blank their text (keeping offsets) so the checks skip them. */
+function maskNonProse(node:HTMLElement,snapshot:string):string{
+ if(node instanceof HTMLInputElement||node instanceof HTMLTextAreaElement)return snapshot;
+ let out=snapshot,from=0;
+ for(const el of Array.from(node.querySelectorAll<HTMLElement>('.katex,[data-equation],[data-latex],code'))){
+  if(el.parentElement?.closest('.katex,[data-equation],[data-latex],code'))continue;
+  const t=el.innerText;if(!t)continue;const at=out.indexOf(t,from);if(at<0)continue;
+  out=out.slice(0,at)+t.replace(/\S/g,' ')+out.slice(at+t.length);from=at+t.length;
+ }
+ return out;
 }

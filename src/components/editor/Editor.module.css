@@ -18,6 +18,8 @@
 .editorInput {
   min-height: calc(var(--page-min-height) - 192px);
   outline: none;
+  /* The document's own default font (bundled), so it looks the same on every computer and in the PDF. */
+  font-family: Inter, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   tab-size: 1;
