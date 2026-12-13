@@ -15,6 +15,47 @@ export interface TextLayer { lines: TextLine[]; links: LinkBox[]; headings: Head
 /** Characters the PDF's built-in fonts can carry (Latin-1 and Windows' extras). */
 const EXTRA = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201a, 0x201c, 0x201d, 0x201e, 0x2020, 0x2021, 0x2022, 0x2026, 0x2030, 0x2039, 0x203a, 0x20ac, 0x2122, 0x152, 0x153, 0x160, 0x161, 0x178, 0x17d, 0x17e, 0x192, 0x2c6, 0x2dc]);
 const encodable = (s: string) => Array.from(s).every((ch) => { const c = ch.codePointAt(0)!; return (c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || EXTRA.has(c); });
+/**
+ * Text outside those characters (Greek, Cyrillic, and the accented letters of Central
+ * European languages such as Polish, Czech or Turkish) uses Liberation Sans, the font
+ * pdf.js ships for the same purpose. It is fetched only when a document needs it.
+ * The characters it covers, as code point ranges in hex:
+ */
+const UNICODE_RANGES = '20-7e a0-17f 192 1fa-1ff 218-21b 2c6-2c7 2c9 2d8-2dd 37e 384-38a 38c 38e-3a1 3a3-3ce 400-45f 472-473 490-491 1e80-1e85 1ef2-1ef3 2010-2011 2013-2015 2017-201e 2020-2022 2026 2030 2032-2033 2039-203a 203c 203e 2044 207f 20a3-20a4 20a7 20ac 2105 2113 2116 2122 2126 212e 215b-215e 2190-2195 21a8 2202 2206 220f 2211-2212 2215 2219-221a 221e-221f 2229 222b 2248 2260-2261 2264-2265 2302 2310 2320-2321 2500 2502 250c 2510 2514 2518 251c 2524 252c 2534 253c 2550-256c 2580 2584 2588 258c 2590-2593 25a0-25a1 25aa-25ac 25b2 25ba 25bc 25c4 25ca-25cb 25cf 25d8-25d9 25e6 263a-263c 2640 2642 2660 2663 2665-2666 266a-266c fb01-fb02'
+  .split(' ').map((r) => r.split('-').map((h) => parseInt(h, 16))).map(([a, b]) => [a, b ?? a] as const);
+const coveredByUnicodeFont = (s: string) => Array.from(s).every((ch) => { const c = ch.codePointAt(0)!; return UNICODE_RANGES.some(([a, b]) => c >= a && c <= b); });
+export const UNICODE_FONT = 'KwLiberationSans';
+
+/** Whether a line can be written into the PDF at all: with the built-in font, or with the Unicode font once loaded. */
+export function textLayerCanCarry(text: string, unicodeFont: boolean): boolean {
+  return encodable(text) || (unicodeFont && coveredByUnicodeFont(text));
+}
+
+/**
+ * Adds the Unicode font to the PDF if some line needs it. Returns whether it was added;
+ * without it those lines are left to the page picture, as before.
+ */
+export async function addUnicodeFontIfNeeded(pdf: jsPDF, layer: TextLayer, loadFont: () => Promise<ArrayBuffer> = fetchUnicodeFont): Promise<boolean> {
+  if (!layer.lines.some((l) => !encodable(l.text) && coveredByUnicodeFont(l.text))) return false;
+  try {
+    const bytes = new Uint8Array(await loadFont());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    pdf.addFileToVFS('LiberationSans-Regular.ttf', binary);
+    pdf.addFont('LiberationSans-Regular.ttf', UNICODE_FONT, 'normal', 'Identity-H');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchUnicodeFont(): Promise<ArrayBuffer> {
+  const { default: url } = await import('pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url');
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('The PDF text font could not be loaded.');
+  return response.arrayBuffer();
+}
+
 const SKIP = 'script,style,[data-pdf-gap],[aria-hidden="true"]';
 
 /** Reads lines, links and headings from the laid-out article (CSS px, page by page). */
@@ -94,10 +135,12 @@ export function collectTextLayer(article: HTMLElement, pageHeight: number, maxLi
 }
 
 /** Puts one page's invisible text and links on the PDF's current page. `k` converts CSS px to PDF points. */
-export function drawTextLayerPage(pdf: jsPDF, layer: TextLayer, page: number, k: number): void {
-  pdf.setFont('helvetica', 'normal');
+export function drawTextLayerPage(pdf: jsPDF, layer: TextLayer, page: number, k: number, unicodeFont = false): void {
+  let font = '';
   for (const line of layer.lines) {
-    if (line.page !== page || !encodable(line.text)) continue;
+    if (line.page !== page || !textLayerCanCarry(line.text, unicodeFont)) continue;
+    const want = encodable(line.text) ? 'helvetica' : UNICODE_FONT;
+    if (want !== font) { pdf.setFont(want, 'normal'); font = want; }
     const size = line.size * k;
     pdf.setFontSize(size);
     const natural = pdf.getTextWidth(line.text);

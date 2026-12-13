@@ -99,7 +99,10 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
         drawn.push(r);
         setDrawnPages({ source: pdf, items: [...drawn] });
       }
-    })();
+    })().catch(() => {
+      // Closing the dialog or changing the pages stops drawing midway; that is not an error.
+      if (!cancelled) setError('The preview could not be made.');
+    });
     return () => {
       cancelled = true;
       // These pictures stay on screen until the next ones are drawn: free them a little later.
