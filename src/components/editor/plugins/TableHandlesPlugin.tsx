@@ -1,7 +1,7 @@
 /**
  * Word's two table handles, shown while the pointer or the cursor is in a table:
  * - top-left (⊞): click to select the whole table; drag to move the table
- *   above or below another paragraph;
+ *   above or below another paragraph, or across to the left, centre or right;
  * - bottom-right (□): drag to resize the whole table (Shift keeps its shape).
  * Column and row borders are dragged in TableCellResizerPlugin.
  */
@@ -96,56 +96,93 @@ export function TableHandlesPlugin() {
     if (first && last) $setSelection($createTableSelectionFrom(table, first, last));
   });
 
-  /** Drag the move handle: a guide line shows where the table will go. */
+  /**
+   * Drag the move handle, as in Word: an outline of the table follows the pointer.
+   * Up or down moves the table between paragraphs (a line shows where); left or right
+   * lines it up with the left, centre or right of the page's text area.
+   */
   const startMove = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    const root = editor.getRootElement();
+    const tableEl = editor.getElementByKey(key);
+    if (!root || !tableEl) return;
     const startX = e.clientX;
     const startY = e.clientY;
+    const width = box.right - box.left;
+    const height = box.bottom - box.top;
     let moved = false;
     let drop: { key: NodeKey; before: boolean } | null = null;
+    let align: '' | 'center' | 'right' | null = null;
     const guide = document.createElement('div');
     Object.assign(guide.style, { position: 'fixed', height: '0', borderTop: '2px solid var(--brand-primary, #6d28d9)', zIndex: '1000', pointerEvents: 'none', display: 'none' });
-    document.body.appendChild(guide);
+    const ghost = document.createElement('div');
+    Object.assign(ghost.style, { position: 'fixed', width: `${width}px`, height: `${height}px`, border: '1px dashed var(--brand-primary, #6d28d9)', background: 'rgba(109, 40, 217, 0.05)', zIndex: '1000', pointerEvents: 'none', display: 'none' });
+    document.body.append(guide, ghost);
+    const pad = getComputedStyle(root);
+    const rootRect = root.getBoundingClientRect();
+    const textLeft = rootRect.left + parseFloat(pad.paddingLeft || '0');
+    const textRight = rootRect.right - parseFloat(pad.paddingRight || '0');
+    const canAlign = width < textRight - textLeft - 4;
+    // The document's top-level blocks, top to bottom, other than this table.
+    const blocks = editor.read(() => $getRoot().getChildren().filter((n) => n.getKey() !== key).flatMap((n) => {
+      const el = editor.getElementByKey(n.getKey());
+      return el ? [{ key: n.getKey(), el }] : [];
+    }));
+    const ownIndex = editor.read(() => $getNodeByKey(key)?.getIndexWithinParent() ?? -1);
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
       moved = true;
       dragging.current = true;
       document.body.style.cursor = 'move';
-      const hit = document.elementFromPoint(ev.clientX, ev.clientY);
-      const root = editor.getRootElement();
+      const left = box.left + ev.clientX - startX;
+      const top = box.top + ev.clientY - startY;
+      Object.assign(ghost.style, { display: 'block', left: `${left}px`, top: `${top}px` });
+      // Where it goes in the text: the block under the pointer, or the first or last one.
       drop = null;
-      if (hit && root?.contains(hit)) {
-        drop = editor.read(() => {
-          let node = $getNearestNodeFromDOMNode(hit);
-          while (node && node.getParent() && !node.getParent()!.is($getRoot())) node = node.getParent();
-          if (!node || node.getKey() === key || !node.getParent()) return null;
-          const el = editor.getElementByKey(node.getKey());
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return { key: node.getKey(), before: ev.clientY < r.top + r.height / 2 };
-        });
+      const rects = blocks.map((b) => ({ ...b, r: b.el.getBoundingClientRect() }));
+      const y = ev.clientY;
+      const hit = rects.find((b) => y >= b.r.top && y <= b.r.bottom) ?? rects.find((b) => y < b.r.top) ?? rects[rects.length - 1];
+      if (hit && Math.abs(ev.clientY - startY) > 8) {
+        const before = y < hit.r.top + hit.r.height / 2;
+        const index = editor.read(() => $getNodeByKey(hit.key)?.getIndexWithinParent() ?? -1);
+        // Dropping right above or below itself is no move.
+        const lands = before ? index : index + 1;
+        if (lands !== ownIndex && lands !== ownIndex + 1) drop = { key: hit.key, before };
       }
-      const el = drop ? editor.getElementByKey(drop.key) : null;
-      if (el && drop) {
-        const r = el.getBoundingClientRect();
-        Object.assign(guide.style, { display: 'block', left: `${r.left}px`, width: `${r.width}px`, top: `${drop.before ? r.top - 2 : r.bottom + 1}px` });
+      if (drop) {
+        const r = editor.getElementByKey(drop.key)!.getBoundingClientRect();
+        Object.assign(guide.style, { display: 'block', left: `${textLeft}px`, width: `${textRight - textLeft}px`, top: `${drop.before ? r.top - 2 : r.bottom + 1}px` });
       } else guide.style.display = 'none';
+      // Across the page: whichever third of the text area the table's middle is in.
+      align = null;
+      if (canAlign && Math.abs(ev.clientX - startX) > 16) {
+        const third = (textRight - textLeft) / 3;
+        const middle = left + width / 2 - textLeft;
+        align = middle < third ? '' : middle < 2 * third ? 'center' : 'right';
+      }
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       guide.remove();
+      ghost.remove();
       document.body.style.cursor = '';
       dragging.current = false;
       if (!moved) { selectTable(); return; }
-      if (!drop) return;
+      if (!drop && align === null) return;
       const target = drop;
+      const format = align;
       editor.update(() => {
         const table = $getNodeByKey(key);
-        const anchor = $getNodeByKey(target.key);
-        if (!$isTableNode(table) || !anchor) return;
-        if (target.before) anchor.insertBefore(table);
-        else anchor.insertAfter(table);
+        if (!$isTableNode(table)) return;
+        if (target) {
+          const anchor = $getNodeByKey(target.key);
+          if (anchor) {
+            if (target.before) anchor.insertBefore(table);
+            else anchor.insertAfter(table);
+          }
+        }
+        if (format !== null && table.getFormatType() !== format) table.setFormat(format);
         // The cursor goes with the table, into its first cell.
         table.selectStart();
       });

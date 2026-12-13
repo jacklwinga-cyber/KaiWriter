@@ -94,6 +94,10 @@
   width: auto;
 }
 
+/* Table moved across the page with its move handle (or set in Table Properties). */
+.tableAlignCenter { margin-left: auto; margin-right: auto; }
+.tableAlignRight { margin-left: auto; margin-right: 0; }
+
 .tableCell.resizing,
 .tableCellHeader.resizing {
   background-color: var(--accent-light);

@@ -95,6 +95,7 @@ const editorTheme = {
     listitemUnchecked: editorStyles.listItemUnchecked,
   },
   table: editorStyles.table,
+  tableAlignment: { center: editorStyles.tableAlignCenter, right: editorStyles.tableAlignRight },
   tableCell: editorStyles.tableCell,
   tableCellHeader: editorStyles.tableCellHeader,
   tableRow: editorStyles.tableRow,

@@ -24,23 +24,32 @@ const GRAB_DISTANCE = 4;
 
 type Edge = { kind: 'column' | 'row'; cell: HTMLTableCellElement };
 
-function cellAt(target: EventTarget | null, root: HTMLElement): HTMLTableCellElement | null {
-  if (!(target instanceof Element)) return null;
-  const cell = target.closest('td, th');
-  return cell instanceof HTMLTableCellElement && root.contains(cell) ? cell : null;
-}
-
-/** The border under the pointer, if any (left/top borders count as the previous cell's). */
-function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
-  const cell = cellAt(event.target, root);
-  if (!cell) return null;
-  const rect = cell.getBoundingClientRect();
-  if (Math.abs(event.clientX - rect.right) <= GRAB_DISTANCE) return { kind: 'column', cell };
-  if (Math.abs(event.clientY - rect.bottom) <= GRAB_DISTANCE) return { kind: 'row', cell };
-  if (event.clientX - rect.left <= GRAB_DISTANCE && cell.previousElementSibling instanceof HTMLTableCellElement) {
-    return { kind: 'column', cell: cell.previousElementSibling };
+/** The table cell of this editor at a point on screen, if any. */
+function cellAtPoint(x: number, y: number, root: HTMLElement): HTMLTableCellElement | null {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('[data-table-handle]')) return null;
+    const cell = el.closest('td, th');
+    if (cell instanceof HTMLTableCellElement && root.contains(cell)) return cell;
   }
   return null;
+}
+
+/**
+ * The border under the pointer, if any. Each border belongs to the cell on its
+ * left (columns) or above it (rows), and can be grabbed from either side, including
+ * the table's outer right and bottom edges from just outside the table.
+ */
+function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
+  const { clientX: x, clientY: y } = event;
+  const left = cellAtPoint(x - GRAB_DISTANCE, y, root);
+  const above = cellAtPoint(x, y - GRAB_DISTANCE, root);
+  const leftRect = left?.getBoundingClientRect();
+  const aboveRect = above?.getBoundingClientRect();
+  const dx = leftRect ? Math.abs(x - leftRect.right) : Infinity;
+  const dy = aboveRect ? Math.abs(y - aboveRect.bottom) : Infinity;
+  if (dx > GRAB_DISTANCE && dy > GRAB_DISTANCE) return null;
+  // Near a corner, the nearer border wins.
+  return dx <= dy ? { kind: 'column', cell: left! } : { kind: 'row', cell: above! };
 }
 
 /** Current rendered width of every column, in unscaled CSS px. */
@@ -85,8 +94,11 @@ export function TableCellResizerPlugin() {
 
       const onHover = (event: PointerEvent) => {
         if (drag || event.buttons) return;
-        const edge = edgeAt(event, root);
-        root.style.cursor = edge ? (edge.kind === 'column' ? 'col-resize' : 'row-resize') : '';
+        // Only near a table: elsewhere there is nothing to grab and nothing to measure.
+        const near = event.target instanceof Element && (event.target.closest('table') || root.contains(event.target));
+        const edge = near ? edgeAt(event, root) : null;
+        const cursor = edge ? (edge.kind === 'column' ? 'col-resize' : 'row-resize') : '';
+        if (root.style.cursor !== cursor) root.style.cursor = cursor;
       };
 
       const onDown = (event: PointerEvent) => {
@@ -154,11 +166,12 @@ export function TableCellResizerPlugin() {
         });
       };
 
-      root.addEventListener('pointermove', onHover);
-      root.addEventListener('pointerdown', onDown, true);
+      // On the document rather than the editor, so the outer edges answer just outside it too.
+      document.addEventListener('pointermove', onHover);
+      document.addEventListener('pointerdown', onDown, true);
       return () => {
-        root.removeEventListener('pointermove', onHover);
-        root.removeEventListener('pointerdown', onDown, true);
+        document.removeEventListener('pointermove', onHover);
+        document.removeEventListener('pointerdown', onDown, true);
         window.removeEventListener('pointermove', onMove);
         root.style.cursor = '';
       };

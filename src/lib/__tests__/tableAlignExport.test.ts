@@ -1,0 +1,21 @@
+import { it, expect } from 'vitest';
+import JSZip from 'jszip';
+import { lexicalToDocxBlob } from '../exportDocx';
+
+const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
+const cell = (text: string) => ({ type: 'tablecell', version: 1, headerState: 0, colSpan: 1, rowSpan: 1, children: [{ type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text, format: 0, style: '', mode: 'normal', detail: 0 }] }] });
+const state = (format: string) => ({ root: { type: 'root', version: 1, children: [{ type: 'table', version: 1, format, colWidths: [100, 140], children: [{ type: 'tablerow', version: 1, children: [cell('A'), cell('B')] }] }] } });
+const tablePr = async (format: string) => {
+  const zip = await JSZip.loadAsync(await readBlob(await lexicalToDocxBlob(state(format))));
+  return (await zip.file('word/document.xml')!.async('string')).match(/<w:tblPr>.*?<\/w:tblPr>/)![0];
+};
+
+it('exports a table moved to the centre or right with that alignment and its own width', async () => {
+  const centre = await tablePr('center');
+  expect(centre).toContain('<w:jc w:val="center"/>');
+  expect(centre).toContain('<w:tblW w:type="dxa" w:w="3600"/>');
+  expect(await tablePr('right')).toContain('<w:jc w:val="right"/>');
+  const left = await tablePr('');
+  expect(left).not.toContain('<w:jc ');
+  expect(left).toContain('w:type="pct"');
+});
