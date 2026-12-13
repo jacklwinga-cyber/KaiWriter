@@ -33,6 +33,22 @@ self.addEventListener('message',e=>{
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all((safeActivation?keys:[]).filter(k=>k.startsWith('kaiwriter-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
+ // Share sheet (Android): keep the shared file or text for the app to open, then show the app.
+ if(e.request.method==='POST'&&u.origin===self.location.origin&&u.pathname==='/share-target'){
+  e.respondWith((async()=>{
+   try{
+    const form=await e.request.formData();
+    const file=form.getAll('files').find(f=>f&&typeof f==='object'&&typeof f.size==='number'&&f.size>0);
+    const text=['title','text','url'].map(k=>form.get(k)).filter(v=>typeof v==='string'&&v.trim()).join('\\n');
+    const box=await caches.open('kaiwriter-shared');
+    for(const k of await box.keys())await box.delete(k);
+    if(file)await box.put('/shared/file',new Response(file,{headers:{'x-kw-name':encodeURIComponent(file.name||'Shared file')}}));
+    else if(text)await box.put('/shared/file',new Response(text,{headers:{'x-kw-name':encodeURIComponent('Shared text.txt')}}));
+   }catch{}
+   return Response.redirect(self.location.origin+'/app?shared=1',303);
+  })());
+  return;
+ }
  if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
  // Keep the cached shell and its hashed chunks together until an update is accepted.
  if(e.request.mode==='navigate'){

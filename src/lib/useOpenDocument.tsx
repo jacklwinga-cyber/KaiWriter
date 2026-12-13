@@ -48,6 +48,23 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
   void poll();const timer=setInterval(()=>void poll(),1000);
   return()=>{stopped=true;clearInterval(timer);};
  },[importFile,readerFile]);
+ // Files sent by the system: "Open with KaiWriter" / default app (installed web app on Windows, Mac,
+ // ChromeOS, Linux), and the share sheet (Android), which the service worker keeps for us.
+ const opened=useRef(false);
+ useEffect(()=>{
+  const queue=(window as unknown as {launchQueue?:{setConsumer:(fn:(p:{files?:{getFile:()=>Promise<File>}[]})=>void)=>void}}).launchQueue;
+  queue?.setConsumer(params=>{const handle=params.files?.[0];if(handle)void handle.getFile().then(importFile).catch(()=>setMessage('Could not open this file. Your original is unchanged.'));});
+  const url=new URL(window.location.href);
+  if(url.searchParams.get('shared')!=='1'||opened.current||!('caches' in window))return;
+  opened.current=true;url.searchParams.delete('shared');window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+  void (async()=>{try{
+   const box=await caches.open('kaiwriter-shared');const saved=await box.match('/shared/file');if(!saved)return;
+   const name=decodeURIComponent(saved.headers.get('x-kw-name')??'Shared file');
+   // Some apps share a file without an extension: name it from its type so it opens the right way.
+   const ext:Record<string,string>={'application/pdf':'pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx','application/vnd.oasis.opendocument.text':'odt','application/epub+zip':'epub','text/plain':'txt','text/markdown':'md','text/html':'html'};const blob=await saved.blob();await caches.delete('kaiwriter-shared');
+   await importFile(new File([blob],/\.[a-z0-9]{2,9}$/i.test(name)||!ext[blob.type]?name:`${name}.${ext[blob.type]}`,{type:blob.type}));
+  }catch{setMessage('Could not open the shared item.');}})();
+ },[importFile]);
  const open=useCallback(()=>{
   if(controller.current)return;
   setMessage('');
