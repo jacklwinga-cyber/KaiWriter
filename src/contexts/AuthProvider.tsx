@@ -3,9 +3,9 @@ import {withTimeout} from '../lib/withTimeout';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
-import { fetchSubscriptionDetails, mergeCloudIntoLocal } from '../lib/cloudSync';
 import { getStorageOwner, setStorageOwner } from '../lib/idb';
-import { flushSyncQueue } from '../lib/cloudSync';
+// Cloud sync loads only for signed-in cloud accounts.
+const cloudSync = () => import('../lib/cloudSync');
 import { setCloudSyncUserId } from '../lib/documentStore';
 import {
   dismissLegacyPinProBanner,
@@ -182,12 +182,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Optional service requests run after the auth callback releases its session lock.
     setTimeout(()=>{
       if(ticket!==transition.current)return;
-      void withTimeout(fetchSubscriptionDetails(mapped.id),10_000,'Account details are temporarily unavailable.').then(details=>{
+      void withTimeout(cloudSync().then(m=>m.fetchSubscriptionDetails(mapped.id)),10_000,'Account details are temporarily unavailable.').then(details=>{
         if(ticket!==transition.current)return;
         setSubscriptionPeriodEnd(details.currentPeriodEnd);
         setUser({...mapped,plan:details.plan,subscriptionStatus:details.status});
       }).catch(()=>{});
-      void withTimeout(mergeCloudIntoLocal(mapped.id),15_000,'Cloud sync is taking longer than expected.').catch(error=>{
+      void withTimeout(cloudSync().then(m=>m.mergeCloudIntoLocal(mapped.id)),15_000,'Cloud sync is taking longer than expected.').catch(error=>{
         if(ticket===transition.current)setAuthError(`Your local workspace is available. Cloud sync needs attention: ${error instanceof Error?error.message:'connection unavailable'}`);
       });
     },0);
@@ -398,7 +398,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (LOCAL_ONLY || user?.accountType !== 'cloud') return;
-    const retry = () => { if (getStorageOwner() === `cloud:${user.id}`) void flushSyncQueue(user.id).catch(() => {}); };
+    const retry = () => { if (getStorageOwner() === `cloud:${user.id}`) void cloudSync().then(m=>m.flushSyncQueue(user.id)).catch(() => {}); };
     window.addEventListener('online', retry);
     const timer = window.setInterval(retry, 30_000);
     retry();
