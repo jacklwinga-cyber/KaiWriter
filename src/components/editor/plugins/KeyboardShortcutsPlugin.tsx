@@ -8,7 +8,8 @@ export function KeyboardShortcutsPlugin() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const mod = event.metaKey || event.ctrlKey;
-      if (!mod) return;
+      // Ctrl+Alt+F is Footnote, not Find.
+      if (!mod || event.altKey) return;
 
       if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();

@@ -1,5 +1,5 @@
 /** One comment thread: the comment, its replies, Reply, Resolve/Reopen, Edit and Delete. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, MessageSquareReply, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import type { DocumentComment } from '../../../lib/commentStore';
 import type { CommentThread } from '../../../lib/commentThreads';
@@ -102,12 +102,15 @@ export function ThreadCard({ thread, actions, active, onActivate, showQuote }: {
 /** A new comment being written. */
 export function DraftCard({ author, onPost, onCancel }: { author: string; onPost: (body: string) => void; onCancel: () => void }) {
   const [body, setBody] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  // The editor takes focus back after Ctrl+Alt+M, so ask for it again once it has finished.
+  useEffect(() => { const t = window.setTimeout(() => input.current?.focus(), 60); return () => window.clearTimeout(t); }, []);
   return (
     <div className={`${styles.card} ${styles.active}`} role="dialog" aria-label="New comment" onMouseDown={(e) => e.stopPropagation()}>
       <div className={styles.entryHead}>
         <span className={styles.avatar} aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span><strong>{author}</strong>
       </div>
-      <textarea className={styles.input} aria-label="Comment" placeholder="Start a conversation" value={body} autoFocus rows={2}
+      <textarea ref={input} className={styles.input} aria-label="Comment" placeholder="Start a conversation" value={body} autoFocus rows={2}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') { e.preventDefault(); onCancel(); }

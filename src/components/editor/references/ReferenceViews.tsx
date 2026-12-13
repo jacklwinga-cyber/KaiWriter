@@ -34,6 +34,12 @@ export function NoteView({ nodeKey, noteId, kind, text }: { nodeKey: NodeKey; no
     return () => window.removeEventListener(OPEN_NOTE_EVENT, onOpen);
   }, [noteId, text]);
   const box = useRef<HTMLSpanElement>(null);
+  // A note opened straight after inserting it: the editor takes focus back, so ask for it again.
+  useEffect(() => {
+    if (!open) return;
+    const t = window.setTimeout(() => { const ta = box.current?.querySelector('textarea'); if (ta && document.activeElement !== ta) ta.focus(); }, 60);
+    return () => window.clearTimeout(t);
+  }, [open]);
   const label = `${kind === 'endnote' ? 'Endnote' : 'Footnote'} ${mark}`;
 
   const save = (value: string) => {
