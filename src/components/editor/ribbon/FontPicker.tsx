@@ -114,7 +114,7 @@ export function FontPicker({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setOpen(false);
+              if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
               if (e.key === 'Enter' && matches[0]) choose(matches[0].value);
             }}
             style={{ width: '100%', boxSizing: 'border-box', padding: '6px 8px', marginBottom: 4, borderRadius: 4, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 12 }}

@@ -3,6 +3,7 @@
  * equations, symbols and structures (they go into the equation being edited,
  * or start a new one), display or inline, and Calculate.
  */
+import { focusThen } from '../focusThen';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { Calculator, ChevronDown, Equal, TextCursorInput } from 'lucide-react';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export function EquationTools({ disabled = false }: { disabled?: boolean }) {
     const current = getActiveEquation();
     if (current) { current.insert(latex); return; }
     if (disabled) return;
-    editor.focus(() => editor.dispatchCommand(INSERT_EQUATION_COMMAND, { latex: latex.replace('□', ''), display: true }));
+    focusThen(editor, () => editor.dispatchCommand(INSERT_EQUATION_COMMAND, { latex: latex.replace('□', ''), display: true }));
   };
   return (
     <>

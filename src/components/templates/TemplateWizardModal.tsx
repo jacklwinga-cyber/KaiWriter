@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useReaderDialogFocus } from '../reader/useReaderDialogFocus';
 import { X, Sparkles, ArrowRight } from 'lucide-react';
 import type { DocumentTemplate } from '../../data/templates';
 import {
@@ -43,6 +44,7 @@ export function TemplateWizardModal({
   }
 
 
+  const dialogRef = useReaderDialogFocus(onClose, isOpen && !!template);
   if (!isOpen || !template) return null;
 
   const updateField = (id: string, value: string) => {
@@ -62,7 +64,7 @@ export function TemplateWizardModal({
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="wizard-title" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="wizard-title" onClick={(e) => e.stopPropagation()}>
         <header className={styles.header}>
           <div>
             <p className={styles.eyebrow}>Template wizard</p>

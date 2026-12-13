@@ -1,4 +1,5 @@
 /** An equation drawn with KaTeX; click it to edit the LaTeX with a live preview. */
+import { focusThen } from '../focusThen';
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getNodeByKey, type NodeKey } from 'lexical';
@@ -33,7 +34,7 @@ export function EquationView({ nodeKey, latex, display }: { nodeKey: NodeKey; la
     save(draftRef.current, asDisplay);
     setOpen(false);
     setMessage('');
-    if (refocus) window.setTimeout(() => editor.focus(() => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); })), 0);
+    if (refocus) window.setTimeout(() => focusThen(editor, () => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); })), 0);
   };
   const begin = () => {
     if (!editor.isEditable() || open) return;

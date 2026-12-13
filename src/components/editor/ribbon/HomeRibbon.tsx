@@ -1,3 +1,5 @@
+import { pasteFromClipboard } from '../paste/clipboardPaste';
+import { showEditorNotice } from '../editorNotice';
 import {ChangeCaseMenu,FontDialogButton,FormatPainterButton} from '../textTools/HomeTextTools';
 import {ListLibraryMenu} from './ListLibraryMenu';
 import {importLocalFonts,restoreLocalFonts,type LocalFont} from '../../../lib/customFonts';
@@ -328,13 +330,13 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
   const handleClipboard = (action: 'cut' | 'copy' | 'paste') => {
     if (action === 'paste') {
-      navigator.clipboard.readText().then(t => {
-        editor.update(() => {
-          const sel = $getSelection();
-          if (sel) sel.insertText(t);
-        });
+      // Same paste as Ctrl+V (formatting kept, cleaned up). Browsers may refuse the clipboard: then say how to paste.
+      void pasteFromClipboard(editor, 'keep').then((ok) => {
+        if (!ok) showEditorNotice('Your browser didn’t allow KaiWriter to read the clipboard. Press Ctrl+V (⌘V on a Mac) to paste.');
       });
     } else {
+      // The ribbon button took the focus; give it back so the editor's selection is what's cut or copied.
+      editor.focus();
       document.execCommand(action);
     }
   };

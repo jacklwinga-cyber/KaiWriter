@@ -1,4 +1,5 @@
 /** Insert ▸ Equation: a new equation (Alt+=) or one of Word's built-in equations. */
+import { focusThen } from '../focusThen';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { Sigma } from 'lucide-react';
 import { Dropdown } from '../ribbon/RibbonDropdown';
@@ -13,7 +14,7 @@ export function EquationMenu({ small = false, disabled = false }: { small?: bool
   const katex = useKatex();
   const insert = (latex: string, display: boolean, close: () => void) => {
     close();
-    editor.focus(() => editor.dispatchCommand(INSERT_EQUATION_COMMAND, { latex, display }));
+    focusThen(editor, () => editor.dispatchCommand(INSERT_EQUATION_COMMAND, { latex, display }));
   };
   return (
     <Dropdown small={small} label="Equation" disabled={disabled} icon={<Sigma size={small ? 14 : 24} aria-hidden />} title="Insert an equation (Alt+=)">

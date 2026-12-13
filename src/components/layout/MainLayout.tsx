@@ -81,6 +81,12 @@ export function MainLayout({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profileDefaultView, setProfileDefaultView] = useState<'main' | 'signin'>('main');
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!isFileMenuOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFileMenuOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [isFileMenuOpen]);
 
   const saveLabel =
     saveStatus === 'saving'   ? 'Saving…' :

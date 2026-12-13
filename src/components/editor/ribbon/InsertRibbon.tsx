@@ -4,6 +4,7 @@ import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
 import {SymbolPicker} from '../../ui/SymbolPicker';
 import {createPortal} from 'react-dom';
 import {RibbonIconButton} from './RibbonIconButton';
+import {useReaderDialogFocus} from '../../reader/useReaderDialogFocus';
 import {$insertNodes,$createParagraphNode,$createTextNode,$getSelection,$setSelection,$isRangeSelection,$getRoot,type BaseSelection} from 'lexical';
 import {$createLinkNode,TOGGLE_LINK_COMMAND} from '@lexical/link';
 import {$createPageBreakNode} from '../nodes/PageBreakNode';
@@ -26,6 +27,7 @@ interface Props {onComments?:()=>void;layoutOptions?:PageLayout;onLayoutOptionsC
 export function InsertRibbon({onComments,layoutOptions,onLayoutOptionsChange}:Props) {
  const [editor]=useLexicalComposerContext();const [signature,setSignature]=useState(false);const [error,setError]=useState('');
  const [dialog,setDialog]=useState<null|'link'|'symbol'|'equation'|'header'|'footer'>(null);const [extra,setExtra]=useState<null|'icons'|'date'>(null);const [value,setValue]=useState('');const [label,setLabel]=useState('');
+ const insertDialogRef=useReaderDialogFocus(()=>setDialog(null),!!dialog&&dialog!=='symbol');
  const [editable,setEditable]=useState(editor.isEditable());const selection=useRef<BaseSelection|null>(null);const input=useRef<HTMLInputElement>(null);
  useEffect(()=>editor.registerEditableListener(setEditable),[editor]);
  useEffect(()=>editor.registerUpdateListener(({editorState})=>editorState.read(()=>{const current=$getSelection();if(current)selection.current=current.clone();})),[editor]);
@@ -53,7 +55,7 @@ export function InsertRibbon({onComments,layoutOptions,onLayoutOptionsChange}:Pr
  {extra==='date'&&<DateTimeDialog onClose={()=>setExtra(null)} onInsert={text}/>}
  {error&&<p role="alert">{error}</p>}
  {dialog==='symbol'&&<SymbolPicker onClose={()=>setDialog(null)} onInsert={symbol=>{text(symbol);setDialog(null);}}/>}
- {dialog&&dialog!=='symbol'&&createPortal(<div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="insert-dialog-title"><header><h2 id="insert-dialog-title">Insert {dialog}</h2><button onClick={()=>setDialog(null)} aria-label="Close insertion">×</button></header>{dialog==='link'&&<label className="kw-field">Display text<input value={label} onChange={e=>setLabel(e.target.value)}/></label>}<label className="kw-field">{dialog==='link'?'Link address':'Text'}<input autoFocus value={value} maxLength={2000} onChange={e=>setValue(e.target.value)} /></label>{dialog==='equation'&&<p>Inserts editable plain equation text, for example E = mc² or x = (−b ± √(b²−4ac)) / 2a.</p>}{error&&<p role="alert">{error}</p>}<button className="kw-primary" onClick={apply}>Apply</button></section></div>,document.body)}
+ {dialog&&dialog!=='symbol'&&createPortal(<div ref={insertDialogRef} className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="insert-dialog-title"><header><h2 id="insert-dialog-title">Insert {dialog}</h2><button onClick={()=>setDialog(null)} aria-label="Close insertion">×</button></header>{dialog==='link'&&<label className="kw-field">Display text<input value={label} onChange={e=>setLabel(e.target.value)}/></label>}<label className="kw-field">{dialog==='link'?'Link address':'Text'}<input autoFocus value={value} maxLength={2000} onChange={e=>setValue(e.target.value)} /></label>{dialog==='equation'&&<p>Inserts editable plain equation text, for example E = mc² or x = (−b ± √(b²−4ac)) / 2a.</p>}{error&&<p role="alert">{error}</p>}<button className="kw-primary" onClick={apply}>Apply</button></section></div>,document.body)}
  <SignatureModal isOpen={signature} onClose={()=>setSignature(false)} onInsert={(dataUrl,dimensions)=>update(()=>{editor.dispatchCommand(INSERT_IMAGE_COMMAND,{src:dataUrl,altText:'Signature',width:dimensions?.width??180,height:dimensions?.height??64});},false)}/>
  </div>;
 }

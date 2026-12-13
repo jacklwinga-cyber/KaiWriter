@@ -1,5 +1,7 @@
 /** Format ▸ Tabs, as in Word: set, clear and clear all tab stops, with alignment and leader. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../useDialogFocus';
 import { X } from 'lucide-react';
 import { normalizeTabs, type TabAlign, type TabLeader, type TabStop } from '../../../lib/paragraphFormat';
 
@@ -15,6 +17,8 @@ export function TabsDialog({ tabs, metric, onApply, onClose }: {
   const unit = metric ? 96 / 2.54 : 96;
   const fmt = (px: number) => String(Math.round((px / unit) * 100) / 100);
   const [list, setList] = useState<TabStop[]>(tabs);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(boxRef, onClose);
   const [position, setPosition] = useState(tabs[0] ? fmt(tabs[0].position) : '');
   const [align, setAlign] = useState<TabAlign>(tabs[0]?.align ?? 'left');
   const [leader, setLeader] = useState<TabLeader>(tabs[0]?.leader ?? 'none');
@@ -35,9 +39,9 @@ export function TabsDialog({ tabs, metric, onApply, onClose }: {
   const field: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13 };
   const button: React.CSSProperties = { ...field, cursor: 'pointer' };
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
-      <div role="dialog" aria-label="Tabs" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label="Tabs" onClick={(e) => e.stopPropagation()}
         style={{ width: 'min(400px, calc(100vw - 32px))', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>Tabs</h2>
@@ -101,6 +105,7 @@ export function TabsDialog({ tabs, metric, onApply, onClose }: {
           }}>OK</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,15 +1,17 @@
 import { LOCAL_ONLY } from '../../lib/deploymentMode';
 import { useState } from 'react';
+import { useReaderDialogFocus } from '../reader/useReaderDialogFocus';
 import type { TemplateAssistResult } from '../../lib/aiTemplateAssist';
 import './WorkspaceTools.css';
 interface Props {isOpen:boolean;templateName?:string;placeholderCount:number;onClose:()=>void;onGenerate:(brief:string,online:boolean)=>Promise<TemplateAssistResult>;onApply:(result:TemplateAssistResult)=>Promise<void>;}
 export function KaiAssistModal({isOpen,templateName,placeholderCount,onClose,onGenerate,onApply}:Props) {
  const [brief,setBrief]=useState('');const [online,setOnline]=useState(false);const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');const [preview,setPreview]=useState<TemplateAssistResult|null>(null);
+ const dialogRef=useReaderDialogFocus(onClose,isOpen);
  if(!isOpen)return null;
  const generate=async()=>{setBusy(true);setError('');try{setPreview(await onGenerate(brief,online));}catch(e){setError(e instanceof Error?e.message:'Could not prepare preview.');}finally{setBusy(false);}};
  const apply=async()=>{if(!preview)return;setBusy(true);try{await onApply(preview);setPreview(null);onClose();}catch(e){setError(e instanceof Error?e.message:'Could not apply changes.');}finally{setBusy(false);}};
- return <div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="assist-title">
+ return <div ref={dialogRef} className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="assist-title">
  <header><h2 id="assist-title">Fill document details</h2><button onClick={onClose} aria-label="Close assistance">×</button></header>
  <p>{templateName??'Your document'} · {placeholderCount} placeholders. Review proposed changes before applying them.</p>
  {placeholderCount===0&&<p role="status">No bracketed fields were found. Local assistance fills placeholders such as [Client Name]; it does not rewrite a finished document. Use Writing Suggestions for clarity checks.</p>}

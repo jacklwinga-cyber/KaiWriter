@@ -31,7 +31,8 @@ export function MergeFieldHighlightPlugin() {
       registry.set(NAME, new Highlight(...ranges));
     };
     paint();
-    const off = editor.registerUpdateListener(() => requestAnimationFrame(paint));
+    // Lexical treats a value returned by a listener as its clean-up, so return nothing.
+    const off = editor.registerUpdateListener(() => { requestAnimationFrame(paint); });
     return () => { off(); registry.delete(NAME); };
   }, [editor, highlight]);
   return null;

@@ -1,4 +1,5 @@
 /** How reference nodes look and behave in the editor. */
+import { focusThen } from '../focusThen';
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getNodeByKey, type NodeKey } from 'lexical';
@@ -46,7 +47,7 @@ export function NoteView({ nodeKey, noteId, kind, text }: { nodeKey: NodeKey; no
     setOpen(false);
     // Carry on typing after the mark.
     window.setTimeout(() => {
-      editor.focus(() => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); }));
+      focusThen(editor, () => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); }));
     }, 0);
   };
 

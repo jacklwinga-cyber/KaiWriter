@@ -122,7 +122,8 @@ export function CoverPageMenu() {
             <button type="button" role="menuitem" style={menuItem}
               onClick={() => {
                 let removed = false;
-                editor.update(() => { removed = $removeCoverPage(); }, { onUpdate: () => { if (!removed) reportImageError('This document has no cover page inserted from Insert ▸ Cover Page.'); } });
+                let told = false; // Lexical can run onUpdate twice.
+                editor.update(() => { removed = $removeCoverPage(); }, { onUpdate: () => { if (!removed && !told) { told = true; reportImageError('This document has no cover page inserted from Insert ▸ Cover Page.'); } } });
                 close();
               }}>
               Remove Current Cover Page
