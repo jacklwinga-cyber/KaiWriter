@@ -1,3 +1,4 @@
+import {wordFidelityNotes,remainingConverterMessages} from './wordFidelityReport';
 import {restoreWordImageLayout} from './wordImageLayout';
 import {revisionState,parseRevision} from './revisionState';
 import { validateDocumentContent,validateDocumentBranding } from './validateDocument';
@@ -119,14 +120,16 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const finished=finishDocx(htmlToEditorState(markDocxHtml(restoreWordImageLayout(result.value,xml)),prepared.savedStyles),prepared);
   content=finished.content;if(finished.comments.length)comments=finished.comments;
   warnings.push('Imported text, headings, lists, links, images and tables. Review page breaks, fonts and complex layouts before sending.');
-  warnings.push(...result.messages.map(m=>m.message));
+  const archive=await wordArchiveParts(arrayBuffer);
+  const converterMessages=result.messages.map(m=>m.message);
+  warnings.push(...wordFidelityNotes(archive.names,xml,converterMessages),...remainingConverterMessages(converterMessages));
   if(comments?.length)warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);
   if(/<w:fldChar\b/.test(xml)) warnings.push('This file contains Word fields. Tables of contents, notes and cross-references are kept; other fields are kept as their last shown text. Keep the original Word file.');
   if(/<w:(ins|del)\b/.test(xml))warnings.push('Text revisions are preserved. Use Review → Word changes to accept or reject them. Structural revisions such as deleted rows require checking against the original.');
   const size=doc.getElementsByTagName('w:pgSz')[0];const margin=doc.getElementsByTagName('w:pgMar')[0];
   const width=Number(size?.getAttribute('w:w'));const height=Number(size?.getAttribute('w:h'));
   if(width&&height){pageLayout=wordPageLayout(width,height,margin);const lines=doc.getElementsByTagName('w:lnNumType')[0];if(lines)pageLayout.lineNumbers=lines.getAttribute('w:restart')==='continuous'?'continuous':'page';}
-  Object.assign(pageLayout,wordPageBackground(xml,await wordHeaderParts(arrayBuffer)));
+  Object.assign(pageLayout,wordPageBackground(xml,archive.headers));
   // The first section's header, footer, numbering and columns are the document's.
   const first=prepared.sections[0]?.settings;
   if(first){if(first.headerText)pageLayout.headerText=first.headerText;if(first.footerText)pageLayout.footerText=first.footerText;if(first.pageNumberStart!==undefined)pageLayout.pageNumberStart=first.pageNumberStart;if(first.columns&&first.columns>1)pageLayout.columns=first.columns;if(first.differentFirstPage){pageLayout.differentFirstPage=true;pageLayout.firstHeaderText=first.firstHeaderText??'';pageLayout.firstFooterText=first.firstFooterText??'';}if(first.pageNumberFormat)pageLayout.pageNumberFormat=first.pageNumberFormat;if(prepared.evenAndOdd){pageLayout.differentOddEven=true;pageLayout.evenHeaderText=first.evenHeaderText??'';pageLayout.evenFooterText=first.evenFooterText??'';}}
@@ -159,8 +162,8 @@ export async function importDocumentFile(file:File,signal?:AbortSignal,onProgres
 }
 
 /** The header parts of a .docx, where Word keeps its watermark. Unreadable packages give none. */
-async function wordHeaderParts(data:ArrayBuffer):Promise<string[]> {
- try{const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(data);const names=Object.keys(zip.files).filter(n=>/^word\/header\d+\.xml$/.test(n)).slice(0,12);return await Promise.all(names.map(n=>zip.file(n)!.async('string')));}catch{return [];}
+async function wordArchiveParts(data:ArrayBuffer):Promise<{headers:string[];names:string[]}> {
+ try{const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(data);const all=Object.keys(zip.files);const names=all.filter(n=>/^word\/header\d+\.xml$/.test(n)).slice(0,12);return {headers:await Promise.all(names.map(n=>zip.file(n)!.async('string'))),names:all};}catch{return {headers:[],names:[]};}
 }
 const WORD_BORDER_STYLES:Record<string,'single'|'double'|'dashed'|'dotted'>={single:'single',thick:'single',double:'double',dashed:'dashed',dashSmallGap:'dashed',dotted:'dotted',dotDash:'dashed'};
 /** Page colour, page border and a text watermark from Word's document and header XML. */

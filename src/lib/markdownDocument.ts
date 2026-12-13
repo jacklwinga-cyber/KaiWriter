@@ -7,6 +7,7 @@
  * the like have no Markdown form and are left out. Tracked changes are
  * exported as they would read if all were accepted.
  */
+import { exportView } from './exportView';
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
@@ -125,21 +126,10 @@ export const MARKDOWN_TRANSFORMERS: Transformer[] = [
   TABLE, HR, HEADING, QUOTE, UNORDERED_LIST, ORDERED_LIST, CHECK_LIST, ...TEXT_TRANSFORMERS,
 ];
 
-interface JsonNode { type: string; children?: JsonNode[]; [key: string]: unknown }
 
-/** The document as it reads with every tracked change accepted. */
+/** The document as it reads with every tracked change accepted (KaiWriter's and Word's). */
 function acceptedView(stateJson: unknown): unknown {
-  const state = structuredClone(stateJson) as { root: JsonNode };
-  const walk = (n: JsonNode) => {
-    if (!n.children) return;
-    n.children = n.children.flatMap((c) => {
-      if (c.type === 'tracked-delete' || c.type === 'para-mark') return [];
-      walk(c);
-      return c.type === 'tracked-insert' || c.type === 'tracked-format' ? c.children ?? [] : [c];
-    });
-  };
-  walk(state.root);
-  return state;
+  return exportView(stateJson).state;
 }
 
 function headlessEditor() {
@@ -149,8 +139,12 @@ function headlessEditor() {
 /** Markdown for a document (a serialized editor state). */
 export function editorStateToMarkdown(stateJson: unknown): string {
   const editor = headlessEditor();
-  editor.setEditorState(editor.parseEditorState(JSON.stringify(acceptedView(stateJson))));
-  return editor.getEditorState().read(() => $convertToMarkdownString(MARKDOWN_TRANSFORMERS, undefined, false)) + '\n';
+  // Footnotes become Markdown footnotes ([^1]); merged table cells are split so columns line up.
+  const { state, notes } = exportView(stateJson, { noteMarker: (mark) => `[^${mark}]`, unmergeTables: true });
+  editor.setEditorState(editor.parseEditorState(JSON.stringify(state)));
+  const body = editor.getEditorState().read(() => $convertToMarkdownString(MARKDOWN_TRANSFORMERS, undefined, false));
+  const footer = notes.map((n) => `[^${n.mark}]: ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n');
+  return body + (footer ? `\n\n${footer}` : '') + '\n';
 }
 
 /** A serialized editor state from Markdown. */

@@ -4,6 +4,8 @@ import {WritingTools} from './WritingTools';
 import {RewritePanel} from './RewritePanel';
 import {loadWritingPreferences,saveWritingPreferences} from '../../../lib/writingPreferences';
 import { LOCAL_ONLY } from '../../../lib/deploymentMode';
+import {TONE_GOALS,toneProfile,type ToneGoal,type ToneProfile} from '../../../lib/clarityTone';
+import {loadAdvancedPreferences,saveAdvancedPreferences} from '../../../lib/advancedWriting';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -53,6 +55,8 @@ export function WritingAssistSidebarPlugin({
   const [error, setError] = useState<string | null>(null);
   const [notice,setNotice]=useState('');
   const [lastChecked, setLastChecked] = useState<number | null>(null);
+  const [toneGoal, setToneGoal] = useState<ToneGoal>(() => loadAdvancedPreferences().tone);
+  const [profile, setProfile] = useState<ToneProfile | null>(null);
   const autoRan = useRef(false);
   const checkedText = useRef('');
   const requestId = useRef(0);
@@ -60,7 +64,7 @@ export function WritingAssistSidebarPlugin({
   const [premiumReady,setPremiumReady]=useState(premiumConnected);
   useEffect(()=>{const update=()=>{requestId.current++;setPremiumReady(premiumConnected());setOnline(false);setIssues([]);setLoading(false);};window.addEventListener('kaiwriter-premium-changed',update);return()=>window.removeEventListener('kaiwriter-premium-changed',update);},[]);
 
-  useEffect(()=>{const changed=()=>{requestId.current++;setLoading(false);setIssues([]);setLastChecked(null);};window.addEventListener('kaiwriter-writing-changed',changed);return()=>window.removeEventListener('kaiwriter-writing-changed',changed);},[]);
+  useEffect(()=>{const changed=()=>{requestId.current++;setLoading(false);setIssues([]);setLastChecked(null);setProfile(null);setToneGoal(loadAdvancedPreferences().tone);};window.addEventListener('kaiwriter-writing-changed',changed);return()=>window.removeEventListener('kaiwriter-writing-changed',changed);},[]);
 
   const visibleIssues = useMemo(() => {
     const filtered = issues.filter((issue) => !dismissed.has(issue.id));
@@ -69,7 +73,7 @@ export function WritingAssistSidebarPlugin({
         issue.kind === 'grammar' || issue.kind === 'spelling' || issue.kind === 'punctuation',
       );
     }
-    return filtered.filter((issue) => issue.kind === 'style' || issue.kind === 'clarity' || issue.source === 'ai');
+    return filtered.filter((issue) => issue.kind === 'style' || issue.kind === 'clarity' || issue.kind === 'tone' || issue.source === 'ai');
   }, [issues, dismissed, tab]);
 
   const counts = useMemo(() => countIssuesByKind(issues.filter((i) => !dismissed.has(i.id))), [issues, dismissed]);
@@ -104,6 +108,7 @@ export function WritingAssistSidebarPlugin({
       if(ticket!==requestId.current)return;
       if (entireText !== getPlainTextFromEditor(editor)) throw new Error('The document changed. Run the check again.');
       checkedText.current = entireText;
+      setProfile(languageToolCode.startsWith('en') ? toneProfile(text, loadAdvancedPreferences().tone) : null);
       setIssues(results.map(issue => ({...issue, offset: issue.offset + baseOffset})));
       setDismissed(new Set());
       setLastChecked(Date.now());
@@ -146,7 +151,12 @@ export function WritingAssistSidebarPlugin({
   };
 
   const grammarCount = counts.grammar + counts.spelling + counts.punctuation;
-  const suggestionCount = counts.style + counts.clarity;
+  const suggestionCount = counts.style + counts.clarity + counts.tone;
+  const changeToneGoal = (goal: ToneGoal) => {
+    try { saveAdvancedPreferences({ ...loadAdvancedPreferences(), tone: goal }); } catch { setError('Could not save the tone goal. Check available storage.'); return; }
+    setToneGoal(goal);
+    if (lastChecked) void runCheck(scope, 'suggestions');
+  };
 
   return (
     <div className={styles.navigationPane}>
@@ -194,7 +204,7 @@ export function WritingAssistSidebarPlugin({
       <div className={assistStyles.controls}>
         {LOCAL_ONLY&&<label style={{fontSize:12,lineHeight:1.6}}><input type="checkbox" checked={online} disabled={!premiumReady} onChange={e=>{setOnline(e.target.checked);setIssues([]);}}/> Send the chosen document text or selection and my API account details to LanguageTool Premium when I press Check. {premiumReady?'API credentials ready for this session.':'Connect your API account in Proofreading settings & add-ons first.'}</label>}
         {!LOCAL_ONLY && <label style={{fontSize:12,lineHeight:1.6}}><input type="checkbox" checked={online} onChange={e=>{setOnline(e.target.checked);setIssues([]);}}/> Use online proofreading. Sends the chosen text to LanguageTool and, when signed in, AI assistance through Anthropic.</label>}
-        {!online && <p style={{fontSize:12}}>Offline English dictionary, repeated-word and punctuation checks, plus phrase suggestions. Choose British or American English in the document language settings. No text leaves this device.</p>}
+        {!online && <p style={{fontSize:12}}>Offline English spelling, grammar, punctuation, clarity and tone checks. Choose British or American English in the document language settings. No text leaves this device.</p>}
         <div className={assistStyles.scopeRow}>
           <button
             type="button"
@@ -221,6 +231,27 @@ export function WritingAssistSidebarPlugin({
           {online?'Check via LanguageTool Premium':tab === 'grammar' ? 'Check grammar & spelling' : 'Get writing suggestions'}
         </button>
       </div>
+
+      {tab === 'suggestions' && (
+        <div className={assistStyles.toneBox}>
+          <label>
+            Tone goal{' '}
+            <select aria-label="Tone goal" value={toneGoal} onChange={(e) => changeToneGoal(e.target.value as ToneGoal)}>
+              {TONE_GOALS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+          </label>
+          <p className={assistStyles.toneHint}>{TONE_GOALS.find((g) => g.id === toneGoal)?.hint} Checked on this device.</p>
+          {profile && !loading && (
+            <section aria-label="Tone summary" className={assistStyles.toneCard}>
+              <p className={assistStyles.toneLabels}>
+                Sounds <strong>{profile.formality}</strong> · <strong>{profile.confidence}</strong> · <strong>{profile.sentiment}</strong>
+              </p>
+              <p className={assistStyles.toneHint}>Based on {profile.words} words: {profile.notes.join(', ')}.</p>
+              {profile.advice && <p className={assistStyles.toneAdvice}>{profile.advice}</p>}
+            </section>
+          )}
+        </div>
+      )}
 
       {error && <p className={assistStyles.error} role="alert">{error}</p>}
       {notice&&<p role="status" style={{padding:12,fontSize:13}}>{notice}</p>}
@@ -288,7 +319,7 @@ function IssueCard({
             </button>
           ))}
         </div>
-      ) : issue.kind === 'clarity' ? (
+      ) : issue.kind === 'clarity' || issue.kind === 'tone' ? (
         <p className={assistStyles.manualHint}>
           <Lightbulb size={12} /> Revise manually — select the text to edit.
         </p>

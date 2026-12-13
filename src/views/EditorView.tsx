@@ -1,3 +1,4 @@
+import {compatibilityReport,layoutInUse,CHECK_DOCUMENT_EVENT,type FormatReport} from '../lib/documentCompatibility';
 import { ReadModeBar } from '../components/editor/view/ReadModePlugin';
 import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
 import { EquationPlugin } from '../components/editor/equations/EquationPlugin';
@@ -279,12 +280,16 @@ function EditorLayout({
   const [isLibraryOpen,setIsLibraryOpen] = useState(false);
   const [compareOpen,setCompareOpen]=useState(false);
   const [actionMessage,setActionMessage] = useState('');
-  useEffect(()=>{if(new URLSearchParams(window.location.search).has('imported'))void getDocument(documentId).then(doc=>{if(doc?.importWarnings?.length)setActionMessage(doc.importWarnings.join(' '));}).catch(()=>{});},[documentId]);
+  const [importReport,setImportReport] = useState<string[]>([]);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).has('imported'))void getDocument(documentId).then(doc=>{if(doc?.importWarnings?.length)setImportReport(doc.importWarnings);}).catch(()=>{});},[documentId]);
   const [conversionOpen,setConversionOpen]=useState(false);
   const [propertiesOpen,setPropertiesOpen]=useState(false);
   const [readOnly,setReadOnly]=useState(false);
   const navigate=useNavigate();
   const [checks,setChecks] = useState<string[]|null>(null);
+  const [compat,setCompat] = useState<FormatReport[]>([]);
+  const runChecks=()=>{const json=editor.getEditorState().toJSON();setChecks(checkDocument(json));setCompat(compatibilityReport(json,layoutInUse(layoutOptions as unknown as Record<string,unknown>)));};
+  useEffect(()=>{const open=()=>{const json=editor.getEditorState().toJSON();setChecks(checkDocument(json));setCompat(compatibilityReport(json,layoutInUse(layoutOptions as unknown as Record<string,unknown>)));};window.addEventListener(CHECK_DOCUMENT_EVENT,open);return()=>window.removeEventListener(CHECK_DOCUMENT_EVENT,open);},[editor,layoutOptions]);
   const assistSnapshot = useRef('');
   const [scope]=useState(getStorageOwner);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -383,7 +388,7 @@ function EditorLayout({
   };
 
   const handleExportTxt = async () => {
-    try {const json=editor.getEditorState().toJSON();if(await downloadText(lexicalToPlainText(json),exportFilename(documentName,'txt')))recordEvent('export_txt');}
+    try {const json=editor.getEditorState().toJSON();if(await downloadText(lexicalToPlainText(json,{notes:true}),exportFilename(documentName,'txt')))recordEvent('export_txt');}
     catch(error){setActionMessage(error instanceof Error?error.message:'Text export failed.');}
   };
 
@@ -515,7 +520,7 @@ function EditorLayout({
         onOpenImport={()=>openDocument()}
         onOpenLibrary={()=>setIsLibraryOpen(true)}
         onExportReview={()=>{void import('../lib/reviewExport').then(m=>m.exportReviewCopy(editor,documentName,documentId)).catch(e=>setActionMessage(String(e)));}}
-        onCheckDocument={()=>setChecks(checkDocument(editor.getEditorState().toJSON()))}
+        onCheckDocument={runChecks}
         onExportDocx={() => void handleExportDocx()}
         onExportFormat={format=>{void import('../lib/exportDocument').then(m=>m.exportDocument(editor,documentName,format)).then(saved=>setActionMessage(saved?(format==='md'?'Markdown exported. Tables, images and page layout may be simplified; keep a DOCX or KaiWriter copy.':'HTML exported with embedded images. Review its appearance before sharing.'):'Export cancelled.')).catch(e=>setActionMessage(e instanceof Error?e.message:'Export failed.'));}}
         onExportTxt={handleExportTxt}
@@ -526,7 +531,7 @@ function EditorLayout({
         toolbar={
           <ToolbarPlugin branding={branding} documentName={documentName}
             activeTab={activeTab}
-            onCheckDocument={()=>setChecks(checkDocument(editor.getEditorState().toJSON()))}
+            onCheckDocument={runChecks}
             onCompare={()=>setCompareOpen(true)}
             layoutOptions={layoutOptions} onLayoutOptionsChange={onLayoutOptionsChange}
           pageSize={pageSize}
@@ -586,8 +591,9 @@ function EditorLayout({
           } as React.CSSProperties}
         >
           {openNotice}
+          {importReport.length>0 && <div className="kw-notice" role="status" aria-label="Import report"><strong>Opened a copy of this file</strong><ul>{importReport.map((w,i)=><li key={i}>{w}</li>)}</ul><button onClick={()=>setImportReport([])}>Dismiss</button></div>}
           {actionMessage && <div className="kw-notice" role="status">{actionMessage}<button onClick={()=>setActionMessage('')}>Dismiss</button></div>}
-          {checks && <div className="kw-notice"><strong>Before you send</strong>{checks.length?<ul>{checks.map(c=><li key={c}>{c}</li>)}</ul>:<p>No unfinished placeholders or obvious completeness issues found. Please review the document before sending.</p>}<button onClick={()=>setChecks(null)}>Close checks</button></div>}
+          {checks && <div className="kw-notice"><strong>Before you send</strong>{checks.length?<ul>{checks.map(c=><li key={c}>{c}</li>)}</ul>:<p>No unfinished placeholders or obvious completeness issues found. Please review the document before sending.</p>}<details className="kw-compat"><summary>If you save in another format</summary><p>Word documents (.docx) keep everything in this document.</p>{compat.filter(c=>c.notes.length).map(c=><section key={c.format} aria-label={c.format}><strong>{c.format}</strong><ul>{c.notes.map(n=><li key={n}>{n}</li>)}</ul></section>)}</details><button onClick={()=>setChecks(null)}>Close checks</button></div>}
           {recoveryContent && (
             <div className={editorStyles.recoveryBanner}>
               <span>⚠️ Unsaved content recovered{recoveryName ? ` for “${recoveryName}”` : ' from a previous session'}.</span>

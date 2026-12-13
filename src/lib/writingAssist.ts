@@ -4,7 +4,8 @@ import {loadAdvancedPreferences,addonWords} from './advancedWriting';
 import {TYPO_CORRECTIONS,loadWritingPreferences} from './writingPreferences';
 import {offlineSpelling} from './offlineSpelling';
 import { LOCAL_ONLY } from './deploymentMode';
-export type WritingIssueKind = 'grammar' | 'spelling' | 'punctuation' | 'style' | 'clarity';
+import {clarityFindings,toneFindings} from './clarityTone';
+export type WritingIssueKind = 'grammar' | 'spelling' | 'punctuation' | 'style' | 'clarity' | 'tone';
 
 export interface WritingIssue {
   id: string;
@@ -37,20 +38,6 @@ interface LanguageToolResponse {
   matches?: LanguageToolMatch[];
 }
 
-const WORDY_PHRASES: Array<{ pattern: RegExp; suggestion: string; message: string }> = [
-  {pattern:/\bI am writing to inform you that\b/gi,suggestion:'Please note that',message:'A more direct opening. Check that the tone fits your audience.'},
-  {pattern:/\bplease do not hesitate to contact me\b/gi,suggestion:'Please contact me if you have questions',message:'A warmer, more direct invitation.'},
-  {pattern:/\bI would like to take this opportunity to thank you\b/gi,suggestion:'Thank you',message:'A shorter way to express your thanks.'},
-
-  { pattern: /\bin order to\b/gi, suggestion: 'to', message: 'Consider shortening “in order to” to “to”.' },
-  { pattern: /\bdue to the fact that\b/gi, suggestion: 'because', message: '“Because” is clearer than “due to the fact that”.' },
-  { pattern: /\bat this point in time\b/gi, suggestion: 'now', message: '“Now” is more concise.' },
-  { pattern: /\bin the event that\b/gi, suggestion: 'if', message: '“If” reads more directly.' },
-  { pattern: /\bwith regard to\b/gi, suggestion: 'about', message: '“About” is simpler than “with regard to”.' },
-  { pattern: /\bfor the purpose of\b/gi, suggestion: 'to', message: 'Consider using “to” instead of “for the purpose of”.' },
-  { pattern: /\butilize\b/gi, suggestion: 'use', message: '“Use” is usually clearer than “utilize”.' },
-  { pattern: /\bcommence\b/gi, suggestion: 'begin', message: '“Begin” or “start” may read more naturally.' },
-];
 
 function kindFromLanguageTool(match: LanguageToolMatch): WritingIssueKind {
   const issueType = match.rule?.issueType?.toLowerCase() ?? '';
@@ -72,85 +59,6 @@ function snippet(text: string, offset: number, length: number): string {
   return `${prefix}${text.slice(start, end)}${suffix}`;
 }
 
-function localClarityIssues(text: string): WritingIssue[] {
-  const issues: WritingIssue[] = [];
-  let idCounter = 0;
-
-  const duplicateWord = /\b([A-Za-z]{3,})\s+\1\b/gi;
-  for (const match of text.matchAll(duplicateWord)) {
-    const word = match[1];
-    const offset = match.index ?? 0;
-    issues.push({
-      id: `local-dup-${idCounter++}`,
-      kind: 'clarity',
-      message: `Repeated word “${word}”.`,
-      context: snippet(text, offset, match[0].length),
-      offset,
-      length: match[0].length,
-      original: match[0],
-      suggestions: [word],
-      source: 'local',
-    });
-  }
-
-  const sentences = [...text.matchAll(/[^.!?]+[.!?]+|[^.!?]+$/g)];
-  for (const sentenceMatch of sentences) {
-    const sentence = sentenceMatch[0].trim();
-    const wordCount = sentence.split(/\s+/).filter(Boolean).length;
-    if (wordCount < 35) continue;
-    const offset = (sentenceMatch.index ?? 0)+(sentenceMatch[0].length-sentenceMatch[0].trimStart().length);
-    issues.push({
-      id: `local-long-${idCounter++}`,
-      kind: 'clarity',
-      message: `Long sentence (${wordCount} words). Consider splitting it for readability.`,
-      context: snippet(text, offset, sentence.length),
-      offset,
-      length: sentence.length,
-      original: sentence,
-      suggestions: [],
-      source: 'local',
-    });
-  }
-
-  for (const rule of WORDY_PHRASES) {
-    const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
-    for (const match of text.matchAll(regex)) {
-      const offset = match.index ?? 0;
-      issues.push({
-        id: `local-wordy-${idCounter++}`,
-        kind: 'style',
-        message: rule.message,
-        context: snippet(text, offset, match[0].length),
-        offset,
-        length: match[0].length,
-        original: match[0],
-        suggestions: [rule.suggestion],
-        source: 'local',
-      });
-    }
-  }
-
-  const passiveVoice = /\b(am|is|are|was|were|been|being)\s+\w+(ed|en)\b/gi;
-  let passiveCount = 0;
-  for (const match of text.matchAll(passiveVoice)) {
-    if (passiveCount >= 3) break;
-    passiveCount += 1;
-    const offset = match.index ?? 0;
-    issues.push({
-      id: `local-passive-${idCounter++}`,
-      kind: 'style',
-      message: 'Possible passive voice. Active voice is often clearer in business writing.',
-      context: snippet(text, offset, match[0].length),
-      offset,
-      length: match[0].length,
-      original: match[0],
-      suggestions: [],
-      source: 'local',
-    });
-  }
-
-  return issues;
-}
 
 async function checkWithLanguageTool(text: string, languageCode = 'en-GB'): Promise<WritingIssue[]> {
   const body = new URLSearchParams({
@@ -222,6 +130,27 @@ async function checkWithAiAssist(
   }));
 }
 
+/** Offline clarity, style and tone suggestions, as set in the proofreading settings. */
+export function styleIssues(text: string, language = 'en-GB'): WritingIssue[] {
+  if (!language.startsWith('en')) return [];
+  const prefs = loadAdvancedPreferences();
+  const found = [
+    ...(prefs.clarity ? clarityFindings(text, { style: prefs.style, strict: prefs.strict, language }) : []),
+    ...toneFindings(text, prefs.tone),
+  ];
+  return found.map((f, i) => ({
+    id: `local-${f.kind}-${f.offset}-${i}`,
+    kind: f.kind,
+    message: f.message,
+    context: snippet(text, f.offset, f.length),
+    offset: f.offset,
+    length: f.length,
+    original: f.original,
+    suggestions: f.suggestions,
+    source: 'local' as const,
+  }));
+}
+
 function dedupeIssues(issues: WritingIssue[]): WritingIssue[] {
   const seen = new Set<string>();
   const result: WritingIssue[] = [];
@@ -259,16 +188,16 @@ export async function analyzeWriting(
   const includeSuggestions = options.includeSuggestions ?? true;
   const prefs=loadAdvancedPreferences();
   const acceptedWords=new Set([...loadWritingPreferences().words,...addonWords(options.languageCode??'en-GB')].map(word=>word.toLowerCase()));
-  const filterIssues=(issues:WritingIssue[])=>dedupeIssues(issues).filter(issue=>!(issue.kind==='spelling'&&acceptedWords.has(issue.original.toLowerCase()))).filter(issue=>issue.kind==='spelling'||issue.kind==='grammar'&&prefs.grammar||issue.kind==='punctuation'&&prefs.punctuation||['style','clarity'].includes(issue.kind)&&prefs.clarity);
-  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-GB',true)),...advancedGrammarIssues(text,options.languageCode??'en-GB')]);
+  const filterIssues=(issues:WritingIssue[])=>dedupeIssues(issues).filter(issue=>!(issue.kind==='spelling'&&acceptedWords.has(issue.original.toLowerCase()))).filter(issue=>issue.kind==='spelling'||issue.kind==='grammar'&&prefs.grammar||issue.kind==='punctuation'&&prefs.punctuation||['style','clarity'].includes(issue.kind)&&prefs.clarity||issue.kind==='tone');
+  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-GB',true)),...advancedGrammarIssues(text,options.languageCode??'en-GB'),...(includeSuggestions?styleIssues(text,options.languageCode??'en-GB'):[])]);
   if (LOCAL_ONLY || !options.online) {
     const spelling=await offlineSpelling(text,options.languageCode??'en-GB');
     const basic=localGrammarIssues(text,options.languageCode??'en-GB');
     const rules=[...basic,...advancedGrammarIssues(text,options.languageCode??'en-GB').filter(i=>!basic.some(b=>i.offset<b.offset+b.length&&i.offset+i.length>b.offset))];
-    return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?localClarityIssues(text):[]),...advancedGrammarIssues(text,options.languageCode??'en-GB')]);
+    return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?styleIssues(text,options.languageCode??'en-GB'):[])]);
   }
   const grammarIssues = await checkWithLanguageTool(trimmed, options.languageCode ?? 'en-GB');
-  const localIssues = includeSuggestions ? localClarityIssues(trimmed) : [];
+  const localIssues = includeSuggestions ? styleIssues(trimmed, options.languageCode ?? 'en-GB') : [];
 
   let aiIssues: WritingIssue[] = [];
   if (includeSuggestions) {
@@ -288,7 +217,7 @@ export function countIssuesByKind(issues: WritingIssue[]): Record<WritingIssueKi
       acc[issue.kind] += 1;
       return acc;
     },
-    { grammar: 0, spelling: 0, punctuation: 0, style: 0, clarity: 0 },
+    { grammar: 0, spelling: 0, punctuation: 0, style: 0, clarity: 0, tone: 0 },
   );
 }
 
@@ -298,4 +227,5 @@ export const ISSUE_KIND_LABELS: Record<WritingIssueKind, string> = {
   punctuation: 'Punctuation',
   style: 'Style',
   clarity: 'Clarity',
+  tone: 'Tone',
 };

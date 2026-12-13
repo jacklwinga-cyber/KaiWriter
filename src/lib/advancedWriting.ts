@@ -1,9 +1,10 @@
 import {storageKey} from './idb';
+import type {ToneGoal} from './clarityTone';
 export type WritingStyle='general'|'business'|'academic'|'creative';
-export interface AdvancedPreferences {style:WritingStyle;grammar:boolean;punctuation:boolean;clarity:boolean;strict:boolean;importance:{color:string;bold:boolean;underline:boolean}}
-export const DEFAULT_ADVANCED:AdvancedPreferences={style:'general',grammar:true,punctuation:true,clarity:true,strict:false,importance:{color:'#9b1c20',bold:true,underline:false}};
+export interface AdvancedPreferences {style:WritingStyle;grammar:boolean;punctuation:boolean;clarity:boolean;strict:boolean;tone:ToneGoal;importance:{color:string;bold:boolean;underline:boolean}}
+export const DEFAULT_ADVANCED:AdvancedPreferences={style:'general',grammar:true,punctuation:true,clarity:true,strict:false,tone:'neutral',importance:{color:'#9b1c20',bold:true,underline:false}};
 export function loadAdvancedPreferences():AdvancedPreferences{
- try{const p=JSON.parse(localStorage.getItem(storageKey('kaiwriter-advanced-writing-v1'))??'{}');return {style:['general','business','academic','creative'].includes(p.style)?p.style:'general',grammar:p.grammar!==false,punctuation:p.punctuation!==false,clarity:p.clarity!==false,strict:p.strict===true,importance:{color:/^#[\da-f]{6}$/i.test(p.importance?.color)?p.importance.color:DEFAULT_ADVANCED.importance.color,bold:p.importance?.bold!==false,underline:p.importance?.underline===true}};}catch{return structuredClone(DEFAULT_ADVANCED);}
+ try{const p=JSON.parse(localStorage.getItem(storageKey('kaiwriter-advanced-writing-v1'))??'{}');return {style:['general','business','academic','creative'].includes(p.style)?p.style:'general',grammar:p.grammar!==false,punctuation:p.punctuation!==false,clarity:p.clarity!==false,strict:p.strict===true,tone:['neutral','formal','friendly','confident','diplomatic'].includes(p.tone)?p.tone:'neutral',importance:{color:/^#[\da-f]{6}$/i.test(p.importance?.color)?p.importance.color:DEFAULT_ADVANCED.importance.color,bold:p.importance?.bold!==false,underline:p.importance?.underline===true}};}catch{return structuredClone(DEFAULT_ADVANCED);}
 }
 export function saveAdvancedPreferences(p:AdvancedPreferences){localStorage.setItem(storageKey('kaiwriter-advanced-writing-v1'),JSON.stringify(p));window.dispatchEvent(new Event('kaiwriter-writing-changed'));}
 export interface DictionaryAddon {id:string;name:string;language:string;enabled:boolean;words:string[];synonyms:Record<string,string[]>;replacements:{from:string;to:string;message:string}[]}

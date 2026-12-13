@@ -1,13 +1,21 @@
+import { exportView } from './exportView';
 interface SerializedNode {
   type: string;
   children?: SerializedNode[];
   text?: string;
 }
 
-export function lexicalToPlainText(editorStateJson: unknown): string {
-  const root = (editorStateJson as { root?: SerializedNode }).root;
+/**
+ * The document as plain text, read as if every tracked change were accepted.
+ * With `notes`, footnotes and endnotes appear as [1] markers with their text at the end
+ * (for a .txt export); without, they are left out (for checks and mail merge).
+ */
+export function lexicalToPlainText(editorStateJson: unknown, options: { notes?: boolean } = {}): string {
+  const { state, notes } = exportView(editorStateJson, { unmergeTables: true, ...(options.notes ? { noteMarker: (m: string) => `[${m}]` } : {}) });
+  const root = (state as { root?: SerializedNode }).root;
 
   const walk = (node: SerializedNode): string => {
+    if (node.type === 'equation') return (node as { latex?: string }).latex ?? '';
     if (node.type === 'text') return node.text ?? '';
     if (node.type === 'linebreak') return '\n';
     if (node.type === 'tab') return '\t';
@@ -22,7 +30,9 @@ export function lexicalToPlainText(editorStateJson: unknown): string {
     return '';
   };
 
-  return (root?.children ?? []).map(walk).join('\n').trim();
+  const body = (root?.children ?? []).map(walk).join('\n').trim();
+  if (!notes.length) return body;
+  return `${body}\n\n${notes.map((n) => `[${n.mark}] ${n.text}`).join('\n')}`;
 }
 
 export async function downloadBlob(blob: Blob, filename: string): Promise<boolean> {

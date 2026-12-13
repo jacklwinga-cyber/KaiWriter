@@ -94,6 +94,9 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
 
 /** mammoth's HTML, before it becomes an editor state: notes and bookmarks as markers. */
 export function markDocxHtml(html: string): string {
+  // Word tick boxes (content controls and legacy form fields) arrive as web checkboxes, which
+  // the editor would drop: keep them as the ☒ / ☐ characters Word shows.
+  html = html.replace(/<input\b[^>]*\btype="checkbox"[^>]*>/gi, (tag) => (/\bchecked\b/i.test(tag) ? '☒' : '☐'));
   try { return markReferenceHtml(html); } catch { return html; }
 }
 

@@ -47,7 +47,7 @@ export async function convertDocument(file:File,format:ConversionFormat,mode:Pdf
  }else{const {importDocumentFile}=await import('./importDocument');const imported=await importDocumentFile(file,signal,progress);state=JSON.parse(imported.content);layout=imported.pageLayout??DEFAULT_PAGE_LAYOUT;}
  if(signal?.aborted)throw new Error('Conversion cancelled.');progress?.(`Creating ${format.toUpperCase()} copy…`);let blob:Blob;
  if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state,name,undefined,layout);
- else if(format==='txt')blob=new Blob([lexicalToPlainText(state)],{type:'text/plain;charset=utf-8'});
+ else if(format==='txt')blob=new Blob([lexicalToPlainText(state,{notes:true})],{type:'text/plain;charset=utf-8'});
  else{
   const {IMPORT_NODES}=await import('./importDocument');
   const editor=createEditor({namespace:'KaiWriterConvert',nodes:IMPORT_NODES,onError:error=>{throw error;}});editor.setEditorState(editor.parseEditorState(JSON.stringify(state)));
@@ -60,7 +60,7 @@ export async function convertOpenDocument(editor:import('lexical').LexicalEditor
  const state=editor.getEditorState();let blob:Blob;
  if(format==='pdf'){const {editorToPdfBlob}=await import('./documentPdf');blob=await editorToPdfBlob(editor,name,layout,state);}
  else if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state.toJSON(),name,undefined,layout);
- else if(format==='txt')blob=new Blob([lexicalToPlainText(state.toJSON())],{type:'text/plain;charset=utf-8'});
+ else if(format==='txt')blob=new Blob([lexicalToPlainText(state.toJSON(),{notes:true})],{type:'text/plain;charset=utf-8'});
  else blob=new Blob([state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor})],{type:'text/html;charset=utf-8'});
  return new File([blob],exportFilename(name,format),{type:blob.type});
 }

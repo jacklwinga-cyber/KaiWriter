@@ -18,7 +18,6 @@ export function advancedGrammarIssues(text:string,language='en-GB'):WritingIssue
  if(p.punctuation){rule(/\b([A-Za-z]+)[ \t]+([,;!?])/g,m=>m[1]+m[2],'Remove the space before punctuation.','punctuation');rule(/\b([A-Za-z]+),([a-z]{2,})\b/g,m=>`${m[1]}, ${m[2]}`,'Consider a space after this comma.','punctuation');}
  if(p.clarity&&p.style==='academic')rule(/\b(a lot of|lots of)\b/gi,()=> 'many','Consider a more formal expression; check that it fits the noun.','style');
  if(p.clarity&&p.style==='business')rule(/\bat your earliest convenience\b/gi,()=> 'when you can','Consider clearer, more direct wording. Specify a deadline separately if needed.','style');
- if(p.clarity&&(p.strict||p.style==='academic'))for(const m of text.matchAll(/[^.!?]+[.!?]+|[^.!?]+$/g)){const original=m[0].trim();if(original.split(/\s+/).length>=25&&original.split(/\s+/).length<35)add(m.index!+m[0].indexOf(original),original,[],'Consider splitting this sentence to make the meaning easier to follow.','clarity');}
  for(const pack of activeDictionaryAddons(language))for(const preferred of pack.replacements){const escaped=preferred.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const pattern=new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`,'giu');for(const m of text.matchAll(pattern))add(m.index!+m[1].length,m[2],[preferred.to],`${pack.name}: ${preferred.message}`,'style');}
  // UK or US spelling, to match the proofing language ("color" in a UK document).
  const variant=englishVariantFor(language);
