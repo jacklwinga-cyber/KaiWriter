@@ -357,14 +357,17 @@ function cellDiagonals(root:SerializedNode|undefined,notes:NoteMap):Array<string
 
 /** Word's diagonal cell borders (w:tl2br, w:tr2bl), which the docx library can't write, added to each cell's w:tcBorders. */
 export function applyDiagonals(xml:string,diagonals:Array<string|null>):string {
- const starts=[...xml.matchAll(/<w:tc>|<w:tc\s[^>]*>/g)].map(m=>m.index??0);
+ const all=[...xml.matchAll(/<w:tc>|<w:tc\s[^>]*>/g)].map(m=>m.index??0);
+ // A vertically merged cell is written as a first cell plus a "continue" cell in each row below;
+ // only the first one is a cell of the editor's table, so the continue cells are skipped.
+ const starts=all.filter(i=>{const pr=xml.indexOf('</w:tcPr>',i);return !/<w:vMerge w:val="continue"\/>/.test(xml.slice(i,pr<0?i:pr));});
  if(starts.length!==diagonals.length)return xml;
  let out='';let from=0;
  starts.forEach((start,i)=>{
   const extra=diagonals[i];
   if(!extra)return;
   const end=xml.indexOf('</w:tcBorders>',start);
-  const next=starts[i+1]??xml.length;
+  const next=all.find(j=>j>start)??xml.length;
   if(end<0||end>next)return;
   out+=xml.slice(from,end)+extra;from=end;
  });

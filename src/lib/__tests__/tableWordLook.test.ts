@@ -47,3 +47,31 @@ it('exports a table with its style, borders, alignment, text direction and margi
   expect(kwCell.borders?.bottom).toEqual({ width: 3, color: '#ff0000', style: 'dashed' });
   expect(kwCell.borders?.diagDown).toEqual({ width: 1, color: '#0000ff', style: 'solid' });
 });
+
+it('keeps diagonal borders in a table with merged cells', async () => {
+  const diag = (style: 'diagDown' | 'diagUp') => ({ $: { kwCell: { borders: { [style]: { width: 1, color: '#0000ff', style: 'solid' } } } } });
+  const merged = { root: { type: 'root', version: 1, children: [{ type: 'table', version: 1, colWidths: [100, 100, 100], children: [
+    { type: 'tablerow', version: 1, children: [cell('A', { rowSpan: 2 }), cell('B', { colSpan: 2 })] },
+    { type: 'tablerow', version: 1, children: [cell('C'), cell('D', diag('diagDown'))] },
+    { type: 'tablerow', version: 1, children: [cell('E', diag('diagUp')), cell('F'), cell('G')] },
+  ] }] } };
+  const bytes = new Uint8Array(await readBlob(await lexicalToDocxBlob(merged)));
+  const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+  // D (row 2, after the merged A's continue cell) and E (row 3) carry their diagonals.
+  const cells = xml.split('<w:tc>').slice(1);
+  const withText = (t: string) => cells.find((c) => c.includes(`<w:t xml:space="preserve">${t}</w:t>`) || c.includes(`>${t}</w:t>`))!;
+  expect(withText('D')).toContain('<w:tl2br w:val="single" w:color="0000FF" w:sz="6"/>');
+  expect(withText('E')).toContain('<w:tr2bl w:val="single" w:color="0000FF" w:sz="6"/>');
+  expect(withText('C')).not.toMatch(/tl2br|tr2bl/);
+
+  const opened = await importDocumentFile(new NodeFile([bytes], 'm.docx') as unknown as File);
+  type J = { type: string; text?: string; $?: Record<string, unknown>; children?: J[] };
+  const all: J[] = [];
+  const walk = (n: J) => { if (n.type === 'tablecell') all.push(n); n.children?.forEach(walk); };
+  walk((JSON.parse(opened.content) as { root: J }).root);
+  const textOf = (n: J): string => n.text ?? (n.children ?? []).map(textOf).join('');
+  const bordersOf = (t: string) => (all.find((c) => textOf(c) === t)?.$?.kwCell as { borders?: Record<string, unknown> } | undefined)?.borders ?? {};
+  expect(bordersOf('D').diagDown).toEqual({ width: 1, color: '#0000ff', style: 'solid' });
+  expect(bordersOf('E').diagUp).toEqual({ width: 1, color: '#0000ff', style: 'solid' });
+  expect(bordersOf('C').diagDown).toBeUndefined();
+});
