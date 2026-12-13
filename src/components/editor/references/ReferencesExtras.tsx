@@ -6,6 +6,7 @@
  *   foot of each page; the Word and PDF exports do too).
  */
 import { useEffect } from 'react';
+import { typingDebounce } from '../typingOnly';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { setPageLocator, targetKey, useReferenceIndex } from './referenceStore';
 import { goToNode } from './goTo';
@@ -37,9 +38,10 @@ export function PageNumberEstimatePlugin() {
       });
     };
     refresh();
-    const off = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => { if (dirtyElements.size || dirtyLeaves.size) refresh(); });
+    const [refreshSoon, cancelRefresh] = typingDebounce(refresh);
+    const off = editor.registerUpdateListener(refreshSoon);
     window.addEventListener('resize', refresh);
-    return () => { off(); window.removeEventListener('resize', refresh); cancelAnimationFrame(frame); setPageLocator(editor, null); };
+    return () => { off(); cancelRefresh(); window.removeEventListener('resize', refresh); cancelAnimationFrame(frame); setPageLocator(editor, null); };
   }, [editor]);
   return null;
 }

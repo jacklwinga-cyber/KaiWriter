@@ -320,13 +320,19 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
       });
     };
 
-    /** Re-flow once typing pauses (at least once a second while it goes on). */
+    /**
+     * Re-flow once typing pauses (and every so often while it goes on). Long
+     * documents take longer to measure, so they wait a little longer.
+     */
     const measureSoon = () => {
       const now = performance.now();
       if (!pendingSince) pendingSince = now;
       clearTimeout(timer);
-      if (now - pendingSince > 1000) { measure(); return; }
-      timer = window.setTimeout(measure, 200);
+      const blocks = editor.getRootElement()?.childElementCount ?? 0;
+      const pause = blocks > 600 ? 450 : blocks > 250 ? 300 : 200;
+      const most = blocks > 600 ? 2500 : blocks > 250 ? 1500 : 1000;
+      if (now - pendingSince > most) { measure(); return; }
+      timer = window.setTimeout(measure, pause);
     };
 
     measure();

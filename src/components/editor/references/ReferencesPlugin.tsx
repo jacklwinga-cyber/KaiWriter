@@ -3,6 +3,7 @@
  * footnotes and endnotes, captions, cross-references and tables of contents.
  */
 import { useEffect } from 'react';
+import { typingDebounce } from '../typingOnly';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $dfs, $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
 import {
@@ -69,12 +70,13 @@ export function ReferencesPlugin(): null {
       return false;
     };
 
+    // While typing, the whole-document index waits for a pause; other changes update it at once.
+    const [refreshSoon, cancelRefresh] = typingDebounce(refresh);
     return mergeRegister(
       rememberSelection,
       () => window.clearTimeout(firstPages),
-      editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
-        if (dirtyElements.size || dirtyLeaves.size) refresh();
-      }),
+      cancelRefresh,
+      editor.registerUpdateListener(refreshSoon),
       editor.registerCommand(INSERT_BOOKMARK_COMMAND, (name) => {
         // A name in use moves to the new place (as in Word).
         for (const { node } of $dfs()) if ($isBookmarkNode(node) && node.getName() === name) node.remove();

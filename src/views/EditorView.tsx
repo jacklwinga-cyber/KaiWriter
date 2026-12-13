@@ -116,6 +116,7 @@ import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPl
 import { CompareDialog } from '../components/editor/review/CompareDialog';
 import { setMailMergeDocument } from '../lib/mailMergeStore';
 import { setTrackingDocument, useTrackChangesOn } from '../components/editor/review/trackingState';
+import { typingDebounce } from '../components/editor/typingOnly';
 
 function EditorWorkspace({
   documentId,
@@ -345,7 +346,10 @@ function EditorLayout({
       setPlaceholderCount(countPlaceholdersInEditor(editor));
     };
     updatePlaceholders();
-    return editor.registerUpdateListener(updatePlaceholders);
+    // A whole-document scan: wait for a pause in typing.
+    const [soon, cancel] = typingDebounce(updatePlaceholders);
+    const off = editor.registerUpdateListener(soon);
+    return () => { cancel(); off(); };
   }, [editor]);
 
 
