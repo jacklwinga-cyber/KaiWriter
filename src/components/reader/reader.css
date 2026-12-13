@@ -5,3 +5,30 @@
 .kw-reader{height:100dvh}.kw-reader main{min-height:0}.kw-reader nav{flex-shrink:0}.kw-reader footer{flex-shrink:0}
 .kw-workbook{border-collapse:separate;border-spacing:0;background:white;text-align:left;font-size:14px;min-width:100%}.kw-workbook th,.kw-workbook td{border-right:1px solid #c7d2de;border-bottom:1px solid #c7d2de;padding:8px 12px;min-width:120px;max-width:320px;overflow-wrap:anywhere;white-space:pre-wrap}.kw-workbook thead th{position:sticky;top:0;background:#dae5ee;z-index:2}.kw-workbook tbody th{position:sticky;left:0;background:#dae5ee;min-width:44px;z-index:1}.kw-workbook td[data-match=true]{background:#fff0a6}
 @media(max-width:700px){.kw-reader header{padding:10px 12px;gap:8px;flex-wrap:wrap}.kw-reader header div{flex-basis:100%}.kw-reader nav{padding:8px 12px;gap:8px;max-height:30dvh;overflow:auto}.kw-reader nav select{max-width:100%}.kw-reader button{min-height:44px}.kw-reader main{padding:10px}.kw-reader-prose{padding:18px}.kw-reader footer{padding:8px 12px;font-size:11px;max-height:15dvh;overflow:auto}}
+
+/* PDF: page with selectable text, sidebar, search */
+.kw-reader-body{flex:1;min-height:0;display:flex}.kw-reader-body main{flex:1;min-width:0}
+.kw-pdf-page{position:relative;display:inline-block;margin:auto;background:white;box-shadow:0 3px 18px #172b4220;text-align:left}
+.kw-pdf-page canvas{display:block;box-shadow:none}
+.kw-pdf-text{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:0}
+.kw-pdf-text :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0;user-select:text}
+.kw-pdf-text{--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.kw-pdf-text>:not(.markedContent),.kw-pdf-text .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.kw-pdf-text .markedContent{display:contents}
+.kw-pdf-text ::selection{background:rgba(0,90,255,.3);color:transparent}
+.kw-pdf-text .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+.kw-pdf-text mark.kw-pdf-hit{background:rgba(255,196,0,.45);color:transparent;border-radius:2px;padding:0}
+.kw-pdf-find{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.kw-reader nav .kw-pdf-find input{width:180px}.kw-pdf-find output{font-size:14px;color:#3b5068}
+.kw-pdf-side{width:240px;flex-shrink:0;background:#f6f8fa;border-right:1px solid #b9c9d7;display:flex;flex-direction:column;min-height:0;text-align:left}
+.kw-pdf-side [role=tablist]{display:flex;gap:4px;padding:8px;border-bottom:1px solid #d3dde6}
+.kw-reader .kw-pdf-side [role=tab]{flex:1;padding:6px 4px;font-size:13px}.kw-reader .kw-pdf-side [role=tab][aria-selected=true]{background:#172b42;color:#fff;border-color:#172b42}
+.kw-pdf-thumbs,.kw-pdf-outline,.kw-pdf-results{overflow:auto;flex:1;padding:10px}
+.kw-reader .kw-pdf-thumb{display:block;width:100%;padding:6px;margin-bottom:8px;text-align:center;background:transparent;border:2px solid transparent}
+.kw-reader .kw-pdf-thumb[aria-current=page]{border-color:#0b8278;background:#e3f3f1}
+.kw-pdf-thumb canvas{width:100%;height:auto;box-shadow:0 1px 6px #172b4230;background:white}.kw-pdf-thumb span{display:block;font-size:12px;margin-top:4px}
+.kw-pdf-outline ul,.kw-pdf-results{list-style:none;margin:0;padding-left:0}.kw-pdf-outline ul ul{padding-left:14px}
+.kw-reader .kw-pdf-outline button,.kw-reader .kw-pdf-results button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:6px 8px;font-size:14px}
+.kw-reader .kw-pdf-outline button:hover,.kw-reader .kw-pdf-results button:hover,.kw-reader .kw-pdf-results button[aria-current=page]{background:#e3f3f1}
+.kw-pdf-side p{padding:12px;font-size:14px}
+.kw-pdf-password{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 24px;background:#fff8e6;border-bottom:1px solid #e5c97a}.kw-pdf-password small{flex-basis:100%;color:#5a4a1e}
+@media(max-width:700px){.kw-pdf-side{position:absolute;z-index:3;inset:auto 0 0 0;width:auto;height:42dvh;border-right:0;border-top:1px solid #b9c9d7;box-shadow:0 -6px 18px #172b4230}.kw-reader-body{position:relative}.kw-reader nav .kw-pdf-find input{width:140px}}
