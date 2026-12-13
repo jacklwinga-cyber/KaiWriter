@@ -6,7 +6,8 @@ import { dispatchFileAction } from '../../lib/useFileActions';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { User, ChevronLeft, Undo, Redo, Printer, Download, Share2, Search } from 'lucide-react';
+import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight } from 'lucide-react';
+import { initialRibbonCollapsed, saveRibbonCollapsed, isToggleRibbonShortcut, TOGGLE_RIBBON_EVENT } from './ribbonCollapse';
 import { ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
 import {useAuth} from '../../contexts/useAuth';
@@ -97,6 +98,15 @@ export function MainLayout({
   const tabStrip = useRef<HTMLDivElement>(null);
   const ribbonHost = useRef<HTMLDivElement>(null);
   useRibbonFit(ribbonHost, tabStrip);
+  const [ribbonCollapsed, setRibbonCollapsedState] = useState(initialRibbonCollapsed);
+  const setRibbonCollapsed = (next: boolean) => { setRibbonCollapsedState(next); saveRibbonCollapsed(next); };
+  useEffect(() => {
+    const toggle = () => setRibbonCollapsedState(current => { saveRibbonCollapsed(!current); return !current; });
+    const onKey = (event: KeyboardEvent) => { if (isToggleRibbonShortcut(event)) { event.preventDefault(); toggle(); } };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener(TOGGLE_RIBBON_EVENT, toggle);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(TOGGLE_RIBBON_EVENT, toggle); };
+  }, []);
   const crowded = contextTabs.length > 0;
   useEffect(() => {
     const strip = tabStrip.current;
@@ -146,8 +156,11 @@ export function MainLayout({
                   else {
                     setIsFileMenuOpen(false);
                     onTabChange?.(tab);
+                    // Choosing a tab while the ribbon is collapsed shows it again.
+                    if (ribbonCollapsed) setRibbonCollapsed(false);
                   }
                 }}
+                onDoubleClick={() => { if (tab !== 'File') setRibbonCollapsed(!ribbonCollapsed); }}
               >
                 {tab}
               </button>
@@ -195,6 +208,12 @@ export function MainLayout({
             style={{ display: 'flex', alignItems: 'center', marginLeft: 4, color: 'var(--text-secondary)' }}>
             <Search size={15} aria-hidden />
           </button>
+          <button type="button" className={styles.tab} onClick={() => setRibbonCollapsed(!ribbonCollapsed)}
+            title={ribbonCollapsed ? 'Show the ribbon (Ctrl+F1)' : 'Collapse the ribbon (Ctrl+F1)'}
+            aria-label={ribbonCollapsed ? 'Show the ribbon' : 'Collapse the ribbon'} aria-expanded={!ribbonCollapsed}
+            style={{ display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
+            {ribbonCollapsed ? <ChevronDown size={15} aria-hidden /> : <ChevronUp size={15} aria-hidden />}
+          </button>
         </div>
         <div className={styles.title} style={{ flex: "0 1 240px", minWidth:0, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
           <input
@@ -229,9 +248,9 @@ export function MainLayout({
         </div>
 
         <div className={styles.titleActions} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/>Save</button>
-          <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/>{shareReady?'Share':'Preparing share…'}</button>
-          <button type="button" className={styles.saveAction} onClick={()=>onConvert?.()}>Convert</button>
+          <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" aria-label="Save" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/><span className={styles.actionLabel}>Save</span></button>
+          <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} aria-label={shareReady?'Share':'Preparing share'} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/><span className={styles.actionLabel}>{shareReady?'Share':'Preparing share…'}</span></button>
+          <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
           <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf('print') : window.print()} title="Print (Ctrl+P)" aria-label="Print">
             <Printer size={16} />
           </button>
@@ -245,7 +264,7 @@ export function MainLayout({
         </div>
       </div>
 
-      <div className={styles.ribbonContainer}>
+      <div className={styles.ribbonContainer} hidden={ribbonCollapsed} data-collapsed={ribbonCollapsed || undefined}>
         <div ref={ribbonHost} inert={readOnly&&!['View','Mathematics'].includes(activeTab??'')} style={{opacity:readOnly&&!['View','Mathematics'].includes(activeTab??'') ? .45 : 1}}>{toolbar}</div>
       </div>
 

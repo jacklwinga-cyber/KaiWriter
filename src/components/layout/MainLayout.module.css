@@ -751,3 +751,14 @@ fieldset.ribbonToolbar{min-width:0}
 [data-kw-more="end"]:not(:has([data-kw-pinned])){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 [data-kw-more="start"]:not(:has([data-kw-pinned])){-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
 [data-kw-more="both"]:not(:has([data-kw-pinned])){-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+
+/* Collapsed ribbon: only the tab row stays. hidden alone loses to display rules above. */
+.ribbonContainer[hidden]{display:none!important}
+.titleActions .phoneOnly{display:none}
+.titleActions .actionLabel{display:inline}
+@media(max-width:600px){
+ .titleActions .actionLabel{display:none}
+ .titleActions .phoneOnly{display:inline-block}
+ .titleActions .saveAction,.titleActions .shareAction{padding:6px 8px!important;min-width:36px;justify-content:center}
+}
+@media(max-width:600px){.titleBar>.title>span{display:none!important}.titleBar>.title input{text-align:left!important;text-overflow:ellipsis}}
