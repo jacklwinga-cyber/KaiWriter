@@ -298,7 +298,7 @@ export function $setVerticalAlign(align: 'top' | 'middle' | 'bottom'): void {
   for (const cell of ctx.cells) cell.setVerticalAlign(align);
 }
 
-export type BorderPreset = 'all' | 'outside' | 'inside' | 'insideH' | 'insideV' | 'top' | 'bottom' | 'left' | 'right' | 'none';
+export type BorderPreset = 'all' | 'outside' | 'inside' | 'insideH' | 'insideV' | 'top' | 'bottom' | 'left' | 'right' | 'diagDown' | 'diagUp' | 'none';
 
 /**
  * Apply a border to the selected cells, as Word's Borders menu does: "all",
@@ -311,6 +311,7 @@ export function $applyBorders(preset: BorderPreset, side: BorderSide): void {
   const map = $tableMap(ctx.table);
   const rect = rectOf(map, ctx.cells);
   if (!rect) return;
+  const diagonalOn = { diagDown: ctx.cells.every((c) => Boolean($getCellBorders(c).diagDown)), diagUp: ctx.cells.every((c) => Boolean($getCellBorders(c).diagUp)) };
   const seen = new Set<string>();
   for (let r = rect.top; r <= rect.bottom; r += 1) {
     for (let c = rect.left; c <= rect.right; c += 1) {
@@ -332,6 +333,8 @@ export function $applyBorders(preset: BorderPreset, side: BorderSide): void {
         case 'insideH': (['top', 'bottom'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
         case 'insideV': (['left', 'right'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
         case 'top': case 'bottom': case 'left': case 'right': if (edge[preset]) set(preset); break;
+        // A diagonal goes across every selected cell; choosing it again takes it away.
+        case 'diagDown': case 'diagUp': if (diagonalOn[preset]) delete borders[preset]; else set(preset); break;
         case 'none': break;
       }
       $setCellBorders(cell, borders);
@@ -567,7 +570,8 @@ export function $bordersState(): Partial<Record<BorderPreset, boolean>> {
   const insideV = insideVSeen && on.insideV;
   const outside = on.top && on.bottom && on.left && on.right;
   const inside = (insideH || !insideHSeen) && (insideV || !insideVSeen) && (insideHSeen || insideVSeen);
-  return { top: on.top, bottom: on.bottom, left: on.left, right: on.right, insideH, insideV, outside, inside, all: outside && inside, none: !any };
+  const diagonal = (k: 'diagDown' | 'diagUp') => ctx.cells.every((cell) => has($getCellBorders(cell)[k]));
+  return { top: on.top, bottom: on.bottom, left: on.left, right: on.right, insideH, insideV, outside, inside, all: outside && inside, none: !any, diagDown: diagonal('diagDown'), diagUp: diagonal('diagUp') };
 }
 
 /** Word's Select menu: the cell, its row, its column, or the whole table. */

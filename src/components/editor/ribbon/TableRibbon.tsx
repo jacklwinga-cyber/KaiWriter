@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isTableRowNode, getDOMCellFromTarget, getTableElement, getTableObserverFromTableElement } from '@lexical/table';
 import {
-  ArrowDownAZ, ArrowUpZA, MousePointer2, Settings2, Eraser, Square, ArrowRightLeft, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowUpToLine, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Maximize2,
+  ArrowDownAZ, ArrowUpZA, MousePointer2, Settings2, Eraser, Minus, Square, ArrowRightLeft, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowUpToLine, ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Maximize2,
   Columns3, Combine, Rows3, SplitSquareHorizontal, Trash2, PaintBucket, Grid3x3,
   SplitSquareVertical, Pilcrow, PenLine, Brush, Check, PencilRuler, Table2,
 } from 'lucide-react';
@@ -45,6 +45,8 @@ import { $measureColumnWidths } from '../table/tableDom';
 import { useTableCommand } from '../table/useTableCommand';
 import { BORDER_STYLES_GALLERY, DEFAULT_PEN, LINE_STYLES, WEIGHTS, lineSample, penLabel, useBorderPainter, useTableEraser } from '../table/tableDesignParts';
 import { ColourPalette } from '../table/ColourPalette';
+import { BordersShadingDialog } from '../table/BordersShadingDialog';
+import { INSERT_HORIZONTAL_RULE_COMMAND } from '@lexical/react/LexicalHorizontalRuleNode';
 import { CellMarginsPanel, FormulaPanel, TablePropertiesPanel } from '../table/TableLayoutPanels';
 import { showEditorNotice } from '../editorNotice';
 import { DrawTableOverlay } from '../table/DrawTableOverlay';
@@ -106,6 +108,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
   const stopPainting = useCallback(() => setPainting(false), []);
   useBorderPainter(editor, painting && part === 'design', border, stopPainting);
   const [erasing, setErasing] = useState(false);
+  const [bordersDialog, setBordersDialog] = useState(false);
   const stopErasing = useCallback(() => setErasing(false), []);
   const eraseRefused = useCallback(() => showEditorNotice('The Eraser merges two cells that line up exactly; these two don\'t.'), []);
   useTableEraser(editor, erasing && part === 'layout', stopErasing, eraseRefused);
@@ -293,8 +296,12 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
                 {sep('b')}
                 {preset('insideH', 'Inside Horizontal Border')}{preset('insideV', 'Inside Vertical Border')}
                 {sep('c')}
+                {preset('diagDown', 'Diagonal Down Border')}{preset('diagUp', 'Diagonal Up Border')}
+                {sep('d')}
+                {row(null, 'Horizontal Line', () => editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined), false, <Minus size={14} aria-hidden />)}
                 {row(null, 'Draw Table', () => setDrawing(true), false, <PencilRuler size={14} aria-hidden />)}
                 {row(null, guides.tableGridlines !== false ? 'Hide Gridlines' : 'View Gridlines', () => updateGuides('tableGridlines', guides.tableGridlines === false), false, <Table2 size={14} aria-hidden />)}
+                {row(null, 'Borders and Shading…', () => setBordersDialog(true), false, <PaintBucket size={14} aria-hidden />)}
               </div>
             );
           }}
@@ -307,6 +314,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
       </div>
 
         {drawing && <DrawTableOverlay onDone={() => setDrawing(false)} />}
+        {bordersDialog && <BordersShadingDialog initialPen={border} onClose={() => setBordersDialog(false)} />}
         </>
       )}
       {part === 'layout' && (

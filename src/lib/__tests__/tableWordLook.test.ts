@@ -15,7 +15,7 @@ const doc = {
     children: [
       { type: 'tablerow', version: 1, children: [cell('Head A'), cell('Head B')] },
       { type: 'tablerow', version: 1, $: { kwRow: { cantSplit: true } }, children: [
-        cell('Down', { verticalAlign: 'middle', $: { kwCell: { borders: { bottom: { width: 3, color: '#ff0000', style: 'dashed' } }, textDir: 'tbrl' } } }),
+        cell('Down', { verticalAlign: 'middle', $: { kwCell: { borders: { bottom: { width: 3, color: '#ff0000', style: 'dashed' }, diagDown: { width: 1, color: '#0000ff', style: 'solid' } }, textDir: 'tbrl' } } }),
         cell('Plain'),
       ] },
     ],
@@ -32,6 +32,7 @@ it('exports a table with its style, borders, alignment, text direction and margi
   expect(xml).toMatch(/<w:cantSplit\/>|<w:cantSplit w:val="true"\/>/);
   expect(xml).toContain('<w:bottom w:val="dashed" w:color="FF0000" w:sz="18"/>');
   expect(xml).toContain('<w:vAlign w:val="center"/>');
+  expect(xml).toContain('<w:tl2br w:val="single" w:color="0000FF" w:sz="6"/></w:tcBorders>');
   expect(xml).toContain('<w:textDirection w:val="tbRl"/>');
   expect(xml).toMatch(/<w:tblCellMar>.*<w:left w:type="dxa" w:w="150"\/>/);
 
@@ -44,4 +45,5 @@ it('exports a table with its style, borders, alignment, text direction and margi
   const kwCell = down.$?.kwCell as { textDir?: string; borders?: Record<string, { style: string; color: string; width: number }> };
   expect(kwCell.textDir).toBe('tbrl');
   expect(kwCell.borders?.bottom).toEqual({ width: 3, color: '#ff0000', style: 'dashed' });
+  expect(kwCell.borders?.diagDown).toEqual({ width: 1, color: '#0000ff', style: 'solid' });
 });

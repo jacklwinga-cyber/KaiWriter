@@ -11,7 +11,7 @@ import {
   type TableNode,
 } from '@lexical/table';
 import type { LexicalEditor } from 'lexical';
-import { $getCellBorders, $getCellTextDir, $getTableDesign, $getTableMargins, borderCss, cellLook, contrastText } from './tableDesign';
+import { $getCellBorders, $getCellTextDir, $getTableDesign, $getTableMargins, borderCss, cellLook, contrastText, diagonalCss } from './tableDesign';
 
 /** The <table> element for a table node (the node's DOM may be a scroll wrapper). */
 export function tableElementFor(editor: LexicalEditor, table: TableNode): HTMLTableElement | null {
@@ -122,6 +122,7 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
     el.style.borderRight = borderCss(look.borders.right);
     el.style.borderBottom = borderCss(look.borders.bottom);
     el.style.borderLeft = borderCss(look.borders.left);
+    el.style.backgroundImage = diagonalCss($getCellBorders(cell));
     el.style.padding = `${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px`;
     const dir = $getCellTextDir(cell);
     // Word's top-to-bottom reads down the cell; bottom-to-top reads up it.

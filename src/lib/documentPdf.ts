@@ -53,7 +53,7 @@ export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:P
 }
 
 /** Cell styles the editor paints (table style, banding, borders, margins, text direction). */
-const CELL_LOOK=['background-color','color','font-weight','border-top','border-right','border-bottom','border-left','padding','writing-mode','vertical-align'];
+const CELL_LOOK=['background-color','background-image','color','font-weight','border-top','border-right','border-bottom','border-left','padding','writing-mode','vertical-align'];
 
 /**
  * The HTML export has only the cells' own settings; a table's style and the

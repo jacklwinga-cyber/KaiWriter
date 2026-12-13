@@ -177,7 +177,7 @@ type WordBorder = { width: number; color: string; style: 'solid' | 'dashed' | 'd
 export interface DocxCellProps {
   fill: string | null;
   /** Borders set on the cell, or on the table, as KaiWriter's own cell borders. */
-  borders: Partial<Record<Side, WordBorder>>;
+  borders: Partial<Record<Side | 'diagDown' | 'diagUp', WordBorder>>;
   valign: 'middle' | 'bottom' | null;
   textDir: 'tbrl' | 'btlr' | null;
 }
@@ -226,6 +226,10 @@ export function readDocxTableProperties(documentXml: string): DocxTableProps[] {
           const b = readBorder(el, attr);
           if (b) borders[side] = b;
         }
+        const down = readBorder(children(tcBorders, 'tl2br')[0], attr);
+        const up = readBorder(children(tcBorders, 'tr2bl')[0], attr);
+        if (down && down.style !== 'none') borders.diagDown = down;
+        if (up && up.style !== 'none') borders.diagUp = up;
       }
       const vAlign = attr(tcPr ? children(tcPr, 'vAlign')[0] : undefined, 'val');
       const dir = attr(tcPr ? children(tcPr, 'textDirection')[0] : undefined, 'val');

@@ -21,6 +21,10 @@ export interface CellBorders {
   right?: BorderSide;
   bottom?: BorderSide;
   left?: BorderSide;
+  /** Diagonal from the top-left corner to the bottom-right (Word's Diagonal Down Border). */
+  diagDown?: BorderSide;
+  /** Diagonal from the bottom-left corner to the top-right (Word's Diagonal Up Border). */
+  diagUp?: BorderSide;
 }
 
 export type TableStyleId =
@@ -273,7 +277,7 @@ export function normalizeBorderSide(value: unknown): BorderSide | undefined {
 export function normalizeBorders(value: unknown): CellBorders {
   const v = (value ?? {}) as Record<string, unknown>;
   const out: CellBorders = {};
-  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+  for (const side of ['top', 'right', 'bottom', 'left', 'diagDown', 'diagUp'] as const) {
     const b = normalizeBorderSide(v[side]);
     if (b) out[side] = b;
   }
@@ -486,4 +490,14 @@ export function marginsFromJson(node: WithState): CellMargins | null {
 
 export function rowCantSplitFromJson(node: WithState): boolean {
   return (node.$?.kwRow as { cantSplit?: unknown } | undefined)?.cantSplit === true;
+}
+
+/** CSS background drawing a cell's diagonal lines ('' when it has none). */
+export function diagonalCss(borders: CellBorders): string {
+  const line = (dir: string, b: BorderSide | undefined) => {
+    if (!b || b.width <= 0 || b.style === 'none') return null;
+    const half = Math.max(0.5, b.width / 2);
+    return `linear-gradient(${dir}, transparent calc(50% - ${half}px), ${b.color} calc(50% - ${half}px), ${b.color} calc(50% + ${half}px), transparent calc(50% + ${half}px))`;
+  };
+  return [line('to top right', borders.diagDown), line('to bottom right', borders.diagUp)].filter(Boolean).join(', ');
 }

@@ -336,6 +336,37 @@ function styleCellText(nodes:SerializedNode[],bold:boolean,colour:string|null):S
  });
 }
 
+/** Each body table cell's diagonal lines, in the order Word's XML lists the cells (null = none). */
+function cellDiagonals(root:SerializedNode|undefined,notes:NoteMap):Array<string|null> {
+ const out:Array<string|null>=[];
+ const walk=(n:SerializedNode)=>{
+  if(n.type==='tablecell'){
+   const b=cellBordersFromJson(n as {$?:Record<string,unknown>});
+   const xml=(['diagDown','diagUp'] as const).map(k=>{const w=wordBorder(b[k]??null);return b[k]&&w.style!==BorderStyle.NONE?`<w:${k==='diagDown'?'tl2br':'tr2bl'} w:val="${w.style}" w:color="${w.color}" w:sz="${w.size}"/>`:'';}).join('');
+   out.push(xml||null);
+  }
+  for(const c of n.children??[])walk(c);
+ };
+ for(const n of root?.children??[]) if(!notes.has(n.$?.generatedReference??''))walk(n);
+ return out;
+}
+
+/** Word's diagonal cell borders (w:tl2br, w:tr2bl), which the docx library can't write, added to each cell's w:tcBorders. */
+export function applyDiagonals(xml:string,diagonals:Array<string|null>):string {
+ const starts=[...xml.matchAll(/<w:tc>|<w:tc\s[^>]*>/g)].map(m=>m.index??0);
+ if(starts.length!==diagonals.length)return xml;
+ let out='';let from=0;
+ starts.forEach((start,i)=>{
+  const extra=diagonals[i];
+  if(!extra)return;
+  const end=xml.indexOf('</w:tcBorders>',start);
+  const next=starts[i+1]??xml.length;
+  if(end<0||end>next)return;
+  out+=xml.slice(from,end)+extra;from=end;
+ });
+ return out+xml.slice(from);
+}
+
 async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),listRef?:string):Promise<(Paragraph|Table)[]> {
  const result:(Paragraph|Table)[]=[];
  for(const node of nodes) {
@@ -565,6 +596,8 @@ export async function lexicalToDocxBlob(editorStateJson: unknown, title='Documen
   numbering:{config:[{reference:'kw-numbered',levels:Array.from({length:9},(_,level)=>({level,format:LevelFormat.DECIMAL,text:`%${level+1}.`,alignment:AlignmentType.START}))},...listConfigs]},
   sections:layouts.map((l,k)=>sectionOptions(l,k===0?undefined:breaks[k-1].start,sectionChildren[k],{border,branding,watermarkText,title}))});
  let blob=await Packer.toBlob(doc);
+ const diagonals=cellDiagonals(root,notes);
+ if(diagonals.some(Boolean)){const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(blob);const f=zip.file('word/document.xml');if(f){zip.file('word/document.xml',applyDiagonals(await f.async('string'),diagonals));blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}}
  if(equationXml.length){const JSZip=(await import('jszip')).default;const zip=await JSZip.loadAsync(blob);const f=zip.file('word/document.xml');if(f){let xml=applyEquations(await f.async('string'),equationXml);const open=xml.match(/<w:document\b[^>]*>/);if(open&&!open[0].includes('xmlns:m='))xml=xml.replace(open[0],open[0].replace(/>$/,' xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">'));zip.file('word/document.xml',xml);blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}}
  // Bookmarks need their own ids, and the contents a real Word field.
  if(/"type":"(toc|bookmark|note|caption-number|cross-ref)"|"kwAnchor"/.test(JSON.stringify(root??{})))blob=await finishReferences(blob);
