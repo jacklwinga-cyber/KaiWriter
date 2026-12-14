@@ -40,8 +40,10 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
   const [review, setReview] = useState<{ mine: BrandProfile; pack: BrandPack } | null>(null);
 
   useEffect(() => {
-    listBrandProfiles().then((rows) => { setProfiles(rows); setActiveId((id) => id || rows[0]?.id || ''); })
-      .catch(() => { setProfiles([]); setStatus('Brand profiles could not be opened on this device.'); });
+    let live = true; // ignore a late answer once the panel has closed
+    listBrandProfiles().then((rows) => { if (!live) return; setProfiles(rows); setActiveId((id) => id || rows[0]?.id || ''); })
+      .catch(() => { if (!live) return; setProfiles([]); setStatus('Brand profiles could not be opened on this device.'); });
+    return () => { live = false; };
   }, []);
   const flush = useCallback(async () => {
     const p = pending.current;
