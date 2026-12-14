@@ -20,6 +20,11 @@ import { getPlainTextFromEditor, getSelectionPlainTextRange, selectPlainTextRang
 import { diffStats, diffWords } from '../../../lib/wordDiff';
 import { $insertRewriteAfterRange, $replaceRangeWithRewrite, rewriteParagraphs } from '../rewriteApply';
 import { currentTrackingInfo } from '../trackChanges';
+import { connectOpenAIKey, DEFAULT_OPENAI_MODEL, disconnectOpenAIKey, openAIKeyConnected, openAIModel, requestOpenAIRewrite } from '../../../lib/aiRewriteOpenAI';
+
+type Provider = 'anthropic' | 'openai';
+const PROVIDER_NAME: Record<Provider, string> = { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
+const isConnected = (p: Provider) => (p === 'anthropic' ? anthropicKeyConnected() : openAIKeyConnected());
 
 interface Pending {
   start: number;
@@ -41,14 +46,17 @@ const STALE = 'The selected text has changed since it was rewritten. Select it a
 const hint = { display: 'block', margin: '8px 12px', lineHeight: 1.45 } as const;
 
 /**
- * Review ▸ Rewrite: rewrite the selection with Claude. Nothing is sent until
- * the person has added their own Anthropic key, ticked the consent box, and
- * clicked a style; then only the selected text goes to Anthropic.
+ * Review ▸ Rewrite: rewrite the selection with Claude or an OpenAI model.
+ * Nothing is sent until the person has added their own key for the chosen
+ * service, ticked the consent box, and clicked a style; then only the
+ * selected text goes to that service.
  */
 export function RewritePanel({ languageCode }: { languageCode: string }) {
   const [editor] = useLexicalComposerContext();
-  const [connected, setConnected] = useState(anthropicKeyConnected);
+  const [provider, setProvider] = useState<Provider>(() => (openAIKeyConnected() && !anthropicKeyConnected() ? 'openai' : 'anthropic'));
+  const [connected, setConnected] = useState(() => isConnected(provider));
   const [keyInput, setKeyInput] = useState('');
+  const [modelInput, setModelInput] = useState(DEFAULT_OPENAI_MODEL);
   const [consent, setConsent] = useState(false);
   const [selectionWords, setSelectionWords] = useState(0);
   const [loading, setLoading] = useState<Pending | null>(null);
@@ -58,10 +66,11 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   const inFlight = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const update = () => { setConnected(anthropicKeyConnected()); setConsent(false); };
+    const update = () => { setConnected(isConnected(provider)); setConsent(false); };
+    update();
     window.addEventListener(AI_KEY_EVENT, update);
     return () => window.removeEventListener(AI_KEY_EVENT, update);
-  }, []);
+  }, [provider]);
 
   // How much is selected (refreshed shortly after selection or text changes).
   useEffect(() => {
@@ -81,14 +90,14 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   useEffect(() => () => inFlight.current?.abort(), []);
 
   const saveKey = () => {
-    try { connectAnthropicKey(keyInput); setKeyInput(''); setError(null); setNotice('Key added for this tab. It is not saved and is forgotten when you close or reload KaiWriter.'); }
+    try { if (provider === 'anthropic') connectAnthropicKey(keyInput); else connectOpenAIKey(keyInput, modelInput); setKeyInput(''); setError(null); setNotice('Key added for this tab. It is not saved and is forgotten when you close or reload KaiWriter.'); }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not use this key.'); }
   };
 
   const run = async (style: RewriteStyle, target?: Pending) => {
     setError(null);
     setNotice(null);
-    if (!consent) { setError('Tick the box to allow sending the selected text to Anthropic first.'); return; }
+    if (!consent) { setError(`Tick the box to allow sending the selected text to ${PROVIDER_NAME[provider]} first.`); return; }
     let pending = target ? { ...target, style } : null;
     if (!pending) {
       const range = getSelectionPlainTextRange(editor);
@@ -107,7 +116,9 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
     setLoading(pending);
     setResult(null);
     try {
-      const reply = await requestRewrite(pending.sent, style, { language: languageCode, signal: controller.signal });
+      const reply = provider === 'anthropic'
+        ? await requestRewrite(pending.sent, style, { language: languageCode, signal: controller.signal })
+        : await requestOpenAIRewrite(pending.sent, style, { language: languageCode, signal: controller.signal });
       if (controller.signal.aborted) return;
       setResult({ ...pending, rewrite: reply.rewrite, unchanged: reply.unchanged });
     } catch (err) {
@@ -151,16 +162,28 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
     return (
       <div className={assistStyles.controls} aria-label="AI rewriting setup">
         <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
-          <Sparkles size={12} /> Rewrite the text you select with Claude, Anthropic’s AI: improve it, change its tone, shorten, simplify, expand or summarise.
+          <Sparkles size={12} /> Rewrite the text you select with AI: improve it, change its tone, shorten, simplify, expand or summarise. This is optional; KaiWriter’s own checks never send text anywhere.
         </p>
+        <fieldset style={{ border: 'none', margin: 0, padding: 0, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <legend style={{ padding: 0, marginBottom: 4 }}>AI service</legend>
+          <label><input type="radio" name="kw-ai-provider" checked={provider === 'anthropic'} onChange={() => { setProvider('anthropic'); setError(null); }} /> Claude, by Anthropic</label>
+          <label><input type="radio" name="kw-ai-provider" checked={provider === 'openai'} onChange={() => { setProvider('openai'); setError(null); }} /> OpenAI</label>
+        </fieldset>
         <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
-          It uses your own Anthropic API key and your Anthropic account is charged for each rewrite. The key stays in this tab only: it isn’t saved, and it is forgotten when you close or reload KaiWriter.
+          It uses your own {PROVIDER_NAME[provider]} API key and that account is charged for each rewrite. The key stays in this tab only: it isn’t saved, and it is forgotten when you close or reload KaiWriter.
         </p>
-        <label style={{ fontSize: 12 }}>Anthropic API key
-          <input type="password" autoComplete="off" spellCheck={false} value={keyInput} placeholder="sk-ant-…"
+        <label style={{ fontSize: 12 }}>{provider === 'anthropic' ? 'Anthropic' : 'OpenAI'} API key
+          <input type="password" autoComplete="off" spellCheck={false} value={keyInput} placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
             onChange={(e) => setKeyInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveKey(); }}
             style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 8px', boxSizing: 'border-box' }} />
         </label>
+        {provider === 'openai' && (
+          <label style={{ fontSize: 12 }}>Model
+            <input type="text" autoComplete="off" spellCheck={false} value={modelInput} onChange={(e) => setModelInput(e.target.value)}
+              style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 8px', boxSizing: 'border-box' }} />
+            <span style={{ display: 'block', marginTop: 2, opacity: 0.8 }}>Use a model your OpenAI account can access. Responses aren’t stored by OpenAI.</span>
+          </label>
+        )}
         <button type="button" className={assistStyles.runBtn} disabled={!keyInput.trim()} onClick={saveKey}><KeyRound size={14} /> Use this key</button>
         {error && <p className={assistStyles.error} role="alert">{error}</p>}
       </div>
@@ -171,7 +194,7 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
     <>
       <div className={assistStyles.controls}>
         <label style={{ fontSize: 12, lineHeight: 1.5 }}>
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Allow sending the text I select to Anthropic (Claude) when I choose a style. Nothing else is sent.
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Allow sending the text I select to {provider === 'anthropic' ? 'Anthropic (Claude)' : `OpenAI (${openAIModel()})`} when I choose a style. Nothing else is sent.
         </label>
         <p className={assistStyles.manualHint} style={{ margin: 0 }}>
           <TextCursorInput size={12} />
@@ -227,7 +250,7 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
 
       <p className={assistStyles.manualHint} style={hint}>
         <Info size={12} /> AI can make mistakes. Check the rewrite before replacing your text.{' '}
-        <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none', marginTop: 6 }} onClick={() => { cancel(); disconnectAnthropicKey(); setResult(null); }}>Remove my API key</button>
+        <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none', marginTop: 6 }} onClick={() => { cancel(); if (provider === 'anthropic') disconnectAnthropicKey(); else disconnectOpenAIKey(); setResult(null); }}>Remove my API key</button>
       </p>
     </>
   );

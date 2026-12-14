@@ -5,7 +5,8 @@ import {TYPO_CORRECTIONS,loadWritingPreferences} from './writingPreferences';
 import {offlineSpelling} from './offlineSpelling';
 import { LOCAL_ONLY } from './deploymentMode';
 import {clarityFindings,toneFindings} from './clarityTone';
-export type WritingIssueKind = 'grammar' | 'spelling' | 'punctuation' | 'style' | 'clarity' | 'tone';
+import type { WritingIssueKind } from '../../packages/kaiproofread/src/types';
+export type { WritingIssueKind };
 
 export interface WritingIssue {
   id: string;
