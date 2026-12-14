@@ -99,6 +99,8 @@ export interface PrintChoice {
   brand?: import('../brand/brandProfile').BrandProfile | null;
   /** A printer profile for colour-managed CMYK, and how to map colours into it. */
   icc?: { bytes: Uint8Array; name: string; intent: import('./icc').Intent } | null;
+  /** With conditionId 'custom': the printer's own condition, named as they give it. */
+  customCondition?: { identifier: string; condition: string };
 }
 export interface PrintResult { bytes: Uint8Array; substitutions: string[]; flattened: string[]; check: import('./printProduction').PdfXCheck | null }
 
@@ -118,7 +120,7 @@ export async function printPdf(design: Design, c: PrintChoice): Promise<PrintRes
   const pp = await import('./printProduction');
   const pdfx = c.standard === 'pdfx1a';
   const colour = pdfx ? 'cmyk' : c.colour;
-  const cond = pp.OUTPUT_CONDITIONS.find((x) => x.id === c.conditionId) ?? pp.OUTPUT_CONDITIONS[0];
+  if (pdfx && c.conditionId === 'custom' && !c.icc) throw new Error('A printer’s own printing condition needs their ICC profile: load it under Colour management, or choose a standard condition.');
   const anyMarks = Object.values(c.marks).some(Boolean);
   const brandCmyk = new Map((c.brand?.colours ?? []).filter((x) => x.cmyk).map((x) => [x.hex.toUpperCase(), x.cmyk!]));
   const flattened = new Set<string>();
@@ -136,7 +138,7 @@ export async function printPdf(design: Design, c: PrintChoice): Promise<PrintRes
     cmykFor: (hex) => brandCmyk.get(hex) ?? (convert ? convert(hexToRgbTuple(hex)) : undefined),
     flattenTransparency: pdfx,
     onFlatten: (n) => flattened.add(n.name),
-    pdfx: pdfx ? { identifier: cond.identifier, condition: c.icc ? `${cond.condition} (profile: ${c.icc.name})` : cond.condition, profile: c.icc?.bytes } : undefined,
+    pdfx: pdfx ? { ...pp.resolveOutputIntent(c.conditionId, c.customCondition, c.icc?.name), profile: c.icc?.bytes } : undefined,
     embedImage: colour === 'cmyk' ? pp.cmykImageEmbedder(decodePixels, firstBg, imageConvert) : undefined,
     decorate: anyMarks ? pp.printerMarks({ ...c.marks, fileName: c.fileName, date: new Date() }) : undefined,
   });

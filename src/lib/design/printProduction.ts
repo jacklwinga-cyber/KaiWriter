@@ -3,7 +3,7 @@
  * and PDF/X-1a:2001 output with KaiWriter's own conformance checks.
  */
 import {
-  PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
+  PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, PDFHexString, decodePDFRawStream,
   type PDFFont, type PDFPage, type PDFObject,
   closePath, endText, beginText, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, fill, setFillingCmykColor, setFontAndSize,
   setLineWidth, setStrokingCmykColor, setTextMatrix, showText, stroke, appendBezierCurve,
@@ -26,6 +26,34 @@ export const OUTPUT_CONDITIONS: OutputCondition[] = [
   { id: 'swop', identifier: 'CGATS TR 001', label: 'USA · web coated (SWOP)', condition: 'SWOP (Publication) Grade 1 Paper, CGATS TR 001' },
   { id: 'japan', identifier: 'JC200103', label: 'Japan · coated (Japan Color 2001)', condition: 'Japan Color 2001 Coated, sheet-fed offset on coated paper' },
 ];
+
+/** Characterisations a profile can be recognised by, from its name or 'targ' tag. Order matters: newer first. */
+const CONDITION_HINTS: Array<[string, RegExp]> = [
+  ['fogra51', /fogra\s*51|pso\s*coated\s*v3/i],
+  ['fogra47', /fogra\s*47|pso\s*uncoated/i],
+  ['fogra39', /fogra\s*39|iso\s*coated\s*v2|coated\s*fogra39/i],
+  ['gracol', /gracol|crpc\s*6|cgats\s*21-?2/i],
+  ['swop', /swop|us\s*web\s*coated|cgats\s*tr\s*001/i],
+  ['japan', /japan\s*colou?r\s*2001|jc\s*200103/i],
+];
+
+/** The registered printing condition a printer profile was made for, or null when it can't be told. */
+export function conditionForProfile(description: string, target = ''): OutputCondition | null {
+  const text = `${target} ${description}`;
+  const hit = CONDITION_HINTS.find(([, re]) => re.test(text));
+  return hit ? OUTPUT_CONDITIONS.find((c) => c.id === hit[0]) ?? null : null;
+}
+
+/** The output intent a PDF/X file names: a registered condition, or the printer's own (which needs its profile embedded). */
+export function resolveOutputIntent(conditionId: string, custom: { identifier: string; condition: string } | undefined, profileName: string | undefined): { identifier: string; condition: string; registry?: string } {
+  if (conditionId === 'custom') {
+    const identifier = (custom?.identifier || profileName || 'Custom').trim().slice(0, 120);
+    // Not in the ICC registry: no RegistryName, and the embedded profile defines the condition.
+    return { identifier, condition: (custom?.condition || (profileName ? `Printing condition of the profile "${profileName}"` : identifier)).trim().slice(0, 250), registry: '' };
+  }
+  const cond = OUTPUT_CONDITIONS.find((x) => x.id === conditionId) ?? OUTPUT_CONDITIONS[0];
+  return { identifier: cond.identifier, condition: profileName ? `${cond.condition} (profile: ${profileName})` : cond.condition };
+}
 
 /* ---------- Effective resolution ---------- */
 
@@ -261,8 +289,9 @@ export async function validatePdfX(bytes: Uint8Array): Promise<PdfXCheck> {
   const pdfxIntent = intents?.asArray().map((r) => ctx.lookupMaybe(r, PDFDict)).find((d) => d?.get(PDFName.of('S'))?.toString() === '/GTS_PDFX');
   check(Boolean(pdfxIntent), 'There is no PDF/X output intent.');
   const ident = pdfxIntent?.lookup(PDFName.of('OutputConditionIdentifier'));
-  check(ident instanceof PDFString && Boolean(ident.decodeText()), 'The output intent has no OutputConditionIdentifier.');
-  check(Boolean(pdfxIntent?.get(PDFName.of('DestOutputProfile'))) || Boolean(OUTPUT_CONDITIONS.find((c) => ident instanceof PDFString && c.identifier === ident.decodeText())) || (pdfxIntent?.get(PDFName.of('RegistryName')) !== undefined), 'The output intent names an unregistered condition without an ICC profile.');
+  const identText = ident instanceof PDFString || ident instanceof PDFHexString ? ident.decodeText() : '';
+  check(Boolean(identText), 'The output intent has no OutputConditionIdentifier.');
+  check(Boolean(pdfxIntent?.get(PDFName.of('DestOutputProfile'))) || Boolean(OUTPUT_CONDITIONS.find((c) => c.identifier === identText)) || (pdfxIntent?.get(PDFName.of('RegistryName')) !== undefined), 'The output intent names an unregistered condition without an ICC profile.');
   doc.getPages().forEach((p, i) => {
     const mb = p.getMediaBox(), tb = p.node.get(PDFName.of('TrimBox')) ?? p.node.get(PDFName.of('ArtBox'));
     check(Boolean(tb), `Page ${i + 1} has no TrimBox.`);

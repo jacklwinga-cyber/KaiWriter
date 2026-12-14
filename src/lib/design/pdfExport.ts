@@ -101,6 +101,9 @@ export async function exportDesignPdf(design: Design, artboardIds: string[], o: 
 }
 
 /** The keys and output intent a PDF/X-1a:2001 file needs. */
+/** Plain ASCII stays a literal string; anything else is written as UTF-16 so readers show it correctly. */
+const pdfText = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? PDFString.of(s) : PDFHexString.fromText(s));
+
 function writePdfX(doc: PDFDocument, x: PdfXOptions, title: string): void {
   const ctx = doc.context;
   const info = ctx.lookup(ctx.trailerInfo.Info, PDFDict);
@@ -110,10 +113,10 @@ function writePdfX(doc: PDFDocument, x: PdfXOptions, title: string): void {
   info.set(PDFName.of('Trapped'), PDFName.of(x.trapped ? 'True' : 'False'));
   const intent = ctx.obj({
     Type: 'OutputIntent', S: 'GTS_PDFX',
-    OutputConditionIdentifier: PDFString.of(x.identifier),
-    OutputCondition: PDFString.of(x.condition),
-    RegistryName: PDFString.of(x.registry ?? 'http://www.color.org'),
-    Info: PDFString.of(x.condition),
+    OutputConditionIdentifier: pdfText(x.identifier),
+    OutputCondition: pdfText(x.condition),
+    ...(x.registry === '' ? {} : { RegistryName: PDFString.of(x.registry ?? 'http://www.color.org') }),
+    Info: pdfText(x.condition),
     ...(x.profile ? { DestOutputProfile: ctx.register(ctx.flateStream(x.profile, { N: 4 })) } : {}),
   });
   doc.catalog.set(PDFName.of('OutputIntents'), ctx.obj([ctx.register(intent)]));
