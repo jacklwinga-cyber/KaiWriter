@@ -3,9 +3,6 @@ import { LIMITS, newId, normalizeBrandProfile, type BrandProfile } from './brand
 import { listBrandProfiles, listDesigns, saveBrandProfile, saveDesignRecord } from './brandStore';
 
 type DesignLike = { id: string; updatedAt: number; brandId?: string | null; name?: string };
-/** Set by the design canvas module, which knows how to validate a design. */
-let normalizeDesign: ((v: unknown) => DesignLike | null) | null = null;
-export function registerDesignNormalizer(fn: (v: unknown) => DesignLike | null): void { normalizeDesign = fn; }
 
 export async function exportBrandBackup(): Promise<{ profiles: BrandProfile[]; designs: DesignLike[] }> {
   try {
@@ -16,14 +13,15 @@ export async function exportBrandBackup(): Promise<{ profiles: BrandProfile[]; d
 }
 
 /** Checks the backup's brand section and returns a step that adds it as copies. */
-export function prepareBrandRestore(value: unknown): { apply: () => Promise<void> } {
+export async function prepareBrandRestore(value: unknown): Promise<{ apply: () => Promise<void> }> {
   if (value === undefined || value === null) return { apply: async () => undefined };
   if (typeof value !== 'object') throw new Error('Invalid brand profiles in backup.');
   const v = value as { profiles?: unknown; designs?: unknown };
   if (v.profiles !== undefined && (!Array.isArray(v.profiles) || v.profiles.length > LIMITS.profiles)) throw new Error('Invalid brand profiles in backup.');
   if (v.designs !== undefined && (!Array.isArray(v.designs) || v.designs.length > 500)) throw new Error('Invalid designs in backup.');
   const profiles = ((v.profiles as unknown[] | undefined) ?? []).map(normalizeBrandProfile);
-  const designs = normalizeDesign ? ((v.designs as unknown[] | undefined) ?? []).map((d) => normalizeDesign!(d)).filter((d): d is DesignLike => Boolean(d)) : [];
+  const { normalizeDesign } = await import('../design/designStore');
+  const designs: DesignLike[] = ((v.designs as unknown[] | undefined) ?? []).map((d) => normalizeDesign(d)).filter((d): d is NonNullable<typeof d> => Boolean(d));
   return {
     apply: async () => {
       const ids = new Map<string, string>();

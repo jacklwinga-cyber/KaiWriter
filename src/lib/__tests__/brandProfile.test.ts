@@ -48,11 +48,11 @@ describe('brand profiles', () => {
     const before = (await listBrandProfiles()).length;
     const p = newBrandProfile('Gamma');
     p.templates.push({ id: 't1', name: 'Letterhead', kind: 'design', designId: 'd1', updatedAt: 1 });
-    await prepareBrandRestore({ profiles: [p], designs: [] }).apply();
+    await (await prepareBrandRestore({ profiles: [p], designs: [] })).apply();
     const rows = await listBrandProfiles();
     expect(rows).toHaveLength(before + 1);
     expect(rows.find((r) => r.name === 'Gamma (restored)')?.id).not.toBe(p.id);
-    expect(() => prepareBrandRestore({ profiles: 'x' })).toThrow();
+    await expect(prepareBrandRestore({ profiles: 'x' })).rejects.toThrow();
   });
 });
 

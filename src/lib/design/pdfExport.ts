@@ -1,0 +1,293 @@
+/**
+ * Vector PDF export of artboards: shapes and paths stay vectors, text is embedded with the
+ * real font (subset) or turned into outlines, images are placed at their size.
+ */
+import fontkit from '@pdf-lib/fontkit';
+import {
+  PDFDocument, PDFName, PDFNumber, type PDFFont, type PDFImage, type PDFOperator, type PDFPage,
+  appendBezierCurve, beginText, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo,
+  popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setFillingCmykColor, setFillingRgbColor, setFontAndSize, setGraphicsState,
+  setLineCap, setLineJoin, setLineWidth, setStrokingCmykColor, setStrokingRgbColor, setTextMatrix, showText, stroke, clip, LineCapStyle, LineJoinStyle,
+} from 'pdf-lib';
+import { absolutePoints, centre, polygonPoints, type Artboard, type Design, type DesignNode, type ImageNode, type PathPoint, type TextNode } from './model';
+import { loadFontStack, outlineText, placeText, type FontStack } from './fonts';
+import type { Measure } from './render';
+import { hexToRgb, rgbToCmyk } from '../brand/brandProfile';
+
+export interface PdfOptions {
+  colour: 'rgb' | 'cmyk';
+  text: 'embed' | 'outline';
+  includeBleed: boolean;
+  /** Extra margin around the bleed for printer marks (points). */
+  slug?: number;
+  /** Exact CMYK for brand colours, by upper-case HEX. */
+  cmykFor?: (hex: string) => [number, number, number, number] | undefined;
+  title?: string;
+  author?: string;
+  /** Embeds an image; the default embeds PNG/JPEG as RGB. Print export replaces this for CMYK. */
+  embedImage?: (doc: PDFDocument, node: ImageNode, png: () => Promise<Uint8Array>) => Promise<PDFImage | import('pdf-lib').PDFRef>;
+  /** Draws printer marks and the like after the artwork. */
+  decorate?: (page: PDFPage, g: PageGeometry, artboard: Artboard) => void | Promise<void>;
+  /** Called when a font had to be replaced, for the export report. */
+  onSubstitute?: (family: string, used: string) => void;
+  /** Turns an image node into PNG bytes at print size (browser canvas). */
+  rasterise?: (node: ImageNode) => Promise<Uint8Array>;
+}
+export interface PageGeometry { width: number; height: number; trim: { x: number; y: number; w: number; h: number }; bleed: number; slug: number }
+
+type Op = PDFOperator;
+
+export async function exportDesignPdf(design: Design, artboardIds: string[], o: PdfOptions, measure: Measure): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  doc.setTitle(o.title ?? design.name);
+  doc.setCreator('KaiWriter Brand Studio');
+  doc.setProducer('KaiWriter');
+  if (o.author) doc.setAuthor(o.author);
+  const fonts = new Map<Uint8Array, PDFFont>();
+  const stacks = new Map<string, FontStack>();
+  const images = new Map<string, PDFImage | import('pdf-lib').PDFRef>();
+  for (const id of artboardIds) {
+    const a = design.artboards.find((x) => x.id === id);
+    if (!a) continue;
+    const bleed = o.includeBleed ? a.bleed : 0;
+    const slug = o.slug ?? 0;
+    const width = a.w + 2 * (bleed + slug), height = a.h + 2 * (bleed + slug);
+    const page = doc.addPage([width, height]);
+    const g: PageGeometry = { width, height, trim: { x: bleed + slug, y: bleed + slug, w: a.w, h: a.h }, bleed, slug };
+    page.setTrimBox(g.trim.x, g.trim.y, a.w, a.h);
+    page.setBleedBox(slug, slug, a.w + 2 * bleed, a.h + 2 * bleed);
+    page.setCropBox(0, 0, width, height);
+    const ox = g.trim.x, oy = slug + bleed;
+    /** Artboard point → PDF point (y up). */
+    const P = (x: number, y: number): [number, number] => [ox + x, height - (oy + y)];
+    const ctx: Ctx = { doc, page, o, P, fonts, stacks, images, measure, gstates: new Map() };
+    const ops: Op[] = [];
+    if (a.background) {
+      const [x0, y0] = P(-bleed, a.h + bleed);
+      ops.push(pushGraphicsState(), ...fillColour(ctx, a.background), rectangle(x0, y0, a.w + 2 * bleed, a.h + 2 * bleed), fill(), popGraphicsState());
+    }
+    page.pushOperators(...ops);
+    // Clip artwork to the bleed edge so nothing spills into the marks area.
+    const [cx, cy] = P(-bleed, a.h + bleed);
+    page.pushOperators(pushGraphicsState(), rectangle(cx, cy, a.w + 2 * bleed, a.h + 2 * bleed), clip(), endPath());
+    for (const n of a.children) await drawNode(ctx, n, 1);
+    page.pushOperators(popGraphicsState());
+    if (o.decorate) await o.decorate(page, g, a);
+  }
+  return doc.save({ useObjectStreams: false });
+}
+
+interface Ctx {
+  doc: PDFDocument; page: PDFPage; o: PdfOptions; P: (x: number, y: number) => [number, number];
+  fonts: Map<Uint8Array, PDFFont>; stacks: Map<string, FontStack>; images: Map<string, PDFImage | import('pdf-lib').PDFRef>; measure: Measure;
+  gstates: Map<string, PDFName>;
+}
+
+export function cmykOf(ctx: { o: Pick<PdfOptions, 'cmykFor'> }, hex: string): [number, number, number, number] {
+  return ctx.o.cmykFor?.(hex.toUpperCase()) ?? rgbToCmyk(hexToRgb(hex));
+}
+function fillColour(ctx: Ctx, hex: string): Op[] {
+  if (ctx.o.colour === 'cmyk') { const [c, m, y, k] = cmykOf(ctx, hex); return [setFillingCmykColor(c / 100, m / 100, y / 100, k / 100)]; }
+  const [r, g, b] = hexToRgb(hex); return [setFillingRgbColor(r / 255, g / 255, b / 255)];
+}
+function strokeColour(ctx: Ctx, hex: string): Op[] {
+  if (ctx.o.colour === 'cmyk') { const [c, m, y, k] = cmykOf(ctx, hex); return [setStrokingCmykColor(c / 100, m / 100, y / 100, k / 100)]; }
+  const [r, g, b] = hexToRgb(hex); return [setStrokingRgbColor(r / 255, g / 255, b / 255)];
+}
+function opacityState(ctx: Ctx, alpha: number): Op[] {
+  if (alpha >= 0.999) return [];
+  const key = alpha.toFixed(3);
+  let name = ctx.gstates.get(key);
+  if (!name) {
+    const dict = ctx.doc.context.obj({ Type: 'ExtGState', ca: PDFNumber.of(alpha), CA: PDFNumber.of(alpha) });
+    name = ctx.page.node.newExtGState('GS', ctx.doc.context.register(dict));
+    ctx.gstates.set(key, name);
+  }
+  return [setGraphicsState(name)];
+}
+/** Rotation about the node's centre, in PDF space. */
+function rotation(ctx: Ctx, n: DesignNode): Op[] {
+  if (n.type === 'group' || !n.rotation) return [];
+  const c = centre(n);
+  const [cx, cy] = ctx.P(c.x, c.y);
+  const phi = (-n.rotation * Math.PI) / 180, cos = Math.cos(phi), sin = Math.sin(phi);
+  return [concatTransformationMatrix(cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy)];
+}
+function pathOps(ctx: Ctx, pts: PathPoint[], closed: boolean): Op[] {
+  const ops: Op[] = [moveTo(...ctx.P(pts[0].x, pts[0].y))];
+  const seg = (a: PathPoint, b: PathPoint) => {
+    if (a.out || b.in) { const c1 = a.out ?? a, c2 = b.in ?? b; ops.push(appendBezierCurve(...ctx.P(c1.x, c1.y), ...ctx.P(c2.x, c2.y), ...ctx.P(b.x, b.y))); }
+    else ops.push(lineTo(...ctx.P(b.x, b.y)));
+  };
+  for (let i = 1; i < pts.length; i++) seg(pts[i - 1], pts[i]);
+  if (closed && pts.length > 2) { seg(pts[pts.length - 1], pts[0]); ops.push(closePath()); }
+  return ops;
+}
+function paint(ctx: Ctx, fillHex: string | null, strokeHex: string | null, width: number, closed = true): Op[] {
+  const f = closed && fillHex, s = strokeHex && width > 0;
+  if (!f && !s) return [endPath()];
+  const ops: Op[] = [];
+  if (f) ops.push(...fillColour(ctx, fillHex!));
+  if (s) ops.push(...strokeColour(ctx, strokeHex!), setLineWidth(width), setLineJoin(LineJoinStyle.Round), setLineCap(LineCapStyle.Round));
+  ops.push(f && s ? fillAndStroke() : f ? fill() : stroke());
+  return ops;
+}
+const K = 0.5522847498;
+function shapePoints(n: import('./model').ShapeNode): PathPoint[] {
+  const { x, y, w, h } = n;
+  if (n.type === 'ellipse') {
+    const kx = (w / 2) * K, ky = (h / 2) * K, cx = x + w / 2, cy = y + h / 2;
+    return [
+      { x: cx, y, in: { x: cx - kx, y }, out: { x: cx + kx, y } },
+      { x: x + w, y: cy, in: { x: x + w, y: cy - ky }, out: { x: x + w, y: cy + ky } },
+      { x: cx, y: y + h, in: { x: cx + kx, y: y + h }, out: { x: cx - kx, y: y + h } },
+      { x, y: cy, in: { x, y: cy + ky }, out: { x, y: cy - ky } },
+    ];
+  }
+  if (n.type === 'rect') {
+    const r = Math.min(n.radius ?? 0, w / 2, h / 2);
+    if (!r) return [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+    const k = r * K;
+    return [
+      { x: x + r, y, in: { x: x + r - k, y } }, { x: x + w - r, y, out: { x: x + w - r + k, y } },
+      { x: x + w, y: y + r, in: { x: x + w, y: y + r - k } }, { x: x + w, y: y + h - r, out: { x: x + w, y: y + h - r + k } },
+      { x: x + w - r, y: y + h, in: { x: x + w - r + k, y: y + h } }, { x: x + r, y: y + h, out: { x: x + r - k, y: y + h } },
+      { x, y: y + h - r, in: { x, y: y + h - r + k } }, { x, y: y + r, out: { x, y: y + r - k } },
+    ];
+  }
+  return polygonPoints(n.sides ?? (n.type === 'star' ? 5 : 6), n.type === 'star' ? n.innerRatio ?? 0.45 : undefined).map((p) => ({ x: x + p.x * w, y: y + p.y * h }));
+}
+
+async function drawNode(ctx: Ctx, n: DesignNode, parentAlpha: number): Promise<void> {
+  if (n.hidden) return;
+  const alpha = Math.max(0, Math.min(1, n.opacity)) * parentAlpha;
+  if (n.type === 'group') { for (const c of n.children) await drawNode(ctx, c, alpha); return; }
+  const ops: Op[] = [pushGraphicsState(), ...opacityState(ctx, alpha), ...rotation(ctx, n)];
+  switch (n.type) {
+    case 'rect': case 'ellipse': case 'polygon': case 'star':
+      ops.push(...pathOps(ctx, shapePoints(n), true), ...paint(ctx, n.fill, n.stroke, n.strokeWidth));
+      break;
+    case 'line': {
+      const cy = n.y + n.h / 2;
+      ops.push(...pathOps(ctx, [{ x: n.x, y: cy }, { x: n.x + n.w, y: cy }], false), ...paint(ctx, null, n.stroke, n.strokeWidth, false));
+      break;
+    }
+    case 'path':
+      if (n.points.length > 1) ops.push(...pathOps(ctx, absolutePoints(n), n.closed), ...paint(ctx, n.closed ? n.fill : null, n.stroke, n.strokeWidth, n.closed));
+      break;
+    case 'image':
+      ops.push(...(await imageOps(ctx, n)));
+      break;
+    case 'text':
+      ops.push(...(await textOps(ctx, n)));
+      break;
+  }
+  ops.push(popGraphicsState());
+  ctx.page.pushOperators(...ops);
+}
+
+async function imageOps(ctx: Ctx, n: ImageNode): Promise<Op[]> {
+  const key = `${n.src.length}:${n.src.slice(-64)}:${ctx.o.colour}`;
+  let img = ctx.images.get(key);
+  if (!img) {
+    const png = async () => (ctx.o.rasterise ? ctx.o.rasterise(n) : dataUrlBytes(n.src));
+    if (ctx.o.embedImage) img = await ctx.o.embedImage(ctx.doc, n, png);
+    else if (/^data:image\/jpeg/i.test(n.src)) img = await ctx.doc.embedJpg(dataUrlBytes(n.src));
+    else if (/^data:image\/png/i.test(n.src)) img = await ctx.doc.embedPng(dataUrlBytes(n.src));
+    else img = await ctx.doc.embedPng(await png());
+    ctx.images.set(key, img);
+  }
+  const ref = 'ref' in img ? img.ref : img;
+  const name = ctx.page.node.newXObject('Im', ref);
+  // Work out the drawn rectangle for contain / cover / fill.
+  const ar = n.naturalWidth / Math.max(1, n.naturalHeight);
+  let w = n.w, h = n.h;
+  if (n.fit !== 'fill') {
+    const boxAr = n.w / Math.max(0.01, n.h);
+    const wider = ar > boxAr;
+    if ((n.fit === 'contain') === wider) { w = n.w; h = n.w / ar; } else { h = n.h; w = n.h * ar; }
+  }
+  const x = n.x + (n.w - w) / 2, y = n.y + (n.h - h) / 2;
+  const ops: Op[] = [];
+  if (n.fit === 'cover') { const [bx, by] = ctx.P(n.x, n.y + n.h); ops.push(rectangle(bx, by, n.w, n.h), clip(), endPath()); }
+  const [px, py] = ctx.P(x, y + h);
+  ops.push(concatTransformationMatrix(w, 0, 0, h, px, py), drawObject(name));
+  return ops;
+}
+export function dataUrlBytes(url: string): Uint8Array {
+  const comma = url.indexOf(',');
+  const meta = url.slice(0, comma), body = url.slice(comma + 1);
+  if (/;base64$/i.test(meta)) { const s = atob(body); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+  return new TextEncoder().encode(decodeURIComponent(body));
+}
+
+async function stackFor(ctx: Ctx, t: TextNode): Promise<FontStack> {
+  const key = `${t.fontFamily}|${t.fontWeight >= 600 ? 700 : 400}|${t.italic}`;
+  let s = ctx.stacks.get(key);
+  if (!s) {
+    s = await loadFontStack(t.fontFamily, t.fontWeight, t.italic);
+    if (s.substitute) ctx.o.onSubstitute?.(t.fontFamily, s.substitute);
+    ctx.stacks.set(key, s);
+  }
+  return s;
+}
+async function textOps(ctx: Ctx, t: TextNode): Promise<Op[]> {
+  const stack = await stackFor(ctx, t);
+  if (ctx.o.text === 'outline') {
+    const d = outlineText(t, stack, ctx.measure);
+    return d ? [...svgPathOps(ctx, d), ...fillColour(ctx, t.colour), fill()] : [];
+  }
+  const ops: Op[] = [...fillColour(ctx, t.colour)];
+  for (const run of placeText(t, stack, ctx.measure)) {
+    const bytes = stack.bytes[run.font];
+    let font = ctx.fonts.get(bytes);
+    if (!font) { font = await ctx.doc.embedFont(bytes, { subset: true }); ctx.fonts.set(bytes, font); }
+    const fontName = ctx.page.node.newFontDictionary(font.name, font.ref);
+    // Justified lines: place each word so the spacing matches the layout.
+    const pieces = run.wordSpacing ? splitWords(run.text) : [run.text];
+    let x = run.x;
+    const f = stack.fonts[run.font];
+    for (const piece of pieces) {
+      if (piece.trim()) {
+        const [px, py] = ctx.P(x, run.y);
+        ops.push(beginText(), setFontAndSize(fontName, run.size), setCharacterSpacing(run.letterSpacing), setTextMatrix(1, 0, 0, 1, px, py), showText(font.encodeText(piece)), endText());
+      }
+      const n = [...piece].length;
+      x += (f.layout(piece).advanceWidth / f.unitsPerEm) * run.size + n * run.letterSpacing + (piece.match(/ /g) ?? []).length * run.wordSpacing;
+    }
+    if (t.underline) {
+      const thick = Math.max(0.5, run.size * 0.06);
+      const [ux, uy] = ctx.P(run.x, run.y + run.size * 0.12 + thick);
+      ops.push(rectangle(ux, uy, x - run.x - run.letterSpacing, thick), fill());
+    }
+  }
+  return ops;
+}
+const splitWords = (s: string) => s.split(/( )/).filter(Boolean);
+
+/** Our own SVG path output (absolute M L Q C H V Z) as PDF path operators. */
+export function svgPathOps(ctx: Pick<Ctx, 'P'>, d: string): Op[] {
+  const ops: Op[] = [];
+  const re = /([MLQCHVZ])([^MLQCHVZ]*)/gi;
+  let cx = 0, cy = 0, sx = 0, sy = 0;
+  for (const m of d.matchAll(re)) {
+    const a = m[2].trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    switch (m[1].toUpperCase()) {
+      case 'M': cx = sx = a[0]; cy = sy = a[1]; ops.push(moveTo(...ctx.P(cx, cy))); break;
+      case 'L': cx = a[0]; cy = a[1]; ops.push(lineTo(...ctx.P(cx, cy))); break;
+      case 'H': cx = a[0]; ops.push(lineTo(...ctx.P(cx, cy))); break;
+      case 'V': cy = a[0]; ops.push(lineTo(...ctx.P(cx, cy))); break;
+      case 'C': ops.push(appendBezierCurve(...ctx.P(a[0], a[1]), ...ctx.P(a[2], a[3]), ...ctx.P(a[4], a[5]))); cx = a[4]; cy = a[5]; break;
+      case 'Q': {
+        // Quadratic → cubic.
+        const c1x = cx + (2 / 3) * (a[0] - cx), c1y = cy + (2 / 3) * (a[1] - cy);
+        const c2x = a[2] + (2 / 3) * (a[0] - a[2]), c2y = a[3] + (2 / 3) * (a[1] - a[3]);
+        ops.push(appendBezierCurve(...ctx.P(c1x, c1y), ...ctx.P(c2x, c2y), ...ctx.P(a[2], a[3])));
+        cx = a[2]; cy = a[3]; break;
+      }
+      case 'Z': ops.push(closePath()); cx = sx; cy = sy; break;
+    }
+  }
+  return ops;
+}

@@ -58,7 +58,7 @@ async function restoreBackup(file:File,scope:string):Promise<number> {
   }
  }
  if(new Set(backup.documents.map((d:{id:string})=>d.id)).size!==backup.documents.length)throw new Error('Backup contains duplicate document IDs.');
- const assets=await prepareBackupAssets(backup.assets);const brand=prepareBrandRestore(backup.brand);
+ const assets=await prepareBackupAssets(backup.assets);const brand=await prepareBrandRestore(backup.brand);
  const ids=new Map<string,string>();const folders=new Map<string,string>();
  for(const d of backup.documents)if(!d.purgedAt)ids.set(d.id,crypto.randomUUID());
  for(const f of stores.folders??[])folders.set(f.id,crypto.randomUUID());
