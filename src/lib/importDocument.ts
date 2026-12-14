@@ -119,10 +119,12 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   if(signal?.aborted)throw new Error('Opening cancelled.');
   const finished=finishDocx(htmlToEditorState(markDocxHtml(restoreWordImageLayout(result.value,xml)),prepared.savedStyles),prepared);
   content=finished.content;if(finished.comments.length)comments=finished.comments;
+  // Word text boxes, shapes and charts became drawings: draw them now (the editor draws any left).
+  try{const {drawImportedDrawings}=await import('./docxDrawingImport');const {drawingPng}=await import('./rasterize');content=await drawImportedDrawings(content,drawingPng);}catch{/* placeholders stay until the editor draws them */}
   warnings.push('Imported text, headings, lists, links, images and tables. Review page breaks, fonts and complex layouts before sending.');
   const archive=await wordArchiveParts(arrayBuffer);
   const converterMessages=result.messages.map(m=>m.message);
-  warnings.push(...wordFidelityNotes(archive.names,xml,converterMessages),...remainingConverterMessages(converterMessages));
+  warnings.push(...wordFidelityNotes(archive.names,prepared.sourceXml??xml,converterMessages),...remainingConverterMessages(converterMessages));
   if(comments?.length)warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);
   if(/<w:fldChar\b/.test(xml)) warnings.push('This file contains Word fields. Tables of contents, notes and cross-references are kept; other fields are kept as their last shown text. Keep the original Word file.');
   if(/<w:(ins|del)\b/.test(xml))warnings.push('Text revisions are preserved. Use Review → Word changes to accept or reject them. Structural revisions such as deleted rows require checking against the original.');
