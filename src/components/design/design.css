@@ -93,3 +93,9 @@
 .kw-ds .kw-ds-filebtn{position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--border-color);border-radius:6px;padding:4px 10px;font-size:13px}
 .kw-ds .kw-ds-filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .kw-ds-icc{display:flex;flex-direction:column;gap:6px}
+
+/* AI rewrite of a text box */
+.kw-ds-rewrite{margin-top:10px}
+.kw-ds-rewrite .kw-brand-ai{font-size:13px}
+.kw-ds-rewrite-result{border:1px solid var(--border-color,#c5ced9);border-radius:8px;padding:8px 10px;margin-top:8px;display:grid;gap:6px;font-size:13px}
+.kw-ds-rewrite-result p{margin:0}

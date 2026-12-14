@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CanvasRewrite } from './CanvasRewrite';
 import {
   ARTBOARD_PRESETS, UNIT_PT, findNode, moveToIndex, newArtboard, nextArtboardX, shapeToPathPoints, updateArtboard, updateNode, rotateNode, centre,
   type Artboard, type DesignNode, type ShapeNode, type TextNode, type Unit, makePath,
@@ -216,5 +217,6 @@ function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextN
     </div>
     <ColourField label="Text colour" value={n.colour} onChange={(v) => v && set({ colour: v })} api={api} allowNone={false} />
     <p className="kw-ds-hint">* Fonts marked with a star are not part of KaiWriter: PDF and image exports use Arimo in their place.</p>
+    <CanvasRewrite key={n.id} n={n} api={api} />
   </>;
 }
