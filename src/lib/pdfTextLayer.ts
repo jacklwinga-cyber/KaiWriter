@@ -6,6 +6,7 @@
  * bookmarks for the headings.
  */
 import type { jsPDF } from 'jspdf';
+import { latexToText } from '../components/editor/equations/latexText';
 
 export interface TextLine { page: number; x: number; y: number; width: number; size: number; text: string }
 export interface LinkBox { page: number; x: number; y: number; width: number; height: number; url?: string; target?: number }
@@ -58,15 +59,42 @@ async function fetchUnicodeFont(): Promise<ArrayBuffer> {
 
 const SKIP = 'script,style,[data-pdf-gap],[aria-hidden="true"]';
 
+
 /** Reads lines, links and headings from the laid-out article (CSS px, page by page). */
 export function collectTextLayer(article: HTMLElement, pageHeight: number, maxLines = 60000): TextLayer {
   const origin = article.getBoundingClientRect();
   const lines: TextLine[] = [];
-  const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.textContent?.trim() && !n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  // Text, plus each equation as one element: KaTeX's drawn glyphs would read as scattered
+  // fragments, so an equation's text is its plain form (E = mc²) over where it is drawn.
+  const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (n) => {
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        const el = n as Element;
+        if (el.matches(SKIP)) return NodeFilter.FILTER_REJECT;
+        return el.hasAttribute('data-latex') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+      return n.textContent?.trim() && !n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
   });
   const range = document.createRange();
-  for (let node = walker.nextNode() as Text | null; node && lines.length < maxLines; node = walker.nextNode() as Text | null) {
+  for (let next = walker.nextNode(); next && lines.length < maxLines; next = walker.nextNode()) {
+    if (next.nodeType === Node.ELEMENT_NODE) {
+      const el = next as HTMLElement;
+      const latex = el.getAttribute('data-latex') ?? '';
+      const plain = latexToText(latex);
+      // A symbol the PDF's fonts can't carry (∛, say): the LaTeX as typed is still searchable.
+      const text = textLayerCanCarry(plain, true) ? plain : latex.replace(/\s+/g, ' ').trim();
+      // A display equation is centred in a full-width block; its drawn part is the .katex inside.
+      const r = (el.querySelector('.katex') ?? el).getBoundingClientRect();
+      if (text && r.width && r.height) {
+        const size = Math.min(parseFloat(getComputedStyle(el).fontSize) || 16, r.height);
+        const top = r.top - origin.top;
+        const page = Math.floor((top + r.height / 2) / pageHeight);
+        lines.push({ page, x: r.left - origin.left, y: top + r.height - page * pageHeight - r.height * 0.22, width: r.width, size, text });
+      }
+      continue;
+    }
+    const node = next as Text;
     const style = getComputedStyle(node.parentElement!);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     const size = parseFloat(style.fontSize) || 16;
