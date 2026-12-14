@@ -19,7 +19,7 @@
 .kw-ds-bar button{padding:4px 7px}
 .kw-ds-tools button{width:30px;padding:0;font-size:15px}
 .kw-ds-tools button[aria-checked=true]{background:var(--accent-primary);color:var(--on-accent,#fff);border-color:transparent}
-.kw-ds-main{flex:1;display:grid;grid-template-columns:240px minmax(0,1fr) 260px;min-height:0}
+.kw-ds-main{flex:1;display:grid;grid-template-columns:240px 46px minmax(0,1fr) 260px;min-height:0;position:relative}
 .kw-ds-props{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .kw-ds-props h3,.kw-ds-props h4{margin:4px 0 0;font-size:13px}
 .kw-ds-side,.kw-ds-propbar{overflow:auto;background:var(--bg-surface);min-height:0}
@@ -68,12 +68,19 @@
 .kw-ds-text-editor{position:absolute;z-index:3;resize:none;border:1px dashed var(--accent-primary,#2563eb);background:transparent;padding:0;margin:0;outline:none;overflow:hidden;white-space:pre-wrap;transform-origin:center}
 .kw-ds-export{position:absolute;right:12px;top:50px;z-index:10;width:300px;padding:14px;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;box-shadow:var(--shadow-dropdown);display:flex;flex-direction:column;gap:10px}
 .kw-ds-status{display:flex;justify-content:space-between;gap:12px;padding:5px 12px;border-top:1px solid var(--border-color);font-size:12px;color:var(--text-secondary);background:var(--bg-primary)}
-@media (max-width:1100px){.kw-ds-main{grid-template-columns:200px minmax(0,1fr) 220px}}
+@media (max-width:1100px){.kw-ds-main{grid-template-columns:200px 46px minmax(0,1fr) 220px}}
+@media (max-width:1024px){
+  .kw-ds-main{grid-template-columns:46px minmax(0,1fr)}
+  .kw-ds-side,.kw-ds-propbar{display:none;position:absolute;top:0;bottom:0;z-index:6;width:min(320px,86vw);box-shadow:var(--shadow-dropdown,0 8px 24px rgb(0 0 0 / .2))}
+  .kw-ds-side{left:46px}.kw-ds-propbar{right:0}
+  .kw-ds-main.drawer-side .kw-ds-side,.kw-ds-main.drawer-props .kw-ds-propbar{display:block}
+  .kw-ds .kw-ks-drawer-btn{display:inline-block}
+}
 @media (max-width:760px){
-  .kw-ds{height:auto}
-  .kw-ds-main{grid-template-columns:1fr;grid-template-rows:auto 60vh auto}
-  .kw-ds-side,.kw-ds-propbar{border:0;border-bottom:1px solid var(--border-color);max-height:40vh}
+  .kw-ds{height:calc(100vh - 120px);min-height:480px}
   .kw-ds-name{width:140px}
+  .kw-ks-minimap{display:none}
+  .kw-ds button{min-height:36px}
 }
 @media (prefers-color-scheme:dark){.kw-ds-canvas-wrap{background:#111827}}
 .kw-ds-print{width:420px;max-height:calc(100% - 70px);overflow:auto}
@@ -99,3 +106,53 @@
 .kw-ds-rewrite .kw-brand-ai{font-size:13px}
 .kw-ds-rewrite-result{border:1px solid var(--border-color,#c5ced9);border-radius:8px;padding:8px 10px;margin-top:8px;display:grid;gap:6px;font-size:13px}
 .kw-ds-rewrite-result p{margin:0}
+
+/* KaiStudio workspace */
+.kw-ks-drawer-btn{display:none}
+.kw-ks-rail{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-right:1px solid var(--border-color);background:var(--bg-primary);overflow:auto}
+.kw-ks-rail [role=radiogroup]{display:flex;flex-direction:column;gap:3px}
+.kw-ds .kw-ks-rail button{width:34px;height:34px;padding:0;font-size:16px}
+.kw-ds .kw-ks-rail button[aria-checked=true]{background:var(--accent-primary);color:var(--on-accent,#fff);border-color:transparent}
+.kw-ds .kw-ks-rail .kw-ks-rail-toggle{margin-top:auto;font-size:13px;border-style:dashed}
+.kw-ks-ruler,.kw-ks-ruler-corner{position:absolute;z-index:2;background:var(--bg-primary,#f8fafc);color:var(--text-secondary,#475569);font:9px/1 Inter,system-ui,sans-serif;user-select:none;touch-action:none}
+.kw-ks-ruler-x{top:0;left:20px;right:0;border-bottom:1px solid var(--border-color);cursor:s-resize;overflow:hidden}
+.kw-ks-ruler-y{left:0;top:20px;bottom:0;border-right:1px solid var(--border-color);cursor:e-resize;overflow:hidden}
+.kw-ks-ruler-x svg{margin-left:-20px}.kw-ks-ruler-y svg{margin-top:-20px}
+.kw-ks-ruler line{stroke:currentColor;stroke-width:1;opacity:.6}
+.kw-ks-ruler text{fill:currentColor}
+.kw-ks-ruler .kw-ks-ruler-mark{stroke:#e11d48;opacity:1}
+.kw-ks-ruler-corner{top:0;left:0;border-right:1px solid var(--border-color);border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:center;font-size:8px}
+.kw-ks-guide line{stroke:#06b6d4}
+.kw-ks-guide .kw-ks-guide-hit{stroke:transparent}
+.kw-ks-guide.is-dragging,line.kw-ks-guide{stroke:#06b6d4;stroke-dasharray:4 3}
+.kw-ks-guide-tip{position:absolute;left:28px;top:28px;z-index:4;padding:3px 8px;border-radius:6px;background:#0f172a;color:#fff;font-size:12px;pointer-events:none}
+.kw-ks-minimap{position:absolute;right:10px;bottom:10px;z-index:3;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);box-shadow:0 2px 8px rgb(0 0 0 / .15);overflow:hidden;line-height:0}
+.kw-ks-minimap svg{cursor:pointer;touch-action:none}
+.kw-ks-minimap-view{fill:#2563eb22;stroke:#2563eb}
+.kw-ks-pointbar{position:absolute;left:50%;top:28px;transform:translateX(-50%);z-index:4;display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:calc(100% - 40px);padding:6px 8px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-surface);box-shadow:var(--shadow-dropdown,0 8px 24px rgb(0 0 0 / .15))}
+.kw-ks-pointbar span{font-size:12px;color:var(--text-secondary);margin-right:4px}
+.kw-ds .kw-ks-pointbar button{padding:3px 8px;min-height:28px}
+.kw-ks-viewmenu{position:relative}
+.kw-ks-viewmenu summary{list-style:none;cursor:pointer;padding:4px 10px;border:1px solid var(--border-color);border-radius:7px;min-height:30px;display:flex;align-items:center}
+.kw-ks-viewmenu summary::-webkit-details-marker{display:none}
+.kw-ks-viewmenu-body{position:absolute;top:calc(100% + 4px);left:0;z-index:12;width:290px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:10px;box-shadow:var(--shadow-dropdown,0 8px 24px rgb(0 0 0 / .2))}
+.kw-ks-viewmenu kbd,.kw-ks-fixed kbd{margin-left:auto;font:11px ui-monospace,monospace;padding:1px 5px;border:1px solid var(--border-color);border-radius:4px;color:var(--text-secondary)}
+.kw-ks-shortcuts{width:380px;max-height:calc(100% - 70px);overflow:auto;top:96px}
+.kw-ks-shortcuts h3{margin:0;font-size:15px}
+.kw-ks-shortcut-table{width:100%;border-collapse:collapse;font-size:13px}
+.kw-ks-shortcut-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary);padding:8px 0 4px}
+.kw-ks-shortcut-table td{padding:3px 0}
+.kw-ds .kw-ks-key{min-width:110px;font-family:ui-monospace,monospace}
+.kw-ds .kw-ks-key.is-recording{outline:2px solid var(--accent-primary)}
+.kw-ks-fixed{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:3px;font-size:12px}
+.kw-ks-fixed li{display:flex;gap:8px;align-items:center}.kw-ks-fixed kbd{margin-left:0;min-width:96px}
+/* Focus mode: just the canvas and the tools, full screen where the browser allows it. */
+.kw-ds.is-focus{position:fixed;inset:0;z-index:1000;height:auto;border-radius:0;border:0}
+.kw-ds.is-focus>.kw-ds-top,.kw-ds.is-focus>.kw-ds-bar,.kw-ds.is-focus .kw-ds-side,.kw-ds.is-focus .kw-ds-propbar,.kw-ds.is-focus>.kw-ds-status{display:none}
+.kw-ds.is-focus .kw-ds-main{grid-template-columns:46px minmax(0,1fr)}
+.kw-ds .kw-ks-focus-exit{position:absolute;top:10px;right:10px;z-index:20;box-shadow:0 2px 8px rgb(0 0 0 / .2)}
+/* Studio themes override the app's colours inside KaiStudio only. */
+.kw-ds[data-studio-theme=dark]{--bg-surface:#1b1f27;--bg-primary:#151820;--bg-paper:#232834;--bg-hover:#2a303c;--text-primary:#e7eaf0;--text-secondary:#a3acbb;--border-color:#343b48;--accent-light:#1e3a8a66;color-scheme:dark}
+.kw-ds[data-studio-theme=dark] .kw-ds-canvas-wrap{background:#0d1017}
+.kw-ds[data-studio-theme=light]{--bg-surface:#ffffff;--bg-primary:#f6f7f9;--bg-paper:#ffffff;--bg-hover:#edf1f6;--text-primary:#141a24;--text-secondary:#576074;--border-color:#d5dbe4;--accent-light:#dbeafe;color-scheme:light}
+.kw-ds[data-studio-theme=light] .kw-ds-canvas-wrap{background:#e5e7eb}

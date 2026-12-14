@@ -2,7 +2,7 @@ import type { Design, DesignNode, Guide, PathPoint } from '../../lib/design/mode
 import type { Measure } from '../../lib/design/render';
 import type { BrandProfile } from '../../lib/brand/brandProfile';
 
-export type Tool = 'select' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'pen' | 'text' | 'hand';
+export type Tool = 'select' | 'pencil' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'pen' | 'text' | 'hand';
 export interface View { zoom: number; x: number; y: number }
 export interface EditorApi {
   design: Design;
