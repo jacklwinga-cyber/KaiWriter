@@ -1,149 +1,131 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import {
-  formatPageNumber,
-  headerFooterForPage,
-  legacyHeaderFooterFields,
-  normalizePageSetup,
-  pageInches,
-  resolveHeaderFooters,
-} from '../pageSetup';
+import { fillFields, formatPageNumber, joinParts, pageHeaderFooter, splitParts } from '../headerFooter';
+import { normalizePageLayout } from '../pageLayout';
+import { normalizeSectionSettings, sectionLayouts } from '../sections';
+import { evenAndOddHeaders, headerFooterText, readWordSections, sectionBreaks } from '../docxSectionImport';
 import { lexicalToDocxBlob } from '../exportDocx';
-import { lexicalToPdfDefinition } from '../pdfDocument';
+import { addPageHeadersFooters } from '../documentPdf';
 
-const doc = { root: { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'text', text: 'Body', format: 0 }] }] } };
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+const para = (text: string) => ({ type: 'paragraph', version: 1, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] });
 
-async function docxPart(setup: object, part: RegExp) {
-  const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Plan', null, normalizePageSetup(setup)));
-  const names = Object.keys(zip.files).filter((n) => part.test(n)).sort();
-  return Promise.all(names.map((n) => zip.file(n)!.async('string')));
-}
-
-describe('Page numbers', () => {
-  it('formats numbers as Word does', () => {
-    expect([1, 4, 9, 14, 40].map((n) => formatPageNumber(n, 'lowerRoman'))).toEqual(['i', 'iv', 'ix', 'xiv', 'xl']);
-    expect(formatPageNumber(12, 'upperRoman')).toBe('XII');
-    expect([1, 26, 27, 28].map((n) => formatPageNumber(n, 'lowerLetter'))).toEqual(['a', 'z', 'aa', 'bb']);
+describe('header and footer', () => {
+  it('formats page numbers as Word does', () => {
+    expect([1, 4, 9, 14, 49].map((n) => formatPageNumber(n, 'lowerRoman'))).toEqual(['i', 'iv', 'ix', 'xiv', 'xlix']);
+    expect(formatPageNumber(1994, 'upperRoman')).toBe('MCMXCIV');
+    expect([1, 26, 27, 53].map((n) => formatPageNumber(n, 'lowerLetter'))).toEqual(['a', 'z', 'aa', 'aaa']);
     expect(formatPageNumber(3, 'upperLetter')).toBe('C');
+    expect(formatPageNumber(12)).toBe('12');
   });
 
-  it('starts at the chosen number and uses the format in headers', () => {
-    const setup = normalizePageSetup({
-      headerFooters: { default: { footer: { center: '{page} / {pages}' } } },
-      pageNumberStart: 3,
-      pageNumberFormat: 'lowerRoman',
+  it('splits and joins left, centre and right parts, and fills fields', () => {
+    expect(splitParts('Left')).toEqual(['Left', '', '']);
+    expect(splitParts('\tMiddle\tRight')).toEqual(['', 'Middle', 'Right']);
+    expect(joinParts(['', '', 'R'])).toBe('\t\tR');
+    expect(joinParts(['L', '', ''])).toBe('L');
+    expect(fillFields('{title} · {page}/{pages} · {date}', { page: 'iii', pages: 7, title: 'Report', date: '09/12/2026' })).toBe('Report · iii/7 · 09/12/2026');
+  });
+
+  it('gives the first page its own header and adds legacy page numbers on the right', () => {
+    const l = { headerText: 'H', footerText: 'F', showPageNumbers: true, differentFirstPage: true, firstHeaderText: '', firstFooterText: '\tCover' };
+    expect(pageHeaderFooter(l, true)).toEqual({ header: '', footer: '\tCover' });
+    expect(pageHeaderFooter(l, false)).toEqual({ header: 'H', footer: 'F\t\t{page}' });
+    expect(pageHeaderFooter({ footerText: 'Page {page}', showPageNumbers: true }, false).footer).toBe('Page {page}');
+  });
+
+  it('keeps the new settings through the page layout and sections', () => {
+    const layout = normalizePageLayout({ pageNumberFormat: 'upperRoman', differentFirstPage: true, firstHeaderText: 'x', pageSize: 'A4' });
+    expect(layout).toMatchObject({ pageNumberFormat: 'upperRoman', differentFirstPage: true, firstHeaderText: 'x' });
+    expect(normalizePageLayout({ pageNumberFormat: 'klingon' }).pageNumberFormat).toBeUndefined();
+    const s = normalizeSectionSettings({ pageNumberFormat: 'lowerLetter', differentFirstPage: false });
+    expect(sectionLayouts({ ...layout }, [{ start: 'nextPage', settings: s }])[1]).toMatchObject({ pageNumberFormat: 'lowerLetter', differentFirstPage: false });
+  });
+
+  it('reads centred and right-aligned Word header text, and title and date fields', () => {
+    const xml = `<w:hdr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" TITLE "><w:r><w:t>Old</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t xml:space="preserve">On </w:t></w:r><w:fldSimple w:instr=" DATE \\@ &quot;d MMM&quot; "><w:r><w:t>1 Jan</w:t></w:r></w:fldSimple></w:p></w:hdr>`;
+    expect(headerFooterText(xml)).toBe('\t{title}\n\t\tOn {date}');
+  });
+
+  it('exports and re-imports three-part headers, a different first page and roman numbers', async () => {
+    const layout = normalizePageLayout({
+      pageSize: 'A4', orientation: 'Portrait', margins: 'Normal',
+      headerText: 'Left\t{title}\tPage {page} of {pages}', footerText: '\t{date}',
+      differentFirstPage: true, firstHeaderText: '', firstFooterText: '\tCover page',
+      pageNumberFormat: 'lowerRoman', pageNumberStart: 3,
     });
-    expect(headerFooterForPage(setup, 1, 5, 'T').footer?.center).toBe('iii / 5');
-  });
-});
-
-describe('Headers and footers', () => {
-  it('reads older documents’ single header, footer and page number position', () => {
-    const all = resolveHeaderFooters(normalizePageSetup({ headerText: '{title}', footerText: 'Draft', pageNumbers: 'footer-center' }));
-    expect(all.default).toEqual({ header: { left: '{title}' }, footer: { left: 'Draft', center: 'Page {page} of {pages}' } });
-  });
-
-  it('keeps the old fields close for older app versions', () => {
-    expect(legacyHeaderFooterFields({ default: { header: { left: 'A', right: '{page}' }, footer: {} } }))
-      .toEqual({ headerText: 'A   {page}', footerText: undefined, pageNumbers: 'none' });
-  });
-
-  it('uses the first-page and even-page headers', () => {
-    const setup = normalizePageSetup({
-      differentFirstPage: true,
-      differentOddEven: true,
-      headerFooters: {
-        default: { header: { right: 'Odd {page}' } },
-        first: { header: { center: 'Cover' } },
-        even: { header: { left: 'Even {page}' } },
-      },
+    const doc = { root: { type: 'root', version: 1, children: [para('One'), { type: 'sectionbreak', version: 1, start: 'nextPage', settings: { pageNumberFormat: 'decimal', pageNumberStart: 1 } }, para('Two')] } };
+    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Report', null, layout));
+    const documentXml = await zip.file('word/document.xml')!.async('string');
+    expect(documentXml).toContain('<w:titlePg');
+    expect(documentXml).toMatch(/w:fmt="lowerRoman"/);
+    const parts = new Map<string, string>();
+    for (const name of Object.keys(zip.files)) if (/^word\/(header|footer)\d+\.xml$/.test(name)) parts.set(name, await zip.file(name)!.async('string'));
+    const all = [...parts.values()].join('');
+    expect(all).toMatch(/w:tab w:val="center"/);
+    expect(all).toMatch(/w:tab w:val="right"/);
+    expect(all).toContain('TITLE');
+    expect(all).toContain('DATE');
+    const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+    const { sections } = readWordSections(documentXml, rels, parts);
+    expect(sections).toHaveLength(2);
+    expect(sections[0].settings).toMatchObject({
+      headerText: 'Left\t{title}\tPage {page} of {pages}', footerText: '\t{date}',
+      differentFirstPage: true, firstHeaderText: '', firstFooterText: '\tCover page',
+      pageNumberFormat: 'lowerRoman', pageNumberStart: 3,
     });
-    expect(headerFooterForPage(setup, 1, 4, 'T').header?.center).toBe('Cover');
-    expect(headerFooterForPage(setup, 2, 4, 'T').header?.left).toBe('Even 2');
-    expect(headerFooterForPage(setup, 3, 4, 'T').header?.right).toBe('Odd 3');
+    const [br] = sectionBreaks(sections);
+    expect(br.settings).toMatchObject({ pageNumberStart: 1, pageNumberFormat: 'decimal' });
   });
 
-  it('exports first, even and default headers to Word with page number settings', async () => {
-    const setup = {
-      differentFirstPage: true,
-      differentOddEven: true,
-      pageNumberStart: 5,
-      pageNumberFormat: 'upperRoman',
-      headerFooters: {
-        default: { header: { left: '{title}', right: 'Page {page}' } },
-        first: {},
-        even: { header: { left: 'Even side' } },
-      },
-    };
-    const [documentXml] = await docxPart(setup, /^word\/document\.xml$/);
-    expect(documentXml).toMatch(/<w:titlePg\/>/);
-    expect(documentXml).toMatch(/<w:pgNumType w:start="5" w:fmt="upperRoman"\/>/);
-    expect(documentXml).toMatch(/w:headerReference w:type="even"/);
-    expect(documentXml).toMatch(/w:headerReference w:type="first"/);
-    const [settings] = await docxPart(setup, /^word\/settings\.xml$/);
-    expect(settings).toMatch(/<w:evenAndOddHeaders\/>/);
-    const headers = (await docxPart(setup, /^word\/header\d+\.xml$/)).join('\n');
-    expect(headers).toMatch(/Plan/);
-    expect(headers).toMatch(/Even side/);
-    expect(headers).toMatch(/<w:tab w:val="right"/);
-    expect(headers).toMatch(/PAGE/);
+  it('draws headers and footers on each PDF page', () => {
+    const article = document.createElement('article');
+    article.innerHTML = '<p>a</p><div data-section-break="nextPage" data-section="{&quot;footerText&quot;:&quot;Annex {page}&quot;,&quot;pageNumberStart&quot;:1}"></div><p>b</p>';
+    document.body.append(article);
+    // jsdom has no layout: give the blocks page positions by hand.
+    const tops = [96, 400, 1123 + 96];
+    Array.from(article.children).forEach((el, i) => { (el as HTMLElement).getBoundingClientRect = () => ({ top: tops[i], bottom: tops[i] + 20 } as DOMRect); });
+    article.getBoundingClientRect = () => ({ top: 0, bottom: 2246 } as DOMRect);
+    const pages = addPageHeadersFooters(article, normalizePageLayout({ headerText: '{title}', footerText: '\t{page} of {pages}', pageNumberFormat: 'upperRoman' }), 'Plan', 1123, { top: 96, right: 96, bottom: 96, left: 96 });
+    expect(pages).toBe(2);
+    const rows = Array.from(article.querySelectorAll('[data-pdf-header-footer]')).map((r) => r.textContent);
+    expect(rows).toEqual(['Plan', 'I of 2', 'Plan', 'Annex I']);
+    article.remove();
   });
 
-  it('exports custom margins to Word and PDF', async () => {
-    const setup = { margins: 'Custom', customMargins: { top: 0.5, right: 1.25, bottom: 0.75, left: 2 } };
-    expect(pageInches(normalizePageSetup(setup as never))).toMatchObject({ top: 0.5, right: 1.25, bottom: 0.75, left: 2 });
-    const [documentXml] = await docxPart(setup, /^word\/document\.xml$/);
-    expect(documentXml).toMatch(/<w:pgMar w:top="720" w:right="1800" w:bottom="1080" w:left="2880"/);
-    const pdf = lexicalToPdfDefinition(doc, { title: 'T', pageSetup: normalizePageSetup(setup as never) });
-    expect(pdf.pageMargins).toEqual([144, 36, 90, 54]);
+  it('uses the even header and footer on even-numbered pages', () => {
+    const l = { headerText: 'Odd', footerText: '\t\t{page}', differentOddEven: true, evenHeaderText: 'Even', evenFooterText: '{page}', differentFirstPage: true, firstHeaderText: '' };
+    expect(pageHeaderFooter(l, true, 1).header).toBe('');
+    expect(pageHeaderFooter(l, false, 2)).toEqual({ header: 'Even', footer: '{page}' });
+    expect(pageHeaderFooter(l, false, 3)).toEqual({ header: 'Odd', footer: '\t\t{page}' });
+    expect(pageHeaderFooter({ headerText: 'Same' }, false, 2).header).toBe('Same');
   });
 
-  it('puts the header parts and page numbers in the PDF', () => {
-    const pdf = lexicalToPdfDefinition(doc, {
-      title: 'Plan',
-      pageSetup: normalizePageSetup({ headerFooters: { default: { footer: { left: '{title}', right: '{page} of {pages}' } } }, pageNumberFormat: 'lowerLetter' }),
-    });
-    const footer = (pdf.footer as (c: number, t: number) => { stack: Array<{ columns: Array<{ text: string }> }> })(2, 3);
-    expect(footer.stack[0].columns.map((c) => c.text)).toEqual(['Plan', '', 'b of 3']);
+  it('exports and re-imports odd and even pages', async () => {
+    const layout = normalizePageLayout({ pageSize: 'A4', headerText: 'Odd page', differentOddEven: true, evenHeaderText: 'Even page', evenFooterText: '{page}\t\t' });
+    const doc = { root: { type: 'root', version: 1, children: [para('One')] } };
+    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Book', null, layout));
+    const settings = await zip.file('word/settings.xml')!.async('string');
+    expect(settings).toContain('evenAndOddHeaders');
+    expect(evenAndOddHeaders(settings)).toBe(true);
+    const documentXml = await zip.file('word/document.xml')!.async('string');
+    expect(documentXml).toMatch(/headerReference w:type="even"/);
+    const parts = new Map<string, string>();
+    for (const name of Object.keys(zip.files)) if (/^word\/(header|footer)\d+\.xml$/.test(name)) parts.set(name, await zip.file(name)!.async('string'));
+    const { sections } = readWordSections(documentXml, await zip.file('word/_rels/document.xml.rels')!.async('string'), parts);
+    expect(sections[0].settings).toMatchObject({ headerText: 'Odd page', evenHeaderText: 'Even page', evenFooterText: '{page}' });
   });
-});
 
-describe('Opening Word files: page setup', () => {
-  it('reads back paper, margins, headers, footers and page numbers', async () => {
-    const { readDocxPageSetup } = await import('../docxPageImport');
-    const setup = normalizePageSetup({
-      pageSize: 'A4',
-      orientation: 'Landscape',
-      margins: 'Custom',
-      customMargins: { top: 0.5, right: 1.25, bottom: 0.75, left: 2 },
-      differentFirstPage: true,
-      differentOddEven: true,
-      pageNumberStart: 4,
-      pageNumberFormat: 'lowerRoman',
-      headerFooters: {
-        default: { header: { left: 'Annual plan', center: 'Draft', right: 'Page {page} of {pages}' }, footer: { center: '{page}' } },
-        first: { header: { center: 'Cover' } },
-        even: { footer: { left: 'Even {page}' } },
-      },
-    });
-    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Plan', null, setup));
-    const read = await readDocxPageSetup(zip);
-    expect(read).toMatchObject({
-      pageSize: 'A4',
-      orientation: 'Landscape',
-      margins: 'Custom',
-      customMargins: { top: 0.5, right: 1.25, bottom: 0.75, left: 2 },
-      differentFirstPage: true,
-      differentOddEven: true,
-      pageNumberStart: 4,
-      pageNumberFormat: 'lowerRoman',
-    });
-    expect(read?.headerFooters?.default).toEqual({
-      header: { left: 'Annual plan', center: 'Draft', right: 'Page {page} of {pages}' },
-      footer: { center: '{page}' },
-    });
-    expect(read?.headerFooters?.first?.header).toEqual({ center: 'Cover' });
-    expect(read?.headerFooters?.even?.footer).toEqual({ left: 'Even {page}' });
+  it('draws even headers on even PDF pages', () => {
+    const article = document.createElement('article');
+    article.innerHTML = '<p>a</p><p>b</p><p>c</p>';
+    document.body.append(article);
+    const tops = [96, 1123 + 96, 2246 + 96];
+    Array.from(article.children).forEach((el, i) => { (el as HTMLElement).getBoundingClientRect = () => ({ top: tops[i], bottom: tops[i] + 20 } as DOMRect); });
+    article.getBoundingClientRect = () => ({ top: 0, bottom: 3369 } as DOMRect);
+    addPageHeadersFooters(article, normalizePageLayout({ headerText: 'Odd {page}', differentOddEven: true, evenHeaderText: 'Even {page}' }), 'T', 1123, { top: 96, right: 96, bottom: 96, left: 96 });
+    expect(Array.from(article.querySelectorAll('[data-pdf-header-footer]')).map((r) => r.textContent)).toEqual(['Odd 1', 'Even 2', 'Odd 3']);
+    article.remove();
   });
 });

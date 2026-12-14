@@ -17,7 +17,7 @@ import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { $applyToSelectedBlocks, $blockFormat, $selectedBlocks } from './paragraphBlocks';
 import { TabsDialog } from './TabsDialog';
 import { normalizeTabs, type TabAlign, type TabStop } from '../../../lib/paragraphFormat';
-import { useEditorPreferencesOptional } from '../../../contexts/EditorPreferencesContext';
+import { usePageGuides } from '../../../lib/usePageGuides';
 import styles from './Ruler.module.css';
 
 const RULER_HEIGHT = 24;
@@ -59,8 +59,8 @@ function TabGlyph({ align, size = 10 }: { align: TabAlign; size?: number }) {
 
 export function Ruler({ pageWidth, marginLeft, marginRight }: { pageWidth: number; marginLeft: number; marginRight: number }) {
   const [editor] = useLexicalComposerContext();
-  const prefs = useEditorPreferencesOptional();
-  const metric = (prefs?.localeId ?? 'en-US') !== 'en-US';
+  const { guides } = usePageGuides();
+  const metric = guides.rulerUnit !== 'in';
   const ref = useRef<HTMLDivElement>(null);
   const [m, setM] = useState<Measure | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);

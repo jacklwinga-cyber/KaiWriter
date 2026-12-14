@@ -11,7 +11,7 @@ import { $getSelection, $isRangeSelection, type LexicalNode, type TextNode } fro
 import { $styleIdOf, blockKindOf } from '../styles/styleState';
 import { applyPlainTextEdit, buildPlainTextMap, selectPlainTextRange } from '../../../lib/plainTextMap';
 import { $insertTrackedText, $markRangeDeleted } from '../trackChanges';
-import type { ChangeInfo } from '../nodes/TrackedChangeNodes';
+import { $isTrackedDeleteNode, type ChangeInfo } from '../nodes/TrackedChangeNodes';
 import { buildMatcher, findInText, replacementFor, type FindOptions, type TextMatch } from './findCore';
 
 export interface DocMatch {
@@ -52,6 +52,11 @@ function $textHasFormat(node: TextNode, format: FindFormat): boolean {
   return true;
 }
 
+/** Inside a tracked deletion (still shown, but no longer part of the text). */
+function $isDeleted(node: LexicalNode): boolean {
+  return $findMatchingParent(node, $isTrackedDeleteNode) !== null;
+}
+
 export function $findMatches(options: FindOptions, format?: FindFormat): FindResult {
   const withFormat = hasFindFormat(format);
   const map = buildPlainTextMap();
@@ -68,7 +73,7 @@ export function $findMatches(options: FindOptions, format?: FindFormat): FindRes
       run = null;
     };
     for (const seg of map.segments) {
-      const ok = $textHasFormat(seg.node, format!);
+      const ok = !$isDeleted(seg.node) && $textHasFormat(seg.node, format!);
       if (ok && run && run.end === seg.start) run.end = seg.end;
       else { flush(); if (ok) run = { start: seg.start, end: seg.end }; }
     }
@@ -81,6 +86,8 @@ export function $findMatches(options: FindOptions, format?: FindFormat): FindRes
   const matches = findInText(text, matcher.re)
     // A match must stay inside one paragraph.
     .filter((m) => !text.slice(m.start, m.end).includes('\n'))
+    // Text that Track Changes marks as deleted is not searched.
+    .filter((m) => !map.segments.some((seg) => seg.start < m.end && seg.end > m.start && $isDeleted(seg.node)))
     .filter((m) => !withFormat || map.segments
       .filter((seg) => seg.start < m.end && seg.end > m.start)
       .every((seg) => $textHasFormat(seg.node, format!)))
@@ -144,7 +151,7 @@ export function $replaceMatches(
     const map = buildPlainTextMap();
     if (map.text.slice(m.offset, m.offset + m.length) !== m.original) continue; // document changed
     if (!track) {
-      if (applyPlainTextEdit(map, m.offset, m.length, text, m.original)) count += 1;
+      if (applyPlainTextEdit(map, m.offset, m.length, text)) count += 1;
       continue;
     }
     selectPlainTextRange(map, m.offset, m.length);

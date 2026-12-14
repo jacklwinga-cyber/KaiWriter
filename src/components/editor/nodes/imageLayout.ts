@@ -95,7 +95,7 @@ export function imageTransform(rotation: ImageRotation, flipH: boolean, flipV: b
 export function wrapperStyle(layout: ImageLayout): Partial<CSSStyleDeclaration> {
   const style: Partial<CSSStyleDeclaration> = {
     display: '', float: '', marginLeft: '', marginRight: '', marginBottom: '', marginTop: '',
-    position: '', left: '', top: '', zIndex: '', textAlign: '', width: '',
+    position: '', left: '', top: '', zIndex: '', textAlign: '', width: '', verticalAlign: '',
   };
   switch (layout.wrap) {
     case 'square':
@@ -114,13 +114,12 @@ export function wrapperStyle(layout: ImageLayout): Partial<CSSStyleDeclaration> 
       return {
         ...style,
         display: 'block',
+        // Left where the text puts it; the picture's own offsets move it from there.
         position: 'absolute',
-        left: `${layout.offsetX}px`,
-        top: `${layout.offsetY}px`,
         zIndex: layout.wrap === 'behind' ? '0' : '3',
       };
     default:
-      return { ...style, display: 'inline-block' };
+      return { ...style, display: 'inline-block', verticalAlign: 'middle' };
   }
 }
 

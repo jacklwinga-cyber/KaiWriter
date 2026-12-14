@@ -18,7 +18,7 @@ export function ShortcutsDialog() {
     <Shell title="Keyboard shortcuts" onClose={close} width={520}>
       <input autoFocus type="search" aria-label="Search shortcuts" placeholder="Search, e.g. heading or Ctrl+E" value={query} onChange={(e) => setQuery(e.target.value)}
         style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'inherit', font: 'inherit' }} />
-      <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+      <div tabIndex={0} role="region" aria-label="Shortcut list" style={{ maxHeight: '60vh', overflow: 'auto' }}>
         {groups.length === 0 && <p style={{ color: 'var(--text-secondary)' }}>No shortcut matches “{query}”.</p>}
         {groups.map((group) => (
           <section key={group}>

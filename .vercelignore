@@ -6,3 +6,5 @@ dist
 *.log
 .env.local
 .env*.local
+
+src-tauri/vendor

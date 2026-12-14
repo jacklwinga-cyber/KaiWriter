@@ -37,6 +37,8 @@ import {
 } from '../find/findLexical';
 import { useDocumentStyles } from '../styles/useDocumentStyles';
 import { OPEN_FIND_COMMAND, type FindPanelMode } from '../find/findCommands';
+import { currentTrackingInfo } from '../trackChanges';
+import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
 
 const HL_ALL = 'kw-find';
 const HL_CURRENT = 'kw-find-current';
@@ -66,7 +68,7 @@ function clearFindHighlights() {
   CSS.highlights.delete(HL_CURRENT);
 }
 
-export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { trackChanges?: boolean; author?: string }) {
+export function FindReplacePlugin() {
   const [editor] = useLexicalComposerContext();
   const [mode, setMode] = useState<FindPanelMode | null>(null);
   const [query, setQuery] = useState('');
@@ -104,6 +106,12 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
       });
       return true;
     },
+    COMMAND_PRIORITY_LOW,
+  ), [editor]);
+  // Older entry points (Ctrl/⌘+F, Tell Me) still send the toggle command: open Find.
+  useEffect(() => editor.registerCommand(
+    TOGGLE_FIND_REPLACE_COMMAND,
+    () => editor.dispatchCommand(OPEN_FIND_COMMAND, 'find'),
     COMMAND_PRIORITY_LOW,
   ), [editor]);
 
@@ -180,7 +188,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
     scrollToSelection();
   }, [editor, findOptions, format, searching, result.matches.length, scrollToSelection]);
 
-  const trackInfo = () => (trackChanges ? { author, date: Date.now() } : null);
+  const trackInfo = () => currentTrackingInfo() ?? null;
 
   const replaceOne = () => {
     let replaced = 0;
@@ -356,7 +364,7 @@ export function FindReplacePlugin({ trackChanges = false, author = 'Guest' }: { 
           </div>
           <div style={{ fontSize: 12 }}>
             <button type="button" aria-expanded={showFormat} onClick={() => setShowFormat((v) => !v)}
-              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--brand-primary)', cursor: 'pointer', fontSize: 12 }}>
+              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--text-primary)', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}>
               {showFormat ? '▾' : '▸'} Format{formatOn ? ' (on)' : ''}
             </button>
             {showFormat && (

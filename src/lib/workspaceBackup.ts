@@ -1,0 +1,95 @@
+import {exportBackupAssets,prepareBackupAssets,LOGO_ARCHIVE} from './backupAssets';
+import {loadCalendar,saveCalendar,validateCalendarEvents} from './calendar';
+import {validateDocumentContent,validateDocumentBranding} from './validateDocument';
+import { getStorageOwner,openDb,storageKey } from './idb';
+import { loadBusinessLibrary, saveBusinessLibrary } from './businessLibrary';
+import { downloadBlob } from './exportPlainText';
+export async function createWorkspaceBackup(scope=getStorageOwner()):Promise<string> {
+ const library=loadBusinessLibrary(scope);const db=await openDb(scope);
+ const snapshot=await new Promise<Record<string,unknown[]>>((resolve,reject)=>{
+  const result:Record<string,unknown[]>={};const tx=db.transaction(['documents','versions','comments','folders'],'readonly');
+  for(const name of ['documents','versions','comments','folders']){const req=tx.objectStore(name).getAll();req.onsuccess=()=>{result[name]=req.result;};}
+  tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });
+ const {documents,...stores}=snapshot;
+ const assets=await exportBackupAssets();
+ const backup=JSON.stringify({format:'kaiwriter-backup',version:2,exportedAt:new Date().toISOString(),documents,stores,library,calendar:loadCalendar(scope),assets});
+ if(new TextEncoder().encode(backup).byteLength>60_000_000)throw new Error('Complete backup exceeds 60 MB. Export large fonts or artwork separately, then reduce the library before retrying.');
+ return backup;
+}
+export async function exportWorkspaceBackup() {
+ return downloadBlob(new Blob([await createWorkspaceBackup()],{type:'application/json'}),`KaiWriter-backup-${new Date().toISOString().slice(0,10)}.json`);
+}
+const restoringScopes=new Set<string>();
+export async function restoreWorkspaceBackup(file:File):Promise<number> {
+ const scope=getStorageOwner();
+ if(restoringScopes.has(scope))throw new Error('A backup restore is already running. Wait for it to finish.');
+ restoringScopes.add(scope);
+ try{return await restoreBackup(file,scope);}finally{restoringScopes.delete(scope);}
+}
+async function restoreBackup(file:File,scope:string):Promise<number> {
+ if(file.size>60_000_000)throw new Error('Backup exceeds 60 MB.');
+ const backup=JSON.parse(await file.text());
+ if(backup.format!=='kaiwriter-backup'||![1,2].includes(backup.version)||!Array.isArray(backup.documents))throw new Error('Not a supported KaiWriter backup.');
+ // Validate all documents before restoring; copies never overwrite current work.
+ for(const d of backup.documents){if(typeof d.name!=='string'||typeof d.content!=='string'||typeof d.id!=='string')throw new Error('Backup contains an invalid document.');if(d.content)validateDocumentContent(d.content);validateDocumentBranding(d.branding);}
+ if(backup.documents.length>5000)throw new Error('Backup contains too many documents.');
+ const restoredLibrary=backup.library;
+ if(restoredLibrary){
+  validateDocumentBranding(restoredLibrary.brand);
+  for(const key of ['clients','sections','templates'])if(!Array.isArray(restoredLibrary[key])||restoredLibrary[key].length>1000)throw new Error('Invalid business library in backup.');
+  for(const c of restoredLibrary.clients)if(typeof c.name!=='string'||typeof c.email!=='string'||typeof c.address!=='string')throw new Error('Invalid client in backup.');
+  for(const section of restoredLibrary.sections)if(typeof section.title!=='string'||typeof section.text!=='string')throw new Error('Invalid saved section.');
+  for(const t of restoredLibrary.templates){if(typeof t.title!=='string'||typeof t.content!=='string')throw new Error('Invalid saved template.');validateDocumentContent(t.content);}
+ }
+ const calendar=backup.calendar===undefined?[]:validateCalendarEvents(backup.calendar);
+ const mergedCalendar=calendar.length?validateCalendarEvents([...loadCalendar(scope),...calendar.map(e=>({...e,id:crypto.randomUUID()}))]):null;
+ // Validate auxiliary stores before writing anything, including hidden history content.
+ const stores=backup.stores??{};
+ for(const kind of ['versions','comments','folders']) {
+  if(stores[kind]!==undefined&&(!Array.isArray(stores[kind])||stores[kind].length>50000))throw new Error('Invalid backup history or folders.');
+  for(const entry of stores[kind]??[]) {
+   if(!entry||typeof entry.id!=='string')throw new Error('Invalid backup entry.');
+   if(kind==='folders') {if(typeof entry.name!=='string')throw new Error('Invalid folder.');}
+   else if(typeof entry.documentId!=='string')throw new Error('Invalid history reference.');
+   if(kind==='versions') {if(typeof entry.content!=='string'||typeof entry.name!=='string'||!Number.isFinite(entry.createdAt))throw new Error('Invalid version history.');validateDocumentContent(entry.content);}
+   if(kind==='comments'&&(['body','authorName'].some(k=>typeof entry[k]!=='string')||!Number.isFinite(entry.createdAt)||typeof entry.resolved!=='boolean'))throw new Error('Invalid comment.');
+  }
+ }
+ if(new Set(backup.documents.map((d:{id:string})=>d.id)).size!==backup.documents.length)throw new Error('Backup contains duplicate document IDs.');
+ const assets=await prepareBackupAssets(backup.assets);
+ const ids=new Map<string,string>();const folders=new Map<string,string>();
+ for(const d of backup.documents)if(!d.purgedAt)ids.set(d.id,crypto.randomUUID());
+ for(const f of stores.folders??[])folders.set(f.id,crypto.randomUUID());
+ const db=await openDb(scope);
+ // Local storage and IndexedDB cannot share a transaction. Apply bounded metadata
+ // first, and compensate on a failed database commit; document writes are atomic.
+ const keys=[...['kaiwriter-business','kaiwriter-calendar'].map(k=>storageKey(k,scope)),LOGO_ARCHIVE,'kaiwriter-logo-studio-v1'];
+ const previous=keys.map(k=>localStorage.getItem(k));
+ const rollback=()=>{keys.forEach((key,i)=>{if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i]!);});};
+ try {
+  await assets.applyFonts();assets.applyLogos();
+  if(restoredLibrary) {
+   const l=loadBusinessLibrary(scope);
+   saveBusinessLibrary({...l,businessName:l.businessName||String(restoredLibrary.businessName??''),yourName:l.yourName||String(restoredLibrary.yourName??''),email:l.email||String(restoredLibrary.email??''),brand:l.businessName?l.brand:restoredLibrary.brand??{},clients:[...l.clients,...restoredLibrary.clients.map((c:Record<string,string>)=>({...c,id:crypto.randomUUID()}))],sections:[...l.sections,...restoredLibrary.sections.map((s:Record<string,string>)=>({...s,id:crypto.randomUUID()}))],templates:[...l.templates,...restoredLibrary.templates.map((t:Record<string,string>)=>({...t,id:crypto.randomUUID()}))]},scope);
+  }
+  if(mergedCalendar)saveCalendar(mergedCalendar,scope);
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction(['documents','versions','comments','folders','outbox'],'readwrite');
+   tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('Restore was cancelled; no documents were added.'));
+   try {
+    for(const f of stores.folders??[])tx.objectStore('folders').put({...f,id:folders.get(f.id),name:`${f.name} (restored)`});
+    for(const d of backup.documents) {
+     const id=ids.get(d.id);if(!id)continue;
+     tx.objectStore('documents').put({...d,id,name:`${d.name} (restored)`,folderId:folders.get(d.folderId),revision:1,cloudVersion:0,lastModified:Date.now()});
+     if(scope.startsWith('cloud:'))tx.objectStore('outbox').put({id,revision:1});
+    }
+    for(const kind of ['versions','comments'])for(const entry of stores[kind]??[]){const documentId=ids.get(entry.documentId);if(documentId)tx.objectStore(kind).put({...entry,id:crypto.randomUUID(),documentId});}
+   } catch(error){tx.abort();reject(error);}
+  });
+ } catch(error) {
+  try{rollback();await assets.rollbackFonts();}catch{throw new Error('Documents were not restored. Workspace metadata could not be rolled back because device storage is unavailable. Keep your backup and retry after freeing space.');}
+  throw error;
+ }
+ return ids.size;
+}

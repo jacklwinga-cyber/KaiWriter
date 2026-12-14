@@ -21,7 +21,7 @@ import {
 } from 'lexical';
 import { listRestartState, listStyleInfo, listStyleState } from '../lists/listStyles';
 import { $listItemAtSelection, $listItemNumbers, $runListCommand, LIST_FORMAT_COMMAND } from '../lists/listActions';
-import { reportImageError as showEditorNotice } from '../imageInsert';
+import { showEditorNotice } from '../editorNotice';
 
 /** Keys of every list in the document. */
 function $allListKeys(): string[] {

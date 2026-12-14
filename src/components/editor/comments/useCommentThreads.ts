@@ -29,19 +29,21 @@ export function useCommentThreads(documentId: string, author: string, userId?: s
 
   const changed = useCallback(() => {
     notifyCommentsChanged(documentId);
-    if (userId) void import('../../../lib/cloudSync').then((m) => m.syncCommentsToCloud(userId, documentId));
+    if (userId) void import('../../../lib/cloudSync').then((m) => m.syncCommentsToCloud(userId, documentId)).catch(console.error);
   }, [documentId, userId]);
 
   const actions: CommentActions = useMemo(() => ({
-    post: async (id, body, quote) => { await addComment(documentId, author, body, { id, quote }); changed(); },
-    reply: async (thread, body) => { await addComment(documentId, author, body, { parentId: thread.root.id }); changed(); },
+    post: async (id, body, quote) => { await addComment(documentId, author, body, undefined, { id, quote }); changed(); },
+    reply: async (thread, body) => { await addComment(documentId, author, body, undefined, { parentId: thread.root.id }); changed(); },
     edit: async (comment, body) => { await updateComment({ ...comment, body: body.trim() }); changed(); },
     setResolved: async (thread, resolved) => { await updateComment({ ...thread.root, resolved }); changed(); },
     remove: async (comment, thread) => {
-      await deleteComments(comment.id === thread.root.id ? [thread.root.id, ...thread.replies.map((r) => r.id)] : [comment.id]);
-      changed();
+      const ids = comment.id === thread.root.id ? [thread.root.id, ...thread.replies.map((r) => r.id)] : [comment.id];
+      await deleteComments(ids);
+      notifyCommentsChanged(documentId);
+      if (userId) void import('../../../lib/cloudSync').then((m) => m.deleteCloudComments(userId, ids)).catch(console.error);
     },
-  }), [documentId, author, changed]);
+  }), [documentId, author, changed, userId]);
 
   const threads = useMemo(() => buildThreads(comments), [comments]);
   return { threads, loaded, actions };

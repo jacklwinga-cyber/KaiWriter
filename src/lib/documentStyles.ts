@@ -287,15 +287,49 @@ export function darkModeColor(hex: string): string | null {
   return `#${mix(r)}${mix(g)}${mix(b)}`;
 }
 
+/**
+ * Built-ins the editor already draws in its own look (paragraphs, headings,
+ * quotes). Their CSS here only carries what a document changed, so documents
+ * that never touched styles look exactly as before.
+ */
+const NATIVE_LOOK = new Set(['Normal', 'Heading1', 'Heading2', 'Heading3', 'Heading4', 'Heading5', 'Heading6', 'Quote']);
+
+/** The settings that differ from a built-in's own (all settings for other styles). */
+function changedProps(s: StyleDef): StyleProps {
+  const base = NATIVE_LOOK.has(s.id) ? BUILT_IN.get(s.id) : undefined;
+  if (!base) return s.props;
+  const out: StyleProps = {};
+  for (const [k, v] of Object.entries(s.props) as [keyof StyleProps, unknown][]) {
+    if (v !== undefined && v !== base.props[k]) (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+/** What the page draws for a style on top of the editor's own look: its "based on" chain, changes only. */
+export function pageStyleProps(sheet: StyleSheet, id: string): StyleProps {
+  const chain: StyleDef[] = [];
+  const seen = new Set<string>();
+  let cur = sheet.byId.get(id) ?? sheet.byId.get('Normal');
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.unshift(cur);
+    cur = cur.basedOn ? sheet.byId.get(cur.basedOn) : undefined;
+  }
+  const out: StyleProps = {};
+  for (const s of chain) Object.assign(out, changedProps(s));
+  return out;
+}
+
 /** A stylesheet for the page: one rule per style, scoped to one editor. */
-export function styleSheetCss(sheet: StyleSheet, scope: string, darkScope = '.dark-theme'): string {
+export function styleSheetCss(sheet: StyleSheet, scope: string, darkScope: string | null = null): string {
   const rules: string[] = [];
   for (const s of sheet.styles) {
-    const look = resolveStyle(sheet, s.id);
+    const look = pageStyleProps(sheet, s.id);
     const css = stylePropsToCss(look);
     // Direct formatting on a paragraph (its own style attribute) still wins, as in Word.
     if (css) rules.push(`${scope} [data-kw-style="${s.id}"] { ${css} }`);
-    const dark = look.color ? darkModeColor(look.color) : null;
+    // The page here is always paper-white, so colours are shown as they are unless asked otherwise.
+    const dark = darkScope && look.color ? darkModeColor(look.color) : null;
     if (dark) rules.push(`${darkScope} ${scope} [data-kw-style="${s.id}"] { color: ${dark} }`);
   }
   return rules.join('\n');

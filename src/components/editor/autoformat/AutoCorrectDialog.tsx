@@ -1,5 +1,6 @@
 /** AutoCorrect Options: turn each automatic change on or off, and edit the corrections list (kept on this device). */
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2, X } from 'lucide-react';
 import { AUTOFORMAT_LABELS, type AutoFormatOptions } from './autoFormatRules';
 import { setAutoFormatOptions, useAutoFormatOptions } from './autoFormatSettings';
@@ -23,7 +24,7 @@ export function AutoCorrectDialog({ onClose }: { onClose: () => void }) {
   const field: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13, minWidth: 0 };
   const existing = from.trim() ? entries[normalizeKey(from)] : undefined;
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
       <div
         role="dialog"
@@ -48,7 +49,7 @@ export function AutoCorrectDialog({ onClose }: { onClose: () => void }) {
 
         <h3 style={{ margin: '16px 0 4px', fontSize: 14 }}>Replace text as you type</h3>
         <p style={{ margin: '0 0 8px', color: 'var(--text-secondary)' }}>
-          Words in your dictionary are never replaced.
+          Words in your personal dictionary are never replaced. Everything happens on this device.
         </p>
         <form
           onSubmit={(e) => {
@@ -83,6 +84,7 @@ export function AutoCorrectDialog({ onClose }: { onClose: () => void }) {
           {!rows.length && <div style={{ padding: 8, color: 'var(--text-muted)' }}>No corrections match.</div>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

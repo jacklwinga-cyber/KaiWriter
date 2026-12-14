@@ -7,12 +7,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
-import type { PageSetup } from '../../../lib/pageSetup';
-import { countDocuments, getDocument, listDocuments, saveDocument } from '../../../lib/documentStore';
+import type { PageLayout } from '../../../lib/pageLayout';
+import { getDocument, listDocuments, saveDocument } from '../../../lib/documentStore';
 import { listVersions } from '../../../lib/versionStore';
 import { listComments, replaceCommentsForDocument } from '../../../lib/commentStore';
 import { createDocumentId } from '../../../lib/ids';
-import { FREE_DOCUMENT_LIMIT } from '../../../lib/stripe';
 import { formatDateTime } from '../../../lib/dateFormat';
 
 type Mode = 'compare' | 'combine';
@@ -24,14 +23,12 @@ interface CompareDialogProps {
   documentName: string;
   /** The current document, as editor state JSON. */
   getContent: () => string;
-  pageSetup?: PageSetup;
+  pageLayout?: PageLayout;
   author: string;
-  isPro: boolean;
-  onRequestUpgrade?: () => void;
   onClose: () => void;
 }
 
-export function CompareDialog({ documentId, documentName, getContent, pageSetup, author, isPro, onRequestUpgrade, onClose }: CompareDialogProps) {
+export function CompareDialog({ documentId, documentName, getContent, pageLayout, author, onClose }: CompareDialogProps) {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>('compare');
   const [versions, setVersions] = useState<Choice[]>([]);
@@ -44,17 +41,22 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; name: string; changes: number; notices: string[] } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
 
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [vs, ds] = await Promise.all([isPro ? listVersions(documentId) : Promise.resolve([]), listDocuments()]);
+      const [vs, ds] = await Promise.all([listVersions(documentId), listDocuments()]);
       if (!live) return;
       setVersions(vs.map((v) => ({ id: v.id, label: `${formatDateTime(v.createdAt)} · ${v.source === 'manual' ? 'Manual' : 'Auto'}` })));
       setDocuments(ds.filter((d) => d.id !== documentId && !d.deletedAt).map((d) => ({ id: d.id, label: d.name || 'Untitled' })));
     })();
     return () => { live = false; };
-  }, [documentId, isPro]);
+  }, [documentId]);
 
   const source: Source | null = file ? { kind: 'file', file } : pick.startsWith('v:') ? { kind: 'version', id: pick.slice(2) } : pick.startsWith('d:') ? { kind: 'document', id: pick.slice(2) } : null;
   const otherName = file?.name ?? (pick.startsWith('v:') ? 'saved version' : documents.find((d) => `d:${d.id}` === pick)?.label ?? '');
@@ -64,12 +66,6 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
     setBusy(true);
     setError(null);
     try {
-      if (!isPro) {
-        if ((await countDocuments()) >= FREE_DOCUMENT_LIMIT) {
-          setError(`The result opens as a new document, and the free plan allows ${FREE_DOCUMENT_LIMIT}. Upgrade to Pro, or move a document to Trash, to compare.`);
-          return;
-        }
-      }
       let other: string;
       if (source.kind === 'file') {
         const { importDocumentFile } = await import('../../../lib/importDocument');
@@ -102,15 +98,15 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
         ids = new Map(comments.map((c) => [c.id, crypto.randomUUID()]));
         if (comments.length) content = remapCommentMarks(content, ids);
       }
-      await saveDocument({ id, name, content, lastModified: Date.now(), ...(pageSetup ? { pageSetup } : {}) });
+      await saveDocument({ id, name, content, lastModified: Date.now(), ...(pageLayout ? { pageLayout } : {}) });
       if (comments.length) {
         await replaceCommentsForDocument(id, comments.map((c) => ({ ...c, id: ids.get(c.id)!, documentId: id, parentId: c.parentId ? ids.get(c.parentId) ?? null : null })));
       }
       setDone({ id, name, changes: result.changes, notices: result.notices });
     } catch (err) {
-      const { UnsupportedFileError } = await import('../../../lib/importDocument');
-      setError(err instanceof UnsupportedFileError || (err instanceof Error && /no longer/.test(err.message)) ? (err as Error).message : 'Couldn’t compare these documents. The file may be damaged or password-protected.');
-      if (!(err instanceof UnsupportedFileError)) console.error('[KaiWriter] compare failed:', err);
+      const message = err instanceof Error ? err.message : '';
+      setError(/no longer|Choose a|not supported|Unsupported|cancelled/i.test(message) ? message : 'Couldn’t compare these documents. The file may be damaged or password-protected.');
+      console.error('[KaiWriter] compare failed:', err);
     } finally {
       setBusy(false);
     }
@@ -118,11 +114,11 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
 
   const field: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13, width: '100%', boxSizing: 'border-box' };
   const button: React.CSSProperties = { padding: '7px 14px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 13 };
-  const primary: React.CSSProperties = { ...button, background: 'var(--brand-primary)', color: '#fff', border: 'none' };
+  const primary: React.CSSProperties = { ...button, background: 'var(--accent-primary)', color: 'var(--on-accent)', border: 'none' };
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
-      <div role="dialog" aria-label="Compare documents" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      <div role="dialog" aria-label="Compare documents" onClick={(e) => e.stopPropagation()}
         style={{ width: 'min(500px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)', overflow: 'auto', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>{done ? 'Ready' : 'Compare documents'}</h2>
@@ -174,11 +170,8 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
               )}
               <option value="file">{file ? `File: ${file.name}` : 'A file on this device (Word, text, HTML)…'}</option>
             </select>
-            <input ref={fileInput} type="file" accept=".docx,.txt,.text,.md,.markdown,.html,.htm" style={{ display: 'none' }}
+            <input ref={fileInput} type="file" accept=".docx,.odt,.txt,.text,.md,.markdown,.html,.htm" style={{ display: 'none' }}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setFile(f); setPick(''); } }} />
-            {mode === 'compare' && !isPro && (
-              <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)' }}>Comparing with saved versions needs version history (Pro).</p>
-            )}
 
             {mode === 'compare' && source && source.kind !== 'version' && (
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, cursor: 'pointer' }}>
@@ -195,8 +188,7 @@ export function CompareDialog({ documentId, documentName, getContent, pageSetup,
             </p>
             {error && (
               <p role="alert" style={{ margin: '8px 0 0', color: '#d14343' }}>
-                {error}{' '}
-                {/free plan/.test(error) && onRequestUpgrade && <button type="button" style={{ ...button, padding: '2px 8px' }} onClick={onRequestUpgrade}>Upgrade</button>}
+                {error}
               </p>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>

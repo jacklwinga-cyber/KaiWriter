@@ -1,4 +1,5 @@
 /** How reference nodes look and behave in the editor. */
+import { focusThen } from '../focusThen';
 import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getNodeByKey, type NodeKey } from 'lexical';
@@ -16,7 +17,8 @@ export function BookmarkView({ name }: { name: string }) {
 export function CaptionNumberView({ captionId }: { captionId: string }) {
   const [editor] = useLexicalComposerContext();
   const index = useReferenceIndex(editor);
-  return <span>{index.captions.get(captionId)?.number ?? '?'}</span>;
+  // Same look as the caption text around it (small, italic, blue-grey, as Word's Caption style).
+  return <span style={{ fontSize: 12, fontStyle: 'italic', color: '#44546a' }}>{index.captions.get(captionId)?.number ?? '?'}</span>;
 }
 
 export function NoteView({ nodeKey, noteId, kind, text }: { nodeKey: NodeKey; noteId: string; kind: NoteKind; text: string }) {
@@ -32,6 +34,12 @@ export function NoteView({ nodeKey, noteId, kind, text }: { nodeKey: NodeKey; no
     return () => window.removeEventListener(OPEN_NOTE_EVENT, onOpen);
   }, [noteId, text]);
   const box = useRef<HTMLSpanElement>(null);
+  // A note opened straight after inserting it: the editor takes focus back, so ask for it again.
+  useEffect(() => {
+    if (!open) return;
+    const t = window.setTimeout(() => { const ta = box.current?.querySelector('textarea'); if (ta && document.activeElement !== ta) ta.focus(); }, 60);
+    return () => window.clearTimeout(t);
+  }, [open]);
   const label = `${kind === 'endnote' ? 'Endnote' : 'Footnote'} ${mark}`;
 
   const save = (value: string) => {
@@ -45,7 +53,7 @@ export function NoteView({ nodeKey, noteId, kind, text }: { nodeKey: NodeKey; no
     setOpen(false);
     // Carry on typing after the mark.
     window.setTimeout(() => {
-      editor.focus(() => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); }));
+      focusThen(editor, () => editor.update(() => { $getNodeByKey(nodeKey)?.selectNext(0, 0); }));
     }, 0);
   };
 

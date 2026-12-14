@@ -1,5 +1,7 @@
 /** Font dialog (Ctrl+D, as in Word): font, size, effects and character spacing, with a preview. */
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../useDialogFocus';
 import { loadFontFile } from './customFont';
 import { X } from 'lucide-react';
 import { FontPicker } from '../ribbon/FontPicker';
@@ -7,7 +9,7 @@ import { FONT_SIZES } from '../../../lib/fontList';
 
 export interface FontSettings {
   family: string;
-  /** Points, '' = leave as is. */
+  /** Pixels, as the size box shows, '' = leave as is. */
   size: string;
   bold: boolean;
   italic: boolean;
@@ -31,6 +33,8 @@ export function FontDialog({
   onClose: () => void;
 }) {
   const [s, setS] = useState(initial);
+  const formRef = useRef<HTMLFormElement>(null);
+  useDialogFocus(formRef, onClose);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<FontSettings>) => setS((prev) => ({ ...prev, ...patch }));
@@ -46,7 +50,7 @@ export function FontDialog({
 
   const preview: React.CSSProperties = {
     fontFamily: s.family || undefined,
-    fontSize: s.size ? `${Math.min(Number(s.size), 36)}pt` : undefined,
+    fontSize: s.size ? `${Math.min(Number(s.size), 48)}px` : undefined,
     fontWeight: s.bold ? 700 : 400,
     fontStyle: s.italic ? 'italic' : 'normal',
     textDecorationLine: [s.underline && 'underline', s.strikethrough && 'line-through'].filter(Boolean).join(' ') || 'none',
@@ -55,13 +59,14 @@ export function FontDialog({
     letterSpacing: s.spacing ? `${s.spacing}pt` : 'normal',
   };
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
       <form
+        ref={formRef}
         role="dialog"
+        aria-modal="true"
         aria-label="Font"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         onSubmit={(e) => { e.preventDefault(); onApply(s); }}
         style={{ width: 'min(460px, calc(100vw - 32px))', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: 10, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.3)', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 14 }}
       >
@@ -147,6 +152,7 @@ export function FontDialog({
           <button type="submit" style={{ ...field, cursor: 'pointer', background: 'var(--brand-primary)', color: '#fff', border: 'none' }}>OK</button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

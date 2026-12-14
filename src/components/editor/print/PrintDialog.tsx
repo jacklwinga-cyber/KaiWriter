@@ -4,6 +4,7 @@
  * show tracked changes and list the comments.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Printer, FileDown } from 'lucide-react';
 import { parsePageRange, describePages } from '../../../lib/pageRange';
 import type { RenderedPage } from '../../../lib/pdfPreview';
@@ -40,13 +41,17 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<PdfDoc | null>(null);
+  // The editor re-renders often (status, autosave) and passes a new makePdf each time;
+  // only the options should make the PDF again, or a slow PDF never finishes.
+  const makePdfRef = useRef(makePdf);
+  useEffect(() => { makePdfRef.current = makePdf; }, [makePdf]);
 
   // Make the PDF again when the options change.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const [lib, blob] = await Promise.all([import('../../../lib/pdfPreview'), makePdf(options)]);
+        const [lib, blob] = await Promise.all([import('../../../lib/pdfPreview'), makePdfRef.current(options)]);
         const doc = await lib.openPdf(blob);
         if (cancelled) { void doc.destroy(); return; }
         void docRef.current?.destroy();
@@ -59,7 +64,7 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
       }
     })();
     return () => { cancelled = true; };
-  }, [makePdf, options]);
+  }, [options]);
 
   useEffect(() => () => { void docRef.current?.destroy(); }, []);
 
@@ -94,23 +99,70 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
         drawn.push(r);
         setDrawnPages({ source: pdf, items: [...drawn] });
       }
-    })();
+    })().catch(() => {
+      // Closing the dialog or changing the pages stops drawing midway; that is not an error.
+      if (!cancelled) setError('The preview could not be made.');
+    });
     return () => {
       cancelled = true;
-      drawn.forEach((r) => URL.revokeObjectURL(r.url));
+      // These pictures stay on screen until the next ones are drawn: free them a little later.
+      setTimeout(() => drawn.forEach((r) => URL.revokeObjectURL(r.url)), 10_000);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdf, pagesKey]);
 
   useEffect(() => { dialogRef.current?.focus(); }, []);
 
+  // Print: draw the chosen pages for printing in the background, so the Print button
+  // can open the browser's print dialog straight away (still part of the click).
+  const frameRef = useRef<{ key: string; frame: import('../../../lib/pdfPreview').PrintFrame } | null>(null);
+  useEffect(() => {
+    if (mode !== 'print' || !pdf || !pages.length || pages.length > 60 || pdf.lib.printsFramesBadly()) return;
+    let cancelled = false;
+    const key = pagesKey;
+    const timer = window.setTimeout(() => {
+      void pdf.lib.preparePrintFrame(pdf.doc, pages).then((frame) => {
+        if (cancelled) { frame.dispose(); return; }
+        frameRef.current?.frame.dispose();
+        frameRef.current = { key, frame };
+      }).catch((err) => console.warn('[KaiWriter] Print pages not prepared ahead:', err));
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, pdf, pagesKey]);
+  // The frame stays a minute after closing, in case the print dialog is still open.
+  useEffect(() => () => { const f = frameRef.current?.frame; if (f) setTimeout(() => f.dispose(), 60_000); }, []);
+
+  /** Open the PDF in a new tab, to print from the browser's PDF viewer. */
+  const openPdfToPrint = () => {
+    if (!pdf || !pages.length) return;
+    // Opened now, during the click, so pop-up blockers allow it; filled once the PDF is ready.
+    const tab = window.open('', '_blank');
+    void pdf.lib.selectPdfPages(pdf.blob, pages).then((blob) => {
+      const url = URL.createObjectURL(blob);
+      if (tab) { tab.location.href = url; setTimeout(() => URL.revokeObjectURL(url), 120_000); onClose(); }
+      else { URL.revokeObjectURL(url); onExport(blob); setError('Your browser blocked the new tab, so the PDF was saved instead. Open it and print from there.'); }
+    }).catch((err) => {
+      tab?.close();
+      console.error('[KaiWriter] Opening the PDF failed:', err);
+      setError('The PDF could not be opened.');
+    });
+  };
+
   const go = async () => {
     if (!pdf || !pages.length) return;
     try {
       if (mode === 'print') {
+        if (pdf.lib.printsFramesBadly()) { openPdfToPrint(); return; }
+        const ready = frameRef.current;
+        if (ready && ready.key === pagesKey) {
+          if (!ready.frame.print()) setError('Your browser did not open its print dialog. Use "Open PDF to print" below.');
+          return;
+        }
         setBusy(`Preparing ${pages.length} page${pages.length === 1 ? '' : 's'} for printing…`);
-        await pdf.lib.printPdfPages(pdf.doc, pages, (done) => setBusy(`Preparing page ${done} of ${pages.length}…`));
+        const ok = await pdf.lib.printPdfPages(pdf.doc, pages, (done) => setBusy(`Preparing page ${done} of ${pages.length}…`));
         setBusy(null);
+        if (!ok) setError('Your browser did not open its print dialog. Use "Open PDF to print" below.');
       } else {
         setBusy('Saving…');
         onExport(await pdf.lib.selectPdfPages(pdf.blob, pages));
@@ -128,7 +180,7 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
   const radio: React.CSSProperties = { display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' };
   const title = mode === 'print' ? 'Print' : 'Export as PDF';
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
       <div
         ref={dialogRef}
@@ -161,7 +213,7 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
             />
             {which === 'range' && 'error' in selection && range.trim() !== '' && <div role="alert" style={{ color: '#b42318', fontSize: 12, marginLeft: 24 }}>{selection.error}</div>}
           </fieldset>
-          <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {(hasMarkup || commentCount > 0) && <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>Include</legend>
             <label style={radio} title={hasMarkup ? '' : 'This document has no tracked changes'}>
               <input type="checkbox" checked={options.markup} disabled={!hasMarkup} onChange={(e) => changeOptions({ markup: e.target.checked })} />
@@ -171,11 +223,16 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
               <input type="checkbox" checked={options.comments} disabled={!commentCount} onChange={(e) => changeOptions({ comments: e.target.checked })} />
               Comments{commentCount ? ` (${commentCount}, listed at the end)` : ''}
             </label>
-          </fieldset>
+          </fieldset>}
           <div style={{ fontSize: 12, color: 'var(--text-secondary)' }} aria-live="polite">
             {busy ?? (pages.length ? `${pages.length === total ? 'All' : describePages(pages)} · ${pages.length} page${pages.length === 1 ? '' : 's'}` : '')}
           </div>
           {error && <div role="alert" style={{ color: '#b42318', fontSize: 13 }}>{error}</div>}
+          {mode === 'print' && (
+            <button type="button" onClick={openPdfToPrint} disabled={!pdf || !pages.length} style={{ alignSelf: 'flex-start', background: 'none', border: 0, padding: 0, color: 'var(--brand-primary)', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}>
+              Open PDF to print (if the print dialog doesn't appear)
+            </button>
+          )}
           <div style={{ marginTop: 'auto', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button type="button" onClick={onClose} style={{ ...field, cursor: 'pointer' }}>Cancel</button>
             <button
@@ -203,6 +260,7 @@ export function PrintDialog({ mode, makePdf, currentPage, hasMarkup, commentCoun
           {!previews.length && <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 40 }}>{busy ?? (pages.length ? '' : 'No pages chosen.')}</div>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

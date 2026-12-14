@@ -11,9 +11,8 @@
  *  - moveDocumentToFolder() validates the target folder exists (or is null = root).
  */
 
-import { openDb } from './idb';
-import { getCloudSyncUserId, getDocument, saveDocument, saveDocumentLocal } from './documentStore';
-import { enqueueSync } from './syncOutbox';
+import { getStorageOwner,openDb } from './idb';
+import { getDocument, patchDocument } from './documentStore';
 
 const STORE = 'folders';
 
@@ -47,50 +46,6 @@ export function createFolderId(): string {
 }
 
 // ---------------------------------------------------------------------------
-// Cloud sync
-// ---------------------------------------------------------------------------
-
-function queueFolderPush(id: string): void {
-  const userId = getCloudSyncUserId();
-  if (!userId) return;
-  enqueueSync(userId, `folder:${id}`);
-  void import('./cloudSync').then((m) => m.flushOutbox(userId));
-}
-
-function putFolder(folder: StoredFolder): Promise<void> {
-  return openDb().then((db) => new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, 'readwrite').objectStore(STORE).put(folder);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve();
-  }));
-}
-
-function removeFolderRecord(id: string): Promise<void> {
-  return openDb().then((db) => new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve();
-  }));
-}
-
-/** Apply a folder pulled from the cloud. Does not queue an upload. */
-export async function putFolderFromCloud(folder: StoredFolder): Promise<void> {
-  await putFolder(folder);
-}
-
-/**
- * Apply a folder deletion pulled from the cloud. Documents inside move to root
- * locally only; the deleting device already uploaded their new state.
- */
-export async function removeFolderFromCloud(id: string): Promise<void> {
-  const { listAllDocuments } = await import('./documentStore');
-  for (const doc of await listAllDocuments()) {
-    if (doc.folderId === id) await saveDocumentLocal({ ...doc, folderId: undefined });
-  }
-  await removeFolderRecord(id);
-}
-
-// ---------------------------------------------------------------------------
 // CRUD
 // ---------------------------------------------------------------------------
 
@@ -109,16 +64,13 @@ export async function createFolder(name: string, sortOrder?: number): Promise<St
     const tx = db.transaction(STORE, 'readwrite');
     const req = tx.objectStore(STORE).add(folder);
     req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      queueFolderPush(folder.id);
-      resolve(folder);
-    };
+    req.onsuccess = () => resolve(folder);
   });
 }
 
 /** Retrieve a single folder by id. Returns null if not found. */
-export async function getFolder(id: string): Promise<StoredFolder | null> {
-  const db = await openDb();
+export async function getFolder(id: string, scope=getStorageOwner()): Promise<StoredFolder | null> {
+  const db = await openDb(scope);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const req = tx.objectStore(STORE).get(id);
@@ -150,17 +102,17 @@ export async function listFolders(): Promise<StoredFolder[]> {
 
 /** Rename a folder. No-op if the folder doesn't exist. */
 export async function renameFolder(id: string, newName: string): Promise<void> {
-  const folder = await getFolder(id);
+  const scope=getStorageOwner();
+  const folder = await getFolder(id,scope);
   if (!folder) return;
-  const db = await openDb();
+  const db = await openDb(scope);
   const updated: StoredFolder = { ...folder, name: newName.trim() || folder.name, updatedAt: Date.now() };
-  await new Promise<void>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     const req = tx.objectStore(STORE).put(updated);
     req.onerror = () => reject(req.error);
     req.onsuccess = () => resolve();
   });
-  queueFolderPush(id);
 }
 
 /**
@@ -170,16 +122,23 @@ export async function renameFolder(id: string, newName: string): Promise<void> {
  * BEFORE the folder record is removed. This ensures no document is orphaned.
  */
 export async function deleteFolder(id: string): Promise<void> {
-  // 1. Move all documents in this folder (trashed ones too) to root
-  const { listAllDocuments } = await import('./documentStore');
-  const docs = await listAllDocuments();
-  for (const doc of docs.filter((d) => d.folderId === id)) {
-    await saveDocument({ ...doc, folderId: undefined, lastModified: Date.now() });
+  const scope=getStorageOwner();
+  // 1. Move all documents in this folder to root
+  const { listDocuments } = await import('./documentStore');
+  const docs = await listDocuments(scope);
+  const inFolder = docs.filter((d) => d.folderId === id);
+  for (const doc of inFolder) {
+    await patchDocument(doc.id, {folderId: undefined},true,scope);
   }
 
-  // 2. Remove the folder record; the flush uploads a tombstone for other devices
-  await removeFolderRecord(id);
-  queueFolderPush(id);
+  // 2. Remove the folder record
+  const db = await openDb(scope);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const req = tx.objectStore(STORE).delete(id);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -195,20 +154,21 @@ export async function moveDocumentToFolder(
   documentId: string,
   targetFolderId: string | null,
 ): Promise<void> {
-  const doc = await getDocument(documentId);
+  const scope=getStorageOwner();
+  const doc = await getDocument(documentId,scope);
   if (!doc) return;
 
   if (targetFolderId) {
-    const folder = await getFolder(targetFolderId);
+    const folder = await getFolder(targetFolderId,scope);
     if (!folder) {
       throw new Error(
         `moveDocumentToFolder: folder "${targetFolderId}" does not exist.`,
       );
     }
-    await saveDocument({ ...doc, folderId: targetFolderId, lastModified: Date.now() });
+    await patchDocument(doc.id, {folderId: targetFolderId},true,scope);
   } else {
     // Move to root — remove folderId
-    await saveDocument({ ...doc, folderId: undefined, lastModified: Date.now() });
+    await patchDocument(doc.id, {folderId: undefined},true,scope);
   }
 }
 

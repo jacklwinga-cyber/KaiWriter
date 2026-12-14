@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { $createParagraphNode, $createTextNode, $getRoot, createEditor, type ParagraphNode, type TextNode } from 'lexical';
 import { EDITOR_NODES } from '../nodes/editorNodes';
 import { $setLineSpacing, $toggleAlignment } from '../shortcuts/paragraphShortcuts';
-import { $getBlockStyle } from '../paragraphStyleState';
 import { SHORTCUTS, shortcutKeysFor } from '../shortcuts/shortcutList';
 
 function setup() {
@@ -30,12 +29,12 @@ describe('Word paragraph shortcuts', () => {
     expect(formats(editor)).toEqual(['justify', 'justify']);
   });
 
-  it('Ctrl+1/2/5 set line spacing, keeping other paragraph formatting', () => {
+  it('Ctrl+1/2/5 set line spacing on the whole paragraph, replacing the old value', () => {
     const editor = setup();
     editor.update(() => $setLineSpacing(2), { discrete: true });
     editor.update(() => $setLineSpacing(1.5), { discrete: true });
-    const styles = editor.getEditorState().read(() => $getRoot().getChildren().map((p) => $getBlockStyle(p as ParagraphNode)));
-    expect(styles).toEqual(['line-height: 1.5', 'line-height: 1.5']);
+    const styles = editor.getEditorState().read(() => $getRoot().getAllTextNodes().map((t) => t.getStyle()));
+    expect(styles).toEqual(['line-height:1.5', 'line-height:1.5']);
   });
 
   it('lists every shortcut once, with Mac keys', () => {

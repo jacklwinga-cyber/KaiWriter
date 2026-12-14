@@ -1,38 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { Check, Copy, Info, Loader2, RefreshCw, Sparkles, TextCursorInput, X } from 'lucide-react';
+import { Check, Copy, Info, KeyRound, Loader2, RefreshCw, Sparkles, TextCursorInput, X } from 'lucide-react';
 import assistStyles from './WritingAssistSidebar.module.css';
 import {
+  AI_KEY_EVENT,
+  anthropicKeyConnected,
+  connectAnthropicKey,
+  disconnectAnthropicKey,
+  isAbort,
   MAX_REWRITE_CHARS,
   REWRITE_STYLE_LABELS,
   REWRITE_STYLES,
   requestRewrite,
   RewriteError,
   textForRewrite,
-  type QuotaInfo,
   type RewriteStyle,
 } from '../../../lib/aiRewrite';
-import { isAbort } from '../../../lib/writingAssist';
 import { getPlainTextFromEditor, getSelectionPlainTextRange, selectPlainTextRangeInEditor } from '../../../lib/plainTextMap';
 import { diffStats, diffWords } from '../../../lib/wordDiff';
 import { $insertRewriteAfterRange, $replaceRangeWithRewrite, rewriteParagraphs } from '../rewriteApply';
+import { currentTrackingInfo } from '../trackChanges';
+import { connectOpenAIKey, DEFAULT_OPENAI_MODEL, disconnectOpenAIKey, openAIKeyConnected, openAIModel, requestOpenAIRewrite } from '../../../lib/aiRewriteOpenAI';
 
-interface RewritePanelProps {
-  accessToken: string | null;
-  languageCode: string;
-  /** Whether the user allowed sending text to online services. */
-  onlineAllowed: boolean;
-  onAllowOnline: () => void;
-  trackChanges: boolean;
-  author: string;
-}
+type Provider = 'anthropic' | 'openai';
+const PROVIDER_NAME: Record<Provider, string> = { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
+const isConnected = (p: Provider) => (p === 'anthropic' ? anthropicKeyConnected() : openAIKeyConnected());
 
 interface Pending {
   start: number;
   end: number;
   /** Plain text of the range when it was sent (to check it hasn't changed). */
   expected: string;
-  /** Text as sent to the model. */
+  /** Text as sent to Claude. */
   sent: string;
   style: RewriteStyle;
 }
@@ -44,16 +43,34 @@ interface Result extends Pending {
 
 const countWords = (text: string) => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
 const STALE = 'The selected text has changed since it was rewritten. Select it again and choose a style.';
+const hint = { display: 'block', margin: '8px 12px', lineHeight: 1.45 } as const;
 
-export function RewritePanel({ accessToken, languageCode, onlineAllowed, onAllowOnline, trackChanges, author }: RewritePanelProps) {
+/**
+ * Review ▸ Rewrite: rewrite the selection with Claude or an OpenAI model.
+ * Nothing is sent until the person has added their own key for the chosen
+ * service, ticked the consent box, and clicked a style; then only the
+ * selected text goes to that service.
+ */
+export function RewritePanel({ languageCode }: { languageCode: string }) {
   const [editor] = useLexicalComposerContext();
+  const [provider, setProvider] = useState<Provider>(() => (openAIKeyConnected() && !anthropicKeyConnected() ? 'openai' : 'anthropic'));
+  const [connected, setConnected] = useState(() => isConnected(provider));
+  const [keyInput, setKeyInput] = useState('');
+  const [modelInput, setModelInput] = useState(DEFAULT_OPENAI_MODEL);
+  const [consent, setConsent] = useState(false);
   const [selectionWords, setSelectionWords] = useState(0);
   const [loading, setLoading] = useState<Pending | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const inFlight = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const update = () => { setConnected(isConnected(provider)); setConsent(false); };
+    update();
+    window.addEventListener(AI_KEY_EVENT, update);
+    return () => window.removeEventListener(AI_KEY_EVENT, update);
+  }, [provider]);
 
   // How much is selected (refreshed shortly after selection or text changes).
   useEffect(() => {
@@ -63,111 +80,122 @@ export function RewritePanel({ accessToken, languageCode, onlineAllowed, onAllow
       setSelectionWords(range ? countWords(getPlainTextFromEditor(editor).slice(range.start, range.end)) : 0);
     };
     measure();
-    // Braces matter: Lexical treats a listener's return value as a cleanup function.
     const unregister = editor.registerUpdateListener(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(measure, 150);
     });
-    return () => {
-      if (timer) clearTimeout(timer);
-      unregister();
-    };
+    return () => { if (timer) clearTimeout(timer); unregister(); };
   }, [editor]);
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
+  const saveKey = () => {
+    try { if (provider === 'anthropic') connectAnthropicKey(keyInput); else connectOpenAIKey(keyInput, modelInput); setKeyInput(''); setError(null); setNotice('Key added for this tab. It is not saved and is forgotten when you close or reload KaiWriter.'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not use this key.'); }
+  };
+
   const run = async (style: RewriteStyle, target?: Pending) => {
     setError(null);
     setNotice(null);
+    if (!consent) { setError(`Tick the box to allow sending the selected text to ${PROVIDER_NAME[provider]} first.`); return; }
     let pending = target ? { ...target, style } : null;
     if (!pending) {
       const range = getSelectionPlainTextRange(editor);
       const expected = range ? getPlainTextFromEditor(editor).slice(range.start, range.end) : '';
       const sent = textForRewrite(expected);
-      if (!range || !sent) {
-        setError('Select the text you want to rewrite first.');
-        return;
-      }
+      if (!range || !sent) { setError('Select the text you want to rewrite first.'); return; }
       pending = { start: range.start, end: range.end, expected, sent, style };
     }
     if (pending.sent.length > MAX_REWRITE_CHARS) {
-      setError(`Rewriting works on up to ${MAX_REWRITE_CHARS.toLocaleString('en-US')} characters at a time. Select a shorter passage.`);
+      setError(`Rewriting works on up to ${MAX_REWRITE_CHARS.toLocaleString('en-GB')} characters at a time. Select a shorter passage.`);
       return;
     }
-
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
     setLoading(pending);
     setResult(null);
     try {
-      const reply = await requestRewrite(pending.sent, style, {
-        accessToken,
-        language: languageCode,
-        signal: controller.signal,
-      });
+      const reply = provider === 'anthropic'
+        ? await requestRewrite(pending.sent, style, { language: languageCode, signal: controller.signal })
+        : await requestOpenAIRewrite(pending.sent, style, { language: languageCode, signal: controller.signal });
       if (controller.signal.aborted) return;
-      setQuota(reply.quota);
       setResult({ ...pending, rewrite: reply.rewrite, unchanged: reply.unchanged });
     } catch (err) {
       if (controller.signal.aborted || isAbort(err)) return;
-      if (err instanceof RewriteError) {
-        if (err.quota) setQuota(err.quota);
-        setError(err.message);
-      } else {
-        setError('Rewriting failed unexpectedly. Try again.');
-      }
+      setError(err instanceof RewriteError ? err.message : 'Rewriting failed unexpectedly. Try again.');
     } finally {
-      if (inFlight.current === controller) {
-        inFlight.current = null;
-        setLoading(null);
-      }
+      if (inFlight.current === controller) { inFlight.current = null; setLoading(null); }
     }
   };
 
-  const cancel = () => {
-    inFlight.current?.abort();
-    inFlight.current = null;
-    setLoading(null);
-  };
+  const cancel = () => { inFlight.current?.abort(); inFlight.current = null; setLoading(null); };
 
   const apply = (how: 'replace' | 'insert') => {
     if (!result) return;
     const paragraphs = rewriteParagraphs(result.rewrite);
-    const track = trackChanges ? { author, date: Date.now() } : undefined;
+    const track = currentTrackingInfo();
     let applied = false;
     editor.update(() => {
       applied = how === 'replace'
         ? $replaceRangeWithRewrite(result.start, result.end, result.expected, paragraphs, track)
         : $insertRewriteAfterRange(result.start, result.end, result.expected, paragraphs, track);
     });
-    if (!applied) {
-      setError(STALE);
-      return;
-    }
+    if (!applied) { setError(STALE); return; }
     setResult(null);
     setNotice(how === 'replace'
-      ? `Replaced.${trackChanges ? ' Recorded as a tracked change.' : ''} Undo with Ctrl+Z / ⌘Z.`
-      : `Inserted below the selection.${trackChanges ? ' Recorded as a tracked change.' : ''}`);
+      ? `Replaced.${track ? ' Recorded as a tracked change.' : ''} Undo with Ctrl+Z / ⌘Z.`
+      : `Inserted below the selection.${track ? ' Recorded as a tracked change.' : ''}`);
     editor.focus();
   };
 
   const copy = async () => {
     if (!result) return;
-    try {
-      await navigator.clipboard.writeText(result.rewrite);
-      setNotice('Copied to the clipboard.');
-    } catch {
-      setError('Couldn’t copy to the clipboard.');
-    }
+    try { await navigator.clipboard.writeText(result.rewrite); setNotice('Copied to the clipboard.'); }
+    catch { setError('Couldn’t copy to the clipboard.'); }
   };
 
   const diff = useMemo(() => (result ? diffWords(result.sent, result.rewrite) : []), [result]);
   const stats = useMemo(() => diffStats(diff), [diff]);
 
+  if (!connected) {
+    return (
+      <div className={assistStyles.controls} aria-label="AI rewriting setup">
+        <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
+          <Sparkles size={12} /> Rewrite the text you select with AI: improve it, change its tone, shorten, simplify, expand or summarise. This is optional; KaiWriter’s own checks never send text anywhere.
+        </p>
+        <fieldset style={{ border: 'none', margin: 0, padding: 0, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <legend style={{ padding: 0, marginBottom: 4 }}>AI service</legend>
+          <label><input type="radio" name="kw-ai-provider" checked={provider === 'anthropic'} onChange={() => { setProvider('anthropic'); setError(null); }} /> Claude, by Anthropic</label>
+          <label><input type="radio" name="kw-ai-provider" checked={provider === 'openai'} onChange={() => { setProvider('openai'); setError(null); }} /> OpenAI</label>
+        </fieldset>
+        <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
+          It uses your own {PROVIDER_NAME[provider]} API key and that account is charged for each rewrite. The key stays in this tab only: it isn’t saved, and it is forgotten when you close or reload KaiWriter.
+        </p>
+        <label style={{ fontSize: 12 }}>{provider === 'anthropic' ? 'Anthropic' : 'OpenAI'} API key
+          <input type="password" autoComplete="off" spellCheck={false} value={keyInput} placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+            onChange={(e) => setKeyInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveKey(); }}
+            style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 8px', boxSizing: 'border-box' }} />
+        </label>
+        {provider === 'openai' && (
+          <label style={{ fontSize: 12 }}>Model
+            <input type="text" autoComplete="off" spellCheck={false} value={modelInput} onChange={(e) => setModelInput(e.target.value)}
+              style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 8px', boxSizing: 'border-box' }} />
+            <span style={{ display: 'block', marginTop: 2, opacity: 0.8 }}>Use a model your OpenAI account can access. Responses aren’t stored by OpenAI.</span>
+          </label>
+        )}
+        <button type="button" className={assistStyles.runBtn} disabled={!keyInput.trim()} onClick={saveKey}><KeyRound size={14} /> Use this key</button>
+        {error && <p className={assistStyles.error} role="alert">{error}</p>}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className={assistStyles.controls}>
+        <label style={{ fontSize: 12, lineHeight: 1.5 }}>
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Allow sending the text I select to {provider === 'anthropic' ? 'Anthropic (Claude)' : `OpenAI (${openAIModel()})`} when I choose a style. Nothing else is sent.
+        </label>
         <p className={assistStyles.manualHint} style={{ margin: 0 }}>
           <TextCursorInput size={12} />
           {selectionWords > 0
@@ -176,27 +204,12 @@ export function RewritePanel({ accessToken, languageCode, onlineAllowed, onAllow
         </p>
         <div className={assistStyles.styleGrid}>
           {REWRITE_STYLES.map((style) => (
-            <button
-              key={style}
-              type="button"
-              className={assistStyles.styleBtn}
-              disabled={!!loading || !onlineAllowed}
-              onClick={() => void run(style)}
-            >
+            <button key={style} type="button" className={assistStyles.styleBtn} disabled={!!loading || !consent} onClick={() => void run(style)}>
               {REWRITE_STYLE_LABELS[style]}
             </button>
           ))}
         </div>
       </div>
-
-      {!onlineAllowed && (
-        <div className={assistStyles.manualHint} role="note" style={{ display: 'block', margin: '8px 12px', lineHeight: 1.4 }}>
-          <p style={{ margin: '0 0 6px' }}>
-            <Info size={12} /> Rewriting sends only the text you select to Kai AI. Nothing is sent until you allow online checks.
-          </p>
-          <button type="button" className={assistStyles.scopeBtn} onClick={onAllowOnline}>Allow online checks</button>
-        </div>
-      )}
 
       {loading && (
         <div className={assistStyles.manualHint} style={{ margin: '8px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -205,7 +218,7 @@ export function RewritePanel({ accessToken, languageCode, onlineAllowed, onAllow
         </div>
       )}
 
-      {error && <p className={assistStyles.error}>{error}</p>}
+      {error && <p className={assistStyles.error} role="alert">{error}</p>}
       {notice && !error && <p className={assistStyles.manualHint} style={{ margin: '4px 12px' }}><Check size={12} /> {notice}</p>}
 
       {result && (
@@ -225,31 +238,19 @@ export function RewritePanel({ accessToken, languageCode, onlineAllowed, onAllow
           </p>
           <div className={assistStyles.actionRow}>
             {!result.unchanged && (
-              <button type="button" className={assistStyles.runBtn} style={{ flex: 'none' }} onClick={() => apply('replace')}>
-                <Check size={14} /> Replace
-              </button>
+              <button type="button" className={assistStyles.runBtn} style={{ flex: 'none' }} onClick={() => apply('replace')}><Check size={14} /> Replace</button>
             )}
             <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => apply('insert')}>Insert below</button>
-            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void copy()}>
-              <Copy size={12} /> Copy
-            </button>
-            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void run(result.style, result)}>
-              <RefreshCw size={12} /> Try again
-            </button>
-            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => { setResult(null); selectPlainTextRangeInEditor(editor, result.start, result.end - result.start); }}>
-              <X size={12} /> Discard
-            </button>
+            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void copy()}><Copy size={12} /> Copy</button>
+            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void run(result.style, result)}><RefreshCw size={12} /> Try again</button>
+            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => { setResult(null); selectPlainTextRangeInEditor(editor, result.start, result.end - result.start); }}><X size={12} /> Discard</button>
           </div>
         </div>
       )}
 
-      {quota && (
-        <p className={assistStyles.manualHint} style={{ margin: '4px 12px' }}>
-          <Info size={12} /> {quota.remaining} of {quota.limit} AI requests left today.
-        </p>
-      )}
-      <p className={assistStyles.manualHint} style={{ margin: '4px 12px' }}>
-        <Info size={12} /> AI can make mistakes. Check the rewrite before replacing your text.
+      <p className={assistStyles.manualHint} style={hint}>
+        <Info size={12} /> AI can make mistakes. Check the rewrite before replacing your text.{' '}
+        <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none', marginTop: 6 }} onClick={() => { cancel(); if (provider === 'anthropic') disconnectAnthropicKey(); else disconnectOpenAIKey(); setResult(null); }}>Remove my API key</button>
       </p>
     </>
   );

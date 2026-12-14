@@ -24,7 +24,7 @@ import { LinkDialog } from '../links/LinkDialog';
 import { $applyLink, $linkAt, $linkDialogDefaults, $removeLink, $selectedLink } from '../links/linkActions';
 import { $findHeadingByAnchor, $listHeadings, AUTO_LINK_MATCHERS, isOpenableUrl, type HeadingEntry } from '../links/linkUtils';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
-import { reportImageError as showEditorNotice } from '../imageInsert';
+import { showEditorNotice } from '../editorNotice';
 
 interface Floating {
   url: string;
@@ -162,7 +162,7 @@ export function LinksPlugin() {
         </div>,
         document.body,
       )}
-      {dialog && (
+      {dialog && createPortal(
         <LinkDialog
           initial={dialog.initial}
           headings={dialog.headings}
@@ -179,7 +179,8 @@ export function LinksPlugin() {
             setDialog(null);
             editor.focus();
           }}
-        />
+        />,
+        document.body,
       )}
     </>
   );

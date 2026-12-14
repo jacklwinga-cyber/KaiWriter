@@ -1,16 +1,35 @@
+import { formatDate } from '../lib/dateFormat';
+import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
+import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
+import {EditOcrModal} from '../components/ui/EditOcrModal';
+import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
+import {FileSupport} from '../components/ui/FileSupport';
+import {WorkspaceHealth} from '../components/ui/WorkspaceHealth';
+import {LogoStudio} from '../components/ui/LogoStudio';
+import {useOpenDocument} from '../lib/useOpenDocument';
+import {ProtectedBackupModal} from '../components/ui/ProtectedBackupModal';
+import {InstallAppButton} from '../components/ui/InstallAppButton';
+import { getStorageOwner } from '../lib/idb';
+import { CalendarPanel } from '../components/ui/CalendarPanel';
+import { useFileActions } from '../lib/useFileActions';
+import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
+import { loadBusinessLibrary } from '../lib/businessLibrary';
+import { exportWorkspaceBackup, restoreWorkspaceBackup } from '../lib/workspaceBackup';
+import { importDeviceDocuments } from '../lib/documentStore';
+import { recordEvent } from '../lib/productMetrics';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
-  Briefcase, GraduationCap, Building2, Home, Clock, FilePlus, FileUp,
-  Calculator, Shield, Megaphone, Palette, ClipboardList,
+  Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
+  CalendarDays, Calculator, Shield, Megaphone, Palette, ClipboardList, ScanText, X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
 import { SettingsModal, ProfileModal, ProUpgradeModal } from '../components/ui/Modals';
 import { LegacyPinProBanner } from '../components/ui/LegacyPinProBanner';
 import { hasSampleContent } from '../data/templateSamples';
 import {
-  DOCUMENT_TEMPLATES, TEMPLATE_CATEGORIES, TEMPLATE_PACKS, TEMPLATE_COUNT, PREMIUM_TEMPLATE_COUNT, getTemplatesForPack,
+  DOCUMENT_TEMPLATES, TEMPLATE_CATEGORIES, TEMPLATE_PACKS, PREMIUM_TEMPLATE_COUNT, getTemplatesForPack,
   type DocumentTemplate,
 } from '../data/templates';
 import { TemplateThumbnail } from '../components/templates/TemplateThumbnail';
@@ -18,8 +37,6 @@ import { TemplateDetailPanel } from '../components/templates/TemplateDetailPanel
 import { TemplatePreviewModal } from '../components/templates/TemplatePreviewModal';
 import { countDocuments, trashDocument, listDocuments, listTrashedDocuments, permanentlyDeleteDocument, restoreDocument, migrateFromLocalStorage, saveDocument, toggleDocumentPin, updateDocumentName, type StoredDocument } from '../lib/documentStore';
 import { createDocumentId } from '../lib/ids';
-import { LIBRARY_CHANGED_EVENT } from '../lib/syncOutbox';
-import { useOpenDocumentFile } from '../hooks/useOpenDocumentFile';
 import {
   createFolder,
   listFolders,
@@ -33,11 +50,11 @@ import {
 import { TemplateWizardModal } from '../components/templates/TemplateWizardModal';
 import { FREE_DOCUMENT_LIMIT } from '../lib/stripe';
 import { getKaiHubOrigin } from '../lib/site';
-import { useAuth } from '../contexts/AuthProvider';
-import { SearchPalette, useSearchPalette } from '../components/ui/SearchPalette';
-import { formatDate } from '../lib/dateFormat';
+import {useAuth} from '../contexts/useAuth';
+import { SearchPalette } from '../components/ui/SearchPalette';
+import { useSearchPalette } from '../components/ui/useSearchPalette';
 
-type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder';
+type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo';
 
 function getInitials(name?: string | null): string {
   if (!name?.trim()) return 'KW';
@@ -48,6 +65,18 @@ function getInitials(name?: string | null): string {
 
 export function DashboardView() {
   const navigate = useNavigate();
+  const [conversionOpen,setConversionOpen]=useState(false);
+  const [editOcr,setEditOcr]=useState(false);
+  // The storage note can be hidden; Account ▸ Local workspaces says the same.
+  const [storageNoteHidden,setStorageNoteHidden]=useState(()=>{try{return localStorage.getItem('kw-storage-note-hidden')==='1';}catch{return false;}});
+  const hideStorageNote=()=>{setStorageNoteHidden(true);try{localStorage.setItem('kw-storage-note-hidden','1');}catch{/* private mode: hidden for this visit */}};
+  const {open:openDocument,notice:openNotice}=useOpenDocument();
+  const [isLibraryOpen,setIsLibraryOpen]=useState(false);
+  const [toolMessage,setToolMessage]=useState('');
+  const [protectedBackup,setProtectedBackup]=useState<{file?:File}|null>(null);
+  const [libraryVersion,setLibraryVersion]=useState(0);
+  const restoreInput=useRef<HTMLInputElement>(null);
+  void libraryVersion;
   const { user, isPro, isCloudAccount } = useAuth();
   const [isSearchOpen, openSearch, closeSearch] = useSearchPalette();
   const [recentDocs, setRecentDocs] = useState<StoredDocument[]>([]);
@@ -55,7 +84,7 @@ export function DashboardView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activePackId, setActivePackId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<DashboardView>('new');
+  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo'].includes(v??'')?v as DashboardView:'home';});
   // ── Folder state ──
   const [folders, setFolders] = useState<StoredFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -97,45 +126,24 @@ export function DashboardView() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
+  const reloadLibrary=useCallback(async()=>{
+    const scope=getStorageOwner();
+    const [active,trashed,allFolders,counts]=await Promise.all([listDocuments(scope),listTrashedDocuments(scope),listFolders(),countDocumentsPerFolder()]);
+    if(getStorageOwner()!==scope)return;
+    setRecentDocs(active);setTrashedDocs(trashed);setFolders(allFolders);setFolderDocCounts(counts);
+  },[]);
+
   useEffect(() => {
     if (renamingDocId) renameInputRef.current?.focus();
   }, [renamingDocId]);
 
-  useEffect(() => {
-    (async () => {
-      await migrateFromLocalStorage();
-      const [active, trashed, allFolders, counts] = await Promise.all([
-        listDocuments(),
-        listTrashedDocuments(),
-        listFolders(),
-        countDocumentsPerFolder(),
-      ]);
-      setFolders(allFolders);
-      setFolderDocCounts(counts);
-      setRecentDocs(active);
-      setTrashedDocs(trashed);
-    })();
-  }, []);
+  useEffect(()=>{
+    const refresh=()=>{void reloadLibrary().catch(error=>setToolMessage(error instanceof Error?error.message:'Could not read your document library. Close other KaiWriter windows and reload to retry.'));};
+    void migrateFromLocalStorage().then(refresh).catch(error=>setToolMessage(error instanceof Error?error.message:'Could not load your documents.'));
+    window.addEventListener('kaiwriter-library-updated',refresh);
+    return()=>window.removeEventListener('kaiwriter-library-updated',refresh);
+  },[reloadLibrary]);
 
-  // Reload the library when changes from the user's other devices are pulled from the cloud.
-  useEffect(() => {
-    const reload = async () => {
-      const [active, trashed, allFolders, counts] = await Promise.all([
-        listDocuments(),
-        listTrashedDocuments(),
-        listFolders(),
-        countDocumentsPerFolder(),
-      ]);
-      setRecentDocs(active);
-      setTrashedDocs(trashed);
-      setFolders(allFolders);
-      setFolderDocCounts(counts);
-      if (activeFolderId) setFolderDocs(await listDocumentsInFolder(activeFolderId));
-    };
-    const onLibraryChanged = () => { void reload(); };
-    window.addEventListener(LIBRARY_CHANGED_EVENT, onLibraryChanged);
-    return () => window.removeEventListener(LIBRARY_CHANGED_EVENT, onLibraryChanged);
-  }, [activeFolderId]);
 
   const openAccount = (view: 'main' | 'signin' = 'main') => {
     setProfileDefaultView(view);
@@ -156,8 +164,6 @@ export function DashboardView() {
     }
     return true;
   };
-
-  const openFile = useOpenDocumentFile(ensureCanCreateDoc);
 
   const handleCreate = async () => {
     if (!(await ensureCanCreateDoc())) return;
@@ -188,7 +194,7 @@ export function DashboardView() {
     setWizardTemplate(null);
   };
 
-  const handleWizardComplete = async (content: string, documentName: string) => {
+  const handleWizardComplete = async (content: string, documentName: string, clientId?:string) => {
     if (!wizardTemplate) return;
     const docId = createDocumentId();
     await saveDocument({
@@ -197,13 +203,15 @@ export function DashboardView() {
       lastModified: Date.now(),
       content,
       templateId: wizardTemplate.id,
+      branding:loadBusinessLibrary().brand,clientId,clientName:loadBusinessLibrary().clients.find(c=>c.id===clientId)?.name,
     });
+    recordEvent('document_created');
     setWizardTemplate(null);
     navigate(`/doc/${docId}?template=${wizardTemplate.id}`);
   };
 
   const filteredTemplates = useMemo(() => {
-    if (activePackId) return getTemplatesForPack(activePackId);
+    if (activePackId) return getTemplatesForPack(activePackId).filter(t => !searchQuery || `${t.name} ${t.description}`.toLowerCase().includes(searchQuery.toLowerCase()));
     return DOCUMENT_TEMPLATES.filter((t) => {
       const matchesCategory = categoryFilter === 'all' || t.category === categoryFilter;
       const q = searchQuery.toLowerCase();
@@ -308,11 +316,10 @@ export function DashboardView() {
       type="button"
       key={id}
       className={`${styles.templateCard} ${selectedTemplateId === id ? styles.templateCardSelected : ''} ${isLocked ? styles.templateCardLocked : ''}`}
-      onClick={() => selectTemplate(id)}
-      onDoubleClick={() => {
-        selectTemplate(id);
-        if (!isLocked) void handleCreate();
-      }}
+      onClick={() => {selectTemplate(id);setActiveView('new');}}
+      aria-pressed={selectedTemplateId === id}
+      aria-label={`${name}${isLocked ? ' — Pro template' : ''}`}
+      title={`Select ${name} to see details and create a document`}
     >
       <div className={`${styles.templatePreview} ${isBlank ? styles.blankPreview : ''}`}>
         {isBlank ? (
@@ -399,15 +406,27 @@ export function DashboardView() {
     setRecentDocs(active);
   };
 
+  useFileActions(action=>{
+    if(document.querySelector('[aria-modal="true"]'))return;
+    if(action==='new')navigate(`/doc/${createDocumentId()}`);
+    else if(action==='open')openDocument();
+    else if(action==='backup')setProtectedBackup({});
+    else if(['calendar','recent','template'].includes(action))setActiveView(action==='recent'?'recents':action==='template'?'new':'calendar');
+    else if(action==='save'||action==='saveas')setToolMessage('Open a document first to save or export it.');
+    else setToolMessage('Open a document to use this File action.');
+  });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
-    home: { title: 'Welcome back', subtitle: 'Pick an industry pack to browse templates by category, or jump straight into a new document.' },
+    open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
+    logo:{title:'Logo Studio',subtitle:'Create your visual identity. Design locally, export your artwork, or prepare a brief for AI ideas.'},
+    calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
+    home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
     new: {
       title: activePackId
         ? (TEMPLATE_PACKS.find((p) => p.id === activePackId)?.name ?? 'Start a new document')
         : 'Start a new document',
-      subtitle: `${TEMPLATE_COUNT} templates — hover to read what each includes. Click to select, then hit Create or double-click to open immediately.`,
+      subtitle: `${filteredTemplates.length} templates available. Select a template to inspect its sections, then choose Create. Use Expand for a readable full-size preview.`,
     },
-    recents: { title: 'Recent documents', subtitle: 'Pick up where you left off. Hover a card to rename, pin, or delete.' },
+    recents: { title: 'Recent documents', subtitle: 'Pick up where you left off. Use the card actions to rename, pin, or delete.' },
     trash: { title: 'Trash', subtitle: trashedDocs.length > 0 ? `${trashedDocs.length} document${trashedDocs.length === 1 ? '' : 's'} — restore to recover, or permanently delete.` : 'Trash is empty.' },
     folder: {
       title: folders.find((f) => f.id === activeFolderId)?.name ?? 'Folder',
@@ -416,13 +435,15 @@ export function DashboardView() {
   };
 
   const { title, subtitle } = viewTitles[activeView];
+  // Pinned documents list first; Continue writing opens the one edited last.
+  const lastEdited = recentDocs.reduce<StoredDocument | undefined>((a, d) => (!a || d.lastModified > a.lastModified ? d : a), undefined);
 
   return (
     <div className={styles.galleryShell}>
       <aside className={styles.iconSidebar}>
         <div className={styles.userBlock}>
           <div className={styles.avatar} title={user?.displayName ?? 'Guest'}>
-            {getInitials(user?.displayName)}
+            {user ? getInitials(user.displayName) : <img src="/icons/icon-192.png" alt="KaiWriter" width="40" height="40"/>}
           </div>
           <span className={styles.userName}>{user?.displayName?.split(' ')[0] ?? 'Guest'}</span>
         </div>
@@ -446,17 +467,6 @@ export function DashboardView() {
           </button>
           <button
             type="button"
-            className={styles.sidebarBtn}
-            onClick={() => void openFile.open()}
-            disabled={openFile.busy}
-            title="Open a Word (.docx), text or HTML file"
-          >
-            <FileUp size={22} />
-            {openFile.busy ? 'Opening…' : 'Open'}
-          </button>
-          {openFile.input}
-          <button
-            type="button"
             className={`${styles.sidebarBtn} ${activeView === 'recents' ? styles.sidebarBtnActive : ''}`}
             onClick={() => setActiveView('recents')}
           >
@@ -472,6 +482,9 @@ export function DashboardView() {
             Trash
             {trashedDocs.length > 0 && <span className={styles.trashCount}>{trashedDocs.length}</span>}
           </button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Logo Studio</button>
         </nav>
 
         {/* ── Folders section ── */}
@@ -482,6 +495,7 @@ export function DashboardView() {
               type="button"
               className={styles.addFolderBtn}
               title="New folder"
+              aria-label="New folder"
               onClick={() => {
                 setIsCreatingFolder(true);
                 setTimeout(() => newFolderInputRef.current?.focus(), 30);
@@ -595,18 +609,18 @@ export function DashboardView() {
         </div>
       </aside>
 
-      <div className={styles.mainColumn}>
+      <main className={styles.mainColumn}>
         <header className={styles.topBar}>
           <span className={styles.appTitle}>KaiWriter</span>
           <div className={styles.searchWrap}>
-            <div className={styles.searchBar} onClick={openSearch} style={{ cursor: 'pointer' }} title="Search documents (⌘K)">
-              <Search size={16} className={styles.searchIcon} />
+            <InstallAppButton/>
+            <div className={styles.searchBar}>
+              <button type="button" onClick={openSearch} title="Search all documents (⌘K)" aria-label="Search all documents"><Search size={16} className={styles.searchIcon} /></button>
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Search documents… (⌘K)"
-                readOnly
-                onClick={openSearch}
+                placeholder="Search documents and templates…"
+                aria-label="Search documents and templates"
                 className={styles.searchInput}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -620,12 +634,11 @@ export function DashboardView() {
           </div>
         </header>
 
-        {!user && (
+        {!storageNoteHidden && (
           <div className={styles.guestBanner}>
-            <span>Guest mode — documents stay on this device.</span>
-            <button type="button" className={styles.guestBannerBtn} onClick={() => openAccount('signin')}>
-              Sign in for cloud sync
-            </button>
+            <span>Documents are stored on this device. Optional Premium proofreading sends text only when you request it. Keep a backup of important work.</span>
+            <button type="button" className={styles.guestBannerBtn} onClick={() => openAccount()}>Local workspaces</button>
+            <button type="button" className={styles.bannerClose} aria-label="Hide this note" title="Hide this note" onClick={hideStorageNote}><X size={16} aria-hidden /></button>
           </div>
         )}
         {!isCloudAccount && user && !isPro && (
@@ -640,12 +653,53 @@ export function DashboardView() {
         <LegacyPinProBanner onSignIn={() => openAccount('signin')} />
 
         <div className={styles.scrollArea}>
+          {openNotice}{editOcr&&<EditOcrModal onClose={()=>setEditOcr(false)}/>}
+          {toolMessage&&<div className="kw-notice" role="status">{toolMessage}</div>}
+          {activeView==='home'&&<>
+          {loadBusinessLibrary().templates.length>0&&<div className="kw-notice"><strong>Your saved templates</strong><div className="kw-tools">{loadBusinessLibrary().templates.map(t=><button key={t.id} onClick={async()=>{const id=createDocumentId();await saveDocument({id,name:t.title,content:t.content,lastModified:Date.now(),branding:loadBusinessLibrary().brand});navigate(`/doc/${id}`);}}>{t.title}</button>)}</div></div>}</>}
           <h1 className={styles.viewTitle}>{title}</h1>
           <p className={styles.viewSubtitle}>
             {subtitle}
             {docCountLabel && activeView === 'new' && ` · ${docCountLabel} on Free plan`}
           </p>
 
+          {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
+          {activeView==='logo'&&<LogoStudio/>}
+          {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word, OpenDocument, KaiWriter, text, Markdown and HTML for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, email messages, PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
+          {activeView === 'home' && !searchQuery && <section className={styles.welcomeTools} aria-label="Start here">
+            <div className={styles.quickActions}>
+              <button type="button" onClick={() => void (async () => { if (await ensureCanCreateDoc()) navigate(`/doc/${createDocumentId()}`); })()}>
+                <FilePlus size={22} aria-hidden /><strong>Blank document</strong><span>Start writing straight away.</span>
+              </button>
+              <button type="button" onClick={() => openDocument()}>
+                <FolderOpen size={22} aria-hidden /><strong>Open a file</strong><span>Word, PDF, OpenDocument, Markdown and more.</span>
+              </button>
+              {lastEdited ? (
+                <button type="button" onClick={() => navigate(`/doc/${lastEdited.id}`)}>
+                  <Clock size={22} aria-hidden /><strong>Continue writing</strong><span className={styles.quickName}>{lastEdited.name || 'Untitled document'}</span>
+                </button>
+              ) : (
+                <button type="button" onClick={() => { setActivePackId(null); setCategoryFilter('all'); setActiveView('new'); }}>
+                  <LayoutGrid size={22} aria-hidden /><strong>Browse templates</strong><span>CVs, invoices, reports, letters and more.</span>
+                </button>
+              )}
+              <button type="button" onClick={() => setEditOcr(true)}>
+                <ScanText size={22} aria-hidden /><strong>Scan to text</strong><span>Turn a photo or scanned PDF into editable text.</span>
+              </button>
+            </div>
+            <details className={styles.welcomeHelp} open={!recentDocs.length || undefined}>
+              <summary>Getting started · saving, sharing and signatures</summary>
+              <div className={styles.helpGrid}>
+                <div><strong>Save for editing</strong><p>Use Save in the editor to export a Word (.docx) file for other apps. Changes are also stored in this workspace on this device.</p></div>
+                <div><strong>Share a finished copy</strong><p>Use the separate Share button to send a PDF through your device’s share menu. Available apps depend on your device and browser.</p></div>
+                <div><strong>Add your signature</strong><p>Open Insert → Signature. Type or draw a signature, save it for reuse, then insert and resize it in your document.</p></div>
+                <div><strong>Read scans with OCR</strong><p>Choose Edit / OCR for images or scanned PDFs. Review the recognised English text before creating an editable copy; the original file stays unchanged.</p></div>
+                <div><strong>Keep a backup</strong><p>Workspace storage is local to this app. Export important documents and make a workspace backup before changing devices or clearing app data. Reader files need their own backup.</p></div>
+                <div><strong>Find your files</strong><p>Open goes straight to your device’s file chooser. Use Recents for KaiWriter documents, or the search box to find documents and templates.</p></div>
+              </div>
+            </details>
+            <div className={styles.templateHeading}><h2>Start from a template</h2><button onClick={()=>{setActivePackId(null);setCategoryFilter('all');setActiveView('new');}}>Browse all templates →</button></div>
+          </section>}
           {activeView === 'home' && !searchQuery && (
             <div className={styles.packGrid}>
               {TEMPLATE_PACKS.map((pack) => {
@@ -877,7 +931,7 @@ export function DashboardView() {
                         </div>
                       </div>
                       <span className={styles.templateName} style={{ opacity: 0.6 }}>{doc.name}</span>
-                      <span className={styles.templateDesc}>Deleted {formatDate(doc.deletedAt ?? 0)}</span>
+                      <span className={styles.templateDesc}>Deleted {formatDate(new Date(doc.deletedAt ?? 0))}</span>
                     </div>
                   ))}
                 </div>
@@ -939,7 +993,7 @@ export function DashboardView() {
                       </div>
                       <span className={styles.templateName}>{doc.name}</span>
                       <span className={styles.templateDesc}>
-                        {formatDate(doc.lastModified)}
+                        {formatDate(new Date(doc.lastModified))}
                       </span>
                     </div>
                   ))}
@@ -1008,14 +1062,30 @@ export function DashboardView() {
             </div>
           </footer>
         )}
-      </div>
+      </main>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      {conversionOpen&&<ConvertDocumentModal onClose={()=>setConversionOpen(false)}/>}
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>
+<dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
+          <div className={`kw-tools ${styles.workspaceActions}`}>
+            <button title="Manage reusable company details, clients and saved templates" onClick={()=>{setIsSettingsOpen(false);setIsLibraryOpen(true);}}>Business library</button>
+            <button onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
+            <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().catch(e=>setToolMessage(String(e)))}>Download backup (unencrypted)</button>
+            <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
+            <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const count=await restoreWorkspaceBackup(file);setToolMessage(`Restored ${count} documents as new copies.`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
+            {user&&<button onClick={async()=>{try{const count=await importDeviceDocuments();setToolMessage(`Copied ${count} device documents into this workspace. Originals remain on this device.`);await reloadLibrary();}catch(error){setToolMessage(String(error));}}}>Copy guest documents into this account</button>}
+          </div>
+          <WorkspaceHealth onRestore={file=>{setIsSettingsOpen(false);setProtectedBackup({file});}}/><FileSupport/>
+
+{toolMessage&&<p role="status">{toolMessage}</p>}
+</SettingsModal>
       <ProfileModal
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         defaultView={profileDefaultView}
       />
+      {protectedBackup&&<ProtectedBackupModal file={protectedBackup.file} onClose={()=>setProtectedBackup(null)} onRestored={async()=>{await reloadLibrary();setLibraryVersion(v=>v+1);}}/>}
+      {isLibraryOpen&&<BusinessLibraryModal onClose={()=>{setIsLibraryOpen(false);setLibraryVersion(v=>v+1);}}/>}
       <SearchPalette isOpen={isSearchOpen} onClose={closeSearch} />
       <ProUpgradeModal
         isOpen={isUpgradeOpen}

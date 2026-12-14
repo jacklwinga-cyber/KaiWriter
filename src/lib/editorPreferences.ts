@@ -33,33 +33,26 @@ export interface EditorPreferences {
   viewMode: EditorViewMode;
   detectLanguageAutomatically: boolean;
   disableSpellCheck: boolean;
-  /** Offline proofreading as you type (underlines; nothing leaves the device). */
-  liveProofreading: boolean;
-  /** Show the rulers in Print Layout. */
-  showRuler: boolean;
-  /** Show ¶ marks and tab arrows (View ▸ Formatting marks, Ctrl+Shift+8). Never printed or exported. */
-  showFormattingMarks: boolean;
-  /** Dashed gridlines for tables without borders (View ▸ Gridlines). Never printed or exported. */
-  showGridlines: boolean;
+  /** Set once the person picks a proofing language themselves. */
+  localeChosen?: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
-  localeId: 'en-US',
+  localeId: 'en-GB',
   zoom: 100,
   viewMode: 'print',
   detectLanguageAutomatically: true,
   disableSpellCheck: false,
-  liveProofreading: true,
-  showRuler: true,
-  showFormattingMarks: false,
-  showGridlines: true,
 };
 
 export function loadEditorPreferences(): EditorPreferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_EDITOR_PREFERENCES;
-    return { ...DEFAULT_EDITOR_PREFERENCES, ...(JSON.parse(raw) as Partial<EditorPreferences>) };
+    const stored = JSON.parse(raw) as Partial<EditorPreferences>;
+    // Earlier versions saved English (US) as a default nobody chose; British English is now the default.
+    if (!stored.localeChosen && (stored.localeId === undefined || stored.localeId === 'en-US')) stored.localeId = 'en-GB';
+    return { ...DEFAULT_EDITOR_PREFERENCES, ...stored };
   } catch {
     return DEFAULT_EDITOR_PREFERENCES;
   }
@@ -70,7 +63,7 @@ export function saveEditorPreferences(prefs: EditorPreferences) {
 }
 
 export function getLocaleById(id: string): ProofingLocale {
-  return PROOFING_LOCALES.find((l) => l.id === id) ?? PROOFING_LOCALES[0];
+  return PROOFING_LOCALES.find((l) => l.id === id) ?? PROOFING_LOCALES[1];
 }
 
 export function clampZoom(value: number): number {

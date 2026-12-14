@@ -11,24 +11,20 @@ export interface FontChoice {
   note?: string;
 }
 
-export const FONT_CHOICES: FontChoice[] = [
-  { label: 'Calibri', value: 'Calibri, Carlito, sans-serif', note: 'Word’s default' },
-  { label: 'Cambria', value: 'Cambria, Caladea, serif' },
-  { label: 'Arial', value: 'Arial, Arimo, sans-serif' },
-  { label: 'Times New Roman', value: '"Times New Roman", Tinos, serif' },
-  { label: 'Courier New', value: '"Courier New", Cousine, monospace' },
-  { label: 'Inter', value: 'Inter, sans-serif' },
-  { label: 'Georgia', value: 'Georgia, serif', note: 'If installed' },
-  { label: 'Verdana', value: 'Verdana, sans-serif', note: 'If installed' },
-  { label: 'Trebuchet MS', value: '"Trebuchet MS", sans-serif', note: 'If installed' },
-];
+import { FONT_CATALOG } from './fonts';
+
+/** The app's font list; Word's common fonts carry a self-hosted stand-in (see src/lib/fonts.ts). */
+export const FONT_CHOICES: FontChoice[] = FONT_CATALOG.map((f) => ({ label: f.label, value: f.value, ...(f.note ? { note: f.note } : {}) }));
 
 /** Older documents saved these before the stand-ins were added. */
-const LEGACY: Record<string, string> = {
+export const LEGACY_FONTS: Record<string, string> = {
+  'Calibri, sans-serif': 'Calibri, Carlito, sans-serif',
+  'Cambria, serif': 'Cambria, Caladea, serif',
   'Arial, sans-serif': 'Arial, Arimo, sans-serif',
   '"Times New Roman", Times, serif': '"Times New Roman", Tinos, serif',
   '"Courier New", Courier, monospace': '"Courier New", Cousine, monospace',
 };
+const LEGACY = LEGACY_FONTS;
 
 export function fontLabel(value: string): string {
   const v = LEGACY[value] ?? value;
@@ -63,20 +59,20 @@ export function rememberFont(value: string): void {
   }
 }
 
-/** A CSS font-size as Word points (px are converted), or null. */
-export function fontSizeInPoints(css: string | undefined | null): number | null {
+/** A CSS font-size in pixels, as the size box shows it (points are converted), or null. */
+export function fontSizeInPixels(css: string | undefined | null): number | null {
   if (!css) return null;
   const n = parseFloat(css);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return css.trim().endsWith('pt') ? n : Math.round(n * 0.75 * 2) / 2;
+  return css.trim().endsWith('pt') ? Math.round(n * 4 / 3 * 100) / 100 : n;
 }
 
-/** Word's size list, in points. */
-export const FONT_SIZES = ['8', '9', '10', '10.5', '11', '12', '14', '16', '18', '20', '22', '24', '26', '28', '36', '48', '72'];
+/** The size list, as on the Home tab. */
+export const FONT_SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '72'];
 
-/** Grow/Shrink Font: the next size in Word's list (1-point steps beyond it, 1–1638). */
+/** Grow/Shrink Font: the next size in the list (1-step beyond it, 1–1638). */
 export function stepFontSize(current: string, direction: 1 | -1): string {
-  const n = parseFloat(current) || 12;
+  const n = parseFloat(current) || 16;
   const sizes = FONT_SIZES.map(Number);
   if (direction > 0) return String(sizes.find((x) => x > n) ?? Math.min(n + 1, 1638));
   return String([...sizes].reverse().find((x) => x < n) ?? Math.max(n - 1, 1));

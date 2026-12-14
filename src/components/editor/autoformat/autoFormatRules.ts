@@ -3,7 +3,18 @@
  * paragraph text up to the caret (ending with the character just typed),
  * return the one edit to make, or null.
  */
-import { matchCaseOf } from '../find/findCore';
+import { TYPO_CORRECTIONS } from '../../../lib/writingPreferences';
+
+/** A lower-case replacement takes the typed word's capitals ("Teh" → "The", "TEH" → "THE"). */
+export function matchCaseOf(found: string, replacement: string): string {
+  if (!replacement || replacement !== replacement.toLowerCase()) return replacement;
+  const letters = found.replace(/[^\p{L}]/gu, '');
+  if (!letters) return replacement;
+  if (letters.length > 1 && letters === letters.toUpperCase()) return replacement.toUpperCase();
+  const first = letters[0];
+  if (first === first.toUpperCase() && first !== first.toLowerCase()) return replacement.replace(/\p{L}/u, (c) => c.toUpperCase());
+  return replacement;
+}
 
 export interface AutoFormatOptions {
   /** "straight" quotes → “smart” quotes */
@@ -52,6 +63,7 @@ export const AUTOFORMAT_LABELS: Record<keyof AutoFormatOptions, string> = {
 
 /** Common typing mistakes (a subset of Word's AutoCorrect list). */
 export const AUTOCORRECT_ENTRIES: Record<string, string> = {
+  ...TYPO_CORRECTIONS,
   teh: 'the', adn: 'and', taht: 'that', hte: 'the', thier: 'their', recieve: 'receive', recieved: 'received',
   beleive: 'believe', acheive: 'achieve', seperate: 'separate', definately: 'definitely', occured: 'occurred',
   occurence: 'occurrence', untill: 'until', wich: 'which', alot: 'a lot', becuase: 'because', beacuse: 'because',
@@ -159,6 +171,8 @@ export function autoFormatEdit(before: string, options: AutoFormatOptions, conte
         } else if (options.capitalizeI && word === 'i') {
           replacement = 'I';
         }
+        // Never touch the start of an address: http:, https:, ftp:, mailto:, www.
+        if (/^(https?|ftp|mailto|www)$/i.test(word) && (typed === ':' || typed === '.')) return null;
         if (options.capitalizeSentences && /^\p{Ll}/u.test(replacement ?? word) && startsSentence(head.slice(0, start))) {
           const w = replacement ?? word;
           replacement = w[0].toUpperCase() + w.slice(1);

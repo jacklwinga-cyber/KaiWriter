@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "app": "KaiWriter",
+  "target": "",
+  "version": "",
+  "build": "",
+  "sourceFingerprint": "",
+  "artifact": {
+    "path": "",
+    "sha256": ""
+  },
+  "reviewSnapshot": {
+    "checkedAt": "",
+    "evidencePath": "",
+    "sha256": ""
+  },
+  "checks": {
+    "account": {
+      "status": "unknown",
+      "owner": "Owner",
+      "evidence": []
+    },
+    "privacy": {
+      "status": "unknown",
+      "owner": "Privacy owner",
+      "evidence": []
+    },
+    "ai": {
+      "status": "unknown",
+      "owner": "Engineering + Privacy",
+      "evidence": []
+    },
+    "payments": {
+      "status": "unknown",
+      "owner": "Product + Finance",
+      "evidence": []
+    },
+    "beta": {
+      "status": "unknown",
+      "owner": "QA",
+      "evidence": []
+    },
+    "review": {
+      "status": "unknown",
+      "owner": "Product owner",
+      "evidence": []
+    },
+    "build": {
+      "status": "unknown",
+      "owner": "Engineering",
+      "evidence": []
+    },
+    "device": {
+      "status": "unknown",
+      "owner": "QA",
+      "evidence": []
+    },
+    "owner": {
+      "status": "unknown",
+      "owner": "Account Holder",
+      "evidence": []
+    }
+  },
+  "bundleId": "",
+  "appStoreId": ""
+}

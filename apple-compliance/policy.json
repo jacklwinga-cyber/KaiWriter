@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-10-14",
+  "agreement": {
+    "sha256": "add7cfd898305a7d63dd1cc461ccf54855d1e5e94222da394166d13991f5414c",
+    "source": "agreement/Apple-DPLA-uploaded.txt",
+    "issued": "2026-10-13",
+    "accepted": "2026-10-14",
+    "verification": "Apple Developer account refreshed: issued October 13, accepted October 14, 2026. User explicitly authorized acceptance. Paid Applications Agreement and payment elections not verified."
+  },
+  "gates": [
+    {
+      "id": "account",
+      "title": "Developer account and agreement",
+      "source": "DPLA 2.1, 2.9, 3.1, 14.8",
+      "owner": "Owner",
+      "action": "Verify current agreement acceptance, app ownership, team roles, export/encryption declarations, and provider contracts. No credential pooling or submission through a service provider; owner/authorized developer performs submission."
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy and data lifecycle",
+      "source": "DPLA 3.3.3; Review 5.1.1\u20135.1.2",
+      "owner": "Privacy owner",
+      "action": "Inventory data and SDKs; reconcile policy and App Privacy labels against the signed binary. Verify purpose strings, deny-permission fallback, account deletion, retention, data export and consent withdrawal; check required-reason APIs and aggregated privacy manifests."
+    },
+    {
+      "id": "ai",
+      "title": "AI data sharing and model use",
+      "source": "DPLA 3.2(h), 3.3.11(A); Review 5.1.2(i)",
+      "owner": "Engineering + Privacy",
+      "action": "Name actual AI recipients and data before explicit permission; decline must make no provider request. Verify each endpoint and platform. Do not train/fine-tune/improve another model using Apple model output; use documented access only. Verify Foundation Models acceptable-use guardrails where applicable."
+    },
+    {
+      "id": "payments",
+      "title": "Payments by storefront",
+      "source": "DPLA 3.3.9; Attachment 14 3.1\u20134",
+      "owner": "Product + Finance",
+      "action": "Classify digital features versus real-world goods/services. Test IAP purchase, restore, expiration, refund and cancellation where applicable. EU alternative routes require accepted terms, correct entitlement and authoritative eligibility, with UK and non-EU tests; no IP/language inference. Document election/date across EU storefronts and 12-month lock. Verify age/parental gates, prominence, reporting and PCI obligations. Do not activate a new election without an owner decision."
+    },
+    {
+      "id": "beta",
+      "title": "TestFlight and independent testing",
+      "source": "DPLA 7.4; Attachment 14 3.1(K)",
+      "owner": "QA",
+      "action": "Record actual testers, feedback and fixes. TestFlight alternative payment/out-of-app-offer transactions must cost testers nothing. Verify sandbox/test keys and no production charges, including external links. Provider must not submit/use TestFlight on owner behalf under 2.9."
+    },
+    {
+      "id": "review",
+      "title": "Review issues and product identity",
+      "source": "Review 2.1, 4.2.6, 4.3",
+      "owner": "Product owner",
+      "action": "Capture exact Apple message, app ID/platform/version/build/date, and resolution evidence. Compare published portfolio cores, binaries and shared assets; explain provenance/ownership. Demonstrate substantive differentiation, answer all requested questions, use accurate screenshots, live reviewer credentials and complete functionality."
+    },
+    {
+      "id": "build",
+      "title": "Build and automated checks",
+      "source": "DPLA 3.3; Review 2.1",
+      "owner": "Engineering",
+      "action": "Run relevant type checks, functional/security tests and production build for the chosen target. Verify signed native archive, entitlements, privacy manifest aggregation, provisioning, export compliance, version/build and production endpoint configuration. A web build does not approve a native binary."
+    },
+    {
+      "id": "device",
+      "title": "Signed-device acceptance",
+      "source": "Review 2.1; DPLA 3.3",
+      "owner": "QA",
+      "action": "Exercise signed release on supported OS/devices: launch, login, offline/reconnect, permissions, files, sync, deletion, payments, accessibility and error recovery with anonymised fixtures. Health/care claims and destructive file operations need app-specific acceptance."
+    },
+    {
+      "id": "owner",
+      "title": "Owner release decision",
+      "source": "DPLA 2.1, 2.9; internal release policy",
+      "owner": "Account Holder",
+      "action": "Review evidence for this exact source fingerprint and binary hash, verify unresolved issues closed, and record owner authorization. Readiness is not upload, submission or Apple approval."
+    }
+  ],
+  "apps": [
+    {
+      "id": "KaiWriter",
+      "name": "KaiWriter",
+      "folder": "KaiWriter",
+      "priority": 3,
+      "core": "Writing and document editing",
+      "storeStatus": "No matching listing verified",
+      "nextAction": "Separate Stripe web billing from native digital purchases; audit Anthropic sharing, retention, local/offline editing and sandbox packaging.",
+      "reviewUrl": "",
+      "readiness": "blocked",
+      "rejections": [],
+      "gates": {
+        "account": {
+          "status": "unknown",
+          "owner": "Owner",
+          "evidence": []
+        },
+        "privacy": {
+          "status": "unknown",
+          "owner": "Privacy owner",
+          "evidence": []
+        },
+        "ai": {
+          "status": "unknown",
+          "owner": "Engineering + Privacy",
+          "evidence": []
+        },
+        "payments": {
+          "status": "unknown",
+          "owner": "Product + Finance",
+          "evidence": []
+        },
+        "beta": {
+          "status": "unknown",
+          "owner": "QA",
+          "evidence": []
+        },
+        "review": {
+          "status": "unknown",
+          "owner": "Product owner",
+          "evidence": []
+        },
+        "build": {
+          "status": "unknown",
+          "owner": "Engineering",
+          "evidence": []
+        },
+        "device": {
+          "status": "unknown",
+          "owner": "QA",
+          "evidence": []
+        },
+        "owner": {
+          "status": "unknown",
+          "owner": "Account Holder",
+          "evidence": []
+        }
+      },
+      "verification": [
+        {
+          "check": "npm ci --ignore-scripts --cache [local path]",
+          "result": "passed",
+          "exitCode": 0
+        },
+        {
+          "check": "npm run build",
+          "result": "passed",
+          "exitCode": 0
+        },
+        {
+          "check": "npm test",
+          "result": "passed",
+          "exitCode": 0
+        }
+      ]
+    }
+  ]
+}

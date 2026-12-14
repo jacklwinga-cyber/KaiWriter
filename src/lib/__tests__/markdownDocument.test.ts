@@ -19,7 +19,9 @@ Some **bold**, *italic*, ~~struck~~ and \`code\` text with a [link](https://exam
 1. first
 2. second
 
-![Logo](https://example.com/logo.png)
+![Logo](data:image/png;base64,iVBORw0KGgo=)
+
+![Tracker](https://example.com/t.png)
 
 ***
 
@@ -40,7 +42,9 @@ describe('Markdown', () => {
     expect(nodes.find((n) => n.type === 'link')?.url).toBe('https://example.com');
     expect(nodes.filter((n) => n.type === 'list').map((n) => n.listType)).toEqual(['bullet', 'number']);
     expect(nodes.some((n) => n.type === 'quote')).toBe(true);
-    expect(nodes.find((n) => n.type === 'image')).toMatchObject({ altText: 'Logo', src: 'https://example.com/logo.png' });
+    expect(nodes.filter((n) => n.type === 'image')).toEqual([expect.objectContaining({ altText: 'Logo', src: 'data:image/png;base64,iVBORw0KGgo=' })]);
+    // A picture from the web stays a plain link: opening the file fetches nothing.
+    expect(nodes.find((n) => n.type === 'link' && n.url === 'https://example.com/t.png')).toBeTruthy();
     expect(nodes.some((n) => n.type === 'horizontalrule')).toBe(true);
     const table = nodes.find((n) => n.type === 'table')!;
     const cells = all(table).filter((n) => n.type === 'tablecell');
@@ -54,7 +58,7 @@ describe('Markdown', () => {
     expect(md).toContain('# Title');
     expect(md).toContain('**bold**');
     expect(md).toContain('[link](https://example.com)');
-    expect(md).toContain('![Logo](https://example.com/logo.png)');
+    expect(md).toContain('![Logo](data:image/png;base64,iVBORw0KGgo=)');
     expect(md).toContain('| Name | Qty |');
     expect(md).toContain('| Apples | **3** |');
     expect(md).toContain('> A quote.');
@@ -82,6 +86,6 @@ describe('Markdown', () => {
     expect(html).toContain('<title>My &lt;doc&gt;</title>');
     expect(html).toMatch(/<h1[^>]*>.*Title/);
     expect(html).toContain('<table');
-    expect(html).toContain('https://example.com/logo.png');
+    expect(html).toContain('data:image/png;base64,iVBORw0KGgo=');
   });
 });

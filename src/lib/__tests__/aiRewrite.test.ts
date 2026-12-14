@@ -1,76 +1,54 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
-import { requestRewrite, textForRewrite } from '../aiRewrite';
+/**
+ * Unit tests of the request and reply handling with a stand-in client.
+ * They do not call the Anthropic API.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import Anthropic from '@anthropic-ai/sdk';
+import { anthropicKeyConnected, connectAnthropicKey, disconnectAnthropicKey, requestRewrite, RewriteError, textForRewrite } from '../aiRewrite';
 
-const OPTS = { accessToken: 'token', supabaseUrl: 'https://example.supabase.co', anonKey: 'anon', language: 'en-GB' };
-
-function mockFetch(status: number, body: unknown) {
-  const fn = vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }));
-  vi.stubGlobal('fetch', fn);
-  return fn;
+function fakeClient(reply: unknown) {
+  const create = vi.fn(async () => {
+    if (reply instanceof Error) throw reply;
+    return reply;
+  });
+  return { client: { beta: { messages: { create } } } as unknown as Anthropic, create };
 }
+const message = (text: string, stop_reason = 'end_turn') => ({ content: [{ type: 'text', text }], stop_reason });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe('textForRewrite', () => {
-  it('separates paragraphs with a blank line and drops empty ones', () => {
-    expect(textForRewrite('One.\n\nTwo.\n')).toBe('One.\n\nTwo.');
-    expect(textForRewrite('  Just one.  ')).toBe('Just one.');
-  });
-});
-
-describe('requestRewrite', () => {
-  it('sends only the text, style and language, and returns the validated rewrite', async () => {
-    const fetchMock = mockFetch(200, { rewrite: 'The plan is simple.', unchanged: false, quota: { limit: 25, remaining: 24 } });
-    const result = await requestRewrite('The very plan is very simple.', 'concise', OPTS);
-    expect(result).toEqual({ rewrite: 'The plan is simple.', unchanged: false, quota: { limit: 25, remaining: 24 } });
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://example.supabase.co/functions/v1/writing-assist');
-    expect(JSON.parse(init.body as string)).toEqual({ text: 'The very plan is very simple.', mode: 'rewrite', style: 'concise', language: 'en-GB' });
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer token');
+describe('AI rewriting', () => {
+  it('sends only the text, as data, with the UK spelling note and a JSON reply format', async () => {
+    const { client, create } = fakeClient(message('{"rewrite":"The colour is lovely."}'));
+    const result = await requestRewrite('The color is nice.', 'improve', { language: 'en-GB', client });
+    expect(result).toEqual({ rewrite: 'The colour is lovely.', unchanged: false });
+    const [params] = create.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(params.model).toBe('claude-opus-5-5');
+    expect(params.system).toMatch(/British spelling/);
+    expect(params.messages).toEqual([{ role: 'user', content: '<document>\nThe color is nice.\n</document>' }]);
+    expect(params.output_config).toMatchObject({ format: { type: 'json_schema' } });
   });
 
-  it('shows the server’s error as a user-safe message, with the quota', async () => {
-    mockFetch(429, { error: { code: 'quota_exceeded', message: 'ignored' }, quota: { limit: 25, remaining: 0 } });
-    await expect(requestRewrite('Hello.', 'improve', OPTS)).rejects.toMatchObject({
-      code: 'quota_exceeded',
-      message: expect.stringMatching(/today’s AI requests/),
-      quota: { limit: 25, remaining: 0 },
-    });
+  it('needs a key before sending anything', async () => {
+    disconnectAnthropicKey();
+    await expect(requestRewrite('Hello there.', 'improve')).rejects.toMatchObject({ code: 'no_key' });
+    expect(() => connectAnthropicKey('not a key')).toThrow();
+    connectAnthropicKey('sk-ant-test');
+    expect(anthropicKeyConnected()).toBe(true);
+    disconnectAnthropicKey();
+    expect(anthropicKeyConnected()).toBe(false);
   });
 
-  it('treats unknown errors and unreadable replies as failures, never as a rewrite', async () => {
-    mockFetch(500, 'gateway exploded');
-    await expect(requestRewrite('Hello.', 'improve', OPTS)).rejects.toMatchObject({ code: 'upstream_error' });
-    mockFetch(200, { rewrite: 42 });
-    await expect(requestRewrite('Hello.', 'improve', OPTS)).rejects.toMatchObject({ code: 'invalid_response' });
-    mockFetch(200, { rewrite: 'x'.repeat(5_000) });
-    await expect(requestRewrite('Hello.', 'concise', OPTS)).rejects.toMatchObject({ code: 'invalid_response' });
+  it('reports refusals, cut-off and unusable replies without touching the text', async () => {
+    await expect(requestRewrite('Hello.', 'improve', { client: fakeClient(message('', 'refusal')).client })).rejects.toMatchObject({ code: 'refused' });
+    await expect(requestRewrite('Hello.', 'improve', { client: fakeClient(message('{"rew', 'max_tokens')).client })).rejects.toMatchObject({ code: 'invalid_response' });
+    await expect(requestRewrite('Hello.', 'improve', { client: fakeClient(message('not json')).client })).rejects.toBeInstanceOf(RewriteError);
   });
 
-  it('reports being offline', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    }));
-    await expect(requestRewrite('Hello.', 'improve', OPTS)).rejects.toMatchObject({ code: 'network' });
+  it('explains a rejected key', async () => {
+    const err = new Anthropic.AuthenticationError(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, 'invalid x-api-key', new Headers());
+    await expect(requestRewrite('Hello.', 'improve', { client: fakeClient(err).client })).rejects.toMatchObject({ code: 'bad_key' });
   });
 
-  it('checks the length, sign-in and configuration before sending anything', async () => {
-    const fetchMock = mockFetch(200, {});
-    await expect(requestRewrite('x'.repeat(6_001), 'improve', OPTS)).rejects.toMatchObject({ code: 'too_long' });
-    await expect(requestRewrite('Hello.', 'improve', { ...OPTS, accessToken: null })).rejects.toMatchObject({ code: 'signed_out' });
-    await expect(requestRewrite('   ', 'improve', OPTS)).rejects.toMatchObject({ code: 'empty' });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('can be cancelled', async () => {
-    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-    })));
-    const controller = new AbortController();
-    const pending = requestRewrite('Hello.', 'improve', { ...OPTS, signal: controller.signal });
-    controller.abort();
-    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  it('joins selected paragraphs with blank lines', () => {
+    expect(textForRewrite(' One \n\nTwo\n')).toBe('One\n\nTwo');
   });
 });

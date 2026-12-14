@@ -1,5 +1,6 @@
 /** Modify Style / New Style, as in Word: name, based on, following paragraph, font and paragraph settings, with a preview. */
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { previewLook } from './useDocumentStyles';
 import { cssToReact } from './cssToReact';
@@ -57,7 +58,7 @@ export function StyleDialog({
     onSave({ ...def, name });
   };
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
       <form
         role="dialog"
@@ -102,7 +103,7 @@ export function StyleDialog({
           <legend style={{ padding: '0 4px' }}>Font</legend>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span>Font</span>
-            <FontPicker value={props.font ?? ''} onChange={(font) => setProps({ font: font || undefined })} />
+            <FontPicker value={props.font ?? ''} emptyLabel="(Default font)" onChange={(font) => setProps({ font: font || undefined })} />
           </div>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             Size
@@ -166,6 +167,7 @@ export function StyleDialog({
           <button type="submit" style={{ ...field, cursor: 'pointer', background: 'var(--brand-primary)', color: '#fff', border: 'none' }}>OK</button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

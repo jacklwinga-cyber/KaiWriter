@@ -7,11 +7,12 @@ import {
   $isTableCellNode,
   $isTableNode,
   $isTableRowNode,
+  TableCellHeaderStates,
   type TableCellNode,
   type TableNode,
 } from '@lexical/table';
 import type { LexicalEditor } from 'lexical';
-import { $getCellBorders, $getTableDesign, borderCss, cellLook, contrastText } from './tableDesign';
+import { $getCellBorders, $getCellTextDir, $getTableDesign, $getTableMargins, borderCss, cellLook, contrastText, diagonalCss } from './tableDesign';
 
 /** The <table> element for a table node (the node's DOM may be a scroll wrapper). */
 export function tableElementFor(editor: LexicalEditor, table: TableNode): HTMLTableElement | null {
@@ -102,6 +103,9 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
   const cols = map[0]?.length ?? 0;
   tableEl.style.border = 'none';
   tableEl.setAttribute('data-kw-table-style', design?.style ?? 'grid');
+  // PDF and print repeat the header row on each page, as Word does, when the table asks for it.
+  if (design ? design.headerRow && design.repeatHeader : (map[0] ?? []).length > 0 && (map[0] ?? []).every((entry) => entry && entry.cell.getHeaderStyles() & TableCellHeaderStates.ROW)) tableEl.setAttribute('data-kw-repeat-header', 'true'); else tableEl.removeAttribute('data-kw-repeat-header');
+  const margins = $getTableMargins(table);
   const seen = new Set<string>();
   map.forEach((row) => row.forEach((entry) => {
     if (!entry || seen.has(entry.cell.getKey())) return;
@@ -121,6 +125,11 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
     el.style.borderRight = borderCss(look.borders.right);
     el.style.borderBottom = borderCss(look.borders.bottom);
     el.style.borderLeft = borderCss(look.borders.left);
+    el.style.backgroundImage = diagonalCss($getCellBorders(cell));
+    el.style.padding = `${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px`;
+    const dir = $getCellTextDir(cell);
+    // Word's top-to-bottom reads down the cell; bottom-to-top reads up it.
+    el.style.writingMode = dir === 'tbrl' ? 'vertical-rl' : dir === 'btlr' ? 'sideways-lr' : '';
     // Sides with no border get View ▸ Gridlines (dashed, on screen only).
     const open = (['top', 'right', 'bottom', 'left'] as const).filter((side) => borderCss(look.borders[side]) === 'none').map((side) => side[0]).join(' ');
     if (open) el.setAttribute('data-kw-gridlines', open);

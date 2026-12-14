@@ -38,23 +38,23 @@ export const SHORTCUTS: ShortcutInfo[] = [
 
   { keys: 'Ctrl+K', label: 'Insert or edit a link', group: 'Insert' },
   { keys: 'Ctrl+Enter', label: 'Page break', group: 'Insert' },
-  { keys: 'Ctrl+Shift+Enter', label: 'Column break', group: 'Insert' },
+  { keys: 'Alt+=', label: 'Insert a new equation', group: 'Insert' },
+  { keys: 'Ctrl+Shift+Enter', label: 'Column break (in a table: split the table)', group: 'Insert' },
   { keys: 'Ctrl+Alt+F', label: 'Footnote', group: 'Insert' },
 
   { keys: 'Ctrl+Z', label: 'Undo', group: 'Editing' },
   { keys: 'Ctrl+Y', mac: 'Cmd+Shift+Z', label: 'Redo', group: 'Editing' },
   { keys: 'Ctrl+F', label: 'Find', group: 'Editing' },
-  { keys: 'Ctrl+H', label: 'Replace', group: 'Editing' },
-  { keys: 'Ctrl+G', label: 'Go to', group: 'Editing' },
-  { keys: 'F5', mac: 'F5', label: 'Go to (while typing)', group: 'Editing' },
+  { keys: 'Ctrl+H', label: 'Find and replace', group: 'Editing' },
+  { keys: 'Ctrl+G', label: 'Go To (page, heading, table, picture, link)', group: 'Editing' },
 
-  { keys: 'F7', mac: 'F7', label: 'Spelling and grammar', group: 'Review' },
-  { keys: 'Alt+F7', label: 'Rewrite the selection', group: 'Review' },
   { keys: 'Ctrl+Alt+M', label: 'New comment', group: 'Review' },
 
-  { keys: 'Ctrl+P', label: 'Print', group: 'File and view' },
   { keys: 'Alt+Q', label: 'Tell me what you want to do', group: 'File and view' },
   { keys: 'Ctrl+/', label: 'Keyboard shortcuts (this list)', group: 'File and view' },
+  { keys: 'Ctrl+P', label: 'Print (with preview and page range)', group: 'File and view' },
+  { keys: 'Ctrl+Shift+G', label: 'Word count and readability', group: 'File and view' },
+  { keys: 'Ctrl+F1', label: 'Collapse or show the ribbon', group: 'File and view' },
   { keys: 'Ctrl+Shift+8', label: 'Show or hide formatting marks (¶)', group: 'File and view' },
 ];
 

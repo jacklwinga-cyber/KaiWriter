@@ -5,11 +5,6 @@
  * Arimo = Arial, Tinos = Times New Roman, Cousine = Courier New.
  * Each file only downloads when text actually uses that font and script.
  */
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/400-italic.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/400-italic.css';
 import '@fontsource/inter/700.css';

@@ -16,7 +16,7 @@ export function KaiHubView() {
           <p className={styles.eyebrow}>Kai ecosystem · hub.kainoter.com</p>
           <h1>Professional tools that work together — privacy first</h1>
           <p className={styles.heroSub}>
-            KaiHub connects document creation, signing, delivery, and more. Start with KaiWriter — {TEMPLATE_COUNT} structured templates, cloud sync, and exports clients expect.
+            KaiHub connects document creation, signing, delivery, and more. Start with KaiWriter — {TEMPLATE_COUNT} structured templates, local saving, and exports clients expect.
           </p>
           <a href={`${writerOrigin}/app`} className={styles.heroCta}>
             Launch KaiWriter <ArrowRight size={18} />

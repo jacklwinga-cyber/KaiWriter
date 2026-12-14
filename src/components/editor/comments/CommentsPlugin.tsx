@@ -5,6 +5,7 @@
  * cursor in commented text brings its card forward.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { typingDebounce } from '../typingOnly';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister, $findMatchingParent } from '@lexical/utils';
@@ -55,12 +56,16 @@ export function CommentsPlugin({ documentId, author, userId }: { documentId: str
     }
   }, [editor]);
 
-  useEffect(() => mergeRegister(
-    editor.registerUpdateListener(({ editorState }) => {
-      const next = editorState.read($commentAnchors);
-      setAnchors((prev) => (JSON.stringify([...prev]) === JSON.stringify([...next]) ? prev : next));
-      paint();
-    }),
+  // Typing never adds or removes comment marks: the anchors are re-read once typing pauses.
+  useEffect(() => {
+   const [anchorsSoon, cancelAnchors] = typingDebounce(() => {
+    const next = editor.getEditorState().read($commentAnchors);
+    setAnchors((prev) => (JSON.stringify([...prev]) === JSON.stringify([...next]) ? prev : next));
+    paint();
+   });
+   return mergeRegister(
+    cancelAnchors,
+    editor.registerUpdateListener(anchorsSoon),
     editor.registerCommand(NEW_COMMENT_COMMAND, () => {
       const id = crypto.randomUUID();
       const quote = $anchorComment(id);
@@ -96,7 +101,8 @@ export function CommentsPlugin({ documentId, author, userId }: { documentId: str
       }
       return false;
     }, COMMAND_PRIORITY_LOW),
-  ), [editor, paint]);
+   );
+  }, [editor, paint]);
 
   useEffect(() => { paint(); }, [threads, active, draft, paint]);
 

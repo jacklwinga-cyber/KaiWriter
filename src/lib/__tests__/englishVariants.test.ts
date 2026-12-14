@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { englishVariantFor, findVariantSpellings } from '../englishVariants';
-import { localClarityIssues } from '../writingAssist';
 
 describe('englishVariants', () => {
   it('flags US spellings in UK English, keeping capitalisation', () => {
@@ -38,22 +37,5 @@ describe('englishVariants', () => {
     expect(englishVariantFor('en-US')).toBe('en-US');
     expect(englishVariantFor('en-CA')).toBeNull();
     expect(englishVariantFor('fr')).toBeNull();
-  });
-});
-
-describe('localClarityIssues — locale', () => {
-  it('reports UK spellings as spelling issues for en-GB', () => {
-    const issues = localClarityIssues('My favorite color.', 'en-GB');
-    expect(issues.filter((i) => i.kind === 'spelling').map((i) => i.suggestions[0])).toEqual(['favourite', 'colour']);
-  });
-
-  it('runs only language-independent checks for non-English text', () => {
-    const issues = localClarityIssues('Nous allons utilize le le projet in order to finir.', 'fr');
-    expect(issues.map((i) => i.message)).toEqual(['Repeated word “le”.']);
-  });
-
-  it('finds short repeated words but allows common correct doubles', () => {
-    const issues = localClarityIssues('It is a a test. I had had enough of that that.', 'en-US');
-    expect(issues.filter((i) => i.message.startsWith('Repeated')).map((i) => i.original)).toEqual(['a a']);
   });
 });

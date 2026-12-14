@@ -1,12 +1,13 @@
 /** Insert ▸ Table: a hover grid (up to 10 × 8), Insert Table…, Draw Table and Convert Text to Table. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialogFocus } from '../useDialogFocus';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $insertNodeToNearestRoot } from '@lexical/utils';
 import { Table as TableIcon } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { $convertTextToTable, $createDesignedTable } from '../table/tableActions';
-import { reportImageError as showEditorNotice } from '../imageInsert';
-import { DrawTableOverlay } from '../insert/InsertExtras';
+import { showEditorNotice } from '../editorNotice';
+import { DrawTableOverlay } from '../table/DrawTableOverlay';
 
 const GRID_COLS = 10;
 const GRID_ROWS = 8;
@@ -17,6 +18,12 @@ export function InsertTableMenu() {
   const [hover, setHover] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [dialog, setDialog] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open]);
 
   const insert = (rows: number, cols: number, headerRow = true) => {
     editor.update(() => {
@@ -107,6 +114,8 @@ const menuItem: React.CSSProperties = {
 function InsertTableDialog({ onClose, onInsert }: { onClose: () => void; onInsert: (rows: number, cols: number, header: boolean) => void }) {
   const [rows, setRows] = useState('3');
   const [cols, setCols] = useState('3');
+  const formRef = useRef<HTMLFormElement>(null);
+  useDialogFocus(formRef, onClose);
   const [header, setHeader] = useState(true);
   const r = Math.round(Number(rows));
   const c = Math.round(Number(cols));
@@ -115,7 +124,9 @@ function InsertTableDialog({ onClose, onInsert }: { onClose: () => void; onInser
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
       <form
+        ref={formRef}
         role="dialog"
+        aria-modal="true"
         aria-label="Insert table"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (valid) { onInsert(r, c, header); onClose(); } }}

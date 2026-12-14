@@ -10,6 +10,7 @@ import {
   DecoratorNode,
   type DOMExportOutput,
   type LexicalCommand,
+  type LexicalEditor,
   type LexicalNode,
   type NodeKey,
   type SerializedLexicalNode,
@@ -34,6 +35,7 @@ import {
   type NoteKind,
   type TocEntry,
 } from '../../../lib/references';
+import { getReferenceIndex } from './referenceStore';
 import { BookmarkView, CaptionNumberView, CrossRefView, NoteView, TocView } from './ReferenceViews';
 
 export const INSERT_BOOKMARK_COMMAND: LexicalCommand<string> = createCommand('INSERT_BOOKMARK_COMMAND');
@@ -108,10 +110,12 @@ export class NoteNode extends DecoratorNode<ReactNode> {
   exportJSON(): SerializedNoteNode {
     return { ...super.exportJSON(), type: NOTE_TYPE, version: 1, kind: this.__kind, noteId: this.__noteId, text: this.__text };
   }
-  exportDOM(): DOMExportOutput {
+  exportDOM(editor: LexicalEditor): DOMExportOutput {
     const sup = document.createElement('sup');
     sup.setAttribute('data-note', this.__kind);
     sup.title = this.__text;
+    // The note's mark (1, 2… or i, ii…), so PDF, print and HTML show it.
+    sup.textContent = getReferenceIndex(editor).notes.get(this.__noteId)?.mark ?? '';
     return { element: sup };
   }
   createDOM(): HTMLElement { return inlineSpan('data-note', this.__noteId); }
@@ -156,7 +160,12 @@ export class CaptionNumberNode extends DecoratorNode<ReactNode> {
   exportJSON(): SerializedCaptionNumberNode {
     return { ...super.exportJSON(), type: CAPTION_NUMBER_TYPE, version: 1, label: this.__label, captionId: this.__captionId };
   }
-  exportDOM(): DOMExportOutput { const el = document.createElement('span'); el.setAttribute('data-caption-number', this.__label); return { element: el }; }
+  exportDOM(editor: LexicalEditor): DOMExportOutput {
+    const el = document.createElement('span');
+    el.setAttribute('data-caption-number', this.__label);
+    el.textContent = String(getReferenceIndex(editor).captions.get(this.__captionId)?.number ?? '');
+    return { element: el };
+  }
   createDOM(): HTMLElement { return inlineSpan('data-caption-number', this.__captionId); }
   updateDOM(): boolean { return false; }
   getLabel(): CaptionLabel { return this.getLatest().__label; }

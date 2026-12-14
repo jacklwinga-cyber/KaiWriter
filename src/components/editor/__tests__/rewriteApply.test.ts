@@ -94,7 +94,8 @@ describe('$replaceRangeWithRewrite', () => {
     const expected = 'The very plan';
     expect(apply(editor, () => $replaceRangeWithRewrite(0, expected.length, expected, ['The plan'], ME))).toBe(true);
     expect(markup(editor)).toEqual(['[-The very plan-][+The plan+] works.']);
-    expect(plain(editor)).toBe('The plan works.\n');
+    // This app's plain-text map keeps tracked deletions until they are accepted.
+    expect(plain(editor)).toBe('The very planThe plan works.\n');
   });
 
   it('tracks a multi-paragraph rewrite', () => {

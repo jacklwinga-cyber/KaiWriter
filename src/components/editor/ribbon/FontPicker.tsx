@@ -1,13 +1,23 @@
 /** Font list with live preview (each name in its own font) and recently used fonts. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { FONT_CHOICES, fontLabel, recentFonts, rememberFont, type FontChoice } from '../../../lib/fontList';
+import { FONT_CHOICES, LEGACY_FONTS, fontLabel, recentFonts, rememberFont, type FontChoice } from '../../../lib/fontList';
 
 export function FontPicker({
   value,
   onChange,
   onUpload,
+  extra = [],
+  uploadLabel = 'Upload font…',
+  width = 130,
+  emptyLabel = 'Mixed fonts',
 }: {
+  /** What the box says when there is no font ('' value). */
+  emptyLabel?: string;
+  /** More fonts to list after the built-in ones (fonts imported on this device). */
+  extra?: FontChoice[];
+  uploadLabel?: string;
+  width?: number;
   /** CSS font-family of the selection ('' when mixed). */
   value: string;
   onChange: (fontFamily: string) => void;
@@ -36,7 +46,8 @@ export function FontPicker({
   };
 
   const q = filter.trim().toLowerCase();
-  const matches = useMemo(() => FONT_CHOICES.filter((f) => !q || f.label.toLowerCase().includes(q)), [q]);
+  const matches = useMemo(() => [...FONT_CHOICES, ...extra].filter((f) => !q || f.label.toLowerCase().includes(q)), [q, extra]);
+  const current = LEGACY_FONTS[value] ?? value;
   const recents = q ? [] : recent;
 
   const item = (f: FontChoice, key: string) => (
@@ -44,16 +55,16 @@ export function FontPicker({
       key={key}
       type="button"
       role="option"
-      aria-selected={f.value === value}
+      aria-selected={f.value === current}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => choose(f.value)}
       style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, width: '100%', padding: '5px 10px',
         border: 'none', borderRadius: 4, cursor: 'pointer', textAlign: 'left', color: 'inherit',
-        background: f.value === value ? 'var(--bg-active)' : 'transparent',
+        background: f.value === current ? 'var(--bg-active, rgba(127,127,127,.2))' : 'transparent',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = f.value === value ? 'var(--bg-active)' : 'transparent'; }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover, rgba(127,127,127,.15))'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = f.value === current ? 'var(--bg-active, rgba(127,127,127,.2))' : 'transparent'; }}
     >
       <span style={{ fontFamily: f.value, fontSize: 15 }}>{f.label}</span>
       {f.note && <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{f.note}</span>}
@@ -65,7 +76,7 @@ export function FontPicker({
   );
 
   return (
-    <div ref={rootRef} style={{ position: 'relative' }}>
+    <div ref={rootRef} style={{ position: 'relative' }} title="Choose a font, or import downloaded TTF, OTF, WOFF, WOFF2 or ZIP files">
       <button
         type="button"
         aria-label="Font"
@@ -78,13 +89,13 @@ export function FontPicker({
           setOpen((o) => !o);
         }}
         style={{
-          width: 130, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4,
+          width, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4,
           padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)',
           color: 'var(--text-primary)', cursor: 'pointer', fontSize: 13,
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: value || undefined }}>
-          {fontLabel(value)}
+          {value ? ([...FONT_CHOICES, ...extra].find((f) => f.value === current)?.label ?? fontLabel(value)) : emptyLabel}
         </span>
         <ChevronDown size={12} />
       </button>
@@ -103,7 +114,7 @@ export function FontPicker({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setOpen(false);
+              if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
               if (e.key === 'Enter' && matches[0]) choose(matches[0].value);
             }}
             style={{ width: '100%', boxSizing: 'border-box', padding: '6px 8px', marginBottom: 4, borderRadius: 4, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 12 }}
@@ -123,9 +134,9 @@ export function FontPicker({
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => { setOpen(false); onUpload(); }}
-            style={{ width: '100%', marginTop: 4, padding: '6px 10px', border: 'none', borderTop: '1px solid var(--border-color)', background: 'transparent', color: 'var(--brand-primary)', cursor: 'pointer', textAlign: 'left', fontSize: 12 }}
+            style={{ width: '100%', marginTop: 4, padding: '6px 10px', border: 'none', borderTop: '1px solid var(--border-color)', background: 'transparent', color: 'var(--accent-primary)', cursor: 'pointer', textAlign: 'left', fontSize: 12 }}
           >
-            Upload font…
+            {uploadLabel}
           </button>}
         </div>
       )}

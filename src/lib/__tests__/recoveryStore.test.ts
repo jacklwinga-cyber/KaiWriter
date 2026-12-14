@@ -122,3 +122,13 @@ describe('recoveryStore', () => {
     expect(RECOVERY_INTERVAL_MS).toBeLessThanOrEqual(300_000);
   });
 });
+
+it('does not offer recovery when the saved content is identical',()=>{
+ saveRecoverySnapshot({documentId:'identical',name:'Report',content:'already saved',savedAt:100,snapshotAt:20000});
+ expect(hasNewerRecovery('identical',100,'already saved')).toBe(false);
+});
+
+it('offers different recovered content even immediately after the last successful save',()=>{
+ saveRecoverySnapshot({documentId:'recent-failure',name:'Report',content:'latest edits',savedAt:1000,snapshotAt:1100});
+ expect(hasNewerRecovery('recent-failure',1000,'previous text')).toBe(true);
+});

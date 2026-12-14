@@ -1,15 +1,17 @@
 /**
  * Styles pane, as in Word: every style in the document with a preview; click
  * to apply. Each style can be modified, updated to match the selection,
- * restored (built-ins) or deleted (custom styles). New styles, and the
- * document theme (heading and body fonts, accent colour).
+ * restored (built-ins) or deleted (custom styles). New styles, and Clear
+ * formatting. (Themes are on the Design tab.)
  */
 import { useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { MoreVertical, Plus, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
-import { newStyleId, resolveStyle, stylePropsToCss, THEMES, type StyleDef, type ThemeKey } from '../../../lib/documentStyles';
-import { $formattingAtSelection, APPLY_STYLE_COMMAND } from '../styles/styleState';
+import { newStyleId, resolveStyle, stylePropsToCss, type StyleDef } from '../../../lib/documentStyles';
+import { $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
+import { $blockAtSelection, $formattingAtSelection, APPLY_STYLE_COMMAND } from '../styles/styleState';
+import { $setBlockStyle } from '../paragraphStyleState';
 import { StyleDialog } from '../styles/StyleDialog';
 import { cssToReact } from '../styles/cssToReact';
 import {
@@ -18,7 +20,6 @@ import {
   previewLook,
   resetStyleDef,
   saveStyleDef,
-  setDocumentTheme,
   updateStyleToMatch,
   useDocumentStyles,
 } from '../styles/useDocumentStyles';
@@ -47,6 +48,21 @@ export function StylesSidebarPlugin({ onClose }: { onClose?: () => void }) {
     });
   };
 
+  /** Clear Formatting, as in Word: Normal style, no character formatting. */
+  const clearFormatting = () => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) return;
+      for (const node of selection.getNodes()) {
+        if ($isTextNode(node)) { node.setFormat(0); node.setStyle(''); }
+      }
+      const block = $blockAtSelection();
+      if (block) { $setBlockStyle(block, ''); block.setFormat(''); }
+    });
+    editor.dispatchCommand(APPLY_STYLE_COMMAND, 'Normal');
+    editor.focus();
+  };
+
   const menuItem: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 };
 
   return (
@@ -57,17 +73,14 @@ export function StylesSidebarPlugin({ onClose }: { onClose?: () => void }) {
       </div>
       <div className={styles.paneContent}>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <button type="button" className={styles.toolbarBtn} style={{ border: '1px solid var(--border-color)', flex: 1, gap: 4 }} onClick={newStyle}>
+          <button type="button" className={styles.toolbarBtn} style={{ border: '1px solid var(--border-color)', flex: 1, gap: 4, whiteSpace: 'nowrap' }} onClick={newStyle}>
             <Plus size={14} /> New style…
           </button>
+          <button type="button" className={styles.toolbarBtn} style={{ border: '1px solid var(--border-color)', flex: 1 }} onClick={clearFormatting}
+            title="Clear the selection's formatting and paragraph style">
+            Clear
+          </button>
         </div>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12, color: 'var(--text-secondary)', fontSize: 12 }}>
-          Theme
-          <select value={sheet.theme.key} onChange={(e) => setDocumentTheme(editor, e.target.value as ThemeKey)}
-            style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-            {THEMES.map((t) => <option key={t.key} value={t.key}>{t.name}{t.headingFont ? ` (${t.headingFont} / ${t.bodyFont})` : ''}</option>)}
-          </select>
-        </label>
         <div style={{ color: 'var(--text-secondary)', marginBottom: 8, fontSize: 12 }}>
           Current style: <strong style={{ color: 'var(--text-primary)' }}>{current?.name ?? '—'}</strong>
         </div>

@@ -1,3 +1,11 @@
+import { pasteFromClipboard } from '../paste/clipboardPaste';
+import { showEditorNotice } from '../editorNotice';
+import {ChangeCaseMenu,FontDialogButton,FormatPainterButton} from '../textTools/HomeTextTools';
+import {ListLibraryMenu} from './ListLibraryMenu';
+import {importLocalFonts,restoreLocalFonts,type LocalFont} from '../../../lib/customFonts';
+import {FontPicker} from './FontPicker';
+import {RibbonIconButton} from './RibbonIconButton';
+import {getParagraphStyle,setParagraphFormat,paragraphTarget} from '../../../lib/paragraphStyleState';
 /**
  * HomeRibbon.tsx — P3-A-i/P3-B typography + paragraph formatting
  *
@@ -13,15 +21,17 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { $beforeFormatChange } from '../trackChanges';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SELECTION_CHANGE_COMMAND,
   FORMAT_TEXT_COMMAND,
   FORMAT_ELEMENT_COMMAND,
   $getSelection,
+  $setSelection,
+  type BaseSelection,
   $isRangeSelection,
   $isElementNode,
+  $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   $createParagraphNode,
   INDENT_CONTENT_COMMAND,
@@ -29,24 +39,6 @@ import {
 } from 'lexical';
 import type { ElementFormatType } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText, $setBlocksType } from '@lexical/selection';
-import { FontPicker } from './FontPicker';
-import { ListLibraryMenu } from './ListLibraryMenu';
-import { resolveStyle, stylePropsToCss } from '../../../lib/documentStyles';
-import { APPLY_STYLE_COMMAND } from '../styles/styleState';
-import { previewLook, useDocumentStyles } from '../styles/useDocumentStyles';
-import { cssToReact } from '../styles/cssToReact';
-
-/** Built-in styles shown in the ribbon gallery (all styles are in the Styles pane). */
-const GALLERY_STYLES = new Set(['Normal', 'NoSpacing', 'Title', 'Subtitle', 'Heading1', 'Heading2', 'Heading3', 'Quote', 'IntenseQuote']);
-import { loadFontFile } from '../textTools/customFont';
-import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
-import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
-import { $getBlockStyle, $setBlockStyle } from '../paragraphStyleState';
-import { OPEN_FIND_COMMAND } from '../find/findCommands';
-import { CHANGE_CASE_COMMAND, FORMAT_PAINTER_COMMAND, usePainterState } from '../textTools/formatPainter';
-import { CASE_MODES } from '../textTools/textCase';
-import { pasteFromClipboard, type PasteMode } from '../paste/clipboardPaste';
-import { reportImageError as showEditorNotice } from '../imageInsert';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -63,17 +55,17 @@ import {
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, ListChecks, ClipboardPaste, Scissors, Copy, Strikethrough,
   Subscript, Superscript, IndentDecrease, IndentIncrease, RemoveFormatting,
-  ChevronDown, ChevronUp, Baseline, Highlighter, Brush, Search, Replace, CornerDownRight, Paintbrush, SlidersHorizontal,
+  ChevronDown, ChevronUp, Baseline, Highlighter, Brush,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import {
-  buildParagraphStyle,
   parseParagraphStyle,
   DEFAULT_PARAGRAPH_FORMAT,
   type ParagraphFormat,
 } from '../../../lib/paragraphFormat';
 import { ParagraphFormatPopover } from './ParagraphFormatPopover';
-import { PilcrowSquare } from 'lucide-react';
+import { PilcrowSquare, Search, Replace, CornerDownRight } from 'lucide-react';
+import { OPEN_FIND_COMMAND } from '../find/findCommands';
 
 // ── Colour presets ─────────────────────────────────────────────────────────
 
@@ -92,6 +84,8 @@ const HIGHLIGHT_COLORS = [
 
 // ── Font catalogue ─────────────────────────────────────────────────────────
 
+
+const FONT_SIZES = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36', '48', '72'];
 
 const LINE_SPACINGS = [
   { label: '1.0',  value: '1' },
@@ -180,19 +174,18 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const [isSubscript,     setIsSubscript]     = useState(false);
   const [isSuperscript,   setIsSuperscript]   = useState(false);
   const [blockType,       setBlockType]       = useState('paragraph');
-  const { sheet: styleSheet, currentId: currentStyleId } = useDocumentStyles(editor);
   const [activeAlignment, setActiveAlignment] = useState<ElementFormatType>('left');
-  const [fontFamily,      setFontFamily]      = useState('');
-  const [fontSize,        setFontSize]        = useState('12');
+  const [fontFamily,      setFontFamily]      = useState('Inter, sans-serif');
+  const [fontSize,        setFontSize]        = useState('14');
   const [lineHeight,      setLineHeight]      = useState('1.5');
   const [paragraphFmt,    setParagraphFmt]    = useState<ParagraphFormat>(DEFAULT_PARAGRAPH_FORMAT);
   const [textColor,       setTextColor]       = useState('#000000');
   const [highlightColor,  setHighlightColor]  = useState('');
-  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | 'case' | 'paste' | null>(null);
+  const [openPicker,      setOpenPicker]      = useState<'text' | 'highlight' | 'spacing' | 'paragraph' | null>(null);
 
   const fontInputRef   = useRef<HTMLInputElement>(null);
   const pickerRef      = useRef<HTMLDivElement>(null);
-  const painter        = usePainterState();
+  const textSelection = useRef<BaseSelection|null>(null);
 
   // Close any open picker when clicking outside
   useEffect(() => {
@@ -208,6 +201,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const $updateToolbar = useCallback(() => {
     const selection = $getSelection();
     if (!$isRangeSelection(selection)) return;
+    textSelection.current=selection.clone();
+    const selectedFont=$getSelectionStyleValueForProperty(selection,'font-family','Inter, sans-serif');
+    const selectedSize=$getSelectionStyleValueForProperty(selection,'font-size','16px');
+    setFontFamily(selectedFont);
+    const numericSize=parseFloat(selectedSize);
+    setFontSize(selectedSize?String(Math.round((/pt$/i.test(selectedSize)?numericSize*4/3:numericSize)*100)/100):'');
 
     setIsBold(selection.hasFormat('bold'));
     setIsItalic(selection.hasFormat('italic'));
@@ -215,11 +214,6 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     setIsStrikethrough(selection.hasFormat('strikethrough'));
     setIsSubscript(selection.hasFormat('subscript'));
     setIsSuperscript(selection.hasFormat('superscript'));
-    // Font and size of the selection ('' when mixed), as in Word.
-    setFontFamily($getSelectionStyleValueForProperty(selection, 'font-family', ''));
-    const size = $getSelectionStyleValueForProperty(selection, 'font-size', '16px');
-    const pt = size ? fontSizeInPoints(size) : null;
-    setFontSize(pt ? String(pt) : '');
 
     const anchorNode = selection.anchor.getNode();
     const element =
@@ -238,9 +232,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     // Alignment — read from element node format
     if ($isElementNode(element)) {
       setActiveAlignment(element.getFormatType() || 'left');
-      const fmt = parseParagraphStyle($getBlockStyle(element));
-      setParagraphFmt(fmt);
-      setLineHeight(fmt.lineHeight ? String(fmt.lineHeight) : '1.5');
+      setParagraphFmt(parseParagraphStyle(getParagraphStyle(paragraphTarget(anchorNode)??element)));
     }
   }, []);
 
@@ -254,12 +246,17 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     editorState.read(() => $updateToolbar());
   }), [editor, $updateToolbar]);
 
+  useEffect(()=>{editor.getEditorState().read(()=>$updateToolbar());},[editor,$updateToolbar]);
+
   // ── Helpers ────────────────────────────────────────────────────────────
   const applyStyleText = useCallback((s: Record<string, string>) => {
     editor.update(() => {
+      if(!editor.isEditable())return;
+      if(textSelection.current)$setSelection(textSelection.current.clone());
       const selection = $getSelection();
-      if ($isRangeSelection(selection)) { $beforeFormatChange(selection); $patchStyleText(selection, s); }
-    });
+      if ($isRangeSelection(selection)) { $patchStyleText(selection, s);textSelection.current=selection.clone(); }
+    },{discrete:true});
+    editor.focus();
   }, [editor]);
 
   const applyTextColor = (color: string) => {
@@ -280,12 +277,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       if (!$isRangeSelection(selection)) return;
       const seen = new Set<string>();
       selection.getNodes().forEach(node => {
-        const el = node.getTopLevelElementOrThrow();
-        if (!$isElementNode(el)) return;
+        const el = paragraphTarget(node);
+        if (!el || !$isElementNode(el)) return;
         const key = el.getKey();
         if (seen.has(key)) return;
         seen.add(key);
-        $setBlockStyle(el, buildParagraphStyle(partial, $getBlockStyle(el)));
+        setParagraphFormat(el,partial);
       });
     });
     setParagraphFmt(prev => ({ ...prev, ...partial }));
@@ -294,8 +291,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
   const applyLineSpacing = (value: string) => {
     setLineHeight(value);
     setOpenPicker(null);
-    // Line spacing belongs to the paragraph, as in Word.
-    applyParagraphFormat({ lineHeight: parseFloat(value) || 0 });
+    applyStyleText({ 'line-height': value });
   };
 
   const clearFormatting = () => {
@@ -306,13 +302,8 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       $setBlocksType(selection, () => $createParagraphNode());
       // Clear inline styles on text nodes
       selection.getNodes().forEach(node => {
-        if ('setFormat' in node && typeof (node as any).setFormat === 'function') {
-          (node as any).setFormat(0);
-        }
-        if ($isElementNode(node)) $setBlockStyle(node, '');
-        else if ('setStyle' in node && typeof (node as any).setStyle === 'function') {
-          (node as any).setStyle('');
-        }
+        if ($isTextNode(node)) {node.setFormat(0);node.setStyle('');}
+        else if ($isElementNode(node)) node.setStyle('');
       });
     });
   };
@@ -337,158 +328,88 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
     });
   };
 
-  // Through the editor's paste handling, so track changes and pictures still apply.
-  const pasteWith = (mode: PasteMode) => {
-    setOpenPicker(null);
-    void pasteFromClipboard(editor, mode).then((ok) => {
-      if (!ok) showEditorNotice(`The browser didn’t allow reading the clipboard. Use ${mode === 'text' ? 'Ctrl+Shift+V (⌘⇧V)' : 'Ctrl+V (⌘V)'} instead.`);
-    });
-  };
-
   const handleClipboard = (action: 'cut' | 'copy' | 'paste') => {
     if (action === 'paste') {
-      pasteWith('keep');
+      // Same paste as Ctrl+V (formatting kept, cleaned up). Browsers may refuse the clipboard: then say how to paste.
+      void pasteFromClipboard(editor, 'keep').then((ok) => {
+        if (!ok) showEditorNotice('Your browser didn’t allow KaiWriter to read the clipboard. Press Ctrl+V (⌘V on a Mac) to paste.');
+      });
     } else {
+      // The ribbon button took the focus; give it back so the editor's selection is what's cut or copied.
+      editor.focus();
       document.execCommand(action);
     }
   };
 
-  const handleCustomFontUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (fontInputRef.current) fontInputRef.current.value = '';
-    if (!file) return;
-    loadFontFile(file).then((value) => {
-      setFontFamily(value);
-      applyStyleText({ 'font-family': value });
-    }, () => showEditorNotice('That font file couldn’t be read. Use a .ttf, .otf, .woff or .woff2 file.'));
+  const [localFonts,setLocalFonts]=useState<LocalFont[]>([]);
+  const [fontMessage,setFontMessage]=useState('');const [fontBusy,setFontBusy]=useState(false);
+  useEffect(()=>{let live=true;const load=()=>{void restoreLocalFonts().then(fonts=>{if(live)setLocalFonts(fonts);}).catch(()=>{});};load();window.addEventListener('kaiwriter-fonts-changed',load);return()=>{live=false;window.removeEventListener('kaiwriter-fonts-changed',load);};},[]);
+  const handleCustomFontUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    setFontBusy(true);setFontMessage('Importing font…');
+    try{const imported=await importLocalFonts(file);const value=`"${imported[0].family}", sans-serif`;setFontFamily(value);applyStyleText({'font-family':value});setFontMessage(`${imported.length} font(s) added and saved on this device. Use them according to their licence. Fonts are not embedded in exported documents.`);}
+    catch(error){setFontMessage(error instanceof Error?error.message:'Could not import this font. Try an extracted TTF or OTF file.');}
+    finally{setFontBusy(false);}
   };
 
   // ── Render ─────────────────────────────────────────────────────────────
   return (
-    <div className={styles.ribbonToolbar}>
+    <div className={styles.ribbonToolbar} style={{overflow:openPicker?'visible':'auto'}}>
 
+      {fontMessage&&<div role="status" style={{flexBasis:'100%',fontSize:12}}>{fontMessage} <button onClick={()=>setFontMessage('')}>Dismiss</button></div>}
       {/* ── Clipboard ─────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
-        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }} ref={openPicker === 'paste' ? pickerRef : undefined}>
-          <button type="button" className={styles.largeToolBtn} onMouseDown={(e) => e.preventDefault()} onClick={() => handleClipboard('paste')} title="Paste (Ctrl+V)"
-            style={{ background: 'none', border: 'none', color: 'inherit' }}>
-            <ClipboardPaste size={20} />
-            <span style={{ fontSize: '10px' }}>Paste</span>
-          </button>
-          <button type="button" aria-label="Paste options" aria-haspopup="menu" aria-expanded={openPicker === 'paste'}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setOpenPicker(p => p === 'paste' ? null : 'paste')}
-            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 0 }}>
-            <ChevronDown size={11} />
-          </button>
-          {openPicker === 'paste' && (
-            <div role="menu" aria-label="Paste options" style={{
-              position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 220, padding: 4,
-              background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
-              boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
-            }}>
-              {([
-                { mode: 'keep', label: 'Keep Source Formatting', hint: 'Ctrl+V' },
-                { mode: 'merge', label: 'Merge Formatting', hint: '' },
-                { mode: 'text', label: 'Keep Text Only', hint: 'Ctrl+Shift+V' },
-              ] as const).map((o) => (
-                <button key={o.mode} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => pasteWith(o.mode)}
-                  style={{ display: 'flex', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
-                  <span>{o.label}</span><span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{o.hint}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className={styles.ribbonColumn}>
-          <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut">  <Scissors size={14} /></button>
-          <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy"> <Copy     size={14} /></button>
-          <button type="button" className={styles.toolbarBtn}
-            title="Format Painter: copy formatting, then select text to apply it. Double-click to apply it several times; Esc stops."
-            aria-label="Format Painter" aria-pressed={painter.active}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => { if (e.detail <= 1) editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: false }); }}
-            onDoubleClick={() => editor.dispatchCommand(FORMAT_PAINTER_COMMAND, { sticky: true })}
-            style={painter.active ? { background: 'var(--brand-primary)', color: '#fff' } : undefined}>
-            <Paintbrush size={14} />
-          </button>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Clipboard">
+        <button type="button" className={styles.largeToolBtn} onClick={() => handleClipboard('paste')} title="Paste">
+          <ClipboardPaste size={20} />
+          <span style={{ fontSize: '12px' }}>Paste</span>
+        </button>
+        <div className={`${styles.ribbonColumn} kw-clip-col`}>
+          <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut" data-caption="Cut" aria-label="Cut">  <Scissors size={14} /></button>
+          <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy" data-caption="Copy" aria-label="Copy"> <Copy     size={14} /></button>
+          <FormatPainterButton />
         </div>
       </div>
 
       {/* ── Font ──────────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Font">
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
-            {/* Font family */}
-            <FontPicker
-              value={fontFamily}
-              onChange={(value) => { setFontFamily(value); applyStyleText({ 'font-family': value }); }}
-              onUpload={() => fontInputRef.current?.click()}
-            />
-            <input ref={fontInputRef} type="file" accept=".ttf,.otf,.woff,.woff2"
+            {/* Font family: each name in its own font, recently used first */}
+            <FontPicker width={160} value={fontFamily}
+              extra={localFonts.map(f=>({label:`${f.name} (imported)`,value:`"${f.family}", sans-serif`}))}
+              uploadLabel="Import downloaded font / ZIP…"
+              onUpload={fontBusy?undefined:()=>fontInputRef.current?.click()}
+              onChange={value=>{setFontFamily(value);applyStyleText({'font-family':value});}}/>
+            <button type="button" className={styles.toolbarBtn} disabled={fontBusy} title="Import downloaded TTF, OTF, WOFF, WOFF2 or font ZIP" aria-label="Import font" onClick={()=>fontInputRef.current?.click()}>Import font</button>
+            <input ref={fontInputRef} type="file" accept=".ttf,.otf,.woff,.woff2,.zip"
               style={{ display: 'none' }} onChange={handleCustomFontUpload} />
 
             {/* Font size */}
             <select
               className={styles.toolbarSelect}
-              style={{ width: 64 }}
+              style={{ width: 62 }}
+              aria-label="Font size" title="Font size in pixels"
               value={fontSize}
-              aria-label="Font size (points)"
-              title="Font size (points)"
-              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}pt` }); }}
+              onChange={e => { setFontSize(e.target.value); applyStyleText({ 'font-size': `${e.target.value}px` }); }}
             >
-              {!fontSize && <option value="">–</option>}
-              {fontSize && !FONT_SIZES.includes(fontSize) && <option value={fontSize}>{fontSize}</option>}
+              {!FONT_SIZES.includes(fontSize)&&<option value={fontSize}>{fontSize||'Mixed'}</option>}
               {FONT_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
 
             {/* Increment / decrement */}
-            <button type="button" className={styles.toolbarBtn} title="Increase font size (Ctrl+])"
+            <button type="button" className={styles.toolbarBtn} title="Increase font size"
               onClick={() => {
-                const next = stepFontSize(fontSize, 1);
-                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
-              }}>
+                const next = Math.min(+fontSize + 2, 96).toString();
+                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+              }} data-caption="Font +" aria-label="Increase font size">
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronUp size={9} /></span>
             </button>
-            <button type="button" className={styles.toolbarBtn} title="Decrease font size (Ctrl+[)"
+            <button type="button" className={styles.toolbarBtn} title="Decrease font size"
               onClick={() => {
-                const next = stepFontSize(fontSize, -1);
-                setFontSize(next); applyStyleText({ 'font-size': `${next}pt` });
-              }}>
+                const next = Math.max(+fontSize - 2, 6).toString();
+                setFontSize(next); applyStyleText({ 'font-size': `${next}px` });
+              }} data-caption="Font −" aria-label="Decrease font size">
               <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>A<ChevronDown size={9} /></span>
-            </button>
-            <div style={{ position: 'relative' }} ref={openPicker === 'case' ? pickerRef : undefined}>
-              <button type="button" className={styles.toolbarBtn} title="Change Case (Shift+F3)" aria-label="Change Case"
-                aria-haspopup="menu" aria-expanded={openPicker === 'case'}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setOpenPicker(p => p === 'case' ? null : 'case')}>
-                <span style={{ fontSize: 12, display: 'flex', alignItems: 'center' }}>Aa<ChevronDown size={9} /></span>
-              </button>
-              {openPicker === 'case' && (
-                <div role="menu" aria-label="Change Case" style={{
-                  position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: 190, padding: 4,
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8,
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.2)', color: 'var(--text-primary)',
-                }}>
-                  {CASE_MODES.map(({ mode, label }) => (
-                    <button key={mode} type="button" role="menuitem"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => { setOpenPicker(null); editor.dispatchCommand(CHANGE_CASE_COMMAND, mode); }}
-                      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg-hover)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button type="button" className={styles.toolbarBtn} title="Font: effects and character spacing (Ctrl+D)" aria-label="Font settings"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => editor.dispatchCommand(OPEN_FONT_DIALOG_COMMAND, undefined)}>
-              <SlidersHorizontal size={13} />
             </button>
           </div>
 
@@ -496,22 +417,22 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
           <div className={styles.compactRibbonRow}>
             <button type="button" title="Bold (Ctrl+B)"
               className={`${styles.toolbarBtn} ${isBold          ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}>          <Bold          size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')} data-caption="Bold" aria-label="Bold (Ctrl+B)">          <Bold          size={14} /></button>
             <button type="button" title="Italic (Ctrl+I)"
               className={`${styles.toolbarBtn} ${isItalic        ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}>        <Italic        size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')} data-caption="Italic" aria-label="Italic (Ctrl+I)">        <Italic        size={14} /></button>
             <button type="button" title="Underline (Ctrl+U)"
               className={`${styles.toolbarBtn} ${isUnderline     ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}>     <Underline     size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')} data-caption="Underline" aria-label="Underline (Ctrl+U)">     <Underline     size={14} /></button>
             <button type="button" title="Strikethrough"
               className={`${styles.toolbarBtn} ${isStrikethrough ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough')}> <Strikethrough size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough')} data-caption="Strike" aria-label="Strikethrough"> <Strikethrough size={14} /></button>
             <button type="button" title="Subscript"
               className={`${styles.toolbarBtn} ${isSubscript     ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'subscript')}>     <Subscript     size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'subscript')} data-caption="Sub" aria-label="Subscript">     <Subscript     size={14} /></button>
             <button type="button" title="Superscript"
               className={`${styles.toolbarBtn} ${isSuperscript   ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'superscript')}>   <Superscript   size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'superscript')} data-caption="Super" aria-label="Superscript">   <Superscript   size={14} /></button>
 
             {/* ── Text colour ──────────────────────────────────────── */}
             <div style={{ position: 'relative' }} ref={openPicker === 'text' ? pickerRef : undefined}>
@@ -521,7 +442,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
                 className={styles.toolbarBtn}
                 onClick={() => setOpenPicker(p => p === 'text' ? null : 'text')}
                 style={{ flexDirection: 'column', alignItems: 'center', gap: 1, padding: '2px 4px' }}
-              >
+               data-caption="Color" aria-label="Text colour">
                 <Baseline size={13} />
                 <span style={{ width: 14, height: 3, borderRadius: 1, background: textColor || '#000' }} />
               </button>
@@ -538,7 +459,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
                 className={styles.toolbarBtn}
                 onClick={() => setOpenPicker(p => p === 'highlight' ? null : 'highlight')}
                 style={{ flexDirection: 'column', alignItems: 'center', gap: 1, padding: '2px 4px' }}
-              >
+               data-caption="Highlight" aria-label="Highlight colour">
                 <Highlighter size={13} />
                 <span style={{
                   width: 14, height: 3, borderRadius: 1,
@@ -554,49 +475,51 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
             {/* Clear formatting */}
             <button type="button" title="Clear formatting"
-              className={styles.toolbarBtn} onClick={clearFormatting}>
+              className={styles.toolbarBtn} onClick={clearFormatting} data-caption="Clear" aria-label="Clear formatting">
               <RemoveFormatting size={14} />
             </button>
+            <ChangeCaseMenu />
+            <FontDialogButton />
           </div>
         </div>
       </div>
 
       {/* ── Paragraph ─────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Paragraph">
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
             <button type="button" title="Bullet list"
               className={`${styles.toolbarBtn} ${blockType === 'bullet' ? styles.toolbarBtnActive : ''}`}
-              onClick={() => formatBlock('bullet')}><List size={14} /></button>
+              onClick={() => formatBlock('bullet')} data-caption="Bullets" aria-label="Bullet list"><List size={14} /></button>
             <ListLibraryMenu editor={editor} kind="bullet" />
             <button type="button" title="Numbered list"
               className={`${styles.toolbarBtn} ${blockType === 'number' ? styles.toolbarBtnActive : ''}`}
-              onClick={() => formatBlock('number')}><ListOrdered size={14} /></button>
+              onClick={() => formatBlock('number')} data-caption="Numbers" aria-label="Numbered list"><ListOrdered size={14} /></button>
             <ListLibraryMenu editor={editor} kind="number" />
             <button type="button" title="Checklist"
               className={`${styles.toolbarBtn} ${blockType === 'check' ? styles.toolbarBtnActive : ''}`}
-              onClick={() => formatBlock('check')}><ListChecks size={14} /></button>
+              onClick={() => formatBlock('check')} data-caption="Tasks" aria-label="Checklist"><ListChecks size={14} /></button>
             <button type="button" title="Decrease indent"
               className={styles.toolbarBtn}
-              onClick={() => editor.dispatchCommand(OUTDENT_CONTENT_COMMAND, undefined)}><IndentDecrease size={14} /></button>
+              onClick={() => editor.dispatchCommand(OUTDENT_CONTENT_COMMAND, undefined)} data-caption="Indent −" aria-label="Decrease indent"><IndentDecrease size={14} /></button>
             <button type="button" title="Increase indent"
               className={styles.toolbarBtn}
-              onClick={() => editor.dispatchCommand(INDENT_CONTENT_COMMAND, undefined)}><IndentIncrease size={14} /></button>
+              onClick={() => editor.dispatchCommand(INDENT_CONTENT_COMMAND, undefined)} data-caption="Indent +" aria-label="Increase indent"><IndentIncrease size={14} /></button>
           </div>
 
           <div className={styles.compactRibbonRow}>
             <button type="button" title="Align left"
               className={`${styles.toolbarBtn} ${activeAlignment === 'left'    || activeAlignment === '' ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'left')}>    <AlignLeft    size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'left')} data-caption="Left" aria-label="Align left">    <AlignLeft    size={14} /></button>
             <button type="button" title="Centre"
               className={`${styles.toolbarBtn} ${activeAlignment === 'center'  ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'center')}>  <AlignCenter  size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'center')} data-caption="Center" aria-label="Centre">  <AlignCenter  size={14} /></button>
             <button type="button" title="Align right"
               className={`${styles.toolbarBtn} ${activeAlignment === 'right'   ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'right')}>   <AlignRight   size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'right')} data-caption="Right" aria-label="Align right">   <AlignRight   size={14} /></button>
             <button type="button" title="Justify"
               className={`${styles.toolbarBtn} ${activeAlignment === 'justify' ? styles.toolbarBtnActive : ''}`}
-              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'justify')}> <AlignJustify size={14} /></button>
+              onClick={() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, 'justify')} data-caption="Justify" aria-label="Justify"> <AlignJustify size={14} /></button>
 
             {/* ── Line spacing dropdown ─────────────────────────── */}
             <div style={{ position: 'relative' }} ref={openPicker === 'spacing' ? pickerRef : undefined}>
@@ -650,7 +573,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
                 className={styles.toolbarBtn}
                 onClick={() => setOpenPicker(p => p === 'paragraph' ? null : 'paragraph')}
                 style={{ gap: 1 }}
-              >
+               data-caption="Paragraph" aria-label="Paragraph formatting">
                 <PilcrowSquare size={14} />
               </button>
               {openPicker === 'paragraph' && (
@@ -667,55 +590,44 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       </div>
 
       {/* ── Styles gallery ────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
-        <div className={styles.styleGallery} role="listbox" aria-label="Styles">
-          {styleSheet.styles.filter((st) => GALLERY_STYLES.has(st.id) || !st.builtIn).map((st) => {
-            const look = previewLook(resolveStyle(styleSheet, st.id));
-            const previewStyle = cssToReact(stylePropsToCss({
-              font: look.font, bold: look.bold, italic: look.italic, underline: look.underline, color: look.color,
-              allCaps: look.allCaps, smallCaps: look.smallCaps,
-              // Sizes scaled down to fit the gallery.
-              sizePt: look.sizePt ? Math.min(14, Math.max(8, 7 + look.sizePt / 4)) : 9,
-            }));
-            return (
-              <div
-                key={st.id}
-                role="option"
-                aria-label={st.name}
-                aria-selected={currentStyleId === st.id}
-                className={`${styles.styleGalleryItem} ${currentStyleId === st.id ? styles.styleGalleryItemActive : ''}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => editor.dispatchCommand(APPLY_STYLE_COMMAND, st.id)}
-                onContextMenu={(e) => { e.preventDefault(); onOpenStyles?.(); }}
-                title={`${st.name} (right-click to change styles)`}
-              >
-                <span className={styles.styleGalleryPreview} style={previewStyle}>{st.id === 'Normal' || st.id === 'NoSpacing' ? 'AaBbCc' : 'AaBb'}</span>
-                <span className={styles.styleGalleryName}>{st.name}</span>
-              </div>
-            );
-          })}
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Styles">
+        <div className={styles.styleGallery}>
+          {[
+            { tag: 'paragraph', label: 'Normal',    preview: 'AaBb',      previewStyle: { fontSize: 12 } },
+            { tag: 'h1',        label: 'Heading 1', preview: 'Heading 1', previewStyle: { fontWeight: 700, fontSize: 14, color: 'var(--accent-primary)' } },
+            { tag: 'h2',        label: 'Heading 2', preview: 'Heading 2', previewStyle: { fontWeight: 600, fontSize: 13, color: 'var(--accent-primary)' } },
+            { tag: 'h3',        label: 'Heading 3', preview: 'Heading 3', previewStyle: { fontWeight: 600, fontSize: 12 } },
+            { tag: 'h4',        label: 'Heading 4', preview: 'Heading 4', previewStyle: { fontWeight: 500, fontSize: 11, textTransform: 'uppercase' as const, letterSpacing: '0.04em' } },
+            { tag: 'quote',     label: 'Quote',     preview: '"Quote"',   previewStyle: { fontStyle: 'italic', fontSize: 11, borderLeft: '2px solid var(--brand-primary)', paddingLeft: 4 } },
+          ].map(({ tag, label, preview, previewStyle }) => (
+            <RibbonIconButton
+              type="button"
+              aria-pressed={blockType === tag}
+              key={tag}
+              className={`${styles.styleGalleryItem} ${blockType === (tag === 'paragraph' ? 'paragraph' : tag) ? styles.styleGalleryItemActive : ''}`}
+              onClick={() => formatBlock(tag as HeadingTagType | 'paragraph' | 'quote' | 'bullet' | 'number' | 'check')}
+              title={label}
+            >
+              <span className={styles.styleGalleryPreview} style={previewStyle}>{preview}</span>
+              <span className={styles.styleGalleryName}>{label}</span>
+            </RibbonIconButton>
+          ))}
         </div>
-        <button type="button" className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
-          <Brush size={20} style={{ color: 'var(--brand-primary)' }} />
-          <span style={{ fontSize: '9px' }}>Styles</span>
-        </button>
+        <RibbonIconButton type="button" className={styles.largeToolBtn} onClick={onOpenStyles} title="Open styles panel">
+          <Brush size={20} style={{ color: 'var(--accent-primary)' }} />
+          <span style={{ fontSize: '12px' }}>Styles</span>
+        </RibbonIconButton>
       </div>
-
-      {/* ── Editing: Find, Replace, Go To ─────────────────────────────── */}
-      <div className={styles.compactRibbonGroup} role="group" aria-label="Editing">
-        {([
-          { mode: 'find', label: 'Find', title: 'Find (Ctrl+F)', icon: <Search size={18} /> },
-          { mode: 'replace', label: 'Replace', title: 'Replace (Ctrl+H)', icon: <Replace size={18} /> },
-          { mode: 'goto', label: 'Go To', title: 'Go To (Ctrl+G)', icon: <CornerDownRight size={18} /> },
-        ] as const).map((b) => (
-          <button key={b.mode} type="button" className={styles.largeToolBtn} title={b.title} aria-label={b.title}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.dispatchCommand(OPEN_FIND_COMMAND, b.mode)}
-            style={{ background: 'none', border: 'none', color: 'inherit' }}>
-            {b.icon}
-            <span style={{ fontSize: '9px' }}>{b.label}</span>
-          </button>
-        ))}
+      {/* Editing, as in Word: Find, Replace and Go To. */}
+      <div className={styles.compactRibbonGroup} aria-label="Editing">
+        <div className={styles.ribbonColumn}>
+          {([['find', 'Find', 'Find (Ctrl+F)', Search], ['replace', 'Replace', 'Replace (Ctrl+H)', Replace], ['goto', 'Go To', 'Go To (Ctrl+G)', CornerDownRight]] as const).map(([mode, label, title, Icon]) => (
+            <button key={mode} type="button" title={title} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(OPEN_FIND_COMMAND, mode)}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <Icon size={14} /><span>{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

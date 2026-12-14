@@ -1,55 +1,58 @@
-import { $getSelection, $isNodeSelection } from 'lexical';
-import { $isImageNode } from '../components/editor/nodes/ImageNode';
+import {compatibilityReport,layoutInUse,CHECK_DOCUMENT_EVENT,type FormatReport} from '../lib/documentCompatibility';
+import { ReadModeBar } from '../components/editor/view/ReadModePlugin';
+import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
+import { EquationPlugin } from '../components/editor/equations/EquationPlugin';
+import { $tableContext } from '../components/editor/table/tableActions';
+import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
+import { FormulaFieldsPlugin } from '../components/editor/table/FormulaFieldsPlugin';
+import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
+import {PREPARE_APP_UPDATE,type AppUpdatePreparation} from '../lib/prepareAppUpdate';
+import {useDocumentShare} from '../lib/useDocumentShare';
+import {useOpenDocument} from '../lib/useOpenDocument';
+import {ProtectedBackupModal} from '../components/ui/ProtectedBackupModal';
+import {validateDocumentContent} from '../lib/validateDocument';
+import { useFileActions } from '../lib/useFileActions';
+import { saveVersion } from '../lib/versionStore';
+import { useDialogFocus } from '../components/ui/useDialogFocus';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
-import { Ruler } from '../components/editor/ruler/Ruler';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthProvider';
+import { useEffect, useMemo, useState, useRef } from 'react';
+import { Navigate, useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import {useAuth} from '../contexts/useAuth';
 import {
   downloadBlob,
   downloadText,
   exportFilename,
   lexicalToPlainText,
 } from '../lib/exportPlainText';
-import { reportImageError as showEditorNotice } from '../components/editor/imageInsert';
-import { CompareDialog } from '../components/editor/review/CompareDialog';
-import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
-import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal, HeaderFooterModal } from '../components/ui/Modals';
-import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
+import { ProUpgradeModal, VersionHistoryModal, BrandSettingsModal } from '../components/ui/Modals';
+
 import { MainLayout } from '../components/layout/MainLayout';
 import { EditorCanvas } from '../components/editor/EditorCanvas';
 import { ToolbarPlugin } from '../components/editor/ToolbarPlugin';
 import { StylesSidebarPlugin } from '../components/editor/plugins/StylesSidebarPlugin';
 import { FindReplacePlugin } from '../components/editor/plugins/FindReplacePlugin';
-import { AutoFormatPlugin } from '../components/editor/plugins/AutoFormatPlugin';
-import { PastePlugin } from '../components/editor/plugins/PastePlugin';
-import { ListFormatPlugin } from '../components/editor/plugins/ListFormatPlugin';
-import { StylesPlugin } from '../components/editor/plugins/StylesPlugin';
-import { TextToolsPlugin } from '../components/editor/plugins/TextToolsPlugin';
 import { StatusBarPlugin } from '../components/editor/plugins/StatusBarPlugin';
 import { NavigationSidebarPlugin } from '../components/editor/plugins/NavigationSidebarPlugin';
 import { DocumentSavePlugin } from '../components/editor/plugins/DocumentSavePlugin';
-import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
-import { TableDesignPlugin } from '../components/editor/plugins/TableDesignPlugin';
-import { $tableContext } from '../components/editor/table/tableActions';
-import { LiveProofreadPlugin } from '../components/editor/plugins/LiveProofreadPlugin';
 import { KeyboardShortcutsPlugin } from '../components/editor/plugins/KeyboardShortcutsPlugin';
-import { WordShortcutsPlugin } from '../components/editor/shortcuts/WordShortcutsPlugin';
-import { MiniToolbarPlugin } from '../components/editor/plugins/MiniToolbarPlugin';
-import { ContextMenuPlugin } from '../components/editor/plugins/ContextMenuPlugin';
-import { ShortcutsDialog } from '../components/editor/shortcuts/ShortcutsDialog';
-import { TellMe } from '../components/editor/shortcuts/TellMe';
-import { setTellMeOpen, type TellMeAction } from '../components/editor/shortcuts/tellMeState';
-import { EditorChromeProvider, useEditorChrome } from '../contexts/EditorChromeContext';
+import {EditorChromeProvider} from '../contexts/EditorChromeContext';
+import {useEditorChrome} from '../contexts/useEditorChrome';
 import { CommentsSidebarPlugin } from '../components/editor/plugins/CommentsSidebarPlugin';
-import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
-import { WritingAssistSidebarPlugin, type AssistTab } from '../components/editor/plugins/WritingAssistSidebarPlugin';
+import { WritingAssistSidebarPlugin } from '../components/editor/plugins/WritingAssistSidebarPlugin';
+import { OPEN_REWRITE_EVENT } from '../components/editor/plugins/rewriteEvents';
 import { BrandHeader } from '../components/editor/BrandHeader';
 import type { DocumentBranding } from '../lib/branding';
 import { getTemplateById, getTemplateContent } from '../data/templates';
-import { EditorPreferencesProvider, useEditorPreferences } from '../contexts/EditorPreferencesContext';
-import { SearchPalette, useSearchPalette } from '../components/ui/SearchPalette';
+import {EditorPreferencesProvider} from '../contexts/EditorPreferencesContext';
+import {useEditorPreferences} from '../contexts/useEditorPreferences';
+import { SearchPalette } from '../components/ui/SearchPalette';
+import { PrintDialog } from '../components/editor/print/PrintDialog';
+import { HeaderFooterHost } from '../components/editor/headerFooter/HeaderFooterDialog';
+import { OPEN_PRINT_EVENT } from '../components/editor/print/printEvent';
+import { caretPage } from '../lib/caretPage';
+import { usePictureSelection } from '../components/editor/picture/pictureSelection';
+import { useSearchPalette } from '../components/ui/useSearchPalette';
 import { KaiAssistModal } from '../components/ui/KaiAssistModal';
 import {
   applyTemplateAssistToEditor,
@@ -57,13 +60,17 @@ import {
   requestTemplateAssist,
 } from '../lib/aiTemplateAssist';
 import { getPlainTextFromEditor } from '../lib/plainTextMap';
-import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName, updateDocumentPageSetup } from '../lib/documentStore';
+import {getStorageOwner} from '../lib/idb';
+import { patchDocument } from '../lib/documentStore';
+import { DEFAULT_PAGE_LAYOUT, pageDimensions,normalizePageLayout,type PageLayout } from '../lib/pageLayout';
+import { loadBusinessLibrary } from '../lib/businessLibrary';
+import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
+import { checkDocument } from '../lib/documentChecks';
+import { recordEvent } from '../lib/productMetrics';
+import { $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
+import type { TemplateAssistResult } from '../lib/aiTemplateAssist';
+import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName } from '../lib/documentStore';
 import editorStyles from '../components/editor/Editor.module.css';
-import commentStyles from '../components/editor/comments/comments.module.css';
-import { DOCUMENT_UPDATED_EVENT, type DocumentUpdatedDetail } from '../lib/syncOutbox';
-import { normalizePageSetup, pagePixels, type PageSetup } from '../lib/pageSetup';
-import type { PdfComment } from '../lib/pdfDocument';
-import { PrintDialog, type PrintOptions } from '../components/editor/print/PrintDialog';
 import {
   clearRecoverySnapshot,
   hasNewerRecovery,
@@ -71,8 +78,8 @@ import {
 } from '../lib/recoveryStore';
 
 const editorTheme = {
-  mark: commentStyles.commentMark,
   paragraph: editorStyles.paragraph,
+  tab: editorStyles.tab,
   quote: editorStyles.quote,
   code: editorStyles.code,
   text: {
@@ -87,22 +94,29 @@ const editorTheme = {
     ol: editorStyles.ol,
     listitem: editorStyles.listitem,
     nested: { listitem: editorStyles.nestedListItem },
-    // Lexical cycles through these by depth.
-    olDepth: [editorStyles.olDepth1, editorStyles.olDepth2, editorStyles.olDepth3],
-    ulDepth: [editorStyles.ulDepth1, editorStyles.ulDepth2, editorStyles.ulDepth3],
     listitemChecked: editorStyles.listItemChecked,
     listitemUnchecked: editorStyles.listItemUnchecked,
   },
   table: editorStyles.table,
+  tableAlignment: { center: editorStyles.tableAlignCenter, right: editorStyles.tableAlignRight },
   tableCell: editorStyles.tableCell,
   tableCellHeader: editorStyles.tableCellHeader,
+  tableCellSelected: editorStyles.tableCellSelected,
   tableRow: editorStyles.tableRow,
   image: editorStyles.image,
-  hr: editorStyles.hr,
-  hrSelected: editorStyles.hrSelected,
-  tab: editorStyles.tab,
 };
 
+import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
+import { Ruler } from '../components/editor/ruler/Ruler';
+import { useNarrowScreen } from '../lib/useNarrowScreen';
+import { usePageGuides } from '../lib/usePageGuides';
+import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
+import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
+import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
+import { CompareDialog } from '../components/editor/review/CompareDialog';
+import { setMailMergeDocument } from '../lib/mailMergeStore';
+import { setTrackingDocument, useTrackChangesOn } from '../components/editor/review/trackingState';
+import { typingDebounce } from '../components/editor/typingOnly';
 
 function EditorWorkspace({
   documentId,
@@ -110,7 +124,7 @@ function EditorWorkspace({
   initialEditorState,
   initialName,
   initialBranding,
-  initialPageSetup,
+  initialPageLayout,
   recoveryContent,
   recoveryName,
   onDismissRecovery,
@@ -120,7 +134,7 @@ function EditorWorkspace({
   initialEditorState?: string;
   initialName: string;
   initialBranding?: DocumentBranding;
-  initialPageSetup?: PageSetup;
+  initialPageLayout?: PageLayout;
   recoveryContent?: string | null;
   recoveryName?: string;
   onDismissRecovery?: () => void;
@@ -130,21 +144,21 @@ function EditorWorkspace({
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState(false);
-  const [pageSetup, setPageSetup] = useState<PageSetup>(() => normalizePageSetup(initialPageSetup));
-  const updatePageSetup = (patch: Partial<PageSetup>) => {
-    const next = normalizePageSetup({ ...pageSetup, ...patch });
-    setPageSetup(next);
-    void updateDocumentPageSetup(documentId, next);
-  };
-  const { pageSize, orientation, margins } = pageSetup;
-  const setPageSize = (value: string) => updatePageSetup({ pageSize: value as PageSetup['pageSize'] });
-  const setOrientation = (value: string) => updatePageSetup({ orientation: value as PageSetup['orientation'] });
-  const setMargins = (value: string) => updatePageSetup({ margins: value as PageSetup['margins'] });
+  const [pageSize, setPageSize] = useState(initialPageLayout?.pageSize ?? DEFAULT_PAGE_LAYOUT.pageSize);
+  const [orientation, setOrientation] = useState(initialPageLayout?.orientation ?? 'Portrait');
+  const [margins, setMargins] = useState(initialPageLayout?.margins ?? 'Normal');
+  const [layoutOptions,setLayoutOptions]=useState<PageLayout>(()=>{if(initialPageLayout)return initialPageLayout;try{return normalizePageLayout({...DEFAULT_PAGE_LAYOUT,...JSON.parse(localStorage.getItem('kaiwriter-design-default')??'{}')});}catch{return DEFAULT_PAGE_LAYOUT;}});
 
-  const pagePx = pagePixels(pageSetup);
-  const pageWidth = `${pagePx.width}px`;
-  const pageHeight = `${pagePx.height}px`;
-  const pagePadding = `${pagePx.top}px ${pagePx.right}px ${pagePx.bottom}px ${pagePx.left}px`;
+  // Page size and margins in screen pixels (96 per inch; Word measures in twips, 1440 per inch).
+  const page = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins});
+  const pageWidth = `${page.width / 15}px`;
+  const pageHeight = `${page.height / 15}px`;
+  const pagePadding = `${page.margins.top / 15}px ${page.margins.right / 15}px ${page.margins.bottom / 15}px ${page.margins.left / 15}px`;
+  const pagePaddingX = `${page.margins.left / 15}px`;
+
+  useEffect(() => {
+    void patchDocument(documentId, {pageLayout:{...layoutOptions,pageSize,orientation,margins}}).catch(console.error);
+  }, [documentId,pageSize,orientation,margins,layoutOptions]);
 
   const initialConfig = useMemo(() => ({
     namespace: 'KaiWriter',
@@ -159,18 +173,6 @@ function EditorWorkspace({
     void updateDocumentName(documentId, newName);
   };
 
-  // A rename on another device arrives with the pulled document.
-  useEffect(() => {
-    const onDocumentUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<DocumentUpdatedDetail>).detail;
-      if (detail.id !== documentId) return;
-      setDocumentName(detail.name);
-      setPageSetup(normalizePageSetup(detail.pageSetup));
-    };
-    window.addEventListener(DOCUMENT_UPDATED_EVENT, onDocumentUpdated);
-    return () => window.removeEventListener(DOCUMENT_UPDATED_EVENT, onDocumentUpdated);
-  }, [documentId]);
-
   return (
     <EditorPreferencesProvider>
       <LexicalComposer initialConfig={initialConfig} key={documentId}>
@@ -182,6 +184,7 @@ function EditorWorkspace({
           onNameChange={handleNameChange}
           documentId={documentId}
           templateId={templateId}
+          layoutOptions={layoutOptions} onLayoutOptionsChange={setLayoutOptions}
           pageSize={pageSize}
           setPageSize={setPageSize}
           orientation={orientation}
@@ -197,8 +200,7 @@ function EditorWorkspace({
           pageWidth={pageWidth}
           pageHeight={pageHeight}
           pagePadding={pagePadding}
-          pageSetup={pageSetup}
-          onPageSetupChange={updatePageSetup}
+          pagePaddingX={pagePaddingX}
           initialBranding={initialBranding}
           recoveryContent={recoveryContent}
           recoveryName={recoveryName}
@@ -212,10 +214,10 @@ function EditorWorkspace({
 
 function EditorLayout({
   activeTab, onTabChange, documentName, onNameChange, documentId, templateId,
-  pageSize, setPageSize, orientation, setOrientation, margins, setMargins,
+  pageSize, setPageSize, orientation, setOrientation, margins, setMargins, layoutOptions,onLayoutOptionsChange,
   isLeftSidebarOpen, setIsLeftSidebarOpen, isRightSidebarOpen, setIsRightSidebarOpen,
-  isFocusMode, setIsFocusMode, pageWidth, pageHeight, pagePadding, pageSetup, onPageSetupChange,
-  initialBranding, recoveryContent, recoveryName, onDismissRecovery,
+  isFocusMode, setIsFocusMode, pageWidth, pageHeight, pagePadding, pagePaddingX, initialBranding,
+  recoveryContent, recoveryName, onDismissRecovery,
 }: {
   activeTab: string;
   onTabChange: (tab: string) => void;
@@ -225,6 +227,7 @@ function EditorLayout({
   templateId?: string;
   pageSize: string;
   setPageSize: (s: string) => void;
+  layoutOptions:PageLayout;onLayoutOptionsChange:(s:PageLayout)=>void;
   orientation: string;
   setOrientation: (s: string) => void;
   margins: string;
@@ -238,83 +241,85 @@ function EditorLayout({
   pageWidth: string;
   pageHeight: string;
   pagePadding: string;
-  pageSetup: PageSetup;
-  onPageSetupChange: (patch: Partial<PageSetup>) => void;
+  pagePaddingX: string;
   initialBranding?: DocumentBranding;
   recoveryContent?: string | null;
   recoveryName?: string;
   onDismissRecovery?: () => void;
 }) {
   const [editor] = useLexicalComposerContext();
-  const { isPro, accessToken, user } = useAuth();
-  const { zoom, viewMode, setViewMode, liveProofreading, setLiveProofreading, disableSpellCheck, languageToolCode, showRuler, showFormattingMarks, showGridlines, setShowFormattingMarks, setShowGridlines } = useEditorPreferences();
-  const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus, pageInfo } = useEditorChrome();
+  const { isPro, accessToken, user, isCloudAccount } = useAuth();
+  const reviewAuthor = user?.displayName ?? 'Guest';
+  const trackingOn = useTrackChangesOn();
+  useEffect(() => { setTrackingDocument(documentId); return () => setTrackingDocument(null); }, [documentId]);
+  useEffect(() => { setMailMergeDocument(documentId); }, [documentId]);
+  // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
+  const [inTable, setInTable] = useState(false);
+  useEffect(() => {
+    const read = () => { setInTable(editor.read(() => $tableContext() !== null)); };
+    read();
+    return editor.registerUpdateListener(() => { read(); });
+  }, [editor]);
+  // Picture Format is offered while a picture is selected (and stays while open).
+  const [pictureSelected] = usePictureSelection(editor);
+  const showTableTabs = inTable || activeTab === 'Table Design' || activeTab === 'Table Layout';
+  const showPictureTab = pictureSelected !== null || activeTab === 'Picture Format';
+  const contextTabs = useMemo(() => [
+    ...(showTableTabs ? ['Table Design', 'Table Layout'] : []),
+    ...(showPictureTab ? ['Picture Format'] : []),
+  ], [showTableTabs, showPictureTab]);
+  const { zoom, viewMode } = useEditorPreferences();
+  const { guides: pageGuides } = usePageGuides();
+  const rulerPage = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins} as Parameters<typeof pageDimensions>[0]);
+  const narrowScreen = useNarrowScreen();
+  const pageBox = useMemo(() => ({ width: rulerPage.width / 15, height: rulerPage.height / 15, margins: { top: rulerPage.margins.top / 15, right: rulerPage.margins.right / 15, bottom: rulerPage.margins.bottom / 15, left: rulerPage.margins.left / 15 } }), [rulerPage.width, rulerPage.height, rulerPage.margins.top, rulerPage.margins.right, rulerPage.margins.bottom, rulerPage.margins.left]);
+  // Print Layout shows separate pages (with their headers and footers) except with newspaper columns.
+  const pagedView = viewMode === 'print' && !narrowScreen && (layoutOptions.columns ?? 1) <= 1;
+  const { canUndo, canRedo, undo, redo, saveStatus, setSaveStatus, syncStatus } = useEditorChrome();
   const [isSearchOpen, , closeSearch] = useSearchPalette();
+  const [protectedBackupOpen,setProtectedBackupOpen]=useState(false);
+  const [isLibraryOpen,setIsLibraryOpen] = useState(false);
+  const [compareOpen,setCompareOpen]=useState(false);
+  const [actionMessage,setActionMessage] = useState('');
+  const [importReport,setImportReport] = useState<string[]>([]);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).has('imported'))void getDocument(documentId).then(doc=>{if(doc?.importWarnings?.length)setImportReport(doc.importWarnings);}).catch(()=>{});},[documentId]);
+  const [conversionOpen,setConversionOpen]=useState(false);
+  const [propertiesOpen,setPropertiesOpen]=useState(false);
+  const [readOnly,setReadOnly]=useState(false);
+  const navigate=useNavigate();
+  const [checks,setChecks] = useState<string[]|null>(null);
+  const [compat,setCompat] = useState<FormatReport[]>([]);
+  const runChecks=()=>{const json=editor.getEditorState().toJSON();setChecks(checkDocument(json));setCompat(compatibilityReport(json,layoutInUse(layoutOptions as unknown as Record<string,unknown>)));};
+  useEffect(()=>{const open=()=>{const json=editor.getEditorState().toJSON();setChecks(checkDocument(json));setCompat(compatibilityReport(json,layoutInUse(layoutOptions as unknown as Record<string,unknown>)));};window.addEventListener(CHECK_DOCUMENT_EVENT,open);return()=>window.removeEventListener(CHECK_DOCUMENT_EVENT,open);},[editor,layoutOptions]);
+  const assistSnapshot = useRef('');
+  const [scope]=useState(getStorageOwner);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
-  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isBrandSettingsOpen, setIsBrandSettingsOpen] = useState(false);
-  const [isHeaderFooterOpen, setIsHeaderFooterOpen] = useState(false);
-  const trackChangesKey = `kaiwriter-track-changes:${documentId}`;
-  const [trackChanges, setTrackChanges] = useState(() => {
-    try {
-      return localStorage.getItem(trackChangesKey) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [changeCount, setChangeCount] = useState(0);
-  const toggleTrackChanges = () => {
-    const next = !trackChanges;
-    setTrackChanges(next);
-    if (next) {
-      // Say plainly what is and isn't recorded.
-      showEditorNotice(
-        'Track Changes is on: typing, deleting, paragraph breaks, character formatting and pictures are tracked. Paragraph formatting (styles, alignment, indents, spacing) is not tracked, and table rows and columns can\u2019t be changed until it\u2019s off.',
-      );
-    }
-    try {
-      if (next) localStorage.setItem(trackChangesKey, '1');
-      else localStorage.removeItem(trackChangesKey);
-    } catch {
-      // per-device preference only
-    }
-  };
   const [isKaiAssistOpen, setIsKaiAssistOpen] = useState(false);
   const [showAssistBanner, setShowAssistBanner] = useState(true);
   const [placeholderCount, setPlaceholderCount] = useState(0);
-  const [branding, setBranding] = useState<DocumentBranding | undefined>(initialBranding);
+  const [branding, setBranding] = useState<DocumentBranding | undefined>(initialBranding ?? loadBusinessLibrary().brand);
+  const documentShare=useDocumentShare(editor,documentName,branding,{...layoutOptions,pageSize,orientation,margins});
+  const shareDocument=()=>{
+    void documentShare.share().then(result=>{
+      if(result==='unavailable')setActionMessage('This browser cannot share file attachments. Open KaiWriter directly in Safari or another browser with device sharing. Save is available separately.');
+      else if(result==='shared')setActionMessage('Share menu opened. Choose an app and recipient on your device.');
+    }).catch(error=>setActionMessage(error instanceof DOMException&&error.name==='NotAllowedError'?'The device blocked sharing. Open KaiWriter directly in Safari and press Share. Your document remains saved.':error instanceof Error?error.message:'Could not open the device share menu.'));
+  };
   const templateMeta = templateId ? getTemplateById(templateId) : undefined;
   const [leftPane, setLeftPane] = useState<'navigation' | 'comments' | 'writing'>('navigation');
   const [writingAssistSession, setWritingAssistSession] = useState(0);
-  const [writingAssistTab, setWritingAssistTab] = useState<AssistTab>('grammar');
+  const [writingAssistTab, setWritingAssistTab] = useState<'grammar' | 'suggestions' | 'rewrite'>('grammar');
   const [writingAssistAutoRun, setWritingAssistAutoRun] = useState(false);
 
-  // Read Mode is for reading, as in Word: typing is off until "Edit Document".
-  useEffect(() => {
-    editor.setEditable(viewMode !== 'read');
-    return () => editor.setEditable(true);
-  }, [editor, viewMode]);
+  useEffect(()=>{
+    const notice=(event:Event)=>{if((event as CustomEvent).detail?.documentId===documentId)setActionMessage('Another device changed this document. Your edits were kept as a conflict copy. Reopen this document from the dashboard to continue safely.');};
+    window.addEventListener('kaiwriter-conflict',notice);return()=>window.removeEventListener('kaiwriter-conflict',notice);
+  },[documentId]);
 
-  // The Table Design and Table Layout tabs are offered while the cursor is in a table (and stay while open);
-  // the Picture Format tab while a picture is selected.
-  const [inTable, setInTable] = useState(false);
-  const [pictureKey, setPictureKey] = useState<string | null>(null);
-  useEffect(() => {
-    const read = () => {
-      setInTable(editor.read(() => $tableContext() !== null));
-      setPictureKey(editor.read(() => {
-        const selection = $getSelection();
-        const nodes = $isNodeSelection(selection) ? selection.getNodes() : [];
-        return nodes.length === 1 && $isImageNode(nodes[0]) ? nodes[0].getKey() : null;
-      }));
-    };
-    read();
-    // Braces matter: Lexical treats a listener's return value as a cleanup function.
-    return editor.registerUpdateListener(() => { read(); });
-  }, [editor]);
-
-  const openWritingAssist = (tab: AssistTab, autoRun = true) => {
+  const openWritingAssist = (tab: 'grammar' | 'suggestions' | 'rewrite', autoRun = true) => {
+    setIsFocusMode(false);
     setWritingAssistTab(tab);
     setWritingAssistAutoRun(autoRun);
     setWritingAssistSession((n) => n + 1);
@@ -322,25 +327,31 @@ function EditorLayout({
     setIsLeftSidebarOpen(true);
     onTabChange('Review');
   };
+  // Review ▸ Rewrite with AI (and Tell Me) open the side pane on its Rewrite tab.
+  useEffect(() => {
+    const open = () => {
+      setIsFocusMode(false);
+      setWritingAssistTab('rewrite');
+      setWritingAssistAutoRun(false);
+      setWritingAssistSession((n) => n + 1);
+      setLeftPane('writing');
+      setIsLeftSidebarOpen(true);
+    };
+    window.addEventListener(OPEN_REWRITE_EVENT, open);
+    return () => window.removeEventListener(OPEN_REWRITE_EVENT, open);
+  }, [setIsFocusMode, setIsLeftSidebarOpen]);
 
   useEffect(() => {
     const updatePlaceholders = () => {
       setPlaceholderCount(countPlaceholdersInEditor(editor));
     };
     updatePlaceholders();
-    return editor.registerUpdateListener(updatePlaceholders);
+    // A whole-document scan: wait for a pause in typing.
+    const [soon, cancel] = typingDebounce(updatePlaceholders);
+    const off = editor.registerUpdateListener(soon);
+    return () => { cancel(); off(); };
   }, [editor]);
 
-  useEffect(() => {
-    if (!templateId) return;
-    const key = `kai-assist-offered-${documentId}`;
-    if (sessionStorage.getItem(key)) return;
-    const count = countPlaceholdersInEditor(editor);
-    if (templateId === 'storyboard' || count >= 6) {
-      setIsKaiAssistOpen(true);
-      sessionStorage.setItem(key, '1');
-    }
-  }, [templateId, documentId, editor]);
 
   const persistDocument = async (content: string, nextBranding = branding) => {
     await saveDocument({
@@ -350,141 +361,118 @@ function EditorLayout({
       content,
       templateId,
       branding: nextBranding,
-    });
+      pageLayout:{...layoutOptions,pageSize,orientation,margins},
+    },scope);
   };
 
-  const handleKaiAssistGenerate = async (brief: string) => {
-    const plainText = getPlainTextFromEditor(editor);
-    const result = await requestTemplateAssist({
-      templateId,
-      brief,
-      plainText,
-      accessToken,
-    });
-    applyTemplateAssistToEditor(editor, result);
-    const content = JSON.stringify(editor.getEditorState().toJSON());
-    await persistDocument(content);
-    setShowAssistBanner(false);
+  const handleKaiAssistGenerate = async (brief: string, online: boolean) => {
+    const plainText=getPlainTextFromEditor(editor); assistSnapshot.current=plainText;
+    return requestTemplateAssist({templateId,brief,plainText,accessToken,online});
+  };
+  const handleApplyAssist = async (result:TemplateAssistResult) => {
+    if(!editor.isEditable())throw new Error('Enable editing before applying assistance.');
+    if (assistSnapshot.current !== getPlainTextFromEditor(editor)) throw new Error('The document changed. Generate a fresh preview first.');
+    applyTemplateAssistToEditor(editor,result);
+    await persistDocument(JSON.stringify(editor.getEditorState().toJSON()));setShowAssistBanner(false);
   };
 
+  const exportInProgress=useRef(false);
   const handleExportDocx = async () => {
-    if (!isPro) {
-      setIsUpgradeOpen(true);
-      return;
-    }
-    const { lexicalToDocxBlob } = await import('../lib/exportDocx');
+    // Word export is free in every edition; it never asks for an upgrade.
+    if(exportInProgress.current)return;
+    exportInProgress.current=true;
     const json = editor.getEditorState().toJSON();
-    const { listComments } = await import('../lib/commentStore');
-    // Comments go into the Word file as Word comments (with replies and resolved state).
-    const comments = await listComments(documentId).catch(() => []);
-    const blob = await lexicalToDocxBlob(json, documentName, branding, pageSetup, { comments });
-    downloadBlob(blob, exportFilename(documentName, 'docx'));
-  };
-
-  const handleExportTxt = () => {
-    const json = editor.getEditorState().toJSON();
-    downloadText(lexicalToPlainText(json), exportFilename(documentName, 'txt'));
-  };
-
-  const handleExportMarkdown = async () => {
-    const { editorStateToMarkdown } = await import('../lib/markdownDocument');
-    downloadBlob(new Blob([editorStateToMarkdown(editor.getEditorState().toJSON())], { type: 'text/markdown;charset=utf-8' }), exportFilename(documentName, 'md'));
-  };
-
-  const handleExportHtml = async () => {
-    const { editorStateToHtml } = await import('../lib/markdownDocument');
-    downloadBlob(new Blob([editorStateToHtml(editor.getEditorState().toJSON(), documentName)], { type: 'text/html;charset=utf-8' }), exportFilename(documentName, 'html'));
-  };
-
-  const toggleFocus = () => {
-    setIsFocusMode(!isFocusMode);
-    if (!isFocusMode) {
-      setIsLeftSidebarOpen(false);
-      setIsRightSidebarOpen(false);
-    }
-  };
-  const tellMeActions: TellMeAction[] = [
-    { label: 'Print', keywords: 'printer paper', run: () => void openPrintDialog('print') },
-    { label: 'Export as PDF', keywords: 'save download pdf', run: () => void handleExportPdf() },
-    { label: 'Export as Word document', keywords: 'save download docx microsoft', run: () => void handleExportDocx() },
-    { label: 'Export as Markdown', keywords: 'save download md', run: () => void handleExportMarkdown() },
-    { label: 'Export as web page', keywords: 'save download html', run: () => void handleExportHtml() },
-    { label: 'Export as plain text', keywords: 'save download txt', run: handleExportTxt },
-    { label: 'Styles pane', keywords: 'modify style', run: () => setIsRightSidebarOpen(true) },
-    { label: 'Navigation pane', keywords: 'headings outline', run: () => { setLeftPane('navigation'); setIsLeftSidebarOpen(true); } },
-    { label: 'Show comments', keywords: 'comments pane', run: () => { setLeftPane('comments'); setIsLeftSidebarOpen(true); } },
-    { label: 'Track changes on or off', keywords: 'revisions markup', run: toggleTrackChanges },
-    { label: 'Compare documents', keywords: 'combine versions difference', run: () => setIsCompareOpen(true) },
-    { label: 'Spelling and grammar', keywords: 'proofread check spell', run: () => openWritingAssist('grammar', true) },
-    { label: 'Rewrite', keywords: 'paraphrase ai', run: () => openWritingAssist('rewrite', false) },
-    { label: 'Header and footer', keywords: 'page numbers', run: () => setIsHeaderFooterOpen(true) },
-    { label: 'Insert picture', keywords: 'image photo', run: () => onTabChange('Insert') },
-    { label: 'Page setup', keywords: 'margins orientation size paper layout indent spacing', run: () => onTabChange('Layout') },
-    { label: 'Page colour, watermark and page borders', keywords: 'design background color watermark border branding', run: () => onTabChange('Design') },
-    { label: 'Focus mode', keywords: 'distraction free', run: toggleFocus },
-    { label: 'Read mode', keywords: 'reading view', run: () => setViewMode('read') },
-    { label: 'Print layout', keywords: 'pages view', run: () => setViewMode('print') },
-    { label: 'Web layout', keywords: 'view', run: () => setViewMode('web') },
-    { label: 'Show or hide formatting marks', keywords: 'paragraph marks pilcrow ¶ nonprinting characters', run: () => setShowFormattingMarks(!showFormattingMarks) },
-    { label: 'Show or hide table gridlines', keywords: 'view gridlines borders', run: () => setShowGridlines(!showGridlines) },
-    { label: 'Version history', keywords: 'restore previous', run: () => (isPro ? setIsVersionHistoryOpen(true) : setIsUpgradeOpen(true)) },
-  ];
-
-  // Print and Export as PDF open the same dialog, with a preview of the PDF.
-  const [printDialog, setPrintDialog] = useState<null | { mode: 'print' | 'export'; hasMarkup: boolean; comments: PdfComment[] }>(null);
-  const openPrintDialog = async (mode: 'print' | 'export') => {
-    const json = JSON.stringify(editor.getEditorState().toJSON());
-    let comments: PdfComment[] = [];
     try {
+      await persistDocument(JSON.stringify(json));
+      const { lexicalToDocxBlob } = await import('../lib/exportDocx');
       const { listComments } = await import('../lib/commentStore');
-      comments = (await listComments(documentId)).filter((c) => !c.resolved).sort((a, b) => a.createdAt - b.createdAt);
-    } catch {
-      // Comments are optional here.
-    }
-    setPrintDialog({ mode, hasMarkup: /"type":"tracked-(insert|delete)"/.test(json), comments });
+      const blob = await lexicalToDocxBlob(json, documentName, branding, {...layoutOptions,pageSize,orientation,margins}, { comments: await listComments(documentId) });
+      const saved=await downloadBlob(blob, exportFilename(documentName, 'docx'));if(saved){recordEvent('export_docx');setActionMessage('Word copy prepared. Check the save confirmation below; your workspace copy is kept separately.');}else setActionMessage('Export cancelled. Your document is still saved in KaiWriter.');
+    } catch(error) {recordEvent('export_failed');setActionMessage(error instanceof Error?error.message:'Could not export your document.');}finally{exportInProgress.current=false;}
   };
-  const handleExportPdf = () => openPrintDialog('export');
-  const printComments = printDialog?.comments;
-  const makePrintPdf = useCallback(async (options: PrintOptions) => {
-    const { lexicalToPdfBlob } = await import('../lib/exportPdf');
-    return lexicalToPdfBlob(editor.getEditorState().toJSON(), documentName, branding, pageSetup, {
-      markup: options.markup,
-      comments: options.comments ? printComments ?? [] : [],
-    });
-  }, [editor, documentName, branding, pageSetup, printComments]);
-  const openPrintRef = useRef(openPrintDialog);
-  useEffect(() => { openPrintRef.current = openPrintDialog; });
-  useEffect(() => {
-    // Ctrl/Cmd+P: KaiWriter's print, with its preview (the browser's would print the screen).
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        void openPrintRef.current('print');
-      }
+
+  const handleExportTxt = async () => {
+    try {const json=editor.getEditorState().toJSON();if(await downloadText(lexicalToPlainText(json,{notes:true}),exportFilename(documentName,'txt')))recordEvent('export_txt');}
+    catch(error){setActionMessage(error instanceof Error?error.message:'Text export failed.');}
+  };
+
+  const [printMode,setPrintMode]=useState<'print'|'export'|null>(null);
+  const handleExportPdf = (mode:'print'|'export'='print') => { setPrintMode(mode); };
+  // Ctrl/⌘+P opens Print with its preview and page range, as in Word.
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();setPrintMode('print');}};
+    const onOpen=(e:Event)=>{const mode=(e as CustomEvent<'print'|'export'>).detail;setPrintMode(mode==='export'?'export':'print');};
+    window.addEventListener('keydown',onKey);window.addEventListener(OPEN_PRINT_EVENT,onOpen);
+    return()=>{window.removeEventListener('keydown',onKey);window.removeEventListener(OPEN_PRINT_EVENT,onOpen);};
+  },[]);
+  const makePdf=async()=>{const {editorToPdfBlob}=await import('../lib/documentPdf');return editorToPdfBlob(editor,documentName,{...layoutOptions,pageSize,orientation,margins} as PageLayout);};
+
+  const saveNow=async(quiet=false)=>{
+    if(!editor.isEditable()&&(!readOnly||saveStatus==='error'))throw new Error('Resolve the document conflict before saving.');
+    setSaveStatus('saving');
+    try{const content=JSON.stringify(editor.getEditorState().toJSON());await persistDocument(content);setSaveStatus('saved');if(quiet)return;try{await saveVersion(documentId,documentName,content,'manual',scope);setActionMessage('Saved on this device, with a version snapshot.');}catch{setActionMessage('Document saved. A version snapshot could not be created; download a backup if storage is full.');}}
+    catch(e){setSaveStatus('error');throw e;}
+  };
+  useEffect(()=>{
+    const prepare=(event:Event)=>{
+      const detail=(event as CustomEvent<AppUpdatePreparation>).detail;
+      detail.tasks.push(saveNow(!detail.navigateToDashboard).then(()=>{if(detail.navigateToDashboard)navigate('/app');}));
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+    window.addEventListener(PREPARE_APP_UPDATE,prepare);
+    return()=>window.removeEventListener(PREPARE_APP_UPDATE,prepare);
+  });
+  const {open:openDocument,notice:openNotice}=useOpenDocument(()=>saveNow());
+  useFileActions(async action=>{
+    if(document.querySelector('[aria-modal="true"]'))return;
+    try{
+      if(action==='open'){openDocument();return;}
+      if(action==='backup'){await saveNow();setProtectedBackupOpen(true);return;}
+      if(['new','template','recent','calendar','close'].includes(action)){
+        await saveNow();
+        navigate(action==='new'?`/doc/${crypto.randomUUID()}`:action==='close'?'/app':`/app?view=${action==='template'?'new':action==='recent'?'recents':action}`);return;
+      }
+      if(action==='save')await saveNow();
+      else if(action==='saveas'){
+        await saveNow();
+        await handleExportDocx();
+      }
+      else if(action==='save-editable-backup'){
+        await saveNow();
+        const file={format:'kaiwriter-document',version:1,name:documentName,content:JSON.stringify(editor.getEditorState().toJSON()),branding,pageLayout:{...layoutOptions,pageSize,orientation,margins}};
+        const saved=await downloadBlob(new Blob([JSON.stringify(file)],{type:'application/json'}),exportFilename(documentName,'kaiwriter'));
+        setActionMessage(saved?'KaiWriter document saved as a file.':'Save As cancelled. Your document remains saved here.');
+      }
+      else if(action==='save-template')setIsLibraryOpen(true);
+      else if(action==='history')setIsVersionHistoryOpen(true);
+      else if(action==='share')shareDocument();
+      else if(action==='readonly'){if(!editor.isEditable()&&(!readOnly||saveStatus==='error'))throw new Error('This document is locked because of a conflict. Reopen it from the dashboard.');editor.setEditable(readOnly);setReadOnly(!readOnly);setActionMessage(readOnly?'Editing enabled.':'Read-only view enabled. Use File → Toggle read-only to resume editing.');}
+      else if(action==='pagesetup')onTabChange('Layout');
+      else if(action==='print')handleExportPdf();
+      else if(action==='properties')setPropertiesOpen(true);
+      else if(action==='compact'){
+        const {compactDocumentImages}=await import('../lib/compactDocument');
+        const snapshot=JSON.stringify(editor.getEditorState().toJSON());
+        const result=await compactDocumentImages(snapshot);
+        if(snapshot!==JSON.stringify(editor.getEditorState().toJSON()))throw new Error('The document changed. Try reducing its size again.');
+        const file={format:'kaiwriter-document',version:1,name:documentName,content:result.content,branding,pageLayout:{...layoutOptions,pageSize,orientation,margins}};
+        const saved=await downloadBlob(new Blob([JSON.stringify(file)],{type:'application/json'}),exportFilename(`${documentName} — compact copy`,'kaiwriter'));
+        setActionMessage(saved?`Compact copy saved. Embedded image size reduced by ${Math.round(result.saved/1024)} KB. Your open document is unchanged.`:'Compact export cancelled.');
+      }
+    }catch(e){setActionMessage(e instanceof Error?e.message:'The file action could not be completed.');}
+  });
 
-  const handleRestoreFromCrash = () => {
-    if (!recoveryContent) return;
-    const state = editor.parseEditorState(recoveryContent);
-    editor.setEditorState(state);
-    void persistDocument(recoveryContent);
-    setSaveStatus('recovered');
-    onDismissRecovery?.();
+  const handleRestoreFromCrash = async () => {
+    if(!recoveryContent)return;
+    try{if(!editor.isEditable())throw new Error('Enable editing before restoring.');const state=editor.parseEditorState(recoveryContent);editor.setEditorState(state);await persistDocument(recoveryContent);setSaveStatus('recovered');onDismissRecovery?.();}
+    catch(e){setSaveStatus('error');setActionMessage(e instanceof Error?e.message:'Could not restore. The recovery copy is still available.');}
   };
-
-  const handleRestoreVersion = (content: string) => {
-    const state = editor.parseEditorState(content);
-    editor.setEditorState(state);
-    void persistDocument(content);
+  const handleRestoreVersion = async(content:string)=>{
+    try{if(!editor.isEditable())throw new Error('Enable editing before restoring a version.');validateDocumentContent(content);const state=editor.parseEditorState(content);editor.setEditorState(state);await persistDocument(content);setSaveStatus('saved');}
+    catch(e){setSaveStatus('error');setActionMessage(e instanceof Error?e.message:'Could not restore this version.');throw e;}
   };
-
-  const handleSaveBranding = (next: DocumentBranding) => {
-    setBranding(next);
-    const content = JSON.stringify(editor.getEditorState().toJSON());
-    void persistDocument(content, next);
+  const handleSaveBranding = async(next:DocumentBranding)=>{
+    try{if(!editor.isEditable())throw new Error('Enable editing before changing branding.');await persistDocument(JSON.stringify(editor.getEditorState().toJSON()),next);setBranding(next);}
+    catch(e){setActionMessage(e instanceof Error?e.message:'Could not save branding.');}
   };
 
   const currentContent = JSON.stringify(editor.getEditorState().toJSON());
@@ -500,8 +488,6 @@ function EditorLayout({
         key={writingAssistSession}
         initialTab={writingAssistTab}
         autoRun={writingAssistAutoRun}
-        trackChanges={trackChanges}
-        author={user?.displayName || 'Guest'}
         onClose={() => setIsLeftSidebarOpen(false)}
       />
     ) : (
@@ -511,13 +497,17 @@ function EditorLayout({
 
   return (
     <>
+      {propertiesOpen&&<DocumentProperties onClose={()=>setPropertiesOpen(false)} name={documentName} id={documentId} words={getPlainTextFromEditor(editor).trim().split(/\s+/).filter(Boolean).length} bytes={new Blob([JSON.stringify(editor.getEditorState().toJSON())]).size} layout={`${pageSize} · ${orientation} · ${margins} margins`}/>}
+      <HeaderFooterHost layout={layoutOptions} title={documentName} onChange={onLayoutOptionsChange} onClosed={()=>editor.focus()}/>
+      {printMode&&<PrintDialog mode={printMode} makePdf={makePdf} currentPage={caretPage(editor,{...layoutOptions,pageSize,orientation,margins} as PageLayout)} hasMarkup={false} commentCount={0}
+        onExport={pdf=>{void downloadBlob(pdf,exportFilename(documentName,'pdf')).then(saved=>{if(saved){recordEvent('export_pdf');setActionMessage('PDF prepared. Check the save confirmation below.');}else setActionMessage('Export cancelled.');});}}
+        onClose={()=>{setPrintMode(null);editor.focus();}}/>}
+      {conversionOpen&&<ConvertDocumentModal current={{editor,name:documentName,layout:{...layoutOptions,pageSize,orientation,margins}}} onClose={()=>setConversionOpen(false)}/>}
       <MainLayout
+        readOnly={readOnly}
         activeTab={activeTab}
+        contextTabs={contextTabs}
         onTabChange={onTabChange}
-        contextTabs={[
-          ...(inTable || activeTab === 'Table Design' || activeTab === 'Table Layout' ? ['Table Design', 'Table Layout'] : []),
-          ...(pictureKey || activeTab === 'Picture Format' ? ['Picture Format'] : []),
-        ]}
         documentName={documentName}
         onNameChange={onNameChange}
         canUndo={canUndo}
@@ -527,27 +517,33 @@ function EditorLayout({
         saveStatus={saveStatus}
         syncStatus={syncStatus}
         isPro={isPro}
+        onConvert={()=>setConversionOpen(true)}
+        onShare={shareDocument}
+        shareReady={documentShare.ready}
+        shareError={documentShare.error}
+        onOpenImport={()=>openDocument()}
+        onOpenLibrary={()=>setIsLibraryOpen(true)}
+        onExportReview={()=>{void import('../lib/reviewExport').then(m=>m.exportReviewCopy(editor,documentName,documentId)).catch(e=>setActionMessage(String(e)));}}
+        onCheckDocument={runChecks}
         onExportDocx={() => void handleExportDocx()}
+        onExportFormat={format=>{void import('../lib/exportDocument').then(m=>m.exportDocument(editor,documentName,format)).then(saved=>setActionMessage(saved?(format==='md'?'Markdown exported. Tables, images and page layout may be simplified; keep a DOCX or KaiWriter copy.':'HTML exported with embedded images. Review its appearance before sharing.'):'Export cancelled.')).catch(e=>setActionMessage(e instanceof Error?e.message:'Export failed.'));}}
         onExportTxt={handleExportTxt}
-        onOpenTellMe={() => setTellMeOpen(true)}
-        onExportMarkdown={() => void handleExportMarkdown()}
-        onExportHtml={() => void handleExportHtml()}
-        onExportPdf={() => void handleExportPdf()}
-        onPrint={() => void openPrintDialog('print')}
+        onExportPdf={handleExportPdf}
         onRequestUpgrade={() => setIsUpgradeOpen(true)}
         onOpenVersionHistory={() => setIsVersionHistoryOpen(true)}
+        editorTopBar={viewMode === 'read' ? <ReadModeBar /> : viewMode === 'print' && pageGuides.ruler ? <Ruler pageWidth={rulerPage.width / 15} marginLeft={rulerPage.margins.left / 15} marginRight={rulerPage.margins.right / 15} /> : null}
         toolbar={
-          <ToolbarPlugin
+          <ToolbarPlugin branding={branding} documentName={documentName}
             activeTab={activeTab}
-            pictureKey={pictureKey}
-            pageSize={pageSize}
+            onCheckDocument={runChecks}
+            onCompare={()=>setCompareOpen(true)}
+            layoutOptions={layoutOptions} onLayoutOptionsChange={onLayoutOptionsChange}
+          pageSize={pageSize}
             setPageSize={setPageSize}
             orientation={orientation}
             setOrientation={setOrientation}
             margins={margins}
             setMargins={setMargins}
-            pageSetup={pageSetup}
-            onPageSetupChange={onPageSetupChange}
             onOpenStyles={() => setIsRightSidebarOpen(true)}
             onOpenNavigation={() => {
               setLeftPane('navigation');
@@ -557,18 +553,10 @@ function EditorLayout({
               setLeftPane('comments');
               setIsLeftSidebarOpen(true);
             }}
-            onOpenCompare={() => setIsCompareOpen(true)}
             onOpenProofread={() => openWritingAssist('grammar', true)}
             onOpenWritingSuggestions={() => openWritingAssist('suggestions', true)}
-            onOpenRewrite={() => openWritingAssist('rewrite', false)}
             onOpenKaiAssist={() => setIsKaiAssistOpen(true)}
             onOpenBranding={() => setIsBrandSettingsOpen(true)}
-            onOpenHeaderFooter={() => setIsHeaderFooterOpen(true)}
-            trackChanges={trackChanges}
-            onToggleTrackChanges={toggleTrackChanges}
-            changeCount={changeCount}
-            liveProofreading={liveProofreading}
-            onToggleLiveProofreading={() => setLiveProofreading(!liveProofreading)}
             isPro={isPro}
             onRequestUpgrade={() => setIsUpgradeOpen(true)}
             isFocusMode={isFocusMode}
@@ -581,14 +569,6 @@ function EditorLayout({
             }}
           />
         }
-        editorTopBar={viewMode === 'read' ? (
-          <div className={editorStyles.readBanner} role="status">
-            <span>Read Mode: the document can’t be changed here.</span>
-            <button type="button" onClick={() => setViewMode('print')}>Edit Document</button>
-          </div>
-        ) : viewMode === 'print' && showRuler ? (
-          <Ruler pageWidth={pagePixels(pageSetup).width} marginLeft={pagePixels(pageSetup).left} marginRight={pagePixels(pageSetup).right} />
-        ) : null}
         rightSidebar={isRightSidebarOpen && !isFocusMode ? <StylesSidebarPlugin onClose={() => setIsRightSidebarOpen(false)} /> : null}
         leftSidebar={leftSidebar}
         statusBar={(
@@ -605,16 +585,19 @@ function EditorLayout({
         )}
       >
         <div
-          className={`${editorStyles.editorScrollInner} ${viewMode === 'web' ? editorStyles.editorScrollInnerWeb : ''} ${viewMode === 'read' ? editorStyles.editorScrollInnerRead : ''} ${showFormattingMarks ? editorStyles.showMarks : ''} ${showGridlines ? editorStyles.showGridlines : ''}`}
+          className={`${editorStyles.editorScrollInner} ${viewMode === 'web' ? editorStyles.editorScrollInnerWeb : ''} ${viewMode === 'read' ? editorStyles.editorScrollInnerRead : ''}`}
           style={{
             '--page-width': pageWidth,
             '--page-min-height': pageHeight,
             '--page-padding': pagePadding,
-            '--page-pad-left': `${pagePixels(pageSetup).left}px`,
-            '--page-pad-right': `${pagePixels(pageSetup).right}px`,
+            '--page-padding-x': pagePaddingX,
             '--editor-zoom': String(zoom / 100),
           } as React.CSSProperties}
         >
+          {openNotice}
+          {importReport.length>0 && <div className="kw-notice" role="status" aria-label="Import report"><strong>Opened a copy of this file</strong><ul>{importReport.map((w,i)=><li key={i}>{w}</li>)}</ul><button onClick={()=>setImportReport([])}>Dismiss</button></div>}
+          {actionMessage && <div className="kw-notice" role="status">{actionMessage}<button onClick={()=>setActionMessage('')}>Dismiss</button></div>}
+          {checks && <div className="kw-notice"><strong>Before you send</strong>{checks.length?<ul>{checks.map(c=><li key={c}>{c}</li>)}</ul>:<p>No unfinished placeholders or obvious completeness issues found. Please review the document before sending.</p>}<details className="kw-compat"><summary>If you save in another format</summary><p>Word documents (.docx) keep everything in this document.</p>{compat.filter(c=>c.notes.length).map(c=><section key={c.format} aria-label={c.format}><strong>{c.format}</strong><ul>{c.notes.map(n=><li key={n}>{n}</li>)}</ul></section>)}</details><button onClick={()=>setChecks(null)}>Close checks</button></div>}
           {recoveryContent && (
             <div className={editorStyles.recoveryBanner}>
               <span>⚠️ Unsaved content recovered{recoveryName ? ` for “${recoveryName}”` : ' from a previous session'}.</span>
@@ -639,67 +622,29 @@ function EditorLayout({
             data-page-stack
           >
             <BrandHeader branding={branding} />
-            <EditorCanvas pageSetup={pageSetup} title={documentName} />
+            {!pagedView&&layoutOptions.headerText&&<div style={{borderBottom:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.headerText}</div>}
+            <EditorCanvas columns={layoutOptions.columns} design={layoutOptions} paged={viewMode==='print'&&!narrowScreen} page={pageBox} title={documentName} />
+            <TableDesignPlugin trackChanges={trackingOn} onOpenTableTab={() => onTabChange('Table Layout')} />
+            <FormulaFieldsPlugin />
+            <DrawingPlugin />
+            <EquationPlugin />
+            {!pagedView&&(layoutOptions.footerText||layoutOptions.showPageNumbers)&&<div style={{borderTop:'1px solid #cbd5e1',padding:'8px 24px',color:'#334155',background:layoutOptions.pageColor??'#ffffff'}}>{layoutOptions.footerText}{layoutOptions.showPageNumbers&&<span> · Page numbers show in Print Layout and in Word export</span>}</div>}
           </div>
         </div>
         <SearchPalette isOpen={isSearchOpen} onClose={closeSearch} />
       </MainLayout>
       <DocumentSavePlugin documentId={documentId} documentName={documentName} templateId={templateId} isPro={isPro} branding={branding} />
-      <TrackChangesPlugin enabled={trackChanges} author={user?.displayName || 'Guest'} onChangeCount={setChangeCount} />
-      <CommentsPlugin documentId={documentId} author={user?.displayName || 'Guest'} userId={user?.id ?? null} />
-      <AccessibilityPlugin pageColor={pageSetup.pageColor} />
-      <TableDesignPlugin trackChanges={trackChanges} onOpenTableTab={() => onTabChange('Table Layout')} />
-      <LiveProofreadPlugin
-        // Paused while the Review panel shows its own (fuller) results.
-        enabled={liveProofreading && !disableSpellCheck && !(leftPane === 'writing' && isLeftSidebarOpen && !isFocusMode)}
-        languageCode={languageToolCode}
-        userId={user?.id ?? null}
-      />
-      <FindReplacePlugin trackChanges={trackChanges} author={user?.displayName || 'Guest'} />
-      <AutoFormatPlugin trackChanges={trackChanges} userId={user?.id ?? null} />
-      <PastePlugin />
-      <ListFormatPlugin trackChanges={trackChanges} />
-      <StylesPlugin />
-      <TextToolsPlugin trackChanges={trackChanges} />
-      <WordShortcutsPlugin />
-      <MiniToolbarPlugin />
-      <ContextMenuPlugin />
-      <ShortcutsDialog />
-      <TellMe actions={tellMeActions} />
-      <KeyboardShortcutsPlugin
-        onProofread={() => openWritingAssist('grammar', true)}
-        onRewrite={() => openWritingAssist('rewrite', false)}
-      />
-      {printDialog && (
-        <PrintDialog
-          mode={printDialog.mode}
-          makePdf={makePrintPdf}
-          currentPage={pageInfo.current}
-          hasMarkup={printDialog.hasMarkup}
-          commentCount={printDialog.comments.length}
-          onExport={(blob) => downloadBlob(blob, exportFilename(documentName, 'pdf'))}
-          onClose={() => setPrintDialog(null)}
-        />
-      )}
+      <FindReplacePlugin />
+      <TrackChangesPlugin enabled={trackingOn} author={reviewAuthor} />
+      <CommentsPlugin documentId={documentId} author={reviewAuthor} userId={isCloudAccount ? user?.id : null} />
+      <AccessibilityPlugin pageColor={layoutOptions.pageColor} />
+      {compareOpen && <CompareDialog documentId={documentId} documentName={documentName} getContent={() => JSON.stringify(editor.getEditorState().toJSON())}
+        pageLayout={{...layoutOptions,pageSize,orientation,margins}} author={reviewAuthor} onClose={() => setCompareOpen(false)} />}
+      <KeyboardShortcutsPlugin />
+      {protectedBackupOpen&&<ProtectedBackupModal onClose={()=>setProtectedBackupOpen(false)}/>}
+
+      {isLibraryOpen && <BusinessLibraryModal currentContent={JSON.stringify(editor.getEditorState().toJSON())} onClose={()=>setIsLibraryOpen(false)} onInsert={text=>editor.update(()=>{$getRoot().append(...text.split(/\r?\n/).map(line=>$createParagraphNode().append($createTextNode(line))));})}/>}
       <ProUpgradeModal isOpen={isUpgradeOpen} onClose={() => setIsUpgradeOpen(false)} />
-      <HeaderFooterModal
-        isOpen={isHeaderFooterOpen}
-        onClose={() => setIsHeaderFooterOpen(false)}
-        pageSetup={pageSetup}
-        onSave={onPageSetupChange}
-      />
-      {isCompareOpen && (
-        <CompareDialog
-          documentId={documentId}
-          documentName={documentName}
-          getContent={() => JSON.stringify(editor.getEditorState().toJSON())}
-          pageSetup={pageSetup}
-          author={user?.displayName ?? 'Guest'}
-          isPro={isPro}
-          onRequestUpgrade={() => { setIsCompareOpen(false); setIsUpgradeOpen(true); }}
-          onClose={() => setIsCompareOpen(false)}
-        />
-      )}
       <VersionHistoryModal
         isOpen={isVersionHistoryOpen}
         onClose={() => setIsVersionHistoryOpen(false)}
@@ -730,18 +675,17 @@ function EditorLayout({
         placeholderCount={placeholderCount}
         onClose={() => setIsKaiAssistOpen(false)}
         onGenerate={handleKaiAssistGenerate}
+        onApply={handleApplyAssist}
       />
     </>
   );
 }
 
-/** Each document gets a fresh load and editor (opening another document from inside one changes only the URL). */
-export function EditorView() {
-  const { id } = useParams<{ id: string }>();
-  return <DocumentEditorView key={id} />;
+export function EditorView(){
+ const {id}=useParams<{id:string}>();const [params]=useSearchParams();
+ return <EditorDocument key={`${getStorageOwner()}:${id}:${params.get('template')??''}:${params.get('populate')??''}`}/>;
 }
-
-function DocumentEditorView() {
+function EditorDocument() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const { user, isCloudAccount } = useAuth();
@@ -749,10 +693,13 @@ function DocumentEditorView() {
   const populateMode = searchParams.get('populate') === 'sample' ? 'sample' : 'placeholders';
 
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState('');
+  const [loadAttempt,setLoadAttempt]=useState(0);
+  const [loadedTemplateId,setLoadedTemplateId]=useState(templateId);
   const [initialEditorState, setInitialEditorState] = useState<string | undefined>();
   const [initialName, setInitialName] = useState('Untitled Document');
+  const [initialPageLayout,setInitialPageLayout]=useState<PageLayout>();
   const [initialBranding, setInitialBranding] = useState<DocumentBranding | undefined>();
-  const [initialPageSetup, setInitialPageSetup] = useState<PageSetup | undefined>();
   const [recoveryContent, setRecoveryContent] = useState<string | null>(null);
   const [recoveryName, setRecoveryName] = useState<string>('');
 
@@ -764,16 +711,16 @@ function DocumentEditorView() {
       const saved = await getDocument(id);
       if (cancelled) return;
 
-      if (isCloudAccount && user?.id) {
-        const { mergeCommentsFromCloud } = await import('../lib/cloudSync');
-        await mergeCommentsFromCloud(user.id, id);
-      }
+      if (saved?.deletedAt)throw new Error('This document is in Trash. Restore it from the library before editing.');
+      if (isCloudAccount && user?.id)void import('../lib/cloudSync').then(m=>m.mergeCommentsFromCloud(user.id,id)).catch(console.error);
 
-      setInitialPageSetup(saved?.pageSetup);
       if (saved?.content) {
+        validateDocumentContent(saved.content);
+        setLoadedTemplateId(saved.templateId??templateId);
         setInitialEditorState(saved.content);
         setInitialName(saved.name);
         setInitialBranding(saved.branding);
+        setInitialPageLayout(normalizePageLayout(saved.pageLayout));
       } else if (templateId) {
         const template = getTemplateById(templateId);
         if (template) {
@@ -791,18 +738,18 @@ function DocumentEditorView() {
       }
       // Check for a crash-recovery snapshot newer than the saved document
       const lastSaved = saved?.lastModified ?? 0;
-      if (hasNewerRecovery(id, lastSaved)) {
+      if (hasNewerRecovery(id, lastSaved, saved?.content)) {
         const snap = loadRecoverySnapshot(id);
-        if (snap && snap.content !== saved?.content) {
+        if (snap) {
           setRecoveryContent(snap.content);
           setRecoveryName(snap.name);
         }
       }
 
-      setLoading(false);
-    })();
+      if(!cancelled)setLoading(false);
+    })().catch(error=>{if(!cancelled){setLoadError(error instanceof Error?error.message:'The document could not be read.');setLoading(false);}});
     return () => { cancelled = true; };
-  }, [id, templateId, populateMode, isCloudAccount, user?.id]);
+  }, [id, templateId, populateMode, isCloudAccount, user?.id,loadAttempt]);
 
   if (!id) return <Navigate to="/app" replace />;
 
@@ -811,6 +758,7 @@ function DocumentEditorView() {
     setRecoveryContent(null);
   };
 
+  if(loadError)return <main role="alert" style={{padding:32,color:'var(--text-primary)'}}><h1>Could not open this document</h1><p style={{margin:'16px 0'}}>{loadError}</p><p>Your saved file has not been replaced. Return to the library to download a workspace backup.</p><button style={{padding:12,marginTop:16,color:'var(--accent-primary)'}} onClick={()=>{setLoadError('');setLoading(true);setLoadAttempt(n=>n+1);}}>Try again</button><a href="/app" style={{marginLeft:16,color:'var(--accent-primary)'}}>Document library</a></main>;
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--text-secondary)' }}>
@@ -821,15 +769,21 @@ function DocumentEditorView() {
 
   return (
     <EditorWorkspace
+      key={id}
       documentId={id}
-      templateId={templateId}
+      templateId={loadedTemplateId}
       initialEditorState={initialEditorState}
       initialName={initialName}
       initialBranding={initialBranding}
-      initialPageSetup={initialPageSetup}
+      initialPageLayout={initialPageLayout}
       recoveryContent={recoveryContent}
       recoveryName={recoveryName}
       onDismissRecovery={handleDismissRecovery}
     />
   );
+}
+
+function DocumentProperties({onClose,name,id,words,bytes,layout}:{onClose:()=>void;name:string;id:string;words:number;bytes:number;layout:string}) {
+ useDialogFocus(onClose);
+ return <div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="properties-title"><header><h2 id="properties-title">Document properties</h2><button onClick={onClose} aria-label="Close properties">×</button></header><h3>{name}</h3><p>{words.toLocaleString()} words · {(bytes/1024).toFixed(1)} KB of document data</p><p>{layout}</p><p>Saved automatically on this device. Use Save As for a portable KaiWriter file or Export Word for a DOCX copy.</p><p className="kw-muted">Document ID: {id}</p><button onClick={onClose}>Done</button></section></div>;
 }

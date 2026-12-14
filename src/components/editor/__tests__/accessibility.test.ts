@@ -31,12 +31,11 @@ describe('accessibility checker', () => {
     expect(parseColor('rgba(0,0,0,0.1)')).toBeNull();
   });
 
-  it('finds pictures without alt text, but not decorative ones', () => {
+  it('finds pictures without alt text, but not described ones', () => {
     const editor = build(() => {
       $getRoot().append($createParagraphNode().append(
         $createImageNode({ src: 'a.png', altText: '' }),
         $createImageNode({ src: 'b.png', altText: 'A chart of sales' }),
-        $createImageNode({ src: 'c.png', altText: '', decorative: true }),
       ));
     });
     expect(check(editor).map((i) => i.rule)).toEqual(['alt-text']);

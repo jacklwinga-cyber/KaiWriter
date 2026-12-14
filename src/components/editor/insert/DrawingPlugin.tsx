@@ -1,18 +1,17 @@
 /**
- * Shapes, text boxes and charts: inserted as pictures that remember their
- * description, redrawn when resized or edited, and edited with Format Shape / Edit Chart.
+ * Shapes, text boxes, WordArt, SmartArt and charts: drawn as pictures (PNG) that
+ * remember what they show. Double-click one to edit it; resizing redraws it sharp.
  */
 import { useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getNodeByKey, COMMAND_PRIORITY_EDITOR, type NodeKey } from 'lexical';
+import { $getNodeByKey, $insertNodes, COMMAND_PRIORITY_EDITOR, type NodeKey } from 'lexical';
 import { mergeRegister } from '@lexical/utils';
 import { $createImageNode, $isImageNode, ImageNode } from '../nodes/ImageNode';
-import { $insertImageNode } from '../imageInsert';
-import { drawingAltText, drawingDataUrl, type Drawing } from '../../../lib/drawings';
+import { drawingAltText, type Drawing } from '../../../lib/drawings';
+import { drawingPng } from '../../../lib/rasterize';
+import { showEditorNotice } from '../editorNotice';
 import { INSERT_DRAWING_COMMAND, OPEN_DRAWING_DIALOG_COMMAND } from './drawingCommands';
 import { DrawingDialog } from './DrawingDialog';
-
-const DEFAULT_SIZE = { width: 240, height: 140 };
 
 export function DrawingPlugin() {
   const [editor] = useLexicalComposerContext();
@@ -25,38 +24,57 @@ export function DrawingPlugin() {
         return $isImageNode(node) ? node.getDrawing() : null;
       });
       if (drawing) setEditing({ key, drawing });
+      return !!drawing;
+    };
+    // Size each drawing was last drawn at, so a resize redraws it.
+    const drawnAt = new Map<NodeKey, string>();
+    const redraw = (key: NodeKey) => {
+      const info = editor.getEditorState().read(() => {
+        const node = $getNodeByKey(key);
+        if (!$isImageNode(node)) return null;
+        const drawing = node.getDrawing();
+        const { width, height } = node.getDimensions();
+        return drawing && typeof width === 'number' && typeof height === 'number' && width > 0 && height > 0 ? { drawing, width, height } : null;
+      });
+      if (!info) return;
+      const sig = `${info.width}x${info.height}:${JSON.stringify(info.drawing)}`;
+      if (drawnAt.get(key) === sig) return;
+      drawnAt.set(key, sig);
+      void drawingPng(info.drawing, info.width, info.height).then((src) => {
+        editor.update(() => {
+          const node = $getNodeByKey(key);
+          if ($isImageNode(node) && node.getSrc() !== src) node.setSrc(src);
+        }, { tag: 'history-merge' });
+      }).catch(() => {});
     };
     return mergeRegister(
-      // Redraw the picture whenever its size or description changes.
-      editor.registerNodeTransform(ImageNode, (node) => {
-        const drawing = node.getDrawing();
-        if (!drawing) return;
-        const { width, height } = node.getDimensions();
-        if (width === 'inherit' || height === 'inherit') {
-          node.setDimensions(width === 'inherit' ? DEFAULT_SIZE.width : width, height === 'inherit' ? DEFAULT_SIZE.height : height);
-          return;
+      editor.registerMutationListener(ImageNode, (mutations) => {
+        for (const [key, m] of mutations) {
+          if (m === 'destroyed') drawnAt.delete(key);
+          else if (m === 'updated') redraw(key);
+          else if (!drawnAt.has(key)) {
+            // Existing drawings: remember their size without redrawing.
+            editor.getEditorState().read(() => {
+              const node = $getNodeByKey(key);
+              const drawing = $isImageNode(node) ? node.getDrawing() : null;
+              if ($isImageNode(node) && drawing) { const { width, height } = node.getDimensions(); drawnAt.set(key, `${width}x${height}:${JSON.stringify(drawing)}`); }
+            });
+          }
         }
-        const src = drawingDataUrl(drawing, width, height);
-        if (node.getSrc() !== src) node.setSrc(src);
       }),
       editor.registerCommand(INSERT_DRAWING_COMMAND, ({ drawing, width, height, edit }) => {
-        const node = $createImageNode({
-          src: drawingDataUrl(drawing, width, height),
-          altText: drawingAltText(drawing),
-          width,
-          height,
-          drawing,
-          // Shapes float with text wrapped round them; charts sit in the line, as in Word.
-          layout: drawing.kind === 'shape' ? { wrap: 'square', align: 'left', offsetX: 0, offsetY: 0 } : undefined,
-        });
-        $insertImageNode(node);
-        if (edit) {
-          const key = node.getKey();
-          window.setTimeout(() => open(key), 0);
-        }
+        void drawingPng(drawing, width, height).then((src) => {
+          let key = '';
+          editor.update(() => {
+            const node = $createImageNode({ src, altText: drawingAltText(drawing), width, height, drawing, maxWidth: 2000 });
+            $insertNodes([node]);
+            key = node.getKey();
+          });
+          if (edit) window.setTimeout(() => open(key), 0);
+        }).catch(() => showEditorNotice('Could not draw that. Please try again.'));
         return true;
       }, COMMAND_PRIORITY_EDITOR),
-      editor.registerCommand(OPEN_DRAWING_DIALOG_COMMAND, (key) => { open(key); return true; }, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(OPEN_DRAWING_DIALOG_COMMAND, (key) => open(key), COMMAND_PRIORITY_EDITOR),
     );
   }, [editor]);
 
@@ -71,7 +89,7 @@ export function DrawingPlugin() {
           if (!$isImageNode(node)) return;
           const old = node.getDrawing();
           // Keep alt text someone wrote by hand; otherwise describe the new drawing.
-          if (!node.isDecorative() && (!node.getAltText() || (old && node.getAltText() === drawingAltText(old)))) node.setAltText(drawingAltText(drawing));
+          if (!node.getAltText() || (old && node.getAltText() === drawingAltText(old))) node.setAltText(drawingAltText(drawing));
           node.setDrawing(drawing);
         });
         setEditing(null);

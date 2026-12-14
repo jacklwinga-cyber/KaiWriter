@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { computePageBreaks, flowPages } from '../pagination';
-import { fillHeaderFooterText, normalizePageSetup, pageInches, showsHeaderFooter } from '../pageSetup';
 
 const block = (top: number, bottom: number, isPageBreak = false) => ({ top, bottom, isPageBreak });
 
@@ -19,34 +18,6 @@ describe('computePageBreaks', () => {
 
   it('starts a new page after a manual page break', () => {
     expect(computePageBreaks([block(0, 50), block(60, 74, true), block(84, 150)], 500)).toEqual([74]);
-  });
-});
-
-describe('pageSetup', () => {
-  it('fills in defaults and rejects unknown values', () => {
-    const setup = normalizePageSetup({ pageSize: 'Tabloid' as never, margins: 'Wide' });
-    expect(setup).toMatchObject({ pageSize: 'Letter', margins: 'Wide', orientation: 'Portrait', pageNumbers: 'none' });
-  });
-
-  it('swaps width and height for landscape', () => {
-    expect(pageInches(normalizePageSetup({ pageSize: 'A4', orientation: 'Landscape' }))).toMatchObject({
-      width: 11.69,
-      height: 8.27,
-      margin: 1,
-      left: 1,
-    });
-  });
-
-  it('replaces header/footer tokens', () => {
-    expect(fillHeaderFooterText('{title} — page {page} of {pages}', { page: 2, pages: 5, title: 'Plan' })).toBe(
-      'Plan — page 2 of 5',
-    );
-  });
-
-  it('hides the header and footer on page 1 with a different first page', () => {
-    const setup = normalizePageSetup({ differentFirstPage: true, headerText: 'Report' });
-    expect(showsHeaderFooter(setup, 1)).toBe(false);
-    expect(showsHeaderFooter(setup, 2)).toBe(true);
   });
 });
 

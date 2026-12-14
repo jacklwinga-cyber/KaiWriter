@@ -1,0 +1,21 @@
+/* Table Design: Word's style gallery, a framed row of previews */
+.kw-td-gallery{display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--border-color);border-radius:6px;max-width:760px;overflow-x:auto;scrollbar-width:thin}
+.kw-td-style{flex-shrink:0;padding:3px;border:1px solid transparent;border-radius:4px;background:#fff;cursor:pointer;line-height:0}
+.kw-td-style:hover{border-color:var(--accent-primary)}
+.kw-td-style[aria-pressed="true"]{border:2px solid var(--accent-primary);padding:2px}
+.kw-td-pen{display:inline-block;width:28px;height:14px;margin-top:8px;background:#fff;border-radius:2px}
+/* Table Layout: Word's groups */
+.kw-tl-size{display:grid;grid-template-columns:auto auto auto;align-items:center;column-gap:6px;row-gap:4px;font-size:12px}
+.kw-tl-size input{width:84px;min-height:24px;padding:2px 6px;border:1px solid var(--border-color);border-radius:5px;background:var(--bg-primary);color:var(--text-primary);font-size:12px}
+.kw-tl-align{display:grid;grid-template-columns:repeat(3,24px);gap:3px}
+.kw-tl-align button{width:24px;height:22px;padding:0;border:1px solid transparent;border-radius:3px;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.kw-tl-align button[aria-pressed="true"]{border-color:var(--accent-primary);background:var(--bg-hover)}
+.kw-tl-align button:hover{background:var(--bg-hover)}
+.kw-tl-big{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;border:none;border-radius:6px;background:transparent;color:inherit;font-size:11px;line-height:1.15;cursor:pointer;text-align:center;min-width:44px}
+.kw-tl-big:hover:not(:disabled){background:var(--bg-hover)}
+.kw-tl-big:disabled{opacity:.45;cursor:default}
+.kw-tl-big svg{color:var(--accent-primary)}
+.kw-tl-small{display:flex;align-items:center;gap:6px;padding:3px 6px;border:none;border-radius:4px;background:transparent;color:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.kw-tl-small:hover{background:var(--bg-hover)}
+.kw-tl-small svg{color:var(--accent-primary)}
+.kw-tl-small[aria-pressed="true"],.kw-tl-big[aria-pressed="true"]{background:var(--bg-hover);box-shadow:inset 0 0 0 1px var(--accent-primary)}

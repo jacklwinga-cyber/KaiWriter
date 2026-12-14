@@ -24,10 +24,15 @@ import {
   styleSheetCss,
   type StyleDef,
 } from '../documentStyles';
-import { readDocxStyles } from '../docxStyleImport';
 import { lexicalToDocxBlob } from '../exportDocx';
-import { lexicalToPdfDefinition } from '../pdfDocument';
+import { readDocxStyles } from '../docxStyleImport';
 import { importDocumentFile } from '../importDocument';
+import { File as NodeFile } from 'node:buffer';
+import { vi } from 'vitest';
+
+// jsdom has no Worker: run the Word converter's steps in place.
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
+const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
 
 const note: StyleDef = {
   id: 'Note', name: 'Note', block: 'p', basedOn: 'Normal', next: 'Normal', props: { italic: true, color: '#336699' }, builtIn: false,
@@ -66,12 +71,15 @@ describe('Style model', () => {
     expect(resolveStyle(sheet, 'Heading1')).toMatchObject({ font: 'Calibri Light', color: '#0F4761' });
   });
 
-  it('deletes custom styles, writes scoped CSS, lightens dark colours for dark mode', () => {
+  it('deletes custom styles, writes scoped CSS, lightens dark colours only when asked', () => {
     const saved = saveStyle(null, note);
     expect(deleteStyle(saved, 'Note').styles).toEqual({});
     const css = styleSheetCss(buildStyleSheet(saved), '[data-kw-doc="x"]');
     expect(css).toContain('[data-kw-doc="x"] [data-kw-style="Note"] { font-style: italic; color: #336699 }');
-    expect(css).toContain('.dark-theme [data-kw-doc="x"] [data-kw-style="Note"] { color: #');
+    // The page is paper-white: colours stay as they are…
+    expect(css).not.toContain('.dark-theme');
+    // …unless a dark page asks for lighter ones.
+    expect(styleSheetCss(buildStyleSheet(saved), '[data-kw-doc="x"]', '.dark-theme')).toContain('.dark-theme [data-kw-doc="x"] [data-kw-style="Note"] { color: #');
     expect(darkModeColor('#ffffff')).toBeNull();
     expect(darkModeColor('#000000')).toMatch(/^#[0-9a-f]{6}$/);
   });
@@ -142,13 +150,6 @@ const styledDoc = {
   },
 };
 
-async function readBlob(blob: Blob): Promise<ArrayBuffer> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.readAsArrayBuffer(blob);
-  });
-}
 
 describe('Styles in Word and PDF', () => {
   it('writes custom and missing built-in styles; leaves unchanged headings to Word', () => {
@@ -174,12 +175,6 @@ describe('Styles in Word and PDF', () => {
     expect(styles).toContain('<w:name w:val="Note"/>');
   });
 
-  it('draws named styles in the PDF', () => {
-    const content = lexicalToPdfDefinition(styledDoc, { title: 'T' }).content as unknown as Array<Record<string, unknown>>;
-    expect(content[0]).toMatchObject({ fontSize: 28 });
-    expect(content[1]).toMatchObject({ italics: true, color: '#336699' });
-  });
-
   it('reads Word styles: built-ins by name, custom styles with formatting', () => {
     const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const xml = `<w:styles ${w}>
@@ -200,12 +195,37 @@ describe('Styles in Word and PDF', () => {
 
   it('round-trips styles through a Word file', async () => {
     const bytes = await readBlob(await lexicalToDocxBlob(styledDoc, 'D'));
-    const result = await importDocumentFile(new File([bytes], 'styles.docx'));
+    const result = await importDocumentFile(new NodeFile([new Uint8Array(bytes)], 'styles.docx') as unknown as File);
     const root = JSON.parse(result.content).root as { $?: { kwStyles?: { styles: Record<string, unknown> } }; children: Array<{ type: string; $?: { kwStyle?: string }; children?: Array<{ text?: string }> }> };
     const byText = (t: string) => root.children.find((c) => c.children?.some((x) => x.text === t));
     expect(byText('Annual report')).toMatchObject({ type: 'paragraph', $: { kwStyle: 'Title' } });
     expect(byText('A note')).toMatchObject({ type: 'paragraph', $: { kwStyle: 'Note' } });
     expect(byText('Plain heading')?.type).toBe('heading');
     expect(root.$?.kwStyles?.styles.Note).toMatchObject({ name: 'Note', props: { italic: true, color: '#336699' } });
+  });
+});
+
+describe('Styles keep this editor’s own look', () => {
+  it('adds no page CSS until a document changes a style, then only the change', () => {
+    expect(styleSheetCss(buildStyleSheet(null), '#doc')).not.toMatch(/style="(Normal|Heading1|Quote)"/);
+    const changed = saveStyle(null, { ...buildStyleSheet(null).byId.get('Heading1')!, props: { sizePt: 24, bold: true, color: '#c00000' } });
+    const css = styleSheetCss(buildStyleSheet(changed), '#doc');
+    expect(css).toContain('[data-kw-style="Heading1"] { color: #c00000 }');
+    expect(css).not.toMatch(/Heading1"\] \{[^}]*font-size/);
+    // Styles the editor has no look for (Title, Caption …) are always drawn.
+    expect(css).toContain('[data-kw-style="Title"]');
+  });
+
+  it('lets a styled paragraph take its spacing from the style in Word', async () => {
+    const saved = saveStyle(null, { id: 'Note', name: 'Note', block: 'p', basedOn: 'Normal', next: null, props: { spaceAfterPt: 18, italic: true }, builtIn: false });
+    const state = { root: { type: 'root', $: { kwStyles: saved }, children: [
+      { type: 'paragraph', version: 1, format: '', indent: 0, direction: null, $: { kwStyle: 'Note' }, children: [{ type: 'text', text: 'Hi', format: 0, style: '', detail: 0, mode: 'normal', version: 1 }] },
+    ] } };
+    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(state, 'T'));
+    const doc = (await zip.file('word/document.xml')?.async('string')) ?? '';
+    const stylesXml = (await zip.file('word/styles.xml')?.async('string')) ?? '';
+    expect(doc).toContain('<w:pStyle w:val="Note"/>');
+    expect(doc).not.toMatch(/<w:pStyle w:val="Note"\/>[\s\S]*?<w:spacing w:after="0"/);
+    expect(stylesXml).toMatch(/w:styleId="Note"[\s\S]*?<w:spacing w:after="360"/);
   });
 });

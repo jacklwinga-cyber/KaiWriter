@@ -1,8 +1,7 @@
 /** Read and apply the Font dialog's settings on the selection (inside an editor read/update). */
 import { $getSelection, $isRangeSelection, $isTextNode, createCommand, type LexicalCommand, type RangeSelection, type TextFormatType, type TextNode } from 'lexical';
-import { $beforeFormatChange } from '../trackChanges';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
-import { fontSizeInPoints } from '../../../lib/fontList';
+import { fontSizeInPixels } from '../../../lib/fontList';
 import type { FontSettings } from './FontDialog';
 
 /**
@@ -28,7 +27,7 @@ export function $readFontSettings(): FontSettings | null {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return null;
   const style = (prop: string, fallback = '') => $getSelectionStyleValueForProperty(selection, prop, fallback);
-  const size = fontSizeInPoints(style('font-size', '16px'));
+  const size = fontSizeInPixels(style('font-size', '16px'));
   const spacing = style('letter-spacing');
   // A format is on when all selected text has it (at a cursor: what will be typed).
   const texts = $selectedTextNodes(selection);
@@ -52,7 +51,6 @@ export function $readFontSettings(): FontSettings | null {
 export function $applyFontSettings(s: FontSettings, before: FontSettings): void {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return;
-  $beforeFormatChange(selection);
   // Only change what was changed in the dialog (mixed selections keep their other formatting).
   const formats: Array<[TextFormatType, keyof FontSettings]> = [
     ['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strikethrough', 'strikethrough'],
@@ -68,7 +66,7 @@ export function $applyFontSettings(s: FontSettings, before: FontSettings): void 
   }
   const patch: Record<string, string | null> = {};
   if (s.family !== before.family && s.family) patch['font-family'] = s.family;
-  if (s.size !== before.size && s.size) patch['font-size'] = `${s.size}pt`;
+  if (s.size !== before.size && s.size) patch['font-size'] = `${s.size}px`;
   if (s.smallCaps !== before.smallCaps) patch['font-variant'] = s.smallCaps ? 'small-caps' : null;
   if (s.allCaps !== before.allCaps) patch['text-transform'] = s.allCaps ? 'uppercase' : null;
   if (s.spacing !== before.spacing) patch['letter-spacing'] = s.spacing ? `${s.spacing}pt` : null;

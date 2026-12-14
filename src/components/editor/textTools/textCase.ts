@@ -1,7 +1,7 @@
 /** Change Case (Shift+F3 and Home ▸ Aa), as in Word. */
 import { $getSelection, $isRangeSelection, $isTextNode, type TextNode } from 'lexical';
 import { $findMatchingParent } from '@lexical/utils';
-import { startsSentence } from '../autoformat/autoFormatRules';
+import { startsSentence } from './sentence';
 
 export type CaseMode = 'sentence' | 'lower' | 'upper' | 'title' | 'toggle';
 

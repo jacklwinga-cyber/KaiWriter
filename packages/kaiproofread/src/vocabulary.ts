@@ -1,0 +1,119 @@
+/**
+ * Vocabulary checks: misheard phrases ("for all intensive purposes"),
+ * words confused only where the context makes the mistake clear ("to
+ * loose the game", "less people"), and repeated words ("the the").
+ * Each pattern is narrow on purpose, so correct writing is rarely flagged.
+ */
+import type { GrammarFinding } from './grammar.js';
+
+function keepCase(original: string, replacement: string): string {
+  if (original === original.toUpperCase() && /\p{Lu}/u.test(original)) return replacement.toUpperCase();
+  if (/^\p{Lu}/u.test(original)) return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+  return replacement;
+}
+
+/** Phrases that are almost always a mishearing of a fixed expression. */
+const MISHEARD: Array<[string, string]> = [
+  ['for all intensive purposes', 'for all intents and purposes'],
+  ['free reign', 'free rein'],
+  ['case and point', 'case in point'],
+  ['baited breath', 'bated breath'],
+  ['tow the line', 'toe the line'],
+  ['wreck havoc', 'wreak havoc'],
+  ['sneak peak', 'sneak peek'],
+  ['peaked my interest', 'piqued my interest'],
+  ['peaked my curiosity', 'piqued my curiosity'],
+  ['one in the same', 'one and the same'],
+  ['nip it in the butt', 'nip it in the bud'],
+  ['per say', 'per se'],
+  ['make due with', 'make do with'],
+  ['should of', 'should have'],
+  ['irregardless', 'regardless'],
+  ['supposably', 'supposedly'],
+  ['could care less', 'couldn’t care less'],
+  ['deep seeded', 'deep-seated'],
+  ['hone in on', 'home in on'],
+  ['mute point', 'moot point'],
+  ['damp squid', 'damp squib'],
+  ['escape goat', 'scapegoat'],
+  ['beckon call', 'beck and call'],
+  ['old timers disease', 'Alzheimer’s disease'],
+  ['through the ringer', 'through the wringer'],
+  ['statue of limitations', 'statute of limitations'],
+  ['tongue and cheek', 'tongue in cheek'],
+  ['without further adieu', 'without further ado'],
+  ['in lieu of the fact', 'in light of the fact'],
+  ['first come first serve', 'first come, first served'],
+  ['slight of hand', 'sleight of hand'],
+  ['shoe-in', 'shoo-in'],
+  ['butt naked', 'buck naked'],
+  ['chomping at the bit', 'champing at the bit'],
+  ['jive with', 'jibe with'],
+  ['pour over the', 'pore over the'],
+  ['phase me', 'faze me'],
+  ['doesn’t phase', 'doesn’t faze'],
+  ["doesn't phase", "doesn't faze"],
+  ['all of the sudden', 'all of a sudden'],
+  ['heighth', 'height'],
+  ['expresso', 'espresso'],
+  ['nucular', 'nuclear'],
+  ['acrost', 'across'],
+];
+
+/** Confusions flagged only in a context that settles the meaning. */
+interface ContextRule { pattern: RegExp; group: number; fix: string; message: string }
+const CONTEXT_RULES: ContextRule[] = [
+  // "loose" is an adjective; after "to", a modal or "don't" it is the verb "lose".
+  { pattern: /\b(?:to|will|won['’]t|would|could|should|might|may|can|can['’]t|don['’]t|didn['’]t|not|never)\s+(loose)\b(?=\s+(?:the|my|your|his|her|their|our|its|a|an|weight|track|control|money|interest|sleep|touch|time|sight|heart|hope|it|them|him|me|us|everything)\b)/giu, group: 1, fix: 'lose', message: 'To mislay or be defeated is “lose”; “loose” means not tight.' },
+  // "less" with a plural you can count.
+  { pattern: /\b(less)\s+(?=(?:people|persons|items|cars|mistakes|words|errors|options|employees|students|questions|problems|days|hours|weeks|months|years|calories|books|pages|users|customers|members|cases|steps|times)\b)/giu, group: 1, fix: 'fewer', message: 'Use “fewer” with things you can count.' },
+  // "affect" as a noun after an article ("the affect of") is almost always "effect".
+  { pattern: /\b(?:an?|the|no|any|positive|negative|significant|little|big|huge|major|side)\s+(affect)\s+(?=(?:of|on)\b)/giu, group: 1, fix: 'effect', message: 'The noun is usually “effect”; “affect” is the verb.' },
+  // "effect" as a verb after a subject pronoun or "will"/"can": "it will effect the results".
+  { pattern: /\b(?:will|would|could|can|may|might|does|did|doesn['’]t|didn['’]t|won['’]t)\s+(effect)\s+(?=(?:the|my|your|his|her|their|our|its|everyone|people|us|them|you|me|him|how|whether)\b)/giu, group: 1, fix: 'affect', message: 'To influence is “affect”; “effect” as a verb means to bring about.' },
+  // "then" vs "than" after a comparative is handled by the grammar rules; "who's" before a noun.
+  { pattern: /\b(who['’]s)\s+(?=(?:car|house|book|phone|idea|fault|turn|job|name|bag|coat|dog|cat|account|responsibility)\b)/giu, group: 1, fix: 'whose', message: 'For ownership use “whose”; “who’s” means “who is”.' },
+  // "there" directly before a possessed noun after a verb of having: "they left there bags".
+  { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
+  // "of" for "off" in phrasal verbs.
+  { pattern: /\b(?:turn|turned|switch|switched|log|logged|sign|signed|take|took|get|got|fall|fell|drop|dropped|pay|paid|set|show|showed|cut|kick|kicked|back|backed|call|called|write|wrote|lay|laid)\s+(of)\s+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  // "everyday" (adjective) used as an adverb: "I run everyday."
+  { pattern: /\b(?:it|this|that|them|run|runs|walk|walks|work|works|train|trains|practise|practice|practices|study|studies|happens|happen|eat|eats|use|uses|do|does|call|calls)\s+(everyday)(?=\s*[.,;!?]|\s+(?:at|in|for|before|after|until|and|but)\b)/giu, group: 1, fix: 'every day', message: '“Everyday” means ordinary; for each day write “every day”.' },
+];
+
+const REPEATED_WORD = /(?<![\p{L}\p{N}'’-])(\p{L}{1,})([ \t]+)(\1)(?![\p{L}\p{N}'’-])/giu;
+/** The misheard phrases as [wrong, right], for apps that load the word lists as data. */
+export const MISHEARD_PHRASES: ReadonlyArray<readonly [string, string]> = MISHEARD;
+
+/** Repeats that are normal English. */
+export const REPEAT_OK = new Set(['that', 'had', 'is', 'very', 'so', 'bye', 'no', 'yes', 'ha', 'la', 'knock', 'can', 'do', 'tut', 'go', 'well', 'blah', 'really', 'chop', 'night', 'pom', 'tick', 'ding', 'boo', 'hush', 'there', 'now', 'far', 'more', 'over', 'on', 'round', 'again', 'yada', 'quack', 'woof', 'oh']);
+
+/** Vocabulary findings in document order. `repeatedWords: false` leaves out "the the" (for callers that check it already). */
+export function vocabularyFindings(text: string, options: { repeatedWords?: boolean } = {}): GrammarFinding[] {
+  const out: GrammarFinding[] = [];
+  const lower = text.toLowerCase();
+  for (const [wrong, right] of MISHEARD) {
+    let from = 0;
+    for (;;) {
+      const at = lower.indexOf(wrong, from);
+      if (at < 0) break;
+      from = at + wrong.length;
+      const before = text[at - 1] ?? ' ', after = text[at + wrong.length] ?? ' ';
+      if (/[\p{L}\p{N}]/u.test(before) || /[\p{L}\p{N}]/u.test(after)) continue;
+      const original = text.slice(at, at + wrong.length);
+      out.push({ rule: 'misheard-phrase', kind: 'grammar', message: `The usual expression is “${right}”.`, offset: at, length: wrong.length, original, suggestions: [keepCase(original, right)] });
+    }
+  }
+  for (const rule of CONTEXT_RULES) {
+    for (const m of text.matchAll(rule.pattern)) {
+      const word = m[rule.group];
+      const offset = (m.index ?? 0) + m[0].lastIndexOf(word);
+      out.push({ rule: 'confused-word', kind: 'grammar', message: rule.message, offset, length: word.length, original: word, suggestions: [keepCase(word, rule.fix)] });
+    }
+  }
+  if (options.repeatedWords !== false) for (const m of text.matchAll(REPEATED_WORD)) {
+    if (REPEAT_OK.has(m[1].toLowerCase())) continue;
+    out.push({ rule: 'repeated-word', kind: 'grammar', message: `“${m[1]}” is repeated.`, offset: m.index ?? 0, length: m[0].length, original: m[0], suggestions: [m[1]] });
+  }
+  return out.sort((a, b) => a.offset - b.offset);
+}

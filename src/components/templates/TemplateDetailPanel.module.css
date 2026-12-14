@@ -141,3 +141,5 @@
 .upgradeHint:hover {
   background: rgb(212 168 83 / 0.14);
 }
+
+.panel{padding:20px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);border-radius:12px}.title{font-size:20px}.eyebrow,.featuresLabel{color:var(--accent-primary);font-size:12px}.description,.features,.previewNote{font-size:14px;line-height:1.6;color:var(--text-secondary)}.previewNote{background:var(--bg-primary);border-color:var(--border-color)}.expandBtn{font-size:13px;padding:9px 12px}.previewFrame{box-shadow:none;border:1px solid var(--border-color)}

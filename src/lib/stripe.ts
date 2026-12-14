@@ -1,3 +1,4 @@
+import { LOCAL_ONLY } from './deploymentMode';
 import { isSupabaseConfigured } from './supabase';
 import { PREMIUM_TEMPLATE_COUNT, TEMPLATE_COUNT } from '../data/templates';
 import { appUrl } from './site';
@@ -44,6 +45,7 @@ export async function startProCheckout(
   billing: 'monthly' | 'annual' = 'monthly',
   accessToken?: string | null,
 ): Promise<void> {
+  if (LOCAL_ONLY) throw new CheckoutError('Billing is paused in the local-only edition.');
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
   if (supabaseUrl && accessToken) {
@@ -83,6 +85,7 @@ export async function startProCheckout(
 
 /** Opens Stripe Customer Portal for subscription management. */
 export async function openBillingPortal(accessToken?: string | null): Promise<void> {
+  if (LOCAL_ONLY) throw new CheckoutError('Billing is paused in the local-only edition.');
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 
   if (supabaseUrl && accessToken) {

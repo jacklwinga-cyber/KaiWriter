@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import katex from 'katex';
 import { mathmlToOmml, mathmlToText, ommlToLatex } from '../equations';
+
+// jsdom has no Worker: run the converter's worker steps in place.
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
 
 const mathml = (latex: string) => katex.renderToString(latex, { output: 'mathml', throwOnError: false });
 const roundTrip = (latex: string) => ommlToLatex(mathmlToOmml(mathml(latex)));
@@ -67,14 +70,16 @@ describe('equations in Word files', () => {
         ],
       },
     };
-    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Eq'));
+    const blob = await lexicalToDocxBlob(doc, 'Eq');
+    const zip = await JSZip.loadAsync(await new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); }));
     const xml = await zip.file('word/document.xml')!.async('string');
     expect(xml).toMatch(/xmlns:m="http:\/\/schemas.openxmlformats.org\/officeDocument\/2006\/math"/);
     expect(xml).toContain('<m:oMathPara><m:oMath>');
     expect(xml).toMatch(/Energy <\/w:t><\/w:r><m:oMath>/);
     expect(xml).not.toContain('KWMATH');
     const bytes = await zip.generateAsync({ type: 'arraybuffer' });
-    const { content } = await importDocumentFile(new File([bytes], 'eq.docx'));
+    const { File: NodeFile } = await import('node:buffer');
+    const { content } = await importDocumentFile(new NodeFile([new Uint8Array(bytes)], 'eq.docx') as unknown as File);
     const state = JSON.parse(content) as { root: { children: Array<{ children: Array<Record<string, unknown>> }> } };
     const eqs = state.root.children.flatMap((p) => p.children.filter((c) => c.type === 'equation'));
     expect(eqs.map((e) => e.display)).toEqual([true, false]);
@@ -83,25 +88,4 @@ describe('equations in Word files', () => {
     expect(eqs[1].latex).toBe('E=mc^{2}');
     expect(JSON.stringify(state)).toContain('holds.');
   });
-});
-
-describe('equations in PDF', () => {
-  it('draws equations on their own line as vector pictures and writes inline ones as text', async () => {
-    const { renderEquationsForPdf, equationKey } = await import('../equationRender');
-    const { lexicalToPdfDefinition } = await import('../pdfDocument');
-    const t = (text: string) => ({ type: 'text', text, format: 0 });
-    const state = { root: { type: 'root', children: [
-      { type: 'paragraph', format: 'center', children: [{ type: 'equation', latex: 'x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}', display: true }] },
-      { type: 'paragraph', children: [t('So '), { type: 'equation', latex: 'a^2+b^2=c^2', display: false }, t('.')] },
-    ] } };
-    const equations = await renderEquationsForPdf(state);
-    const shown = equations[equationKey('x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}', true)];
-    expect(shown.svg).toMatch(/^<svg[^>]* width="[\d.]+" height="[\d.]+"/);
-    expect(shown.svg).not.toContain('currentColor');
-    expect(shown.width).toBeGreaterThan(60);
-    const def = lexicalToPdfDefinition(state, { title: 'Eq', equations });
-    const content = JSON.stringify(def.content);
-    expect(content).toContain('"svg":"<svg');
-    expect(content).toContain('a² + b² = c²');
-  }, 30000);
 });

@@ -1,0 +1,13 @@
+import type {PageLayout} from '../../lib/pageLayout';
+import {usePageGuides} from '../../lib/usePageGuides';
+import {BOUNDARY_DESIGNS,boundaryDesign,boundaryThickness,type BoundaryDesign} from '../../lib/pageBoundary';
+export function PageViewControls({layout,onChange}:{layout?:PageLayout;onChange?:(value:PageLayout)=>void}={}){
+ const {guides,update}=usePageGuides();const design=boundaryDesign(guides.boundaryDesign);const thickness=boundaryThickness(guides.boundaryThickness);
+ return <fieldset className="kw-page-guide-settings"><legend>Page guides & boundaries</legend>
+ {([['ruler','Ruler (cm)'],['grid','Grid lines'],['boundaries','Text boundaries'],['pageBoundary','Page boundary']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={!!guides[key]} onChange={e=>update(key,e.target.checked)}/> {label}</label>)}
+ <details><summary>Boundary designs & thickness</summary><p>Choose a decorative on-screen frame. Your text position stays unchanged.</p>
+ <div className="kw-boundary-gallery" role="group" aria-label="Boundary designs">{BOUNDARY_DESIGNS.map(d=><button type="button" key={d.id} aria-pressed={design.id===d.id} onClick={()=>{update('boundaryDesign',d.id);update('pageBoundary',true);}}><span aria-hidden="true" style={{border:`3px ${d.style} ${d.color}`,borderRadius:d.id==='botanical'?12:0}}>Aa</span>{d.name}</button>)}</div>
+ <label>Boundary design<select aria-label="Page boundary design" value={design.id} onChange={e=>{update('boundaryDesign',e.target.value as BoundaryDesign);update('pageBoundary',true);}}>{BOUNDARY_DESIGNS.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+ <label>Thickness <input aria-label="Page boundary thickness" type="range" min="0.5" max="8" step="0.5" value={thickness} onChange={e=>update('boundaryThickness',Number(e.target.value))}/><output>{thickness} pt</output></label><button type="button" onClick={()=>update('boundaryThickness',1.5)}>Reset thickness</button>
+ {layout&&onChange&&<label><input type="checkbox" checked={!!layout.printBoundary} onChange={e=>{onChange({...layout,printBoundary:e.target.checked,boundaryDesign:design.id,boundaryThickness:thickness});}}/> Include selected frame in print, PDF & Word</label>}{layout?.printBoundary&&onChange&&<button type="button" onClick={()=>onChange({...layout,boundaryDesign:design.id,boundaryThickness:thickness})}>Apply current design to this document</button>}<p>PDF preserves decorative details. Word uses a matching line-style page border.</p></details><small>Ruler/grid stay on screen. Printed frame is saved with this document.</small></fieldset>;
+}

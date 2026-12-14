@@ -2,7 +2,9 @@
  * Drag table borders to resize, as in Word:
  * - an inner column border moves between its two columns (the table keeps its width);
  * - the right edge of the last column changes that column, and so the table width;
- * - the bottom edge of a row sets the row's height.
+ * - the bottom edge of a row sets the row's height;
+ * - the table's left edge moves the table's left side: it indents the table and
+ *   widens or narrows the first column, while the right edge stays where it is.
  *
  * Widths and heights are stored on the table (TableNode colWidths, TableRowNode
  * height), so they are saved, synced, undoable and exported.
@@ -13,34 +15,54 @@ import {
   $getTableNodeFromLexicalNodeOrThrow,
   $isTableCellNode,
   $isTableRowNode,
+  TableNode,
   type TableCellNode,
 } from '@lexical/table';
-import { $getNearestNodeFromDOMNode, type LexicalEditor } from 'lexical';
+import { $getNearestNodeFromDOMNode, $getNodeByKey, type LexicalEditor } from 'lexical';
 import { useEffect } from 'react';
 import { MIN_ROW_HEIGHT, resizeColumns } from '../../../lib/tableLayout';
+import { $getTableIndent, $setTableIndent, showTableIndent } from '../table/tableIndent';
+
+/** The narrowest a column can become by dragging the table's left edge. */
+const MIN_COLUMN = 24;
 
 /** How close (px) the pointer must be to a border to grab it. */
 const GRAB_DISTANCE = 4;
 
-type Edge = { kind: 'column' | 'row'; cell: HTMLTableCellElement };
+type Edge = { kind: 'column' | 'row' | 'left'; cell: HTMLTableCellElement };
 
-function cellAt(target: EventTarget | null, root: HTMLElement): HTMLTableCellElement | null {
-  if (!(target instanceof Element)) return null;
-  const cell = target.closest('td, th');
-  return cell instanceof HTMLTableCellElement && root.contains(cell) ? cell : null;
-}
-
-/** The border under the pointer, if any (left/top borders count as the previous cell's). */
-function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
-  const cell = cellAt(event.target, root);
-  if (!cell) return null;
-  const rect = cell.getBoundingClientRect();
-  if (Math.abs(event.clientX - rect.right) <= GRAB_DISTANCE) return { kind: 'column', cell };
-  if (Math.abs(event.clientY - rect.bottom) <= GRAB_DISTANCE) return { kind: 'row', cell };
-  if (event.clientX - rect.left <= GRAB_DISTANCE && cell.previousElementSibling instanceof HTMLTableCellElement) {
-    return { kind: 'column', cell: cell.previousElementSibling };
+/** The table cell of this editor at a point on screen, if any. */
+function cellAtPoint(x: number, y: number, root: HTMLElement): HTMLTableCellElement | null {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('[data-table-handle]')) return null;
+    const cell = el.closest('td, th');
+    if (cell instanceof HTMLTableCellElement && root.contains(cell)) return cell;
   }
   return null;
+}
+
+/**
+ * The border under the pointer, if any. Each border belongs to the cell on its
+ * left (columns) or above it (rows), and can be grabbed from either side, including
+ * the table's outer right and bottom edges from just outside the table.
+ */
+function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
+  const { clientX: x, clientY: y } = event;
+  const left = cellAtPoint(x - GRAB_DISTANCE, y, root);
+  const above = cellAtPoint(x, y - GRAB_DISTANCE, root);
+  const leftRect = left?.getBoundingClientRect();
+  const aboveRect = above?.getBoundingClientRect();
+  const dx = leftRect ? Math.abs(x - leftRect.right) : Infinity;
+  const dy = aboveRect ? Math.abs(y - aboveRect.bottom) : Infinity;
+  if (dx > GRAB_DISTANCE && dy > GRAB_DISTANCE) {
+    // The table's left edge: a first cell just to the right, nothing of the table to the left.
+    const right = cellAtPoint(x + GRAB_DISTANCE, y, root);
+    const table = right?.closest('table');
+    if (right && table && Math.abs(x - table.getBoundingClientRect().left) <= GRAB_DISTANCE) return { kind: 'left', cell: right };
+    return null;
+  }
+  // Near a corner, the nearer border wins.
+  return dx <= dy ? { kind: 'column', cell: left! } : { kind: 'row', cell: above! };
 }
 
 /** Current rendered width of every column, in unscaled CSS px. */
@@ -85,12 +107,17 @@ export function TableCellResizerPlugin() {
 
       const onHover = (event: PointerEvent) => {
         if (drag || event.buttons) return;
-        const edge = edgeAt(event, root);
-        root.style.cursor = edge ? (edge.kind === 'column' ? 'col-resize' : 'row-resize') : '';
+        // The Border Painter and the Eraser use clicks on the lines themselves.
+        if (root.hasAttribute('data-kw-border-painter')) return;
+        // Only near a table: elsewhere there is nothing to grab and nothing to measure.
+        const near = event.target instanceof Element && (event.target.closest('table') || root.contains(event.target));
+        const edge = near ? edgeAt(event, root) : null;
+        const cursor = edge ? (edge.kind === 'row' ? 'row-resize' : 'col-resize') : '';
+        if (root.style.cursor !== cursor) root.style.cursor = cursor;
       };
 
       const onDown = (event: PointerEvent) => {
-        if (event.button !== 0 || !editor.isEditable()) return;
+        if (event.button !== 0 || !editor.isEditable() || root.hasAttribute('data-kw-border-painter')) return;
         const edge = edgeAt(event, root);
         if (!edge) return;
         // Don't start a text or cell selection.
@@ -102,20 +129,20 @@ export function TableCellResizerPlugin() {
         const cellRect = edge.cell.getBoundingClientRect();
         const guide = document.createElement('div');
         guide.setAttribute('data-table-resize-guide', edge.kind);
-        Object.assign(guide.style, edge.kind === 'column'
+        Object.assign(guide.style, edge.kind !== 'row'
           ? { left: `${event.clientX}px`, top: `${tableRect.top}px`, width: '0', height: `${tableRect.height}px`, borderLeft: '2px dashed var(--brand-primary, #6d28d9)' }
           : { left: `${tableRect.left}px`, top: `${cellRect.bottom}px`, width: `${tableRect.width}px`, height: '0', borderTop: '2px dashed var(--brand-primary, #6d28d9)' });
         Object.assign(guide.style, { position: 'fixed', zIndex: '1000', pointerEvents: 'none' });
         document.body.appendChild(guide);
         drag = { edge, startX: event.clientX, startY: event.clientY, scale: scale || 1, guide };
-        document.body.style.cursor = edge.kind === 'column' ? 'col-resize' : 'row-resize';
+        document.body.style.cursor = edge.kind === 'row' ? 'row-resize' : 'col-resize';
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp, { once: true });
       };
 
       const onMove = (event: PointerEvent) => {
         if (!drag) return;
-        if (drag.edge.kind === 'column') drag.guide.style.left = `${event.clientX}px`;
+        if (drag.edge.kind !== 'row') drag.guide.style.left = `${event.clientX}px`;
         else drag.guide.style.top = `${drag.edge.cell.getBoundingClientRect().bottom + (event.clientY - drag.startY)}px`;
       };
 
@@ -127,7 +154,7 @@ export function TableCellResizerPlugin() {
         guide.remove();
         document.body.style.cursor = '';
         root.style.cursor = '';
-        const delta = edge.kind === 'column' ? (event.clientX - startX) / scale : (event.clientY - startY) / scale;
+        const delta = edge.kind !== 'row' ? (event.clientX - startX) / scale : (event.clientY - startY) / scale;
         if (Math.abs(delta) < 1) return;
 
         editor.update(() => {
@@ -135,7 +162,22 @@ export function TableCellResizerPlugin() {
           if (!$isTableCellNode(cellNode)) return;
           const table = $getTableNodeFromLexicalNodeOrThrow(cellNode);
           const [, cellMap] = $computeTableMap(table, cellNode, cellNode);
-          if (edge.kind === 'column') {
+          if (edge.kind === 'left') {
+            // Measured before anything changes: the table's place on the line and its columns.
+            const widths = $measureColumns(editor, cellNode);
+            const pad = getComputedStyle(root);
+            const textLeft = root.getBoundingClientRect().left + parseFloat(pad.paddingLeft || '0');
+            const tableEl = edge.cell.closest('table') as HTMLTableElement;
+            const current = Math.max(0, (tableEl.getBoundingClientRect().left - textLeft) / scale);
+            // The right edge stays put: what the indent gains, the first column loses (and back).
+            const indent = Math.max(0, Math.min(current + delta, current + widths[0] - MIN_COLUMN));
+            const next = [...widths];
+            next[0] = widths[0] - (indent - current);
+            table.setColWidths(next);
+            // A centred or right-hand table becomes a left one with this indent, as in Word.
+            if (table.getFormatType() !== '' && table.getFormatType() !== 'left') table.setFormat('');
+            $setTableIndent(table, indent);
+          } else if (edge.kind === 'column') {
             const widths = $measureColumns(editor, cellNode);
             const index = cellMap.startColumn + cellNode.getColSpan() - 1;
             // A table can't grow wider than the page's text area.
@@ -154,15 +196,27 @@ export function TableCellResizerPlugin() {
         });
       };
 
-      root.addEventListener('pointermove', onHover);
-      root.addEventListener('pointerdown', onDown, true);
+      // On the document rather than the editor, so the outer edges answer just outside it too.
+      document.addEventListener('pointermove', onHover);
+      document.addEventListener('pointerdown', onDown, true);
       return () => {
-        root.removeEventListener('pointermove', onHover);
-        root.removeEventListener('pointerdown', onDown, true);
+        document.removeEventListener('pointermove', onHover);
+        document.removeEventListener('pointerdown', onDown, true);
         window.removeEventListener('pointermove', onMove);
         root.style.cursor = '';
       };
     };
+
+    // Show each table's indent on the page (Lexical's table element has no place for it).
+    const unregisterIndent = editor.registerMutationListener(TableNode, (mutations) => {
+      editor.getEditorState().read(() => {
+        for (const [key, type] of mutations) {
+          if (type === 'destroyed') continue;
+          const node = $getNodeByKey(key);
+          if (node) showTableIndent(editor.getElementByKey(key), $getTableIndent(node));
+        }
+      });
+    }, { skipInitialization: false });
 
     const unregister = editor.registerRootListener((root) => {
       cleanupRoot?.();
@@ -170,6 +224,7 @@ export function TableCellResizerPlugin() {
     });
     return () => {
       unregister();
+      unregisterIndent();
       cleanupRoot?.();
     };
   }, [editor]);

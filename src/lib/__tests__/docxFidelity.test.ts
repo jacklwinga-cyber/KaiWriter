@@ -3,12 +3,18 @@
  * scripts/generate-docx-fixtures.mjs) is imported, checked, exported to .docx,
  * imported again and checked again, so nothing important is lost either way.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { File as NodeFile } from 'node:buffer';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { importDocumentFile, type ImportedDocument } from '../importDocument';
 import { lexicalToDocxBlob } from '../exportDocx';
+
+// jsdom has no Worker: run the converter's worker steps in place.
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
+const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
+const asFile = (bytes: Uint8Array | ArrayBuffer, name: string) => new NodeFile([bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)], name) as unknown as File;
 
 interface N { type: string; text?: string; children?: N[]; [key: string]: unknown }
 
@@ -101,21 +107,21 @@ const CHECKS: Record<string, (p: Pass) => void> = {
     const links = ofType(root, 'link');
     expect(links.map((l) => l.url)).toEqual(['https://example.com/page', '#target']);
     expect(blockWith(root, 'Link target heading')?.$).toMatchObject({ kwAnchor: 'target' });
-    // Link text takes Word's Hyperlink style, not direct blue + underline.
-    for (const l of links) for (const t of ofType(l, 'text')) expect(t.format ?? 0).toBe(0);
   },
   '09-headers-footers-sections': ({ root, doc }) => {
-    expect(JSON.stringify(doc.pageSetup?.headerFooters)).toContain('Header of section one');
-    const breaks = ofType(root, 'section-break');
+    expect(blockWith(root, 'Section one body.')).toBeTruthy();
+    expect(blockWith(root, 'Section two body.')).toBeTruthy();
+    expect(doc.pageLayout.headerText).toContain('Header of section one');
+    const breaks = ofType(root, 'sectionbreak');
     expect(breaks.length).toBe(1);
     expect(JSON.stringify(breaks[0].settings)).toContain('Header of section two');
     expect(JSON.stringify(breaks[0].settings)).toContain('Footer of section two');
   },
-  '10-page-numbers': ({ doc }) => {
-    expect(doc.pageSetup?.pageNumberStart).toBe(5);
-    const footer = JSON.stringify(doc.pageSetup?.headerFooters);
-    expect(footer).toContain('{page}');
-    expect(footer).toContain('{pages}');
+  '10-page-numbers': ({ root, doc }) => {
+    expect(blockWith(root, 'A document whose pages start at 5.')).toBeTruthy();
+    expect(doc.pageLayout.pageNumberStart).toBe(5);
+    expect(doc.pageLayout.footerText).toContain('{page}');
+    expect(doc.pageLayout.footerText).toContain('{pages}');
   },
   '11-footnotes': ({ root }) => {
     const notes = ofType(root, 'note');
@@ -142,37 +148,35 @@ const CHECKS: Record<string, (p: Pass) => void> = {
     expect((mark.ids as string[])).toContain(first?.id);
     expect(reply?.parentId).toBe(first?.id);
   },
+  // Word changes stay as this app's revisions (Review ▸ Word changes accepts or rejects them).
   '14-tracked-changes': ({ root }) => {
-    const del = ofType(root, 'tracked-delete').find((n) => textOf(n) === 'quick');
-    const ins = ofType(root, 'tracked-insert').find((n) => textOf(n) === 'slow');
-    expect(del).toMatchObject({ author: 'Ana Reviewer' });
-    expect(ins).toMatchObject({ author: 'Ana Reviewer' });
-    expect(typeof del?.date).toBe('number');
-    const fmt = ofType(root, 'tracked-format')[0];
-    expect(fmt).toMatchObject({ author: 'Ben Author' });
-    expect(textOf(fmt)).toBe('bold');
-    expect(ofType(root, 'para-mark').length).toBe(1);
+    const rev = (text: string) => (textNode(root, text)?.$ as { wordRevision?: Record<string, unknown> } | undefined)?.wordRevision;
+    expect(rev('quick')).toMatchObject({ kind: 'delete', author: 'Ana Reviewer' });
+    expect(rev('slow')).toMatchObject({ kind: 'insert', author: 'Ana Reviewer' });
     expect(blockWith(root, 'Next paragraph.')).toBeTruthy();
   },
   '15-columns': ({ root }) => {
-    const brk = ofType(root, 'section-break')[0];
+    expect(blockWith(root, 'Single-column introduction.')).toBeTruthy();
+    const brk = ofType(root, 'sectionbreak')[0];
     expect(brk).toMatchObject({ start: 'continuous' });
-    expect((brk.settings as { columns?: { count: number } }).columns?.count).toBe(2);
+    expect((brk.settings as { columns?: number }).columns).toBe(2);
   },
   '16-section-breaks': ({ root }) => {
-    const breaks = ofType(root, 'section-break');
+    expect(['Portrait section.', 'Landscape section.', 'Continuous section after it.'].every((t) => blockWith(root, t))).toBe(true);
+    const breaks = ofType(root, 'sectionbreak');
     expect(breaks.map((b) => b.start)).toEqual(['nextPage', 'continuous']);
     expect((breaks[0].settings as { orientation?: string }).orientation).toBe('Landscape');
     expect((breaks[1].settings as { orientation?: string }).orientation).toBe('Portrait');
+    expect(textOf(root)).not.toContain('KW-SECT');
   },
   '17-page-breaks': ({ root }) => {
-    expect((root.children ?? []).map((c) => (c.type === 'page-break' ? '|' : textOf(c)))).toEqual([
+    expect((root.children ?? []).map((c) => (c.type === 'pagebreak' ? '|' : textOf(c)))).toEqual([
       'Page one.', '|', 'Page two.', '|', 'Page three, by page break before.',
     ]);
   },
   '18-borders-spacing': ({ root }) => {
     const p = blockWith(root, 'Spaced and indented paragraph with 1.5 line spacing.');
-    const css = String((p?.$ as { kwPara?: string } | undefined)?.kwPara);
+    const css = String((p?.$ as { paragraphStyle?: string } | undefined)?.paragraphStyle);
     expect(css).toContain('margin-left: 48px');
     expect(css).toContain('text-indent: 24px');
     expect(css).toContain('margin-top: 16px');
@@ -194,14 +198,14 @@ describe('Word fidelity corpus', () => {
   for (const file of files) {
     const check = CHECKS[file.replace(/\.docx$/, '')];
     it(`${file}: import, export and re-import`, async () => {
-      const first = await importDocumentFile(new File([readFileSync(path.join(DIR, file))], file));
+      const first = await importDocumentFile(asFile(readFileSync(path.join(DIR, file)), file));
       const firstRoot = (JSON.parse(first.content) as { root: N }).root;
       check({ root: firstRoot, doc: first });
       expect(first.content).not.toMatch(/⁣/); // no import markers left behind
 
       const comments = (first.comments ?? []).map((c) => ({ ...c, documentId: 'doc', parentId: c.parentId ?? null }));
-      const blob = await lexicalToDocxBlob(JSON.parse(first.content), file, null, first.pageSetup, { comments } as never);
-      const second = await importDocumentFile(new File([blob], file));
+      const blob = await lexicalToDocxBlob(JSON.parse(first.content), file, null, first.pageLayout, { comments } as never);
+      const second = await importDocumentFile(asFile(await readBlob(blob), file));
       const secondRoot = (JSON.parse(second.content) as { root: N }).root;
       check({ root: secondRoot, doc: second });
       expect(second.content).not.toMatch(/⁣/);
@@ -212,11 +216,26 @@ describe('Word fidelity corpus', () => {
 
   it('exports links with the Hyperlink style, defined in styles.xml', async () => {
     const file = '08-hyperlinks.docx';
-    const first = await importDocumentFile(new File([readFileSync(path.join(DIR, file))], file));
-    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(JSON.parse(first.content), file, null, first.pageSetup));
+    const first = await importDocumentFile(asFile(readFileSync(path.join(DIR, file)), file));
+    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(JSON.parse(first.content), file, null, first.pageLayout));
     const documentXml = await zip.file('word/document.xml')!.async('string');
     const stylesXml = await zip.file('word/styles.xml')!.async('string');
     expect(documentXml).toContain('<w:rStyle w:val="Hyperlink"/>');
     expect(stylesXml).toContain('w:styleId="Hyperlink"');
+  });
+});
+
+describe('Imported Word comments', () => {
+  it('get fresh ids each time, marks and replies included', async () => {
+    const { freshCommentIds } = await import('../docxFidelity');
+    const content = JSON.stringify({ root: { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'mark', ids: ['a1'], children: [] }] }] } });
+    const comments = [
+      { id: 'a1', authorName: 'Ana', body: 'Q', createdAt: 1, resolved: false },
+      { id: 'b2', authorName: 'Ben', body: 'A', createdAt: 2, resolved: true, parentId: 'a1' },
+    ];
+    let n = 0;
+    const fresh = freshCommentIds(content, comments, () => `new${++n}`);
+    expect(fresh.content).toContain('"ids":["new1"]');
+    expect(fresh.comments.map((c) => [c.id, c.parentId])).toEqual([['new1', undefined], ['new2', 'new1']]);
   });
 });

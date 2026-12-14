@@ -21,6 +21,10 @@ export interface CellBorders {
   right?: BorderSide;
   bottom?: BorderSide;
   left?: BorderSide;
+  /** Diagonal from the top-left corner to the bottom-right (Word's Diagonal Down Border). */
+  diagDown?: BorderSide;
+  /** Diagonal from the bottom-left corner to the top-right (Word's Diagonal Up Border). */
+  diagUp?: BorderSide;
 }
 
 export type TableStyleId =
@@ -32,7 +36,15 @@ export type TableStyleId =
   | 'banded-green'
   | 'banded-orange'
   | 'banded-gray'
-  | 'list-blue';
+  | 'list-blue'
+  | 'plain-1'
+  | 'grid-1-light'
+  | 'grid-5-dark'
+  | 'banded-gold'
+  | 'banded-teal'
+  | 'list-green'
+  | 'list-orange'
+  | 'list-gray';
 
 export interface TableDesign {
   style: TableStyleId;
@@ -51,9 +63,33 @@ export interface RowOptions {
   cantSplit: boolean;
 }
 
+/** Text direction in a cell, as Word's Text Direction button: down (tbRl) or up (btLr). */
+export type CellTextDir = 'tbrl' | 'btlr';
+
 export interface CellOptions {
   borders: CellBorders;
+  textDir?: CellTextDir;
 }
+
+/** Space between a cell's edge and its text (Word's Cell Margins), in CSS px. */
+export interface CellMargins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** Word's default cell margins: 0 top and bottom, 0.19 cm left and right. */
+export const DEFAULT_CELL_MARGINS: CellMargins = { top: 0, right: 7, bottom: 0, left: 7 };
+
+export function normalizeMargins(value: unknown): CellMargins | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(200, Math.max(0, Math.round(x * 10) / 10)) : 0);
+  return { top: n(v.top), right: n(v.right), bottom: n(v.bottom), left: n(v.left) };
+}
+
+const textDirOf = (v: unknown): CellTextDir | undefined => (v === 'tbrl' || v === 'btlr' ? v : undefined);
 
 interface StylePreset {
   label: string;
@@ -143,6 +179,73 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
     total: { bold: true, top: line(2, '#4472c4') },
     firstColumnBold: true,
   },
+  // More of Word's gallery: Plain Table 1, Grid Table 1 Light, Grid Table 5 Dark and accent colours.
+  'plain-1': {
+    label: 'Plain Table 1',
+    grid: line(1, '#bfbfbf'),
+    header: { bold: true },
+    band: '#f2f2f2',
+    total: { bold: true, top: line(2, '#bfbfbf') },
+    firstColumnBold: true,
+  },
+  'grid-1-light': {
+    label: 'Grid Table 1 Light',
+    grid: line(1, '#999999'),
+    header: { bold: true, bottom: line(2, '#666666') },
+    total: { bold: true, top: line(3, '#666666') },
+    firstColumnBold: true,
+  },
+  'grid-5-dark': {
+    label: 'Grid Table 5 Dark',
+    grid: line(1, '#ffffff'),
+    header: { fill: '#000000', color: '#ffffff', bold: true },
+    band: '#cccccc',
+    total: { fill: '#000000', bold: true },
+    firstColumnBold: true,
+  },
+  'banded-gold': {
+    label: 'Banded Gold',
+    grid: line(1, '#ffd966'),
+    header: { fill: '#ffc000', color: '#ffffff', bold: true },
+    band: '#fff2cc',
+    total: { bold: true, top: line(2, '#ffc000') },
+    firstColumnBold: true,
+  },
+  'banded-teal': {
+    label: 'Banded Teal',
+    grid: line(1, '#92cddc'),
+    header: { fill: '#4bacc6', color: '#ffffff', bold: true },
+    band: '#daeef3',
+    total: { bold: true, top: line(2, '#4bacc6') },
+    firstColumnBold: true,
+  },
+  'list-green': {
+    label: 'List Green',
+    grid: null,
+    outer: line(1, '#70ad47'),
+    header: { fill: '#70ad47', color: '#ffffff', bold: true },
+    band: '#e2efd9',
+    total: { bold: true, top: line(2, '#70ad47') },
+    firstColumnBold: true,
+  },
+  'list-orange': {
+    label: 'List Orange',
+    grid: null,
+    outer: line(1, '#ed7d31'),
+    header: { fill: '#ed7d31', color: '#ffffff', bold: true },
+    band: '#fbe4d5',
+    total: { bold: true, top: line(2, '#ed7d31') },
+    firstColumnBold: true,
+  },
+  'list-gray': {
+    label: 'List Grey',
+    grid: null,
+    outer: line(1, '#7f7f7f'),
+    header: { fill: '#7f7f7f', color: '#ffffff', bold: true },
+    band: '#f2f2f2',
+    total: { bold: true, top: line(2, '#7f7f7f') },
+    firstColumnBold: true,
+  },
 };
 
 export const TABLE_STYLE_IDS = Object.keys(TABLE_STYLES) as TableStyleId[];
@@ -164,7 +267,8 @@ const BORDER_STYLES: BorderStyle[] = ['solid', 'dashed', 'dotted', 'double', 'no
 export function normalizeBorderSide(value: unknown): BorderSide | undefined {
   const v = value as Partial<BorderSide> | null | undefined;
   if (!v || typeof v !== 'object') return undefined;
-  const width = Math.max(0, Math.min(12, Math.round(Number(v.width) || 0)));
+  // Word's weights go down to ¼ pt (a third of a pixel), so keep two decimals.
+  const width = Math.max(0, Math.min(12, Math.round((Number(v.width) || 0) * 100) / 100));
   const style = BORDER_STYLES.includes(v.style as BorderStyle) ? (v.style as BorderStyle) : 'solid';
   const color = typeof v.color === 'string' && COLOR.test(v.color) ? v.color.toLowerCase() : '#000000';
   return { width, color, style };
@@ -173,7 +277,7 @@ export function normalizeBorderSide(value: unknown): BorderSide | undefined {
 export function normalizeBorders(value: unknown): CellBorders {
   const v = (value ?? {}) as Record<string, unknown>;
   const out: CellBorders = {};
-  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+  for (const side of ['top', 'right', 'bottom', 'left', 'diagDown', 'diagUp'] as const) {
     const b = normalizeBorderSide(v[side]);
     if (b) out[side] = b;
   }
@@ -206,8 +310,15 @@ export const tableDesignState = createState('kwTable', {
 export const cellOptionsState = createState('kwCell', {
   parse: (v): CellOptions | null => {
     const borders = normalizeBorders((v as { borders?: unknown } | null)?.borders);
-    return Object.keys(borders).length ? { borders } : null;
+    const textDir = textDirOf((v as { textDir?: unknown } | null)?.textDir);
+    if (!Object.keys(borders).length && !textDir) return null;
+    return textDir ? { borders, textDir } : { borders };
   },
+});
+
+/** Cell margins for the whole table; null = Word's defaults. */
+export const tableMarginsState = createState('kwTableMargins', {
+  parse: (v): CellMargins | null => normalizeMargins(v),
 });
 
 export const rowOptionsState = createState('kwRow', {
@@ -229,7 +340,27 @@ export function $getCellBorders(cell: LexicalNode): CellBorders {
 
 export function $setCellBorders(cell: LexicalNode, borders: CellBorders): void {
   const normalized = normalizeBorders(borders);
-  $setState(cell, cellOptionsState, Object.keys(normalized).length ? { borders: normalized } : null);
+  const textDir = $getCellTextDir(cell);
+  $setState(cell, cellOptionsState, Object.keys(normalized).length || textDir ? { borders: normalized, ...(textDir ? { textDir } : {}) } : null);
+}
+
+export function $getCellTextDir(cell: LexicalNode): CellTextDir | undefined {
+  return $getState(cell, cellOptionsState)?.textDir;
+}
+
+export function $setCellTextDir(cell: LexicalNode, textDir: CellTextDir | undefined): void {
+  const borders = $getCellBorders(cell);
+  $setState(cell, cellOptionsState, Object.keys(borders).length || textDir ? { borders, ...(textDir ? { textDir } : {}) } : null);
+}
+
+export function $getTableMargins(table: LexicalNode): CellMargins {
+  return $getState(table, tableMarginsState) ?? DEFAULT_CELL_MARGINS;
+}
+
+export function $setTableMargins(table: LexicalNode, margins: CellMargins | null): void {
+  const m = normalizeMargins(margins);
+  const isDefault = !m || (['top', 'right', 'bottom', 'left'] as const).every((k) => m[k] === DEFAULT_CELL_MARGINS[k]);
+  $setState(table, tableMarginsState, isDefault ? null : m);
 }
 
 export function $getRowCantSplit(row: LexicalNode): boolean {
@@ -349,6 +480,24 @@ export function cellBordersFromJson(node: WithState): CellBorders {
   return normalizeBorders((node.$?.kwCell as { borders?: unknown } | undefined)?.borders);
 }
 
+export function cellTextDirFromJson(node: WithState): CellTextDir | undefined {
+  return textDirOf((node.$?.kwCell as { textDir?: unknown } | undefined)?.textDir);
+}
+
+export function marginsFromJson(node: WithState): CellMargins | null {
+  return normalizeMargins(node.$?.kwTableMargins);
+}
+
 export function rowCantSplitFromJson(node: WithState): boolean {
   return (node.$?.kwRow as { cantSplit?: unknown } | undefined)?.cantSplit === true;
+}
+
+/** CSS background drawing a cell's diagonal lines ('' when it has none). */
+export function diagonalCss(borders: CellBorders): string {
+  const line = (dir: string, b: BorderSide | undefined) => {
+    if (!b || b.width <= 0 || b.style === 'none') return null;
+    const half = Math.max(0.5, b.width / 2);
+    return `linear-gradient(${dir}, transparent calc(50% - ${half}px), ${b.color} calc(50% - ${half}px), ${b.color} calc(50% + ${half}px), transparent calc(50% + ${half}px))`;
+  };
+  return [line('to top right', borders.diagDown), line('to bottom right', borders.diagUp)].filter(Boolean).join(', ');
 }

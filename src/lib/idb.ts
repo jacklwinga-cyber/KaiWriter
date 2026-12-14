@@ -19,23 +19,37 @@
  */
 
 export const DB_NAME = 'kaiwriter';
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
-let dbPromise: Promise<IDBDatabase> | null = null;
+let owner = 'guest';
+const connections = new Map<string, Promise<IDBDatabase>>();
+export function getStorageOwner(): string { return owner; }
+export function setStorageOwner(next: string): void { owner = next; }
+export function storageKey(key: string, scope = owner): string {
+  return scope === 'guest' ? key : `${key}:${scope}`;
+}
 
-export function openDb(): Promise<IDBDatabase> {
+
+export function openDb(scope = owner): Promise<IDBDatabase> {
+  let dbPromise = connections.get(scope);
   // Return a shared promise — avoids opening multiple connections simultaneously
   if (dbPromise) return dbPromise;
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(scope === 'guest' ? DB_NAME : `${DB_NAME}:${scope}`, DB_VERSION);
+    let blocked=false;
+    request.onblocked=()=>{blocked=true;connections.delete(scope);reject(new Error('Close other KaiWriter windows, then try again. A database update is waiting for another window.'));};
 
     request.onerror = () => {
-      dbPromise = null; // allow retry on next call
+      connections.delete(scope); // allow retry on next call
       reject(request.error);
     };
 
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      if(blocked){request.result.close();return;}
+      request.result.onversionchange = () => { request.result.close(); connections.delete(scope); };
+      resolve(request.result);
+    };
 
     request.onupgradeneeded = (event) => {
       const db = request.result;
@@ -76,34 +90,29 @@ export function openDb(): Promise<IDBDatabase> {
         }
       }
 
+      if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
       void oldVersion; // referenced to suppress unused-var lint warning
     };
   });
 
-  return dbPromise;
+  const pending=dbPromise;
+  connections.set(scope,pending);
+  // Synchronous failures (for example blocked storage access) do not emit request.onerror.
+  void pending.catch(()=>{if(connections.get(scope)===pending)connections.delete(scope);});
+  return pending;
 }
 
 
-/**
- * TEST-ONLY — resets the shared DB promise and deletes the IDB database.
- * Must NOT be called in production code. Used by beforeEach in test files
- * to give every test a deterministic, empty database.
- *
- * Steps:
- *  1. Await (and close) any open connection so deleteDatabase isn't blocked.
- *  2. Null the shared promise so the next openDb() re-opens fresh.
- *  3. Delete the database from fake-indexeddb's in-memory store.
- */
+
 export async function resetDatabaseForTests(): Promise<void> {
-  if (dbPromise) {
-    const db = await dbPromise.catch(() => null);
+  const scopes = new Set(['guest', ...connections.keys()]);
+  for (const scope of scopes) {
+    const db = await connections.get(scope)?.catch(() => null);
     db?.close();
-    dbPromise = null;
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.deleteDatabase(scope === 'guest' ? DB_NAME : `${DB_NAME}:${scope}`);
+      req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
+    });
   }
-  await new Promise<void>((resolve, reject) => {
-    const req = indexedDB.deleteDatabase(DB_NAME);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => resolve(); // best-effort; DB already deleted
-  });
+  connections.clear(); owner = 'guest';
 }

@@ -1,4 +1,4 @@
-import { openDb } from './idb';
+import { getStorageOwner, openDb } from './idb';
 
 const STORE_NAME = 'comments';
 
@@ -11,17 +11,13 @@ export interface DocumentComment {
   createdAt: number;
   /** A reply: the id of the comment that starts its thread. Absent or null for a thread's first comment. */
   parentId?: string | null;
-  /**
-   * The text the comment was made on, as it read then. A thread is anchored to
-   * the document by marks whose id is the first comment's id; comments from
-   * before anchoring existed (and threads whose text was deleted) have no mark.
-   */
+  /** The text the comment was made on. A thread is anchored to the text by marks whose id is its first comment's id. */
   quote?: string;
 }
 
 
-export async function listComments(documentId: string): Promise<DocumentComment[]> {
-  const db = await openDb();
+export async function listComments(documentId: string, scope = getStorageOwner()): Promise<DocumentComment[]> {
+  const db = await openDb(scope);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
     const index = tx.objectStore(STORE_NAME).index('documentId');
@@ -38,6 +34,7 @@ export async function addComment(
   documentId: string,
   authorName: string,
   body: string,
+  scope = getStorageOwner(),
   extra: { id?: string; parentId?: string | null; quote?: string } = {},
 ): Promise<DocumentComment> {
   const comment: DocumentComment = {
@@ -50,7 +47,7 @@ export async function addComment(
     ...(extra.parentId ? { parentId: extra.parentId } : {}),
     ...(extra.quote ? { quote: extra.quote.slice(0, 500) } : {}),
   };
-  const db = await openDb();
+  const db = await openDb(scope);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).put(comment);
@@ -60,9 +57,19 @@ export async function addComment(
   return comment;
 }
 
-export async function deleteComments(ids: string[]): Promise<void> {
+export async function updateComment(comment: DocumentComment, scope = getStorageOwner()): Promise<void> {
+  const db = await openDb(scope);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(comment);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function deleteComments(ids: string[], scope = getStorageOwner()): Promise<void> {
   if (!ids.length) return;
-  const db = await openDb();
+  const db = await openDb(scope);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
@@ -72,20 +79,10 @@ export async function deleteComments(ids: string[]): Promise<void> {
   });
 }
 
-export async function updateComment(comment: DocumentComment): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(comment);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export async function deleteCommentsForDocument(documentId: string): Promise<void> {
-  const comments = await listComments(documentId);
+export async function deleteCommentsForDocument(documentId: string, scope = getStorageOwner()): Promise<void> {
+  const comments = await listComments(documentId,scope);
   if (comments.length === 0) return;
-  const db = await openDb();
+  const db = await openDb(scope);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
@@ -98,14 +95,38 @@ export async function deleteCommentsForDocument(documentId: string): Promise<voi
 export async function replaceCommentsForDocument(
   documentId: string,
   comments: DocumentComment[],
+  scope = getStorageOwner(),
 ): Promise<void> {
-  await deleteCommentsForDocument(documentId);
+  await deleteCommentsForDocument(documentId,scope);
   if (comments.length === 0) return;
-  const db = await openDb();
+  const db = await openDb(scope);
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     for (const c of comments) store.put(c);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Comments brought in with an imported document (from Word), saved in one go on this device. */
+export async function saveImportedComments(
+  documentId: string,
+  comments: Array<Omit<DocumentComment, 'documentId'>>,
+  scope = getStorageOwner(),
+): Promise<void> {
+  if (!comments.length) return;
+  const db = await openDb(scope);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    for (const c of comments) {
+      store.put({
+        id: c.id, documentId, authorName: c.authorName.slice(0, 200) || 'Word user', body: c.body.trim().slice(0, 10000),
+        resolved: Boolean(c.resolved), createdAt: Number.isFinite(c.createdAt) ? c.createdAt : Date.now(),
+        ...(c.parentId ? { parentId: c.parentId } : {}), ...(c.quote ? { quote: c.quote.slice(0, 500) } : {}),
+      } satisfies DocumentComment);
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

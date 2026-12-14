@@ -1,4 +1,10 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest';
+import { File as NodeFile } from 'node:buffer';
+import { importDocumentFile } from '../importDocument';
+
+// jsdom has no Worker: run the Word converter's steps in place.
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
 import JSZip from 'jszip';
 import { $createParagraphNode, $createTextNode, $getRoot, createEditor, type ElementNode, type LexicalEditor } from 'lexical';
 import { $createHeadingNode } from '@lexical/rich-text';
@@ -8,8 +14,6 @@ import { EDITOR_NODES } from '../../components/editor/nodes/editorNodes';
 import { isOpenableUrl, normalizeLinkUrl, slugify, $getHeadingAnchor } from '../../components/editor/links/linkUtils';
 import { $applyLink, $removeLink } from '../../components/editor/links/linkActions';
 import { lexicalToDocxBlob } from '../exportDocx';
-import { lexicalToPdfDefinition } from '../pdfDocument';
-import { importDocumentFile } from '../importDocument';
 
 describe('link addresses', () => {
   it('normalises web, email and phone addresses and refuses unsafe ones', () => {
@@ -119,18 +123,10 @@ describe('exporting links', () => {
     expect(xml).toMatch(/<w:bookmarkStart [^>]*w:name="results_2026"/);
   });
 
-  it('makes links and in-document jumps in the PDF', () => {
-    const def = lexicalToPdfDefinition(docWithLinks, { title: 'T' });
-    const flat = JSON.stringify(def.content);
-    expect(flat).toContain('"link":"https://example.com/x"');
-    expect(flat).toContain('"linkToDestination":"results-2026"');
-    expect(flat).toContain('"id":"results-2026"');
-  });
-
   it('keeps links and heading bookmarks through a round trip via Word', async () => {
     const blob = await lexicalToDocxBlob(docWithLinks, 'Doc');
     const buffer = await new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
-    const result = await importDocumentFile(new File([buffer], 'Doc.docx'));
+    const result = await importDocumentFile(new NodeFile([new Uint8Array(buffer)], 'Doc.docx') as unknown as File);
     const json = result.content;
     expect(json).toContain('"url":"https://example.com/x"');
     expect(json).toContain('"url":"#results_2026"');

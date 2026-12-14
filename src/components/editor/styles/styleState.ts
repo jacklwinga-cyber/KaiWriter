@@ -129,6 +129,8 @@ export function $formattingAtSelection(base: StyleProps): StyleProps {
     if (run.color) out.color = `#${run.color.toLowerCase()}`;
     if (run.smallCaps) out.smallCaps = true;
     if (run.allCaps) out.allCaps = true;
+    // Line spacing is kept on the text in this editor.
+    if (run.lineHeight) out.lineHeight = run.lineHeight;
     if (text.hasFormat('bold')) out.bold = true;
     if (text.hasFormat('italic')) out.italic = true;
     if (text.hasFormat('underline')) out.underline = true;
@@ -138,7 +140,6 @@ export function $formattingAtSelection(base: StyleProps): StyleProps {
   const para = parseParagraphStyle($getBlockStyle(block));
   if (para.spaceBefore) out.spaceBeforePt = Math.round(para.spaceBefore * PX_TO_PT * 10) / 10;
   if (para.spaceAfter) out.spaceAfterPt = Math.round(para.spaceAfter * PX_TO_PT * 10) / 10;
-  if (para.lineHeight) out.lineHeight = para.lineHeight;
   if (para.indentLeft) out.indentLeftPt = Math.round(para.indentLeft * PX_TO_PT * 10) / 10;
   if (para.firstLine) out.firstLinePt = Math.round(para.firstLine * PX_TO_PT * 10) / 10;
   return out;

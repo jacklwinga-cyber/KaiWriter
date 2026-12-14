@@ -1,0 +1,13 @@
+.kw-signature{width:min(640px,94vw)}
+.kw-signature canvas{display:block;width:100%;height:auto;touch-action:none;background:white;border:1px solid var(--border-color);border-radius:8px;cursor:crosshair;margin:12px 0}
+.kw-signature-modes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.kw-signature-modes button[aria-pressed=true]{background:var(--accent-light);border-color:var(--accent-primary);color:var(--accent-primary)}
+.kw-signature-preview{background:#fff;border:1px solid var(--border-color);border-radius:8px;padding:24px;font-size:40px;overflow-wrap:anywhere;margin:16px 0}
+.kw-signature-preview img{max-width:100%;max-height:180px;display:block;margin:auto}
+.kw-signature-note{font-size:13px;color:var(--text-secondary);line-height:1.5}
+.kw-signature footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}
+.kw-symbol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px;max-height:340px;overflow:auto;padding:4px}
+.kw-symbol-grid button{display:flex;flex-direction:column;gap:6px;align-items:center;padding:12px 6px;min-height:80px}
+.kw-symbol-grid b{font-size:28px;font-weight:400}.kw-symbol-grid span{font-size:12px}
+
+.kw-signature input,.kw-signature select{font-size:16px}

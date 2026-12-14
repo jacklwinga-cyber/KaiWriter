@@ -4,14 +4,18 @@
  * the very PDF that Export as PDF makes, so the preview matches it; pdf-lib
  * copies pages out of it, so page numbers stay those of the whole document.
  */
-import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { PDFDocument } from 'pdf-lib';
+import { loadPdfRuntime } from './pdfRuntime';
 
-GlobalWorkerOptions.workerSrc = workerSrc;
+/** An open PDF; destroy() closes it and frees its worker resources. */
+export type OpenPdf = PDFDocumentProxy & { destroy(): Promise<void> };
 
-export async function openPdf(blob: Blob): Promise<PDFDocumentProxy> {
-  return getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+export async function openPdf(blob: Blob): Promise<OpenPdf> {
+  const pdf = await loadPdfRuntime();
+  const task = pdf.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  const doc = await task.promise;
+  return Object.assign(doc, { destroy: () => task.destroy() });
 }
 
 export interface RenderedPage {
@@ -32,7 +36,7 @@ export async function renderPage(pdf: PDFDocumentProxy, page: number, scale: num
   canvas.height = Math.ceil(viewport.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No canvas');
-  await p.render({ canvasContext: ctx, viewport }).promise;
+  await p.render({ canvas, canvasContext: ctx, viewport }).promise;
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Page could not be drawn'))), 'image/png'));
   canvas.width = 0;
   canvas.height = 0;
@@ -54,17 +58,32 @@ export async function selectPdfPages(blob: Blob, pages: number[]): Promise<Blob>
   return new Blob([bytes as BlobPart], { type: 'application/pdf' });
 }
 
-/** Print 300-dpi-ish pictures of the pages through a hidden frame (the same in every browser). */
-export async function printPdfPages(pdf: PDFDocumentProxy, pages: number[], onProgress?: (done: number) => void): Promise<void> {
+/** Pictures of the pages in an off-screen frame, ready to print at once. */
+export interface PrintFrame {
+  /** Opens the browser's print dialog for the frame; false when the browser refused. */
+  print(): boolean;
+  dispose(): void;
+}
+
+/**
+ * Draws the pages into an off-screen frame. Printing it is then immediate,
+ * so it stays tied to the click on Print (Safari and Firefox ignore print()
+ * called long after a click).
+ */
+export async function preparePrintFrame(pdf: PDFDocumentProxy, pages: number[], onProgress?: (done: number) => void, scale = 3): Promise<PrintFrame> {
   const rendered: RenderedPage[] = [];
+  const free = () => rendered.forEach((r) => URL.revokeObjectURL(r.url));
+  let frame: HTMLIFrameElement | null = null;
   try {
     for (const page of pages) {
-      rendered.push(await renderPage(pdf, page, 3));
+      rendered.push(await renderPage(pdf, page, scale));
       onProgress?.(rendered.length);
     }
-    const frame = document.createElement('iframe');
+    frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    frame.tabIndex = -1;
+    // Off screen but laid out (some browsers print a hidden or zero-size frame blank).
+    frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:900px;height:900px;border:0;opacity:0;pointer-events:none';
     document.body.appendChild(frame);
     const doc = frame.contentDocument!;
     // A named page per paper size, so mixed portrait and landscape pages print as they are.
@@ -79,15 +98,47 @@ export async function printPdfPages(pdf: PDFDocumentProxy, pages: number[], onPr
     }</body></html>`);
     doc.close();
     await Promise.all(Array.from(doc.images).map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; }))));
-    const win = frame.contentWindow!;
-    let removed = false;
-    const remove = () => { if (!removed) { removed = true; frame.remove(); } };
-    win.addEventListener('afterprint', () => setTimeout(remove, 500), { once: true });
-    setTimeout(remove, 60_000);
-    win.focus();
-    win.print();
-  } finally {
-    // Kept until printing is done (the frame shows them).
-    setTimeout(() => rendered.forEach((r) => URL.revokeObjectURL(r.url)), 60_000);
+  } catch (err) {
+    frame?.remove();
+    free();
+    throw err;
   }
+  const f = frame;
+  let disposed = false;
+  return {
+    print: () => {
+      if (disposed) return false;
+      try {
+        const win = f.contentWindow;
+        if (!win) return false;
+        win.focus();
+        win.print();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      f.remove();
+      free();
+    },
+  };
+}
+
+/** Print pictures of the pages through an off-screen frame (the same in every browser). */
+export async function printPdfPages(pdf: PDFDocumentProxy, pages: number[], onProgress?: (done: number) => void): Promise<boolean> {
+  const frame = await preparePrintFrame(pdf, pages, onProgress);
+  const ok = frame.print();
+  // Kept until printing is done (the frame shows the pages).
+  setTimeout(() => frame.dispose(), 60_000);
+  return ok;
+}
+
+/** Safari on iPhone and iPad prints the whole web page instead of a frame: open the PDF there. */
+export function printsFramesBadly(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }

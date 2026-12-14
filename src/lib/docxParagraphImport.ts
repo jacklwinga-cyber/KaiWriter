@@ -31,6 +31,7 @@ const twipsToPx = (v: string | null) => {
 export function paragraphCssFromPPr(pPr: Element | null): string {
   if (!pPr) return '';
   const fmt: Partial<ParagraphFormat> = {};
+  let lineHeight: number | null = null;
   const ind = childOf(pPr, 'ind');
   // List paragraphs take their indents from the list.
   if (ind && !childOf(pPr, 'numPr')) {
@@ -52,7 +53,7 @@ export function paragraphCssFromPPr(pPr: Element | null): string {
     const line = Number(attr(spacing, 'line'));
     const rule = attr(spacing, 'lineRule') ?? 'auto';
     // Multiples of single spacing (240 = single); exact heights are left to the default.
-    if (rule === 'auto' && Number.isFinite(line) && line > 0 && line !== 240) fmt.lineHeight = Math.round((line / 240) * 100) / 100;
+    if (rule === 'auto' && Number.isFinite(line) && line > 0 && line !== 240) lineHeight = Math.round((line / 240) * 100) / 100;
   }
   const tabsEl = childOf(pPr, 'tabs');
   if (tabsEl) {
@@ -67,7 +68,8 @@ export function paragraphCssFromPPr(pPr: Element | null): string {
     }
     if (tabs.length) fmt.tabs = tabs;
   }
-  const css = Object.keys(fmt).length ? buildParagraphStyle(fmt) : '';
+  // Line spacing is plain CSS on the paragraph (the paragraph format has no field for it).
+  const css = [Object.keys(fmt).length ? buildParagraphStyle(fmt) : '', lineHeight ? `line-height: ${lineHeight}` : ''].filter(Boolean).join('; ');
   // Alignment and page-break-before aren't paragraph CSS in KaiWriter: carried along, then applied to the block.
   const extra: string[] = [];
   const jc = JUSTIFY[attr(childOf(pPr, 'jc'), 'val') ?? ''];

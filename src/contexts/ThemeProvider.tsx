@@ -1,26 +1,27 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-interface ThemeContextType {
+export interface ThemeContextType {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
 }
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import {ThemeContext} from './ThemeContextState';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('kaiwriter-theme') as ThemeMode | null;
-    if (saved === 'light') return 'light';
+    try{const saved=localStorage.getItem('kaiwriter-theme');if(saved==='light'||saved==='dark'||saved==='system')return saved;}catch{/* Appearance still works when browser storage is unavailable. */}
     return 'dark';
   });
 
   useEffect(() => {
-    localStorage.setItem('kaiwriter-theme', theme);
+    try{localStorage.setItem('kaiwriter-theme',theme);}catch{/* Keep the selected appearance for this session. */}
     
     const applyTheme = () => {
       const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme=isDark?'dark':'light';
+      document.documentElement.style.colorScheme=isDark?'dark':'only light';
       if (isDark) {
         document.documentElement.classList.add('dark-theme');
       } else {
@@ -44,10 +45,3 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
-}

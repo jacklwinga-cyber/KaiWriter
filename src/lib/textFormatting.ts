@@ -3,7 +3,6 @@
  * the Word and PDF exports: fonts, sizes, colours, highlights, spacing,
  * indents and line spacing.
  */
-import { parseParagraphStyle, type ParagraphFormat } from './paragraphFormat';
 
 export const PX_TO_PT = 0.75;
 /** 1 px = 15 twentieths of a point (twips). */
@@ -106,55 +105,4 @@ export function runFormat(style: string | undefined): RunFormat {
     if (Number.isFinite(n) && n !== 0) out.letterSpacingPt = ls.endsWith('pt') ? n : ls.endsWith('em') ? n * 12 : n * PX_TO_PT;
   }
   return out;
-}
-
-interface BlockLike {
-  style?: string;
-  $?: Record<string, unknown>;
-  children?: BlockLike[];
-  type?: string;
-}
-
-/** A block's paragraph format (spacing, indents, line spacing), from its saved state. */
-export function blockFormat(node: BlockLike): ParagraphFormat {
-  const saved = typeof node.$?.kwPara === 'string' ? node.$.kwPara : '';
-  const fmt = parseParagraphStyle(node.style || saved);
-  if (!fmt.lineHeight) {
-    // Older documents set line spacing on the text: use the largest.
-    let lh = 0;
-    const walk = (children: BlockLike[] | undefined) => {
-      for (const c of children ?? []) {
-        if (c.type === 'text') lh = Math.max(lh, runFormat(c.style).lineHeight ?? 0);
-        else walk(c.children);
-      }
-    };
-    walk(node.children);
-    if (lh) fmt.lineHeight = lh;
-  }
-  return fmt;
-}
-
-/** Word paragraph spacing and indents (twips; line in 240ths of a line). */
-export function docxParagraphLayout(fmt: ParagraphFormat, indentLevel = 0) {
-  const spacing: { before?: number; after?: number; line?: number } = {};
-  if (fmt.spaceBefore) spacing.before = Math.round(fmt.spaceBefore * PX_TO_TWIP);
-  if (fmt.spaceAfter) spacing.after = Math.round(fmt.spaceAfter * PX_TO_TWIP);
-  if (fmt.lineHeight) spacing.line = Math.round(fmt.lineHeight * 240);
-  const indent: { left?: number; right?: number; firstLine?: number; hanging?: number } = {};
-  const left = Math.round(fmt.indentLeft * PX_TO_TWIP) + indentLevel * INDENT_STEP_TWIPS;
-  if (left) indent.left = left;
-  if (fmt.indentRight) indent.right = Math.round(fmt.indentRight * PX_TO_TWIP);
-  if (fmt.firstLine > 0) indent.firstLine = Math.round(fmt.firstLine * PX_TO_TWIP);
-  if (fmt.firstLine < 0) indent.hanging = Math.round(-fmt.firstLine * PX_TO_TWIP);
-  // Word measures tab stops from the left margin, as the ruler does.
-  const tabStops = (fmt.tabs ?? []).map((t) => ({
-    type: t.align,
-    position: Math.round(t.position * PX_TO_TWIP),
-    ...(t.leader && t.leader !== 'none' ? { leader: t.leader } : {}),
-  }));
-  return {
-    ...(Object.keys(spacing).length ? { spacing } : {}),
-    ...(Object.keys(indent).length ? { indent } : {}),
-    ...(tabStops.length ? { tabStops } : {}),
-  };
 }

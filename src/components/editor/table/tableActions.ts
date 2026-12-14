@@ -5,6 +5,8 @@
  */
 import {
   $computeTableMap,
+  $createTableSelectionFrom,
+  $createTableNode,
   $createTableNodeWithDimensions,
   $deleteTableColumnAtSelection,
   $deleteTableRowAtSelection,
@@ -24,11 +26,15 @@ import {
 import { $findMatchingParent } from '@lexical/utils';
 import {
   $createParagraphNode,
+  $createTabNode,
   $createTextNode,
   $getSelection,
+  $setSelection,
   $isElementNode,
   $isRangeSelection,
+  $parseSerializedNode,
   type LexicalNode,
+  type SerializedLexicalNode,
 } from 'lexical';
 import {
   $getCellBorders,
@@ -38,7 +44,11 @@ import {
   type BorderSide,
   type CellBorders,
   type TableDesign,
+  $getCellTextDir,
+  $setCellTextDir,
 } from './tableDesign';
+import { evaluateFormula, formatResult } from './tableFormula';
+import { $createFormulaText, normalizeFormulaField } from './formulaField';
 
 // ── Finding the table and cells ───────────────────────────────────────────
 
@@ -158,6 +168,72 @@ export function $splitSelectedCell(): boolean {
   return split;
 }
 
+// ── Split table and convert to text ───────────────────────────────────────
+
+/**
+ * A fresh copy of a node and everything in it. Rows and text are copied out of a
+ * table rather than moved: the table library keeps watching a table's page
+ * elements and fails if nodes move between tables (for example on Undo).
+ */
+function $deepCopy<T extends LexicalNode>(node: T): T {
+  const serialize = (n: LexicalNode): SerializedLexicalNode => ({
+    ...n.exportJSON(),
+    ...($isElementNode(n) ? { children: n.getChildren().map(serialize) } : {}),
+  } as SerializedLexicalNode);
+  return $parseSerializedNode(serialize(node)) as T;
+}
+
+/**
+ * Word's Split Table: the cursor's row and the rows below it become a second
+ * table, with an empty paragraph between the two. Refused when a merged cell
+ * spans the split.
+ */
+export function $splitTable(): 'ok' | 'first-row' | 'merged' | 'none' {
+  const ctx = $tableContext();
+  if (!ctx) return 'none';
+  const { table, anchor } = ctx;
+  const rows = table.getChildren().filter($isTableRowNode);
+  const [map, cellMap] = $computeTableMap(table, anchor, anchor);
+  const at = cellMap.startRow;
+  if (at === 0) return 'first-row';
+  // A cell above the split may not reach into or below it.
+  for (const row of map.slice(0, at)) for (const entry of row) if (entry && entry.startRow + entry.cell.getRowSpan() > at) return 'merged';
+  const second = $createTableNode();
+  const widths = table.getColWidths();
+  if (widths) second.setColWidths([...widths]);
+  second.setFormat(table.getFormatType());
+  const design = $getTableDesign(table);
+  if (design) $setTableDesign(second, design);
+  for (const row of rows.slice(at)) { second.append($deepCopy(row)); row.remove(); }
+  const gap = $createParagraphNode();
+  table.insertAfter(gap);
+  gap.insertAfter(second);
+  gap.select();
+  return 'ok';
+}
+
+/** Word's Convert Table to Text: each row becomes a paragraph, its cells separated by tabs. */
+export function $convertTableToText(): boolean {
+  const ctx = $tableContext();
+  if (!ctx) return false;
+  const paragraphs = ctx.table.getChildren().filter($isTableRowNode).map((row) => {
+    const paragraph = $createParagraphNode();
+    row.getChildren().filter($isTableCellNode).forEach((cell, i) => {
+      if (i) paragraph.append($createTabNode());
+      cell.getChildren().forEach((block, j) => {
+        if (j) paragraph.append($createTextNode(' '));
+        if ($isElementNode(block)) paragraph.append(...block.getChildren().map($deepCopy));
+      });
+    });
+    return paragraph;
+  });
+  let last: LexicalNode = ctx.table;
+  for (const paragraph of paragraphs) { last.insertAfter(paragraph); last = paragraph; }
+  ctx.table.remove();
+  (paragraphs[0] ?? null)?.selectStart();
+  return paragraphs.length > 0;
+}
+
 // ── Size ──────────────────────────────────────────────────────────────────
 
 /** Give every column the same width (keeping the table's total width). */
@@ -223,7 +299,7 @@ export function $setVerticalAlign(align: 'top' | 'middle' | 'bottom'): void {
   for (const cell of ctx.cells) cell.setVerticalAlign(align);
 }
 
-export type BorderPreset = 'all' | 'outside' | 'inside' | 'top' | 'bottom' | 'left' | 'right' | 'none';
+export type BorderPreset = 'all' | 'outside' | 'inside' | 'insideH' | 'insideV' | 'top' | 'bottom' | 'left' | 'right' | 'diagDown' | 'diagUp' | 'none';
 
 /**
  * Apply a border to the selected cells, as Word's Borders menu does: "all",
@@ -236,6 +312,7 @@ export function $applyBorders(preset: BorderPreset, side: BorderSide): void {
   const map = $tableMap(ctx.table);
   const rect = rectOf(map, ctx.cells);
   if (!rect) return;
+  const diagonalOn = { diagDown: ctx.cells.every((c) => Boolean($getCellBorders(c).diagDown)), diagUp: ctx.cells.every((c) => Boolean($getCellBorders(c).diagUp)) };
   const seen = new Set<string>();
   for (let r = rect.top; r <= rect.bottom; r += 1) {
     for (let c = rect.left; c <= rect.right; c += 1) {
@@ -254,7 +331,11 @@ export function $applyBorders(preset: BorderPreset, side: BorderSide): void {
         case 'all': (['top', 'right', 'bottom', 'left'] as const).forEach(set); break;
         case 'outside': (['top', 'right', 'bottom', 'left'] as const).forEach((s) => { if (edge[s]) set(s); }); break;
         case 'inside': (['top', 'right', 'bottom', 'left'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
+        case 'insideH': (['top', 'bottom'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
+        case 'insideV': (['left', 'right'] as const).forEach((s) => { if (!edge[s]) set(s); }); break;
         case 'top': case 'bottom': case 'left': case 'right': if (edge[preset]) set(preset); break;
+        // A diagonal goes across every selected cell; choosing it again takes it away.
+        case 'diagDown': case 'diagUp': if (diagonalOn[preset]) delete borders[preset]; else set(preset); break;
         case 'none': break;
       }
       $setCellBorders(cell, borders);
@@ -431,4 +512,167 @@ function $createTableRowLike(cells: number) {
   const row = table.getFirstChildOrThrow();
   row.remove();
   return row;
+}
+
+/**
+ * Table Design ▸ Border Painter: draws the pen on one edge of a cell (the edge
+ * nearest where it was clicked), and on the same edge of the cell next to it,
+ * so the line shows whichever cell draws it. Returns false outside a table cell.
+ */
+export function $paintCellEdge(cell: LexicalNode, side: 'top' | 'right' | 'bottom' | 'left', pen: BorderSide): boolean {
+  if (!$isTableCellNode(cell)) return false;
+  const table = $findMatchingParent(cell, $isTableNode);
+  if (!$isTableNode(table)) return false;
+  const map = $tableMap(table);
+  let at: { row: number; col: number } | null = null;
+  map.forEach((row, r) => row.forEach((entry, c) => { if (!at && entry?.cell.is(cell)) at = { row: r, col: c }; }));
+  $setCellBorders(cell, { ...$getCellBorders(cell), [side]: { ...pen } });
+  if (!at) return true;
+  const { row, col } = at as { row: number; col: number };
+  const neighbour = side === 'top' ? map[row - 1]?.[col]
+    : side === 'bottom' ? map[row + cell.getRowSpan()]?.[col]
+      : side === 'left' ? map[row]?.[col - 1]
+        : map[row]?.[col + cell.getColSpan()];
+  const opposite = ({ top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const)[side];
+  if (neighbour && !neighbour.cell.is(cell)) $setCellBorders(neighbour.cell, { ...$getCellBorders(neighbour.cell), [opposite]: { ...pen } });
+  return true;
+}
+
+/**
+ * Which of Word's Borders menu items are on for the selected cells (the ticks
+ * in that menu): an edge counts when every cell along it has its own border there.
+ */
+export function $bordersState(): Partial<Record<BorderPreset, boolean>> {
+  const ctx = $tableContext();
+  if (!ctx) return {};
+  const map = $tableMap(ctx.table);
+  const rect = rectOf(map, ctx.cells);
+  if (!rect) return {};
+  const on = { top: true, bottom: true, left: true, right: true, insideH: true, insideV: true };
+  let insideHSeen = false;
+  let insideVSeen = false;
+  let any = false;
+  const has = (b: BorderSide | undefined) => Boolean(b && b.width > 0 && b.style !== 'none');
+  for (let r = rect.top; r <= rect.bottom; r += 1) {
+    for (let c = rect.left; c <= rect.right; c += 1) {
+      const entry = map[r]?.[c];
+      if (!entry) continue;
+      const b = $getCellBorders(entry.cell);
+      if (Object.values(b).some(has)) any = true;
+      if (r === rect.top && !has(b.top)) on.top = false;
+      if (r === rect.bottom && !has(b.bottom)) on.bottom = false;
+      if (c === rect.left && !has(b.left)) on.left = false;
+      if (c === rect.right && !has(b.right)) on.right = false;
+      if (r < rect.bottom) { insideHSeen = true; if (!has(b.bottom)) on.insideH = false; }
+      if (c < rect.right) { insideVSeen = true; if (!has(b.right)) on.insideV = false; }
+    }
+  }
+  const insideH = insideHSeen && on.insideH;
+  const insideV = insideVSeen && on.insideV;
+  const outside = on.top && on.bottom && on.left && on.right;
+  const inside = (insideH || !insideHSeen) && (insideV || !insideVSeen) && (insideHSeen || insideVSeen);
+  const diagonal = (k: 'diagDown' | 'diagUp') => ctx.cells.every((cell) => has($getCellBorders(cell)[k]));
+  return { top: on.top, bottom: on.bottom, left: on.left, right: on.right, insideH, insideV, outside, inside, all: outside && inside, none: !any, diagDown: diagonal('diagDown'), diagUp: diagonal('diagUp') };
+}
+
+/** Word's Select menu: the cell, its row, its column, or the whole table. */
+export function $selectTablePart(part: 'cell' | 'row' | 'column' | 'table'): { table: TableNode; anchor: TableCellNode; focus: TableCellNode } | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const map = $tableMap(ctx.table);
+  if (!map.length) return null;
+  let r = -1;
+  let c = -1;
+  map.forEach((row, ri) => row.forEach((m, ci) => { if (r < 0 && m.cell.is(ctx.anchor)) { r = ri; c = ci; } }));
+  if (r < 0) return null;
+  const last = map.length - 1;
+  const lastCol = map[0].length - 1;
+  const [r1, c1, r2, c2] = part === 'cell' ? [r, c, r, c] : part === 'row' ? [r, 0, r, lastCol] : part === 'column' ? [0, c, last, c] : [0, 0, last, lastCol];
+  const anchor = map[r1][c1].cell;
+  const focus = map[r2][c2].cell;
+  $setSelection($createTableSelectionFrom(ctx.table, anchor, focus));
+  return { table: ctx.table, anchor, focus };
+}
+
+/** Horizontal alignment of the text in the selected cells (Word's cell alignment grid). */
+export function $setCellTextAlign(align: 'left' | 'center' | 'right'): void {
+  const ctx = $tableContext();
+  if (!ctx) return;
+  for (const cell of ctx.cells) {
+    for (const child of cell.getChildren()) {
+      if ($isElementNode(child)) child.setFormat(align === 'left' ? '' : align);
+    }
+  }
+}
+
+export function $cellTextAlign(cell: TableCellNode): 'left' | 'center' | 'right' {
+  const first = cell.getFirstChild();
+  const f = first && $isElementNode(first) ? first.getFormatType() : '';
+  return f === 'center' ? 'center' : f === 'right' || f === 'end' ? 'right' : 'left';
+}
+
+/**
+ * Word's Eraser: remove the line between this cell and the one beyond the
+ * given edge by merging the two. Only when they line up exactly (the same
+ * height for a side-by-side pair, the same width for a stacked pair).
+ */
+export function $eraseCellEdge(cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left'): boolean {
+  const table = $findMatchingParent(cell, $isTableNode) as TableNode | null;
+  if (!table) return false;
+  const map = $tableMap(table);
+  let pos: { r: number; c: number } | null = null;
+  map.forEach((row, r) => row.forEach((m, c) => { if (!pos && m.cell.is(cell)) pos = { r, c }; }));
+  if (!pos) return false;
+  const { r, c } = pos as { r: number; c: number };
+  const rs = cell.getRowSpan();
+  const cs = cell.getColSpan();
+  const at = (rr: number, cc: number) => map[rr]?.[cc] ?? null;
+  const other = side === 'right' ? at(r, c + cs) : side === 'left' ? at(r, c - 1) : side === 'bottom' ? at(r + rs, c) : at(r - 1, c);
+  if (!other || other.cell.is(cell)) return false;
+  const o = other.cell;
+  const sideways = side === 'left' || side === 'right';
+  const lined = sideways
+    ? other.startRow === r && o.getRowSpan() === rs
+    : other.startColumn === c && o.getColSpan() === cs;
+  if (!lined) return false;
+  const merged = $mergeCells([cell, o]);
+  return merged !== null;
+}
+
+/** Word's Text Direction button: across, then down, then up, then back across. */
+export function $cycleTextDirection(): void {
+  const ctx = $tableContext();
+  if (!ctx) return;
+  const current = $getCellTextDir(ctx.anchor);
+  const next = !current ? 'tbrl' : current === 'tbrl' ? 'btlr' : undefined;
+  for (const cell of ctx.cells) $setCellTextDir(cell, next);
+}
+
+/** The text of each grid position (a merged cell's text only at its top-left), and where the cursor cell is. */
+export function $tableTextGrid(): { grid: string[][]; row: number; col: number } | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const map = $tableMap(ctx.table);
+  let row = -1;
+  let col = -1;
+  const grid = map.map((cells, r) => cells.map((m, c) => {
+    if (row < 0 && m.cell.is(ctx.anchor)) { row = r; col = c; }
+    return m.startRow === r && m.startColumn === c ? m.cell.getTextContent() : '';
+  }));
+  return row < 0 ? null : { grid, row, col };
+}
+
+/** Table Layout ▸ Formula: put the result at the cursor. Returns a message when it can't. */
+export function $insertFormulaResult(formula: string, format: string): string | null {
+  const at = $tableTextGrid();
+  if (!at) return 'Put the cursor in a table cell first.';
+  const result = evaluateFormula(formula, at.grid, at.row, at.col);
+  if (typeof result !== 'number') return result.error;
+  const selection = $getSelection();
+  const field = normalizeFormulaField({ formula, format });
+  if (!$isRangeSelection(selection)) return 'Put the cursor in a table cell first.';
+  // A field, as in Word: it keeps the formula and updates as the table changes (F9 updates it now).
+  if (field) selection.insertNodes([$createFormulaText(formatResult(result, field.format), field)]);
+  else selection.insertText(formatResult(result, format));
+  return null;
 }

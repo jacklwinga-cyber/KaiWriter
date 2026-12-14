@@ -119,12 +119,12 @@ export function $checkAccessibility(pageColor?: string): AccessibilityIssue[] {
   for (const { node } of $dfs()) {
     if ($isImageNode(node)) {
       const json = node.exportJSON();
-      if (!json.decorative && !json.altText?.trim()) {
-        const what = json.drawing ? (json.drawing.kind === 'chart' ? 'A chart' : json.drawing.kind === 'smartart' ? 'A SmartArt diagram' : 'A shape or text box') : 'A picture';
+      if (!json.altText?.trim() && !json.decorative) {
+        const what = 'A picture';
         issues.push({
           id: `alt-text:${node.getKey()}`, rule: 'alt-text', severity: 'error', key: node.getKey(),
           title: `${what} has no alt text`,
-          detail: 'Select it and choose “Alt text and size…” on its toolbar, or mark it as decorative.',
+          detail: 'Type a short description of the picture below.',
         });
       }
     } else if ($isHeadingNode(node)) {

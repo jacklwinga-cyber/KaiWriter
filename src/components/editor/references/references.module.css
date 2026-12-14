@@ -19,13 +19,13 @@
   font-size: 0.7em;
   vertical-align: super;
   line-height: 0;
-  color: var(--brand-primary, #5b3cc4);
+  color: var(--accent-primary, #5b3cc4);
   padding: 0 1px;
 }
 
 .noteMark:focus-visible,
 .crossRef:focus-visible {
-  outline: 2px solid var(--brand-primary, #5b3cc4);
+  outline: 2px solid var(--accent-primary, #5b3cc4);
 }
 
 .crossRef {
@@ -148,7 +148,7 @@
 .tocTitle {
   font-size: 1.35em;
   font-weight: 600;
-  color: var(--brand-primary, #2f5496);
+  color: var(--accent-primary, #2f5496);
   margin: 0 0 0.4em;
 }
 
@@ -159,7 +159,7 @@
 }
 .equation:hover,
 .equation:focus-visible {
-  background: color-mix(in srgb, var(--brand-primary, #6b46c1) 10%, transparent);
+  background: color-mix(in srgb, var(--accent-primary, #6b46c1) 10%, transparent);
   outline: none;
 }
 .equationEmpty {

@@ -1,11 +1,10 @@
 /** Change Case (Shift+F3), Grow/Shrink Font (Ctrl+] / Ctrl+[) and Format Painter. */
 import { useEffect, useRef, useState } from 'react';
-import { $beforeFormatChange } from '../trackChanges';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import { $getSelection, $isRangeSelection, $setSelection, COMMAND_PRIORITY_HIGH, type BaseSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND, KEY_ESCAPE_COMMAND } from 'lexical';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
-import { fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
+import { fontSizeInPixels, stepFontSize } from '../../../lib/fontList';
 import { $changeCase } from '../textTools/textCase';
 import {
   $copyFormat,
@@ -16,7 +15,7 @@ import {
   setPainterState,
   type CopiedFormat,
 } from '../textTools/formatPainter';
-import { reportImageError as showEditorNotice } from '../imageInsert';
+import { showEditorNotice } from '../editorNotice';
 import { FontDialog, type FontSettings } from '../textTools/FontDialog';
 import { $applyFontSettings, $readFontSettings, OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 
@@ -89,9 +88,8 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
           const selection = $getSelection();
           if (!$isRangeSelection(selection)) return false;
           event.preventDefault();
-          const current = fontSizeInPoints($getSelectionStyleValueForProperty(selection, 'font-size', '16px')) ?? 12;
-          $beforeFormatChange(selection);
-          $patchStyleText(selection, { 'font-size': `${stepFontSize(String(current), grow ? 1 : -1)}pt` });
+          const current = fontSizeInPixels($getSelectionStyleValueForProperty(selection, 'font-size', '16px')) ?? 16;
+          $patchStyleText(selection, { 'font-size': `${stepFontSize(String(current), grow ? 1 : -1)}px` });
           return true;
         }
         return false;

@@ -6,13 +6,8 @@ import {
   maxRewriteLength,
   parseRewriteReply,
   REWRITE_STYLES,
-} from '../../../supabase/functions/_shared/rewriteCore';
-import {
-  effectivePlan,
-  parseDailyLimits,
-  quotaAfterReserve,
-  usageDay,
-} from '../../../supabase/functions/_shared/aiUsageCore';
+  InvalidRewriteError,
+} from '../rewriteCore';
 
 describe('rewrite prompt', () => {
   it('treats the document as data and asks for JSON', () => {
@@ -54,13 +49,13 @@ describe('parseRewriteReply', () => {
 
   it('rejects replies that are not the expected JSON', () => {
     for (const raw of ['Sure! Here you go', '{"text":"x"}', '{"rewrite": 5}', '{"rewrite":"   "}', '{bad json}']) {
-      expect(() => parseRewriteReply(raw, original, 'improve')).toThrow(expect.objectContaining({ code: 'invalid_response' }));
+      expect(() => parseRewriteReply(raw, original, 'improve')).toThrow(InvalidRewriteError);
     }
   });
 
   it('rejects implausibly long rewrites for the style', () => {
     const long = JSON.stringify({ rewrite: 'word '.repeat(200) });
-    expect(() => parseRewriteReply(long, original, 'concise')).toThrow(expect.objectContaining({ code: 'invalid_response' }));
+    expect(() => parseRewriteReply(long, original, 'concise')).toThrow(InvalidRewriteError);
     expect(maxRewriteLength('x'.repeat(100), 'expand')).toBe(1_600);
     expect(maxRewriteLength('x'.repeat(100), 'summarize')).toBe(220);
   });
@@ -82,25 +77,4 @@ describe('parseRewriteReply', () => {
   });
 });
 
-describe('AI usage limits', () => {
-  it('reads limits from the environment, falling back on invalid values', () => {
-    const env: Record<string, string> = { WRITING_ASSIST_DAILY_LIMIT_FREE: '10', WRITING_ASSIST_DAILY_LIMIT_PRO: 'lots' };
-    expect(parseDailyLimits((k) => env[k])).toEqual({ free: 10, pro: 500, teams: 500 });
-    expect(parseDailyLimits(() => '0').free).toBe(0);
-    expect(parseDailyLimits(() => '-3').free).toBe(25);
-  });
 
-  it('applies a paid plan only while the subscription is active', () => {
-    expect(effectivePlan(null)).toBe('free');
-    expect(effectivePlan({ plan: 'pro', status: 'active' })).toBe('pro');
-    expect(effectivePlan({ plan: 'teams', status: 'trialing' })).toBe('teams');
-    expect(effectivePlan({ plan: 'pro', status: 'canceled' })).toBe('free');
-    expect(effectivePlan({ plan: 'enterprise', status: 'active' })).toBe('free');
-  });
-
-  it('counts per UTC day and reports what is left', () => {
-    expect(usageDay(new Date('2026-10-25T23:59:59-05:00'))).toBe('2026-10-26');
-    expect(quotaAfterReserve(3, 25)).toEqual({ limit: 25, remaining: 22 });
-    expect(quotaAfterReserve('nope', 25)).toBeNull();
-  });
-});

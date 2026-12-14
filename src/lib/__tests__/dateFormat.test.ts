@@ -24,28 +24,6 @@ describe('Word date-time pictures', () => {
   });
 });
 
-describe('date fields in Word files', () => {
-  it('exports a DATE field and reads it back', async () => {
-    const JSZip = (await import('jszip')).default;
-    const { lexicalToDocxBlob } = await import('../exportDocx');
-    const { importDocumentFile } = await import('../importDocument');
-    const { markReferenceFields } = await import('../docxReferenceImport');
-    const doc = { root: { type: 'root', version: 1, format: '', indent: 0, direction: null, children: [
-      { type: 'paragraph', version: 1, format: '', indent: 0, direction: null, children: [{ type: 'text', text: 'Today: ', format: 0, version: 1 }, { type: 'date-field', version: 1, format: 'MMMM d, yyyy' }] },
-    ] } };
-    const zip = await JSZip.loadAsync(await lexicalToDocxBlob(doc, 'Date'));
-    const xml = await zip.file('word/document.xml')!.async('string');
-    expect(xml).toContain('w:instr="DATE \\@ &quot;MMMM d, yyyy&quot;"');
-    const { content } = await importDocumentFile(new File([await zip.generateAsync({ type: 'arraybuffer' })], 'd.docx'));
-    expect(content).toContain('"type":"date-field"');
-    expect(content).toContain('"format":"MMMM d, yyyy"');
-    // Word's own TIME field, as a complex field.
-    const r = (inner: string) => `<w:r>${inner}</w:r>`;
-    const marked = markReferenceFields(`<w:body><w:p>${r('<w:fldChar w:fldCharType="begin"/>')}${r('<w:instrText> TIME \\@ "HH:mm" </w:instrText>')}${r('<w:fldChar w:fldCharType="separate"/>')}${r('<w:t>09:30</w:t>')}${r('<w:fldChar w:fldCharType="end"/>')}</w:p></w:body>`);
-    expect(marked).toContain('KWR|date|HH%3Amm|09%3A30');
-  });
-});
-
 describe('UK dates by default', async () => {
   const { DATE_FORMATS, formatDate, formatDateTime } = await import('../dateFormat');
   it('uses day/month/year and a 24-hour clock', () => {

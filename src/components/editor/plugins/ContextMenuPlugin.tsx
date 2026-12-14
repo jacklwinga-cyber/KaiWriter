@@ -18,7 +18,7 @@ import { openableUrl } from '../links/openableUrl';
 import { NEW_COMMENT_COMMAND, FOCUS_COMMENT_COMMAND } from '../comments/commentCommands';
 import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { pasteFromClipboard } from '../paste/clipboardPaste';
-import { reportImageError as showEditorNotice } from '../imageInsert';
+import { showEditorNotice } from '../editorNotice';
 
 interface MenuItem { label: string; keys?: string; run: () => void; danger?: boolean }
 type Entry = MenuItem | 'separator';
@@ -95,6 +95,8 @@ export function ContextMenuPlugin() {
       'separator',
       { label: 'Alt text and size…', run: () => openImagePanel(key, 'picture') },
       { label: 'Wrap text…', run: () => openImagePanel(key, 'wrap') },
+      { label: 'Border…', run: () => openImagePanel(key, 'border') },
+      { label: 'Insert caption…', run: () => openImagePanel(key, 'caption') },
       'separator',
       { label: 'Delete picture', danger: true, run: () => editor.update(() => $getNodeByKey(key)?.remove()) },
     );

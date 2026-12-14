@@ -1,0 +1,10 @@
+import {it,expect,vi,afterEach} from 'vitest';
+import {render,screen,fireEvent,cleanup} from '@testing-library/react';
+import {RibbonIconButton} from '../../components/editor/ribbon/RibbonIconButton';
+afterEach(cleanup);
+it('renders an icon with a tooltip and accessible action name',()=>{render(<RibbonIconButton>Footnote…</RibbonIconButton>);const button=screen.getByRole('button',{name:'Footnote…'});expect(button.getAttribute('title')).toBe('Footnote…');expect(button.querySelector('svg')).toBeTruthy();expect(button.textContent).toBe('Footnote');});
+it('keeps reference actions visually distinct',()=>{const {container}=render(<><RibbonIconButton>Footnote…</RibbonIconButton><RibbonIconButton>Endnote…</RibbonIconButton><RibbonIconButton>Insert citation</RibbonIconButton></>);const icons=Array.from(container.querySelectorAll('svg')).map(n=>n.innerHTML);expect(new Set(icons).size).toBe(3);});
+it('preserves handlers, disabled state and pressed state',()=>{const click=vi.fn();const {rerender}=render(<RibbonIconButton onClick={click} aria-pressed>Picture</RibbonIconButton>);fireEvent.click(screen.getByRole('button',{name:'Picture'}));expect(click).toHaveBeenCalledTimes(1);expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('true');rerender(<RibbonIconButton disabled onClick={click}>Picture</RibbonIconButton>);fireEvent.click(screen.getByRole('button'));expect(click).toHaveBeenCalledTimes(1);});
+it('uses explicit labels for compact heading style buttons',()=>{render(<RibbonIconButton title="Heading 1"><span>AaBb</span><span>Heading 1</span></RibbonIconButton>);expect(screen.getByRole('button',{name:'Heading 1'}).querySelector('svg')).toBeTruthy();});
+
+it('shows meaningful labels for theme choices and mail merge actions',()=>{render(<><RibbonIconButton><b>Editorial</b><small>Georgia</small></RibbonIconButton><RibbonIconButton>Save merged Word letters</RibbonIconButton></>);expect(screen.getByText('Editorial')).toBeTruthy();expect(screen.getByText('Merge letters')).toBeTruthy();expect(screen.getByRole('button',{name:'Editorial Georgia'})).toBeTruthy();});

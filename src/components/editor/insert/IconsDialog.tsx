@@ -6,7 +6,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { Shell } from '../dialogShell';
 import { button, field, primary } from '../dialogStyles';
-import { INSERT_IMAGE_COMMAND } from '../imageInsert';
+import { INSERT_IMAGE_COMMAND } from '../editorCommands';
+import { svgToPng } from '../../../lib/rasterize';
 import { ICONS, ICON_GROUPS, iconLabel, iconSvgDataUrl } from './iconSet';
 
 export function IconsDialog({ onClose }: { onClose: () => void }) {
@@ -24,7 +25,7 @@ export function IconsDialog({ onClose }: { onClose: () => void }) {
     for (const name of picked) {
       const svg = grid.current?.querySelector(`[data-icon="${name}"] svg`);
       if (!svg) continue;
-      editor.dispatchCommand(INSERT_IMAGE_COMMAND, { src: iconSvgDataUrl(svg.outerHTML, color), altText: iconLabel(name), width: 96, height: 96 });
+      void svgToPng(iconSvgDataUrl(svg.outerHTML, color), 96, 96, 3).then((src) => editor.dispatchCommand(INSERT_IMAGE_COMMAND, { src, altText: iconLabel(name), width: 96, height: 96 }));
     }
     onClose();
   };
@@ -49,7 +50,7 @@ export function IconsDialog({ onClose }: { onClose: () => void }) {
                   <button key={name} type="button" data-icon={name} aria-pressed={on} title={iconLabel(name)} aria-label={iconLabel(name)} onClick={() => toggle(name)}
                     onDoubleClick={() => { setPicked([name]); requestAnimationFrame(() => document.getElementById('kw-icons-insert')?.click()); }}
                     style={{ width: 48, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6, cursor: 'pointer', color: 'inherit',
-                      border: on ? '2px solid var(--brand-primary)' : '1px solid var(--border-color)', background: on ? 'var(--accent-light, rgba(109,40,217,0.08))' : 'var(--bg-primary)' }}>
+                      border: on ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)', background: on ? 'var(--accent-light, rgba(109,40,217,0.08))' : 'var(--bg-primary)' }}>
                     <Icon size={28} strokeWidth={1.75} aria-hidden />
                   </button>
                 );

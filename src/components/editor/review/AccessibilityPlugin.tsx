@@ -69,6 +69,24 @@ function fixFor(issue: AccessibilityIssue): { label: string; apply: () => void }
   }
 }
 
+/** Missing alt text: typed in place. */
+function AltTextFix({ editor, issue }: { editor: LexicalEditor; issue: AccessibilityIssue }) {
+  const [text, setText] = useState('');
+  const save = () => {
+    const alt = text.trim().slice(0, 500);
+    if (alt) editor.update(() => { const node = $getNodeByKey(issue.key); if ($isImageNode(node)) node.setAltText(alt); });
+  };
+  return (
+    <div style={{ display: 'flex', gap: 6, marginTop: 6, marginLeft: 21 }}>
+      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }}
+        aria-label="Alt text" placeholder="e.g. Bar chart of sales by month" maxLength={500}
+        style={{ flex: 1, minWidth: 0, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12 }} />
+      <button type="button" disabled={!text.trim()} onClick={save}
+        style={{ padding: '3px 10px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 12 }}>Save</button>
+    </div>
+  );
+}
+
 const RULE_ORDER: IssueRule[] = ['alt-text', 'empty-heading', 'table-header', 'heading-order', 'contrast'];
 
 export function AccessibilityPlugin({ pageColor }: { pageColor?: string }) {
@@ -126,6 +144,7 @@ export function AccessibilityPlugin({ pageColor }: { pageColor?: string }) {
                         <span style={{ display: 'block', color: 'var(--text-secondary)', marginTop: 2 }}>{issue.detail}</span>
                       </span>
                     </button>
+                    {issue.rule === 'alt-text' && <AltTextFix editor={editor} issue={issue} />}
                     {fix && (
                       <button type="button" onClick={() => editor.update(fix.apply)}
                         style={{ marginTop: 6, marginLeft: 21, padding: '3px 10px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 12 }}>

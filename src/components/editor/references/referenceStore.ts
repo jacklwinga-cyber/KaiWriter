@@ -5,7 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { LexicalEditor, NodeKey } from 'lexical';
-import { emptyIndex, type CrossRefKind, type ReferenceIndex } from '../../../lib/references';
+import { emptyIndex, indexDocument, type CrossRefKind, type ReferenceIndex } from '../../../lib/references';
 
 export interface EditorReferenceIndex extends ReferenceIndex {
   /** Node of each target, as "kind:id". */
@@ -29,7 +29,14 @@ function storeOf(editor: LexicalEditor): Store {
 }
 
 export function getReferenceIndex(editor: LexicalEditor): EditorReferenceIndex {
-  return storeOf(editor).index;
+  const index = storeOf(editor).index;
+  if (index !== EMPTY) return index;
+  // An editor without the References plugin (conversion, export): number from its saved state.
+  try {
+    return { ...indexDocument(editor.getEditorState().toJSON().root as never), keys: new Map(), signature: '' };
+  } catch {
+    return EMPTY;
+  }
 }
 
 export function setReferenceIndex(editor: LexicalEditor, index: EditorReferenceIndex): void {

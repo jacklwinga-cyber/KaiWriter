@@ -1,0 +1,39 @@
+{
+  "application": "KaiWriter",
+  "version": "0.2.26",
+  "channel": "personal-local",
+  "date": "2026-10-16",
+  "nativeAutomaticUpdates": false,
+  "changes": [
+    "Preserve explicit Word page breaks and page-break-before paragraphs",
+    "Import and export text insertions and deletions with review metadata",
+    "Review and accept or reject text revisions; suggest selected replacements"
+  ],
+  "history": [
+    {
+      "version": "0.2.25",
+      "change": "Encrypted recovery, full backup assets and improved opening"
+    },
+    {
+      "version": "0.2.24",
+      "change": "Lighter readers and faster archive validation"
+    },
+    {
+      "version": "0.2.23",
+      "change": "Consistent deployed app icons"
+    },
+    {
+      "version": "0.2.22",
+      "change": "Coordinated safe web-app updates"
+    },
+    {
+      "version": "0.2.21",
+      "change": "Local logo studio with external AI brief workflow"
+    }
+  ],
+  "limitations": [
+    "Complex Word pagination and tracked changes remain limited",
+    "Spreadsheet viewing does not edit or recalculate formulas",
+    "Native signed updating requires a protected release-signing setup"
+  ]
+}

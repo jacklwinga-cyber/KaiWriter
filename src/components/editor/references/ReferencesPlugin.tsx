@@ -3,6 +3,7 @@
  * footnotes and endnotes, captions, cross-references and tables of contents.
  */
 import { useEffect } from 'react';
+import { typingDebounce } from '../typingOnly';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $dfs, $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
 import {
@@ -14,13 +15,14 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isNodeSelection,
-  $setState,
+  $setSelection,
+  type RangeSelection,
   COMMAND_PRIORITY_EDITOR,
   COMMAND_PRIORITY_NORMAL,
   KEY_DOWN_COMMAND,
   type LexicalNode,
 } from 'lexical';
-import { blockStyleState } from '../styles/styleState';
+const CAPTION_STYLE = 'font-size: 12px; color: #44546a;';
 import { pageOfElement, setReferenceIndex } from './referenceStore';
 import { $buildIndex, $tocEntries } from './referenceIndex';
 import { notesToOpen } from './goTo';
@@ -44,6 +46,8 @@ export function ReferencesPlugin(): null {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
+    let lastSelection: RangeSelection | null = null;
+    const rememberSelection = editor.registerUpdateListener(({ editorState }) => editorState.read(() => { const s = $getSelection(); if ($isRangeSelection(s)) lastSelection = s.clone(); }));
     const refresh = () => editor.getEditorState().read(() => setReferenceIndex(editor, $buildIndex()));
     refresh();
     // A table opened from Word has no page numbers yet: fill them in once the pages are laid out.
@@ -52,6 +56,8 @@ export function ReferencesPlugin(): null {
     const pageOf = (key: string) => pageOfElement(editor, editor.getElementByKey(key)) ?? '';
 
     const insertInline = (node: LexicalNode) => {
+      // A ribbon click can take the cursor away from the page: use where it last was.
+      if (!$isRangeSelection($getSelection()) && lastSelection && lastSelection.anchor.getNode().isAttached()) $setSelection(lastSelection.clone());
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
         // Like Word: the mark goes after the selected text.
@@ -64,11 +70,13 @@ export function ReferencesPlugin(): null {
       return false;
     };
 
+    // While typing, the whole-document index waits for a pause; other changes update it at once.
+    const [refreshSoon, cancelRefresh] = typingDebounce(refresh);
     return mergeRegister(
+      rememberSelection,
       () => window.clearTimeout(firstPages),
-      editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
-        if (dirtyElements.size || dirtyLeaves.size) refresh();
-      }),
+      cancelRefresh,
+      editor.registerUpdateListener(refreshSoon),
       editor.registerCommand(INSERT_BOOKMARK_COMMAND, (name) => {
         // A name in use moves to the new place (as in Word).
         for (const { node } of $dfs()) if ($isBookmarkNode(node) && node.getName() === name) node.remove();
@@ -86,9 +94,10 @@ export function ReferencesPlugin(): null {
         let block: LexicalNode | null = anchorNode;
         while (block && block.getParent() && block.getParent() !== $getRoot()) block = block.getParent();
         const caption = $createParagraphNode();
-        $setState(caption, blockStyleState, 'Caption');
-        caption.append($createTextNode(`${label} `), $createCaptionNumberNode(label));
-        if (text.trim()) caption.append($createTextNode(`: ${text.trim()}`));
+        // Word's Caption look: small, italic, blue-grey.
+        const captionText = (t: string) => $createTextNode(t).setStyle(CAPTION_STYLE).toggleFormat('italic');
+        caption.append(captionText(`${label} `), $createCaptionNumberNode(label));
+        if (text.trim()) caption.append(captionText(`: ${text.trim()}`));
         if (block) {
           if (below) block.insertAfter(caption); else block.insertBefore(caption);
         } else $getRoot().append(caption);

@@ -11,13 +11,14 @@ import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/se
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND, SELECTION_CHANGE_COMMAND, COMMAND_PRIORITY_LOW, type TextFormatType } from 'lexical';
 import { Bold, Italic, Underline, Baseline, Highlighter, AArrowUp, AArrowDown } from 'lucide-react';
 import { FontPicker } from '../ribbon/FontPicker';
-import { FONT_SIZES, fontSizeInPoints, stepFontSize } from '../../../lib/fontList';
+import { FONT_SIZES, fontSizeInPixels, stepFontSize } from '../../../lib/fontList';
 import { $beforeFormatChange } from '../trackChanges';
 import { APPLY_STYLE_COMMAND } from '../styles/styleState';
-import { useDocumentStyles } from '../styles/useDocumentStyles';
 
 const COLORS = ['#000000', '#c00000', '#e36c09', '#00b050', '#0070c0', '#7030a0', '#7f7f7f', '#ffffff'];
 const HIGHLIGHTS = ['#ffff00', '#00ff00', '#00ffff', '#ff00ff', '#c0c0c0', 'transparent'];
+
+const QUICK_STYLES: [string, string][] = [['Normal', 'Normal'], ['Title', 'Title'], ['Heading1', 'Heading 1'], ['Heading2', 'Heading 2'], ['Heading3', 'Heading 3'], ['Quote', 'Quote']];
 
 interface Look { font: string; size: string; bold: boolean; italic: boolean; underline: boolean }
 
@@ -27,7 +28,6 @@ export function MiniToolbarPlugin() {
   const [look, setLook] = useState<Look>({ font: '', size: '', bold: false, italic: false, underline: false });
   const [palette, setPalette] = useState<'color' | 'highlight' | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const { sheet, currentId } = useDocumentStyles(editor);
 
   const readLook = useCallback(() => {
     editor.getEditorState().read(() => {
@@ -35,7 +35,7 @@ export function MiniToolbarPlugin() {
       if (!$isRangeSelection(selection)) return;
       setLook({
         font: $getSelectionStyleValueForProperty(selection, 'font-family', ''),
-        size: String(fontSizeInPoints($getSelectionStyleValueForProperty(selection, 'font-size', '')) ?? ''),
+        size: String(fontSizeInPixels($getSelectionStyleValueForProperty(selection, 'font-size', '')) ?? ''),
         bold: selection.hasFormat('bold'),
         italic: selection.hasFormat('italic'),
         underline: selection.hasFormat('underline'),
@@ -58,7 +58,10 @@ export function MiniToolbarPlugin() {
       setPos({ top, left: Math.min(Math.max(8, rect.left + rect.width / 2 - 190), window.innerWidth - 390) });
     };
     // Shown after a mouse selection (as in Word), not while selecting with the keyboard.
-    const onMouseUp = () => setTimeout(show, 0);
+    // Only a selection made with the mouse in the text shows it: a click on the ribbon
+    // or a menu also ends in a mouseup, while the text selection is still there.
+    let downInText = false;
+    const onMouseUp = () => { if (downInText) setTimeout(show, 0); downInText = false; };
     const onKeyDown = (e: KeyboardEvent) => { if (!['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) hide(); };
     const onScroll = () => hide();
     let root: HTMLElement | null = null;
@@ -77,8 +80,9 @@ export function MiniToolbarPlugin() {
       return false;
     }, COMMAND_PRIORITY_LOW);
     const onDocMouseDown = (e: MouseEvent) => {
+      downInText = !!root?.contains(e.target as Node);
       if (barRef.current?.contains(e.target as Node)) return;
-      if (root?.contains(e.target as Node)) return; // a new selection decides
+      if (downInText) return; // a new selection decides
       hide();
     };
     document.addEventListener('mousedown', onDocMouseDown);
@@ -99,12 +103,11 @@ export function MiniToolbarPlugin() {
     if ($isRangeSelection(selection)) { $beforeFormatChange(selection); $patchStyleText(selection, style); }
   });
   const format = (f: TextFormatType) => { editor.dispatchCommand(FORMAT_TEXT_COMMAND, f); setTimeout(readLook, 0); };
-  const setSize = (size: string) => { setLook((l) => ({ ...l, size })); patch({ 'font-size': `${size}pt` }); };
+  const setSize = (size: string) => { setLook((l) => ({ ...l, size })); patch({ 'font-size': `${size}px` }); };
   const btn = (active: boolean): React.CSSProperties => ({
     display: 'flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, border: 0, borderRadius: 4, cursor: 'pointer',
     background: active ? 'var(--accent-light, rgba(127,127,127,0.25))' : 'transparent', color: 'inherit',
   });
-  const quickStyles = sheet.styles.filter((s) => ['p', 'h1', 'h2', 'h3', 'h4', 'quote'].includes(s.block)).slice(0, 14);
 
   return createPortal(
     <div ref={barRef} role="toolbar" aria-label="Mini toolbar"
@@ -120,8 +123,8 @@ export function MiniToolbarPlugin() {
         {!look.size && <option value="" />}
         {FONT_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
-      <button type="button" aria-label="Increase font size" title="Increase font size" style={btn(false)} onClick={() => setSize(stepFontSize(look.size || '11', 1))}><AArrowUp size={15} /></button>
-      <button type="button" aria-label="Decrease font size" title="Decrease font size" style={btn(false)} onClick={() => setSize(stepFontSize(look.size || '11', -1))}><AArrowDown size={15} /></button>
+      <button type="button" aria-label="Increase font size" title="Increase font size" style={btn(false)} onClick={() => setSize(stepFontSize(look.size || '16', 1))}><AArrowUp size={15} /></button>
+      <button type="button" aria-label="Decrease font size" title="Decrease font size" style={btn(false)} onClick={() => setSize(stepFontSize(look.size || '16', -1))}><AArrowDown size={15} /></button>
       <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border-color)', margin: '0 3px' }} />
       <button type="button" aria-label="Bold" aria-pressed={look.bold} title="Bold" style={btn(look.bold)} onClick={() => format('bold')}><Bold size={15} /></button>
       <button type="button" aria-label="Italic" aria-pressed={look.italic} title="Italic" style={btn(look.italic)} onClick={() => format('italic')}><Italic size={15} /></button>
@@ -141,10 +144,10 @@ export function MiniToolbarPlugin() {
         )}
       </div>
       <span style={{ width: 1, alignSelf: 'stretch', background: 'var(--border-color)', margin: '0 3px' }} />
-      <select aria-label="Styles" value={currentId ?? 'Normal'} onChange={(e) => editor.dispatchCommand(APPLY_STYLE_COMMAND, e.target.value)}
+      <select aria-label="Styles" value="" onChange={(e) => { if (e.target.value) editor.dispatchCommand(APPLY_STYLE_COMMAND, e.target.value); }}
         style={{ height: 26, maxWidth: 110, background: 'var(--bg-primary)', color: 'inherit', border: '1px solid var(--border-color)', borderRadius: 4 }}>
-        {!quickStyles.some((s) => s.id === (currentId ?? 'Normal')) && <option value={currentId ?? 'Normal'}>{currentId ?? 'Normal'}</option>}
-        {quickStyles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        <option value="">Styles</option>
+        {QUICK_STYLES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </div>,
     document.body,

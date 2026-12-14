@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { MessageSquare, MessageSquarePlus, X } from 'lucide-react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import styles from '../../layout/MainLayout.module.css';
-import { useAuth } from '../../../contexts/AuthProvider';
+import { useAuth } from '../../../contexts/useAuth';
 import { orderThreads } from '../../../lib/commentThreads';
 import { useCommentThreads, type CommentActions } from '../comments/useCommentThreads';
 import { ThreadCard } from '../comments/ThreadCard';
@@ -22,9 +22,9 @@ interface CommentsSidebarPluginProps {
 
 export function CommentsSidebarPlugin({ documentId, onClose, onCommentsChange }: CommentsSidebarPluginProps) {
   const [editor] = useLexicalComposerContext();
-  const { user } = useAuth();
+  const { user, isCloudAccount } = useAuth();
   const author = user?.displayName ?? 'Guest';
-  const { threads, loaded, actions } = useCommentThreads(documentId, author, user?.id);
+  const { threads, loaded, actions } = useCommentThreads(documentId, author, isCloudAccount ? user?.id : null);
   const [order, setOrder] = useState<string[]>(() => editor.getEditorState().read(() => [...$commentAnchors().keys()]));
   const [active, setActive] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -67,7 +67,7 @@ export function CommentsSidebarPlugin({ documentId, onClose, onCommentsChange }:
       <div style={{ padding: '12px', borderBottom: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined)}
           title="Comment on the selected text (Ctrl+Alt+M)"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px', borderRadius: '4px', border: 'none', background: 'var(--brand-primary)', color: 'white', cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px', borderRadius: '4px', border: 'none', background: 'var(--accent-primary)', color: 'white', cursor: 'pointer' }}>
           <MessageSquarePlus size={15} /> New comment on selection
         </button>
         <textarea

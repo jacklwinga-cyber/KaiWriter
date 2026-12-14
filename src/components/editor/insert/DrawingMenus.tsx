@@ -1,7 +1,7 @@
 /** Insert ▸ Shapes, Text Box, WordArt, SmartArt and Chart. */
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ChartColumn, Network, Shapes, TextCursorInput, Type } from 'lucide-react';
-import { Dropdown } from '../ribbon/PageBackgroundMenus';
+import { Dropdown } from '../ribbon/RibbonDropdown';
 import {
   CHART_KINDS, SHAPE_CATEGORIES, SHAPE_KINDS, SMART_ART_LAYOUTS, WORDART_STYLES,
   defaultChart, defaultShape, defaultShapeSize, defaultSmartArt, drawingDataUrl, isLineShape,
@@ -13,7 +13,7 @@ import { INSERT_DRAWING_COMMAND } from './drawingCommands';
 const tile: React.CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 6, border: 0, background: 'none', color: 'inherit', cursor: 'pointer', borderRadius: 6, fontSize: 11 };
 const iconTile: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, padding: 2, border: '1px solid transparent', background: 'none', cursor: 'pointer', borderRadius: 4 };
 const heading: React.CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', margin: '6px 2px 2px' };
-const blue = { color: 'var(--brand-primary)' };
+const blue = { color: 'var(--accent-primary)' };
 
 /** Thumbnails are drawn once and reused. */
 const thumbs = new Map<string, string>();
