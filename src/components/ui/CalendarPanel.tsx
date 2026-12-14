@@ -10,7 +10,7 @@ function EventForm({ initial, onSave, onClose }: {initial:CalendarEvent;onSave:(
   useDialogFocus(onClose);
   const [event,setEvent]=useState(initial); const [error,setError]=useState('');
   const field=(key:keyof CalendarEvent,value:string|boolean)=>setEvent(e=>({...e,[key]:value}));
-  return <div className="kw-overlay"><form className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="event-title" onSubmit={e=>{e.preventDefault();try{onSave(event);}catch(err){setError(String(err));}}}>
+  return <div className="kw-overlay"><div className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="event-title"><form onSubmit={e=>{e.preventDefault();try{onSave(event);}catch(err){setError(String(err));}}}>
     <header><h2 id="event-title">{initial.title?'Edit event':'New event'}</h2><button type="button" aria-label="Close event" onClick={onClose}>×</button></header>
     <label className="kw-field">Event title<input autoFocus required maxLength={200} value={event.title} onChange={e=>field('title',e.target.value)}/></label>
     <label><input type="checkbox" checked={event.allDay} onChange={e=>setEvent(v=>({...v,allDay:e.target.checked,start:e.target.checked?v.start.slice(0,10):`${v.start.slice(0,10)}T09:00`,end:e.target.checked?v.end.slice(0,10):`${v.end.slice(0,10)}T10:00`}))}/> All day</label>
@@ -19,7 +19,7 @@ function EventForm({ initial, onSave, onClose }: {initial:CalendarEvent;onSave:(
     <label className="kw-field">Notes<textarea maxLength={5000} value={event.notes} onChange={e=>field('notes',e.target.value)}/></label>
     <p className="kw-muted">Times use this device’s local time zone. Events stay on this device; export to use them in another calendar.</p>
     {error&&<p role="alert">{error}</p>}<div className="kw-tools"><button className="kw-primary" type="submit">Save event</button><button type="button" onClick={onClose}>Cancel</button></div>
-  </form></div>;
+  </form></div></div>;
 }
 export function CalendarPanel() {
   const [scope]=useState(getStorageOwner);

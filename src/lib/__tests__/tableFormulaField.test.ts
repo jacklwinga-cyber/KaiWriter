@@ -14,7 +14,10 @@ const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r
 describe('formula field helpers', () => {
   it('normalises formulas and formats, and rejects anything else', () => {
     expect(normalizeFormulaField({ formula: ' sum( above ) ', format: '#,##0.00' })).toEqual({ formula: '=SUM(ABOVE)', format: '#,##0.00' });
-    expect(normalizeFormulaField({ formula: 'SUM(A1:B2)' })).toBeNull();
+    expect(normalizeFormulaField({ formula: 'sum( a1 : b2 )' })).toEqual({ formula: '=SUM(A1:B2)', format: '' });
+    expect(normalizeFormulaField({ formula: '=A1/B1' })).toEqual({ formula: '=A1/B1', format: '' });
+    expect(normalizeFormulaField({ formula: '=TOTAL(ABOVE)' })).toBeNull();
+    expect(normalizeFormulaField({ formula: '=alert(1);' })).toBeNull();
     expect(normalizeFormulaField({ formula: '=SUM(ABOVE)', format: '<b>' })).toEqual({ formula: '=SUM(ABOVE)', format: '' });
   });
   it('writes and reads Word = field instructions', () => {
@@ -23,10 +26,12 @@ describe('formula field helpers', () => {
     expect(formulaFromWord(wordFormulaInstruction(f))).toEqual(f);
     expect(formulaFromWord('=SUM(ABOVE)')).toEqual({ formula: '=SUM(ABOVE)', format: '' });
     expect(formulaFromWord('SEQ Figure')).toBeNull();
+    expect(formulaFromWord('= B2*C2 \\# "#,##0.00" \\* MERGEFORMAT')).toEqual({ formula: '=B2*C2', format: '#,##0.00' });
+    expect(formulaFromWord('=ROUND(A1;2)')).toEqual({ formula: '=ROUND(A1,2)', format: '' });
   });
 });
 
-function tableEditor(): { editor: LexicalEditor; key: string } {
+function tableEditor(formula = '=SUM(ABOVE)'): { editor: LexicalEditor; key: string } {
   const editor = createEditor({ nodes: [TableNode, TableRowNode, TableCellNode], onError: (e) => { throw e; } });
   let key = '';
   editor.update(() => {
@@ -36,7 +41,7 @@ function tableEditor(): { editor: LexicalEditor; key: string } {
     // rows: 120, 30, =SUM(ABOVE)
     (cells[0].getFirstChildOrThrow() as ReturnType<typeof $createParagraphNode>).select().insertText('120');
     (cells[1].getFirstChildOrThrow() as ReturnType<typeof $createParagraphNode>).select().insertText('30');
-    const field = $createFormulaText('0', { formula: '=SUM(ABOVE)', format: '0.00' });
+    const field = $createFormulaText('0', { formula, format: '0.00' });
     (cells[2].getFirstChildOrThrow() as ReturnType<typeof $createParagraphNode>).append(field);
     key = field.getKey();
   }, { discrete: true });
@@ -74,4 +79,27 @@ describe('formula fields in a table', () => {
     expect(opened.content).toContain('"kwFormula":{"formula":"=SUM(ABOVE)","format":"0.00"}');
     expect(opened.content).toMatch(/"text":"150.00"[^}]*"mode":"token"|"mode":"token"[^}]*"text":"150.00"/);
   });
+
+  it('with cell references update and survive a Word round trip', async () => {
+    const { editor, key } = tableEditor('=A1*2+A2');
+    editor.update(() => { $recalculateFormulas([key]); }, { discrete: true });
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toContain('270.00');
+    const bytes = new Uint8Array(await readBlob(await lexicalToDocxBlob(editor.getEditorState().toJSON() as never)));
+    const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+    expect(xml).toMatch(/w:instr="= A1\*2\+A2 \\# &quot;0.00&quot;"/);
+    const opened = await importDocumentFile(new NodeFile([bytes], 'f.docx') as unknown as File);
+    expect(opened.content).toContain('"kwFormula":{"formula":"=A1*2+A2","format":"0.00"}');
+  });
+
+  it('with comparisons are written to Word as valid XML', async () => {
+    const { editor, key } = tableEditor('=IF(A1>A2,A1,A2)');
+    editor.update(() => { $recalculateFormulas([key]); }, { discrete: true });
+    const bytes = new Uint8Array(await readBlob(await lexicalToDocxBlob(editor.getEditorState().toJSON() as never)));
+    const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+    expect(xml).toContain('w:instr="= IF(A1&gt;A2,A1,A2) \\# &quot;0.00&quot;"');
+    const opened = await importDocumentFile(new NodeFile([bytes], 'f.docx') as unknown as File);
+    expect(opened.content).toContain('"kwFormula":{"formula":"=IF(A1>A2,A1,A2)","format":"0.00"}');
+    expect(opened.content).toContain('120.00');
+  });
 });
+
