@@ -66,12 +66,18 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
     case 'group': {
       const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
       return children.length ? withGroupBounds({ ...common, type: 'group', children,
-        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}) }) : null;
+        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}), ...componentOf(n.component) }) : null;
     }
     default: return null;
   }
 }
 
+function componentOf(c: unknown): { component?: { id: string; name: string; master: boolean; hash?: string } } {
+  if (!c || typeof c !== 'object') return {};
+  const v = c as Record<string, unknown>;
+  if (typeof v.id !== 'string' || !/^[\w-]{1,64}$/.test(v.id)) return {};
+  return { component: { id: v.id, name: typeof v.name === 'string' ? v.name.slice(0, 120) : 'Component', master: v.master === true, ...(typeof v.hash === 'string' ? { hash: v.hash.slice(0, 32) } : {}) } };
+}
 /** Checks a stored or imported design; returns null when it is not one. */
 export function normalizeDesign(v: unknown): Design | null {
   if (!v || typeof v !== 'object') return null;

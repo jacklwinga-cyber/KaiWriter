@@ -87,6 +87,11 @@ export interface GroupNode extends NodeBase {
   collapsed?: boolean;
   /** A top-level layer (Sky, Mountains…) rather than an ordinary group. */
   layer?: boolean;
+  /**
+   * A reusable component: the master holds the artwork; linked instances are redrawn from it
+   * whenever it changes (hash is the master content the instance was last drawn from).
+   */
+  component?: { id: string; name: string; master: boolean; hash?: string };
 }
 export type DesignNode = ShapeNode | PathNode | TextNode | ImageNode | GroupNode;
 export type NodeType = DesignNode['type'];

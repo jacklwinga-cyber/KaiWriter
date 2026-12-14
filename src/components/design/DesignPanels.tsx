@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CanvasRewrite } from './CanvasRewrite';
 import { NodeOps } from './PathOpsPanel';
 import {
-  ARTBOARD_PRESETS, UNIT_PT, findNode, moveToIndex, newArtboard, nextArtboardX, shapeToPathPoints, updateArtboard, updateNode, rotateNode, centre,
+  ARTBOARD_PRESETS, UNIT_PT, newArtboard, nextArtboardX, shapeToPathPoints, updateArtboard, updateNode, rotateNode, centre,
   type Artboard, type DesignNode, type ShapeNode, type TextNode, type Unit, makePath,
 } from '../../lib/design/model';
 import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
@@ -41,44 +41,6 @@ function ColourField({ label, value, onChange, api, allowNone = true }: { label:
       {api.brand && <div className="kw-ds-swatches" role="group" aria-label={`${label} brand colours`}>
         {api.brand.colours.map((c) => <button key={c.id} type="button" title={`${c.name} ${c.hex}`} aria-label={`${c.name} ${c.hex}`} style={{ background: c.hex }} onClick={() => onChange(c.hex)} />)}
       </div>}
-    </div>
-  );
-}
-
-export function LayersPanel({ api }: { api: EditorApi }) {
-  const a = api.design.artboards.find((x) => x.id === api.activeArtboardId) ?? api.design.artboards[0];
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const row = (n: DesignNode, depth: number, index: number, count: number): React.ReactNode => (
-    <li key={n.id}>
-      <div className={`kw-ds-layer${api.selection.includes(n.id) ? ' is-selected' : ''}`} style={{ paddingLeft: 6 + depth * 14 }}
-        draggable onDragStart={(e) => { setDragId(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
-        onDragOver={(e) => { if (dragId) e.preventDefault(); }}
-        onDrop={(e) => {
-          e.preventDefault(); e.stopPropagation();
-          if (!dragId || dragId === n.id) return;
-          const from = findNode(api.design, dragId), to = findNode(api.design, n.id);
-          if (from && to && (from.parent?.id ?? null) === (to.parent?.id ?? null) && from.artboard.id === to.artboard.id) {
-            api.commit((d) => moveToIndex(d, dragId, count - 1 - index));
-          }
-          setDragId(null);
-        }}
-        onClick={(e) => api.select(e.shiftKey ? (api.selection.includes(n.id) ? api.selection.filter((x) => x !== n.id) : [...api.selection, n.id]) : [n.id])}>
-        <button type="button" className="kw-ds-mini" aria-label={n.hidden ? `Show ${n.name}` : `Hide ${n.name}`} aria-pressed={!n.hidden} onClick={(e) => { e.stopPropagation(); api.commit((d) => updateNode(d, n.id, (m) => ({ ...m, hidden: !m.hidden }))); }}>{n.hidden ? '◌' : '●'}</button>
-        <button type="button" className="kw-ds-mini" aria-label={n.locked ? `Unlock ${n.name}` : `Lock ${n.name}`} aria-pressed={Boolean(n.locked)} onClick={(e) => { e.stopPropagation(); api.commit((d) => updateNode(d, n.id, (m) => ({ ...m, locked: !m.locked }))); }}>{n.locked ? '🔒' : '🔓'}</button>
-        <span className="kw-ds-layer-type" aria-hidden>{({ group: '▣', rect: '▭', ellipse: '◯', polygon: '⬡', star: '☆', line: '／', path: '✎', text: 'T', image: '🖼' } as Record<string, string>)[n.type]}</span>
-        {renaming === n.id
-          ? <input autoFocus aria-label="Layer name" defaultValue={n.name} maxLength={120} onClick={(e) => e.stopPropagation()} onBlur={(e) => { const v = e.target.value.trim(); if (v) api.commit((d) => updateNode(d, n.id, (m) => ({ ...m, name: v }))); setRenaming(null); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur(); }} />
-          : <span className="kw-ds-layer-name" onDoubleClick={(e) => { e.stopPropagation(); setRenaming(n.id); }}>{n.name}</span>}
-      </div>
-      {n.type === 'group' && <ul>{[...n.children].reverse().map((c, i) => row(c, depth + 1, i, n.children.length))}</ul>}
-    </li>
-  );
-  return (
-    <div className="kw-ds-panel-body">
-      <p className="kw-ds-hint">{a.name} · top layer first. Drag to reorder, double-click to rename.</p>
-      {a.children.length === 0 && <p className="kw-ds-hint">No objects yet. Draw with the tools or drag from the library.</p>}
-      <ul className="kw-ds-layers" aria-label="Layers">{[...a.children].reverse().map((n, i) => row(n, 0, i, a.children.length))}</ul>
     </div>
   );
 }
