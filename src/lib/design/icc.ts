@@ -13,6 +13,8 @@ interface Lut { inputs: number; outputs: number; eval: (v: Vec) => Vec; pcs: 'la
 export interface IccProfile {
   description: string;
   copyright: string;
+  /** The characterisation data the profile was made from ('targ' tag), when present. */
+  target: string;
   version: string;
   deviceClass: string;
   colourSpace: string;
@@ -190,7 +192,7 @@ export function parseIcc(input: Uint8Array): IccProfile {
   const pcsIsLab = pcsSig === 'Lab';
   const n = dv.getUint32(128);
   if (n > 200) throw new Error('This ICC profile has an unreadable tag table.');
-  const p: IccProfile = { description: '', copyright: '', version: `${dv.getUint8(8)}.${dv.getUint8(9) >> 4}`, deviceClass, colourSpace, pcs: pcsIsLab ? 'Lab' : 'XYZ', a2b: {}, b2a: {}, bytes };
+  const p: IccProfile = { description: '', copyright: '', target: '', version: `${dv.getUint8(8)}.${dv.getUint8(9) >> 4}`, deviceClass, colourSpace, pcs: pcsIsLab ? 'Lab' : 'XYZ', a2b: {}, b2a: {}, bytes };
   for (let i = 0; i < n; i++) {
     const t = sig(dv, 132 + i * 12); const off = dv.getUint32(136 + i * 12); const len = dv.getUint32(140 + i * 12);
     if (off + len > bytes.length) continue;
@@ -202,6 +204,7 @@ export function parseIcc(input: Uint8Array): IccProfile {
         if (lut) (m[1] === 'A2B' ? p.a2b : p.b2a)[Number(m[2]) as 0 | 1 | 2] = lut;
       } else if (t === 'desc') p.description = readDesc(dv, off, len);
       else if (t === 'cprt') p.copyright = readDesc(dv, off, len);
+      else if (t === 'targ') p.target = readDesc(dv, off, len);
     } catch { /* an unreadable tag is skipped; the checks below decide if the profile is usable */ }
   }
   if (colourSpace !== 'CMYK') throw new Error(`This is a ${colourSpace || 'non-CMYK'} profile. Choose your printer's CMYK output profile (for example FOGRA39 or GRACoL).`);

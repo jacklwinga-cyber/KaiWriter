@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Artboard, Design } from '../../lib/design/model';
 import type { BrandProfile } from '../../lib/brand/brandProfile';
-import { OUTPUT_CONDITIONS, preflightDesign, type PreflightItem } from '../../lib/design/printProduction';
+import { OUTPUT_CONDITIONS, conditionForProfile, preflightDesign, type PreflightItem } from '../../lib/design/printProduction';
 import { printPdf, type PrintChoice } from '../../lib/design/designExport';
 import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { iccConverter, parseIcc, type Intent } from '../../lib/design/icc';
@@ -25,15 +25,28 @@ export function PrintPanel({ design, artboard, brand, onClose, onSelect }: { des
   const [profileMsg, setProfileMsg] = useState('');
   useEffect(() => { let live = true; void listIccProfiles().then((ps) => { if (live) setProfiles(ps); }).catch(() => undefined); return () => { live = false; }; }, []);
   const profile = profiles.find((x) => x.id === profileId) ?? null;
+  const [custom, setCustom] = useState({ identifier: '', condition: '' });
+  const [condNote, setCondNote] = useState('');
+  /** Choosing a profile picks the printing condition it was made for, or the printer's own. */
+  const pickProfile = (id: string, list = profiles) => {
+    setProfileId(id);
+    const row = list.find((x) => x.id === id);
+    if (!row) { setCondNote(''); setC((v) => (v.conditionId === 'custom' ? { ...v, conditionId: 'fogra39' } : v)); return; }
+    let target = ''; let description = row.name;
+    try { const p = parseIcc(row.bytes); target = p.target; description = p.description || row.name; } catch { /* name only */ }
+    const hit = conditionForProfile(`${description} ${row.name}`, target);
+    if (hit) { setC((v) => ({ ...v, conditionId: hit.id })); setCondNote(`Printing condition set to ${hit.identifier} to match this profile.`); }
+    else { setC((v) => ({ ...v, conditionId: 'custom' })); setCustom({ identifier: description.slice(0, 120), condition: '' }); setCondNote('This profile isn’t one of the standard conditions, so the file names it as your printer’s own. Check the name with your printer.'); }
+  };
   const conv = useMemo(() => { try { return profile ? iccConverter(parseIcc(profile.bytes), intent) : null; } catch { return null; } }, [profile, intent]);
   const loadProfile = async (f: File | undefined) => {
     if (!f) return;
-    try { const row = await addIccProfile(f); setProfiles((ps) => [row, ...ps]); setProfileId(row.id); setProfileMsg(`Loaded “${row.name}”.`); }
+    try { const row = await addIccProfile(f); setProfiles((ps) => [row, ...ps]); pickProfile(row.id, [row, ...profiles]); setProfileMsg(`Loaded “${row.name}”.`); }
     catch (e) { setProfileMsg(e instanceof Error ? e.message : 'Could not read that profile.'); }
   };
   const dropProfile = async () => {
     if (!profile || !window.confirm(`Remove the profile “${profile.name}” from this device?`)) return;
-    await removeIccProfile(profile.id); setProfiles((ps) => ps.filter((x) => x.id !== profile.id)); setProfileId(''); setProfileMsg('Profile removed.');
+    await removeIccProfile(profile.id); setProfiles((ps) => ps.filter((x) => x.id !== profile.id)); pickProfile(''); setProfileMsg('Profile removed.');
   };
   const ids = useMemo(() => (scope === 'all' ? design.artboards.map((a) => a.id) : [artboard.id]), [scope, design.artboards, artboard.id]);
   const pdfx = c.standard === 'pdfx1a';
@@ -44,7 +57,7 @@ export function PrintPanel({ design, artboard, brand, onClose, onSelect }: { des
     setBusy(true); setResult(['Preparing the print file…']);
     try {
       const fileName = exportFilename(`${design.name}${pdfx ? ' PDF-X1a' : ' print'}`, 'pdf');
-      const r = await printPdf(design, { ...c, artboardIds: ids, fileName, brand, icc: profile && (pdfx || c.colour === 'cmyk') ? { bytes: profile.bytes, name: profile.name, intent } : null });
+      const r = await printPdf(design, { ...c, customCondition: custom, artboardIds: ids, fileName, brand, icc: profile && (pdfx || c.colour === 'cmyk') ? { bytes: profile.bytes, name: profile.name, intent } : null });
       await downloadBlob(new Blob([r.bytes.slice().buffer], { type: 'application/pdf' }), fileName);
       const lines = [`Saved ${fileName}.`];
       if (r.check) lines.push(r.check.ok ? `PDF/X-1a checks: all ${r.check.checks} passed. These are KaiWriter’s own checks, not a certified preflight — ask your printer to run theirs too.` : `PDF/X-1a checks found ${r.check.failures.length} problem(s): ${r.check.failures.join(' ')}`);
@@ -71,9 +84,15 @@ export function PrintPanel({ design, artboard, brand, onClose, onSelect }: { des
           <option value="embed">Embed fonts</option><option value="outline">Outline text</option></select></label>
       </div>
       {(pdfx || c.colour === 'cmyk') && <label className="kw-ds-text">Printing condition<select value={c.conditionId} onChange={(e) => setC({ ...c, conditionId: e.target.value })}>
-        {OUTPUT_CONDITIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>}
+        {OUTPUT_CONDITIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}<option value="custom">My printer’s own condition…</option></select></label>}
+      {(pdfx || c.colour === 'cmyk') && c.conditionId === 'custom' && <div className="kw-ds-grid2">
+        <label className="kw-ds-text">Condition name<input value={custom.identifier} maxLength={120} placeholder="As your printer gives it" onChange={(e) => setCustom({ ...custom, identifier: e.target.value })} /></label>
+        <label className="kw-ds-text">Description (optional)<input value={custom.condition} maxLength={250} placeholder="Paper, press and standard" onChange={(e) => setCustom({ ...custom, condition: e.target.value })} /></label>
+      </div>}
+      {(pdfx || c.colour === 'cmyk') && c.conditionId === 'custom' && pdfx && !profile && <p className="kw-ds-hint" role="alert">Load your printer’s ICC profile below: a PDF/X file with their own condition must include it.</p>}
+      {condNote && profile && <p className="kw-ds-hint">{condNote}</p>}
       {(pdfx || c.colour === 'cmyk') && <fieldset className="kw-ds-marks kw-ds-icc"><legend>Colour management</legend>
-        <label className="kw-ds-text">Printer profile (ICC)<select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+        <label className="kw-ds-text">Printer profile (ICC)<select value={profileId} onChange={(e) => pickProfile(e.target.value)}>
           <option value="">None: standard conversion</option>{profiles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         {profile && <label className="kw-ds-text">Rendering intent<select value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
           <option value="relative">Relative colorimetric (exact where possible)</option><option value="perceptual">Perceptual (smooth for photos)</option></select></label>}
@@ -94,7 +113,7 @@ export function PrintPanel({ design, artboard, brand, onClose, onSelect }: { des
         <ul>{shown.map((i, k) => <li key={k} className={`is-${i.level}`}><button type="button" onClick={() => onSelect(i.artboardId, i.nodeId)}><b>{LEVEL[i.level]}</b> {i.message}</button></li>)}</ul>
         {!shown.length && <p className="kw-ds-hint">No problems found.</p>}
       </div>
-      <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy} onClick={() => void run()}>{busy ? 'Working…' : 'Export print PDF'}</button><button type="button" onClick={onClose}>Close</button></div>
+      <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy || (pdfx && c.conditionId === 'custom' && !profile)} onClick={() => void run()}>{busy ? 'Working…' : 'Export print PDF'}</button><button type="button" onClick={onClose}>Close</button></div>
       {result.length > 0 && <div role="status" className="kw-ds-hint">{result.map((l, i) => <p key={i}>{l}</p>)}</div>}
     </div>
   );

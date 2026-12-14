@@ -85,3 +85,40 @@ describe('ICC colour engine', () => {
     expect(fills.some((f) => f.every((v, i) => Math.abs(v - conv[i] / 100) < 0.006))).toBe(true);
   });
 });
+
+describe('printing condition from a profile', () => {
+  it('recognises the standard conditions by name or target', async () => {
+    const { conditionForProfile, resolveOutputIntent } = await import('../design/printProduction');
+    expect(conditionForProfile('Coated FOGRA39 (ISO 12647-2:2004)')?.identifier).toBe('FOGRA39');
+    expect(conditionForProfile('ISO Coated v2 (ECI)')?.identifier).toBe('FOGRA39');
+    expect(conditionForProfile('PSO Coated v3')?.identifier).toBe('FOGRA51');
+    expect(conditionForProfile('PSO Uncoated ISO12647 (ECI)')?.identifier).toBe('FOGRA47');
+    expect(conditionForProfile('GRACoL2013_CRPC6')?.identifier).toBe('CGATS21-2-CRPC6');
+    expect(conditionForProfile('U.S. Web Coated (SWOP) v2')?.identifier).toBe('CGATS TR 001');
+    expect(conditionForProfile('Japan Color 2001 Coated')?.identifier).toBe('JC200103');
+    expect(conditionForProfile('House press 2026', 'CGATS.17 measurement of FOGRA39 target')?.identifier).toBe('FOGRA39');
+    expect(conditionForProfile('uCMY')).toBeNull();
+    expect(resolveOutputIntent('custom', { identifier: 'Acme Press 5', condition: '' }, 'acme.icc')).toEqual({ identifier: 'Acme Press 5', condition: 'Printing condition of the profile "acme.icc"', registry: '' });
+    expect(resolveOutputIntent('custom', undefined, 'uCMY').identifier).toBe('uCMY');
+    expect(resolveOutputIntent('fogra51', undefined, undefined).identifier).toBe('FOGRA51');
+  });
+  it('reads the profile target tag and names a custom condition in the PDF/X file', async () => {
+    const bytes = await microProfile();
+    expect(parseIcc(bytes).target).toBeTypeOf('string');
+    const { exportDesignPdf } = await import('../design/pdfExport');
+    const { resolveOutputIntent, validatePdfX } = await import('../design/printProduction');
+    const d = newDesign('Custom condition');
+    const out = await exportDesignPdf(d, [d.artboards[0].id], { colour: 'cmyk', text: 'embed', includeBleed: true, flattenTransparency: true, pdfx: { ...resolveOutputIntent('custom', { identifier: 'Acme Press 5', condition: 'Sheet-fed, gloss 150 gsm' }, 'micro'), profile: bytes } }, (t) => t.length * 6);
+    const doc = await PDFDocument.load(out);
+    const intent = doc.context.lookup((doc.catalog.lookup(PDFName.of('OutputIntents'), PDFArray)).get(0), PDFDict);
+    expect(intent.get(PDFName.of('OutputConditionIdentifier'))?.toString()).toBe('(Acme Press 5)');
+    expect(intent.get(PDFName.of('RegistryName'))).toBeUndefined();
+    expect((await validatePdfX(out)).ok).toBe(true);
+    // A name with accents is kept intact.
+    const out2 = await exportDesignPdf(d, [d.artboards[0].id], { colour: 'cmyk', text: 'embed', includeBleed: true, flattenTransparency: true, pdfx: { ...resolveOutputIntent('custom', { identifier: 'Druckerei Müller 70', condition: '' }, 'micro'), profile: bytes } }, (t) => t.length * 6);
+    const doc2 = await PDFDocument.load(out2);
+    const intent2 = doc2.context.lookup((doc2.catalog.lookup(PDFName.of('OutputIntents'), PDFArray)).get(0), PDFDict);
+    expect((intent2.lookup(PDFName.of('OutputConditionIdentifier')) as unknown as { decodeText(): string }).decodeText()).toBe('Druckerei Müller 70');
+    expect((await validatePdfX(out2)).ok).toBe(true);
+  });
+});
