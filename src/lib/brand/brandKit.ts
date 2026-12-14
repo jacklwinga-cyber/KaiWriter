@@ -42,9 +42,13 @@ interface Ctx {
   head: string; body: string; headWeight: number; headUpper: boolean;
   name: string; tagline: string; person: { name: string; role: string; email: string; phone: string } | null;
   phone: string; email: string; web: string; address: string; description: string;
+  copy: Partial<import('./marketingCopy').KitCopy>;
 }
 
-function ctxOf(p: BrandProfile, a: KitAssets): Ctx {
+/** A heading size that shrinks for longer wording, so it stays inside its box. */
+const fitSize = (text: string, base: number, comfortable: number) => base * Math.min(1, Math.sqrt(comfortable / Math.max(1, text.length)));
+
+function ctxOf(p: BrandProfile, a: KitAssets, copy: Partial<import('./marketingCopy').KitCopy> = {}): Ctx {
   const primary = brandColour(p, 'primary', '#162C43');
   const bg = brandColour(p, 'background', '#FFFFFF');
   const c = p.company;
@@ -61,6 +65,7 @@ function ctxOf(p: BrandProfile, a: KitAssets): Ctx {
     name: c.tradingName || c.legalName || p.name, tagline: c.tagline, person,
     phone: c.phone, email: c.email, web: c.website.replace(/^https?:\/\//, '').replace(/\/$/, ''), address: c.address.replace(/\s*\n\s*/g, ', '),
     description: c.description,
+    copy,
   };
 }
 
@@ -136,11 +141,13 @@ function build(piece: KitPiece, x: Ctx, ab: Artboard): DesignNode[] {
       out.push(rect({ x: -b, y: -b, w: W + 2 * b, h: H * 0.55 + b }, x.primary, 'Hero panel'));
       out.push(graphicPanel(x, { x: -b, y: -b, w: W + 2 * b, h: H * 0.55 + b }, 0.22));
       out.push(logoNode(x, x.a.logoLight, { x: m, y: m, w: W * 0.4, h: 34 * big }, 'left', true));
-      out.push(heading(x, 'Your headline goes here', { x: m, y: H * 0.24, w: W - 2 * m, h: 80 * big }, 30 * big, { colour: x.onPrimary }));
-      out.push(txt(x, x.tagline || 'A short supporting line', { x: m, y: H * 0.24 + 84 * big, w: W - 2 * m, h: 20 * big }, { fontSize: 12 * big, colour: x.accentOnPrimary, fontWeight: 600 }));
-      out.push(txt(x, x.description || 'Describe the offer, event or service in two or three short sentences. Keep it clear and specific.', { x: m, y: H * 0.6, w: W - 2 * m, h: 70 * big }, { fontSize: 11 * big, lineHeight: 1.45 }));
-      out.push({ ...rect({ x: m, y: H * 0.6 + 82 * big, w: 120 * big, h: 30 * big }, x.accent, 'Button'), radius: 15 * big });
-      out.push(txt(x, 'Find out more', { x: m, y: H * 0.6 + 90 * big, w: 120 * big, h: 16 * big }, { fontSize: 10 * big, align: 'center', fontWeight: 700, colour: contrastRatio('#FFFFFF', x.accent) >= 3 ? '#FFFFFF' : '#111111' }));
+      out.push(heading(x, x.copy.headline || 'Your headline goes here', { x: m, y: H * 0.24, w: W - 2 * m, h: 80 * big }, fitSize(x.copy.headline || '', 30 * big, 34), { colour: x.onPrimary }));
+      out.push(txt(x, x.copy.subline || x.tagline || 'A short supporting line', { x: m, y: H * 0.24 + 84 * big, w: W - 2 * m, h: 20 * big }, { fontSize: 12 * big, colour: x.accentOnPrimary, fontWeight: 600 }));
+      out.push(txt(x, x.copy.body || x.description || 'Describe the offer, event or service in two or three short sentences. Keep it clear and specific.', { x: m, y: H * 0.6, w: W - 2 * m, h: 70 * big }, { fontSize: 11 * big, lineHeight: 1.45 }));
+      const cta = x.copy.cta || 'Find out more';
+      const bw = Math.min(W - 2 * m, Math.max(120, cta.length * 6 + 32) * big);
+      out.push({ ...rect({ x: m, y: H * 0.6 + 82 * big, w: bw, h: 30 * big }, x.accent, 'Button'), radius: 15 * big });
+      out.push(txt(x, cta, { x: m, y: H * 0.6 + 90 * big, w: bw, h: 16 * big }, { fontSize: 10 * big, align: 'center', fontWeight: 700, colour: contrastRatio('#FFFFFF', x.accent) >= 3 ? '#FFFFFF' : '#111111' }));
       out.push(txt(x, contact.replace(/\n/g, '    '), { x: m, y: H - m - 14 * big, w: W - 2 * m, h: 14 * big }, { fontSize: 8.5 * big, colour: x.secondaryText }));
       break;
     }
@@ -150,30 +157,31 @@ function build(piece: KitPiece, x: Ctx, ab: Artboard): DesignNode[] {
       out.push(graphicPanel(x, piece === 'linkedin' ? { x: W * 0.6, y: 0, w: W * 0.4, h: H } : { x: 0, y: H * (tall ? 0.62 : 0.66), w: W, h: H * (tall ? 0.38 : 0.34) }, 0.9));
       out.push(logoNode(x, x.a.logoLight, { x: m, y: m, w: W * 0.35, h: Math.min(W, H) * 0.09 }, 'left', true));
       const tw = piece === 'linkedin' ? W * 0.52 : W - 2 * m;
-      out.push(heading(x, 'Your message in a few bold words', { x: m, y: H * (tall ? 0.28 : 0.26), w: tw, h: H * 0.26 }, Math.round(Math.min(W, H) * 0.075), { colour: x.onPrimary }));
+      out.push(heading(x, x.copy.social || 'Your message in a few bold words', { x: m, y: H * (tall ? 0.28 : 0.26), w: tw, h: H * 0.26 }, Math.round(fitSize(x.copy.social || '', Math.min(W, H) * 0.075, piece === 'linkedin' ? 22 : 32)), { colour: x.onPrimary }));
       out.push(txt(x, x.web || x.tagline, { x: m, y: H * (tall ? 0.52 : 0.55), w: tw, h: Math.min(W, H) * 0.05 }, { fontSize: Math.round(Math.min(W, H) * 0.032), colour: x.accentOnPrimary, fontWeight: 600 }));
       break;
     }
     case 'banner':
       out.push(rect(full, x.primary, 'Background'));
       out.push(logoNode(x, x.a.logoLight, { x: 16, y: 16, w: 120, h: 28 }, 'left', true));
-      out.push(heading(x, 'Short, clear offer', { x: 16, y: 64, w: W - 32, h: 60 }, 22, { colour: x.onPrimary }));
-      out.push({ ...rect({ x: 16, y: H - 56, w: 110, h: 30 }, x.accent, 'Button'), radius: 15 });
-      out.push(txt(x, 'Learn more', { x: 16, y: H - 48, w: 110, h: 16 }, { fontSize: 11, align: 'center', fontWeight: 700, colour: contrastRatio('#FFFFFF', x.accent) >= 3 ? '#FFFFFF' : '#111111' }));
+      out.push(heading(x, x.copy.banner || 'Short, clear offer', { x: 16, y: 64, w: W - 32, h: 60 }, fitSize(x.copy.banner || '', 22, 30), { colour: x.onPrimary }));
+      { const cta = x.copy.cta || 'Learn more'; const bw = Math.min(W - 32, Math.max(110, cta.length * 6.6 + 28));
+      out.push({ ...rect({ x: 16, y: H - 56, w: bw, h: 30 }, x.accent, 'Button'), radius: 15 });
+      out.push(txt(x, cta, { x: 16, y: H - 48, w: bw, h: 16 }, { fontSize: 11, align: 'center', fontWeight: 700, colour: contrastRatio('#FFFFFF', x.accent) >= 3 ? '#FFFFFF' : '#111111' })); }
       break;
     case 'email':
       out.push(rect(full, x.primary, 'Background'));
       out.push(graphicPanel(x, { x: W * 0.62, y: 0, w: W * 0.38, h: H }, 0.9));
       out.push(logoNode(x, x.a.logoLight, { x: 24, y: 24, w: W * 0.35, h: 34 }, 'left', true));
-      out.push(heading(x, 'Newsletter title', { x: 24, y: H * 0.5, w: W * 0.55, h: 30 }, 20, { colour: x.onPrimary }));
+      out.push(heading(x, x.copy.newsletter || 'Newsletter title', { x: 24, y: H * 0.5, w: W * 0.55, h: 30 }, fitSize(x.copy.newsletter || '', 20, 20), { colour: x.onPrimary }));
       break;
   }
   return out.filter((n): n is DesignNode => !!n && !(n.type === 'text' && !n.text.trim()));
 }
 
 /** A new design holding the chosen pieces as side-by-side artboards. */
-export function buildBrandKit(p: BrandProfile, kind: KitKind, assets: KitAssets, pieces: KitPiece[] = KIT_PIECES[kind].map((k) => k.id)): Design {
-  const x = ctxOf(p, assets);
+export function buildBrandKit(p: BrandProfile, kind: KitKind, assets: KitAssets, pieces: KitPiece[] = KIT_PIECES[kind].map((k) => k.id), copy: Partial<import('./marketingCopy').KitCopy> = {}): Design {
+  const x = ctxOf(p, assets, copy);
   const d = newDesign(`${x.name} ${kind === 'stationery' ? 'stationery' : 'marketing kit'}`, p.id);
   d.artboards = [];
   for (const piece of pieces) {

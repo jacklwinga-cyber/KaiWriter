@@ -8,6 +8,9 @@ import { buildBrandKit, KIT_PIECES, type KitImage, type KitKind } from '../../li
 import { canvasPng, hasLogo, loadImage, logoToCanvas, resolveLogo, svgDataUrl, svgSize, variantPalette } from '../../lib/brand/logoArt';
 import { saveDesign } from '../../lib/design/designStore';
 import { AiLogoIdeas } from './AiLogoIdeas';
+import { AiAssist } from './AiAssist';
+import { COPY_FIELDS, COPY_TONES, type CopyTone, type KitCopy } from '../../lib/brand/marketingCopy';
+import { loadEditorPreferences } from '../../lib/editorPreferences';
 
 type Upd = (fn: (p: BrandProfile) => BrandProfile) => void;
 interface Props { p: BrandProfile; update: Upd; onOpenDesign?: (profileId: string, designId?: string) => void }
@@ -39,6 +42,11 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
   const [round, setRound] = useState(0);
   const [graphic, setGraphic] = useState<GraphicKind | 'none'>('waves');
   const [aiConcepts, setAiConcepts] = useState<LogoConcept[]>([]);
+  const [campaign, setCampaign] = useState('');
+  const [tone, setTone] = useState<CopyTone>('Professional');
+  const [copy, setCopy] = useState<Partial<KitCopy>>({});
+  const hasCopy = COPY_FIELDS.some((f) => copy[f.key]?.trim());
+  const english: 'UK' | 'US' = loadEditorPreferences().localeId === 'en-US' ? 'US' : 'UK';
   const name = p.company.tradingName || p.company.legalName || p.name;
   const reading = useMemo(() => readBrief(round ? `${name}#${round}` : name, p.company.description, p.company.industry), [name, p.company.description, p.company.industry, round]);
   const shownReading = useMemo(() => ({ ...reading, name: name.trim() || 'Your Brand' }), [reading, name]);
@@ -91,7 +99,7 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
     try {
       const pat = graphic === 'none' ? null : await svgToPng(patternSvg(graphic, { bg: brandColour(p, 'primary', '#162C43'), a: brandColour(p, 'secondary', '#2C4A6B'), b: brandColour(p, 'accent', '#B68C40') }, seedOf(name)), 1200);
       const [logo, logoLight, symbolLight] = await Promise.all([kitLogo(p, 'horizontal', 'colour'), kitLogo(p, 'horizontal', 'light'), kitLogo(p, 'symbol', 'light')]);
-      const d = buildBrandKit(p, kind, { logo, logoLight, symbolLight, graphic: pat });
+      const d = buildBrandKit(p, kind, { logo, logoLight, symbolLight, graphic: pat }, undefined, kind === 'marketing' ? copy : {});
       await saveDesign(d);
       setStatus(`Created “${d.name}” with ${d.artboards.length} artboards.${logo ? '' : ' Add a logo on the Logos tab to place it automatically.'}`);
       onOpenDesign?.(p.id, d.id);
@@ -174,6 +182,32 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
         <h4 id="kw-cr-kit">Stationery and marketing</h4>
         <p className="kw-ds-hint">Creates a new, fully editable design on the Design canvas using your logo, colours, fonts and details.</p>
         <label className="kw-brand-creative-gfx">Background graphic<select value={graphic} onChange={(e) => setGraphic(e.target.value as GraphicKind | 'none')}><option value="none">None</option>{(Object.keys(GRAPHIC_LABELS) as GraphicKind[]).map((k) => <option key={k} value={k}>{GRAPHIC_LABELS[k]}</option>)}</select></label>
+        <AiAssist
+          summary="AI wording for the marketing kit (optional, uses your own API key)"
+          intro="Asks Claude or OpenAI for a headline, supporting line, short body, button text and the short lines for social posts, the web banner and the newsletter. You can edit everything before and after creating the kit."
+          sent={[['Name', name], ['Industry', p.company.industry], ['Tagline', p.company.tagline], ['Description', p.company.description], ['What to promote', campaign], ['Tone', `${tone}, ${english} English`]]}
+          actionLabel={(a) => `Write wording with ${a}`}
+          blocked={campaign.trim() ? '' : 'Say what the marketing kit should promote first.'}
+          run={async (provider, signal) => {
+            const { requestKitCopy } = await import('../../lib/brand/marketingCopy');
+            setCopy(await requestKitCopy(provider, { name, description: p.company.description, industry: p.company.industry, tagline: p.company.tagline, campaign, tone, english }, { signal }));
+            return 'Wording added below. Edit it if you like, then create the marketing kit.';
+          }}
+        >
+          <label>What to promote<input value={campaign} maxLength={600} placeholder="For example: free 30-minute tax review for new clients this spring" onChange={(e) => setCampaign(e.target.value)} /></label>
+          <label>Tone<select value={tone} onChange={(e) => setTone(e.target.value as CopyTone)}>{COPY_TONES.map((t) => <option key={t}>{t}</option>)}</select></label>
+        </AiAssist>
+        {hasCopy && <fieldset className="kw-brand-copy">
+          <legend>Marketing kit wording</legend>
+          {COPY_FIELDS.map((f) => (
+            <label key={f.key}>{f.label} <small>{f.where} · {(copy[f.key] ?? '').length}/{f.max}</small>
+              {f.key === 'body'
+                ? <textarea rows={3} maxLength={f.max} value={copy[f.key] ?? ''} onChange={(e) => setCopy({ ...copy, [f.key]: e.target.value })} />
+                : <input maxLength={f.max} value={copy[f.key] ?? ''} onChange={(e) => setCopy({ ...copy, [f.key]: e.target.value })} />}
+            </label>
+          ))}
+          <button type="button" className="kw-brand-link" onClick={() => setCopy({})}>Clear the wording</button>
+        </fieldset>}
         <div className="kw-brand-kit">
           {(['stationery', 'marketing'] as const).map((kind) => (
             <div key={kind}>
