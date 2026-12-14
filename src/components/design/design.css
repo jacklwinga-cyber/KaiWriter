@@ -156,3 +156,26 @@
 .kw-ds[data-studio-theme=dark] .kw-ds-canvas-wrap{background:#0d1017}
 .kw-ds[data-studio-theme=light]{--bg-surface:#ffffff;--bg-primary:#f6f7f9;--bg-paper:#ffffff;--bg-hover:#edf1f6;--text-primary:#141a24;--text-secondary:#576074;--border-color:#d5dbe4;--accent-light:#dbeafe;color-scheme:light}
 .kw-ds[data-studio-theme=light] .kw-ds-canvas-wrap{background:#e5e7eb}
+/* KaiStudio layers */
+.kw-ks-layer-search{width:100%}
+.kw-ds-layer{border-left:3px solid transparent;position:relative}
+.kw-ds-layer.is-selected{background:var(--accent-light)}
+.kw-ds-layer.is-hidden .kw-ds-layer-name,.kw-ds-layer.is-hidden .kw-ks-thumb{opacity:.45}
+.kw-ds-layer.drop-above{box-shadow:inset 0 2px 0 var(--accent-primary)}
+.kw-ds-layer.drop-below{box-shadow:inset 0 -2px 0 var(--accent-primary)}
+.kw-ds-layer.drop-inside{outline:2px dashed var(--accent-primary);outline-offset:-2px}
+.kw-ds-layer:focus-visible{outline:2px solid var(--accent-primary)}
+.kw-ds .kw-ks-twisty{width:16px;min-height:0;padding:0;border:0;background:none;font-size:11px;flex:none;display:inline-block}
+.kw-ks-thumb{width:30px;height:22px;flex:none;border:1px solid var(--border-color);border-radius:4px;background:#fff linear-gradient(45deg,#eef0f3 25%,transparent 25%,transparent 75%,#eef0f3 75%) 0 0/8px 8px}
+.kw-ds-layer-name small{color:var(--text-secondary)}
+.kw-ks-comp{color:#8b5cf6;font-weight:700}
+.kw-ks-layer-menu{display:flex;flex-direction:column;gap:2px;margin:2px 0 6px 20px;padding:6px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);box-shadow:0 4px 14px rgb(0 0 0 / .12)}
+.kw-ds .kw-ks-layer-menu>button{text-align:left;border:0;min-height:28px}
+.kw-ks-label-row{display:flex;gap:4px;padding:4px}
+.kw-ds .kw-ks-label-row button{width:20px;height:20px;min-height:0;padding:0;border-radius:50%;font-size:11px}
+.kw-ds .kw-ks-label-row button[aria-checked=true]{outline:2px solid var(--text-primary);outline-offset:1px}
+.kw-ks-isolate-note,.kw-ks-isobar{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
+.kw-ks-isobar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;padding:5px 6px 5px 12px;border-radius:999px;background:#0f172a;color:#fff;box-shadow:0 2px 10px rgb(0 0 0 / .25)}
+.kw-ds .kw-ks-isobar button{min-height:26px;padding:2px 10px;border-radius:999px}
+.kw-ks-dimmed{opacity:.22;pointer-events:none}
+.kw-ks-comp-row{display:flex;align-items:center;gap:6px}

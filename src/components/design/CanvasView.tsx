@@ -9,6 +9,7 @@ import type { EditorApi, PenState, View } from './editorTypes';
 import { freehandPoints, insertAnchor, setAnchorKind, splitPathAt, deleteAnchor } from '../../lib/design/geometry';
 import { Minimap, PointToolbar, Rulers } from './CanvasOverlays';
 import { gridPt, RULER, type StudioPrefs } from './studioPrefs';
+import { ancestorsOf } from '../../lib/design/components';
 
 const HANDLES: Array<[number, number]> = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const CURSORS: Record<string, string> = { '-1,-1': 'nwse-resize', '1,1': 'nwse-resize', '1,-1': 'nesw-resize', '-1,1': 'nesw-resize', '0,-1': 'ns-resize', '0,1': 'ns-resize', '-1,0': 'ew-resize', '1,0': 'ew-resize' };
@@ -38,17 +39,26 @@ export interface CanvasViewProps {
   setEditingPathId: (id: string | null) => void;
   onDropData: (data: DataTransfer, artboardId: string, at: { x: number; y: number }) => void;
   prefs: StudioPrefs;
+  /** Isolation mode: only this node (and its contents) can be picked; the rest is dimmed. */
+  isolateId?: string | null;
+  setIsolate?: (id: string | null) => void;
 }
+interface Iso { path: Set<string>; id: string }
 
-const NodeView = memo(function NodeView({ n, measure, lite }: { n: DesignNode; measure: Measure; lite?: boolean }) {
+const NodeView = memo(function NodeView({ n, measure, lite, iso }: { n: DesignNode; measure: Measure; lite?: boolean; iso?: Iso }) {
+  if (iso && n.id !== iso.id) {
+    // Isolation: groups on the way to the isolated object open up; everything else is dimmed and inert.
+    if (n.type === 'group' && iso.path.has(n.id)) return <g data-node={n.id}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} iso={iso} />)}</g>;
+    return <g className="kw-ks-dimmed" dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true, lite }) }} />;
+  }
   // Plain groups draw their children one by one (each stays clickable); clipped, masked or styled groups draw as one.
-  if (n.type === 'group' && !n.clip && !n.effects?.some((e) => e.on) && (!n.blend || n.blend === 'normal')) {
+  if (n.type === 'group' && (iso || (!n.clip && !n.effects?.some((e) => e.on) && (!n.blend || n.blend === 'normal')))) {
     return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} />)}</g>;
   }
   return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true, lite }) }} />;
 });
 
-export function CanvasView({ api, view, setView, snapping, editingTextId, setEditingTextId, editingPathId, setEditingPathId, onDropData, prefs }: CanvasViewProps) {
+export function CanvasView({ api, view, setView, snapping, editingTextId, setEditingTextId, editingPathId, setEditingPathId, onDropData, prefs, isolateId = null, setIsolate }: CanvasViewProps) {
   const { design, selection, tool } = api;
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -70,6 +80,11 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const iso = useMemo<Iso | undefined>(() => {
+    if (!isolateId) return undefined;
+    const path = ancestorsOf(design, isolateId);
+    return path.length ? { path: new Set(path.slice(0, -1)), id: isolateId } : undefined;
+  }, [isolateId, design]);
   const gridFor = useCallback((a: Artboard) => (prefs.snapGrid ? gridPt(prefs, a.unit) : 0), [prefs]);
 
   const world = useCallback((e: { clientX: number; clientY: number }) => {
@@ -144,6 +159,17 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
   const hitId = (target: EventTarget | null, deep: boolean): string | null => {
     let el = (target as Element | null)?.closest?.('[data-node]') ?? null;
     if (!el) return null;
+    if (iso) {
+      // Inside an isolated group, pick its direct child (or deeper with Ctrl/⌘).
+      if (deep) return el.getAttribute('data-node');
+      let cur: Element | null = el;
+      while (cur) {
+        const parent: Element | null = cur.parentElement?.closest('[data-node]') ?? null;
+        if (parent?.getAttribute('data-node') === iso.id || cur.getAttribute('data-node') === iso.id) return cur.getAttribute('data-node');
+        cur = parent;
+      }
+      return null;
+    }
     if (deep) return el.getAttribute('data-node');
     let top = el;
     while (el) { top = el; el = el.parentElement?.closest('[data-node]') ?? null; }
@@ -502,7 +528,9 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       const box = { x: Math.min(g.start.x, g.now.x), y: Math.min(g.start.y, g.now.y), w: Math.abs(g.now.x - g.start.x), h: Math.abs(g.now.y - g.start.y) };
       if (box.w * view.zoom < 3 && box.h * view.zoom < 3) return;
       const a = artboardAt({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
-      const hits = a.children.filter((n) => !n.locked && !n.hidden).filter((n) => {
+      const isoNode = iso ? findNode(design, iso.id)?.node : null;
+      const pool = isoNode?.type === 'group' ? isoNode.children : a.children;
+      const hits = pool.filter((n) => !n.locked && !n.hidden).filter((n) => {
         const b = nodeBounds(n);
         return b.x + a.x < box.x + box.w && b.x + b.w + a.x > box.x && b.y + a.y < box.y + box.h && b.y + b.h + a.y > box.y;
       }).map((n) => n.id);
@@ -543,9 +571,15 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
 
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (tool === 'pen') { finishPen(false); return; }
-    const id = hitId(e.target, true);
+    // Pointer capture makes the canvas the event target, so look up what is under the pointer.
+    const under = document.elementFromPoint?.(e.clientX, e.clientY) ?? e.target;
+    const id = hitId(under, true);
     const hit = id ? findNode(design, id) : null;
     if (!hit) return;
+    // Double-click a group to work inside it (isolation), as in other vector editors.
+    const outer = hitId(under, false);
+    const outerNode = outer ? findNode(design, outer)?.node : null;
+    if (setIsolate && outerNode?.type === 'group' && !outerNode.locked && outer !== isolateId && !(hit.node.type === 'text' && iso)) { setIsolate(outer); api.select([]); api.status(`Working inside ${outerNode.name}. Press Esc or click Exit to leave.`); return; }
     if (hit.node.type === 'text' && !hit.node.locked) { api.select([hit.node.id]); setEditingTextId(hit.node.id); }
     else if (hit.node.type === 'path' && !hit.node.locked) { api.select([hit.node.id]); setEditingPathId(hit.node.id); setPointSel(null); }
     else api.select([hit.node.id]);
@@ -589,7 +623,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
               {prefs.grid && <>
                 <defs><pattern id={`kw-ks-grid-${a.id}`} width={gridStep(a)} height={gridStep(a)} patternUnits="userSpaceOnUse"><path d={`M${gridStep(a)} 0H0V${gridStep(a)}`} fill="none" stroke="#64748b" strokeOpacity={0.35} strokeWidth={0.75 / z} /></pattern></defs>
               </>}
-              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} lite={prefs.liteEffects} />)}</g>
+              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} lite={prefs.liteEffects} iso={iso} />)}</g>
               {prefs.grid && <rect width={a.w} height={a.h} fill={`url(#kw-ks-grid-${a.id})`} pointerEvents="none" />}
               <rect width={a.w} height={a.h} fill="none" stroke={a.id === api.activeArtboardId ? '#2563EB' : '#9CA3AF'} strokeWidth={1 / z} pointerEvents="none" />
               {a.safe > 0 && <rect x={a.safe} y={a.safe} width={Math.max(0, a.w - 2 * a.safe)} height={Math.max(0, a.h - 2 * a.safe)} fill="none" stroke="#0EA5E9" strokeWidth={0.75 / z} strokeDasharray={`${2 / z} ${3 / z}`} pointerEvents="none" />}
@@ -631,6 +665,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       {prefs.rulers && activeAb && <Rulers view={view} size={size} artboard={activeAb} pointer={hover}
         onStartGuide={(axis, e) => { e.preventDefault(); startGuideDrag(activeAb, axis, null, e.clientX, e.clientY); }} />}
       {guideDrag && <div className="kw-ks-guide-tip" role="status">{guideDrag.remove ? (guideDrag.index === null ? 'Drag onto the artboard' : 'Release to remove') : `${guideDrag.axis === 'x' ? 'X' : 'Y'} ${(guideDrag.at / UNIT_PT[activeAb.unit]).toFixed(activeAb.unit === 'in' ? 3 : 1)} ${activeAb.unit}`}</div>}
+      {iso && setIsolate && <div className="kw-ks-isobar" role="status">Inside {findNode(design, iso.id)?.node.name ?? 'group'} <button type="button" onClick={() => { setIsolate(null); api.select([iso.id]); }}>Exit</button></div>}
       {prefs.minimap && <Minimap artboards={design.artboards} view={view} size={size} setView={setView} />}
       {editingPath && editingPath.node.type === 'path' && <PointToolbar n={editingPath.node} index={pointSel} onAction={pointAction} />}
       {editingText && editingText.node.type === 'text' && <TextEditor key={editingText.node.id} n={editingText.node} a={editingText.artboard} view={view} api={api} done={() => setEditingTextId(null)} />}

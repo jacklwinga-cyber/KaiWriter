@@ -17,7 +17,9 @@ import { newId, type BrandProfile } from '../../lib/brand/brandProfile';
 import { canvasBlob, canvasPng, loadImage, logoToCanvas, resolveLogo, sanitizeSvg, svgDataUrl, svgSize, variantPalette } from '../../lib/brand/logoArt';
 import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { CanvasView } from './CanvasView';
-import { ArtboardProperties, ArtboardsPanel, LayersPanel, NodeProperties } from './DesignPanels';
+import { ArtboardProperties, ArtboardsPanel, NodeProperties } from './DesignPanels';
+import { ComponentsList, LayersPanel } from './LayersPanel';
+import { syncComponents } from '../../lib/design/components';
 import { SelectionOps } from './PathOpsPanel';
 import { DRAG_TYPE, LibraryPanel, type LibraryItem } from './LibraryPanel';
 import { BalancePanel } from './BalancePanel';
@@ -39,7 +41,10 @@ const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isCon
 
 export function DesignStudio({ request }: { request?: OpenDesignRequest | null }) {
   const history = useDesignHistory(useMemo(() => newDesign('Untitled design'), []));
-  const { design, commit, begin, end, undo, redo, reset, canUndo, canRedo } = history;
+  const { design, begin, end, undo, redo, reset, canUndo, canRedo } = history;
+  // Every change also redraws linked component instances whose master changed.
+  const rawCommit = history.commit;
+  const commit = useCallback((next: Design | ((d: Design) => Design)) => rawCommit((d) => syncComponents(typeof next === 'function' ? next(d) : next)), [rawCommit]);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [selection, setSelection] = useState<string[]>([]);
@@ -57,6 +62,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [focus, setFocus] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [drawer, setDrawer] = useState<'side' | 'props' | null>(null);
+  const [isolateId, setIsolateId] = useState<string | null>(null);
   const clipboard = useRef<DesignNode[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -76,7 +82,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const open = useCallback((d: Design) => {
     reset(d);
     setActiveArtboardId(d.artboards[0].id);
-    setSelection([]); setEditingTextId(null); setEditingPathId(null); setTool('select');
+    setSelection([]); setEditingTextId(null); setEditingPathId(null); setTool('select'); setIsolateId(null);
     setView({ zoom: Math.min(1, 700 / Math.max(d.artboards[0].w, d.artboards[0].h)), x: 40, y: 40 });
   }, [reset]);
 
@@ -255,7 +261,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const align = (m: AlignMode) => { if (sel.length) commit((d) => alignNodes(d, sel, m, sel.length === 1)); };
   const distribute = (axis: 'h' | 'v') => { if (sel.length >= 3) commit((d) => distributeNodes(d, sel, axis)); else setStatus('Select three or more objects to distribute them.'); };
   const nudge = (dx: number, dy: number) => { if (sel.length) commit((d) => updateNodes(d, sel, (n) => (n.locked ? n : moveNode(n, dx, dy)))); };
-  const selectAll = () => setSelection(artboard.children.filter((n) => !n.locked && !n.hidden).map((n) => n.id));
+  const isoNode = isolateId ? findNode(design, isolateId)?.node ?? null : null;
+  const selectAll = () => setSelection((isoNode?.type === 'group' ? isoNode.children : artboard.children).filter((n) => !n.locked && !n.hidden).map((n) => n.id));
   const zoomTo = useCallback((a: Artboard) => {
     const el = root.current?.querySelector('.kw-ds-canvas-wrap');
     const w = el?.clientWidth || 900, h = el?.clientHeight || 600;
@@ -324,7 +331,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
     if (mod) return;
     if (tool === 'pen' && (k === 'delete' || k === 'backspace' || k === 'enter')) return;
     if (k === 'delete' || k === 'backspace') { if (!editingPathId) run(del); return; }
-    if (k === 'escape') return run(() => { if (focus) toggleFocus(false); setSelection([]); setEditingPathId(null); setTool('select'); });
+    if (k === 'escape') return run(() => { if (focus) toggleFocus(false); if (isolateId && !sel.length) setIsolateId(null); setSelection([]); setEditingPathId(null); setTool('select'); });
     const step = e.shiftKey ? 10 : 1;
     if (k === 'arrowleft') return run(() => nudge(-step, 0));
     if (k === 'arrowright') return run(() => nudge(step, 0));
@@ -522,8 +529,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
             {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
-          {side === 'library' && <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} />}
-          {side === 'layers' && <LayersPanel api={api} />}
+          {side === 'library' && <><LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} /><ComponentsList api={api} /></>}
+          {side === 'layers' && <LayersPanel api={api} isolateId={isoNode ? isolateId : null} setIsolate={setIsolateId} />}
           {side === 'artboards' && <ArtboardsPanel api={api} zoomTo={zoomTo} />}
         </aside>
         <nav className="kw-ks-rail" aria-label="Drawing tools">
@@ -537,7 +544,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
             aria-expanded={!prefs.railCollapsed} title={prefs.railCollapsed ? 'Show all tools' : 'Collapse the toolbar'} aria-label={prefs.railCollapsed ? 'Show all tools' : 'Collapse the toolbar'}>{prefs.railCollapsed ? '»' : '«'}</button>
         </nav>
         <CanvasView api={api} view={view} setView={setView} snapping={snapping} editingTextId={editingTextId} setEditingTextId={setEditingTextId}
-          editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} prefs={prefs} />
+          editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} prefs={prefs}
+          isolateId={isoNode ? isolateId : null} setIsolate={setIsolateId} />
         <aside className="kw-ds-propbar" aria-label="Properties">
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
             : sel.length > 1 && selBox ? <SelectionOps api={api} />
