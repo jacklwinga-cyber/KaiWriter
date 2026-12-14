@@ -102,6 +102,8 @@ export interface BrandProfile {
   imagery: BrandImage[];
   guidelines: BrandGuidelines;
   templates: BrandTemplate[];
+  /** Set when this copy came from a team file: when that file was saved, by whom, and when it was opened here. */
+  teamFile?: { publishedAt: number; importedAt: number; publisher: string };
 }
 
 export const SOCIAL_PLATFORMS = ['Website', 'LinkedIn', 'Instagram', 'Facebook', 'X', 'YouTube', 'TikTok', 'Threads', 'Pinterest', 'WhatsApp', 'Other'];
@@ -245,6 +247,7 @@ export function normalizeBrandProfile(v: unknown): BrandProfile {
       ...(typeof t2.document === 'string' && t2.document.length < 2_000_000 ? { document: t2.document } : {}),
       updatedAt: num(t2.updatedAt, 0, 1e14, Date.now()),
     })),
+    ...(p.teamFile && typeof p.teamFile === 'object' ? { teamFile: { publishedAt: num(p.teamFile.publishedAt, 0, 1e14, 0), importedAt: num(p.teamFile.importedAt, 0, 1e14, 0), publisher: str(p.teamFile.publisher, 100) } } : {}),
   };
 }
 
