@@ -198,18 +198,54 @@ function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]
       return safe ? `<image href="${esc(safe)}" x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}" preserveAspectRatio="${par}"/>` : '';
     }
     case 'text': {
+      let fill = colour(n.colour);
+      if (n.fillPaint) { const p = paintDefs(`${pre}-f`, n.fillPaint, n); defs.push(p.defs); fill = p.ref; }
       const outline = o.outlines?.get(n.id);
-      if (outline !== undefined) return `<path d="${outline}" fill="${colour(n.colour)}"/>`;
-      const lay = layoutText(n, o.measure);
+      if (outline !== undefined) return `<path d="${outline}" fill="${fill}"/>`;
       const deco = n.underline ? ' text-decoration="underline"' : '';
       const ls = n.letterSpacing ? ` letter-spacing="${n2(n.letterSpacing)}"` : '';
+      const head = `<text font-family="${esc(fontStack(n.fontFamily))}" font-size="${n2(n.fontSize)}" font-weight="${n.fontWeight}"${n.italic ? ' font-style="italic"' : ''} fill="${fill}"${ls}${deco} xml:space="preserve"`;
+      const content = n.transform === 'uppercase' ? n.text.toUpperCase() : n.text;
+      if (n.textPath) {
+        defs.push(`<path id="${pre}-tp" d="${textPathD(n)}"/>`);
+        const circle = n.textPath.kind === 'circle';
+        const [offset, anchor] = n.align === 'center' || n.align === 'justify' ? [circle ? '25%' : '50%', 'middle'] : n.align === 'right' ? [circle ? '50%' : '100%', 'end'] : ['0%', 'start'];
+        return `${head}><textPath href="#${pre}-tp" startOffset="${offset}" text-anchor="${anchor}">${esc(content.replace(/\s*\n\s*/g, ' '))}</textPath></text>`;
+      }
+      if (n.vertical) {
+        const v = verticalLayout(n);
+        const spans = v.cols.flatMap((col, i) => col.map((ch, j) => ch.trim() ? `<tspan x="${n2(n.x + v.adv * (i + 0.5))}" y="${n2(n.y + n.fontSize * ASCENT + j * v.step)}">${esc(ch)}</tspan>` : '')).join('');
+        return `${head.replace(ls, '')} text-anchor="middle">${spans}</text>`;
+      }
+      const lay = layoutText(n, o.measure);
       const spans = lay.lines.map((l) => {
         const justify = n.align === 'justify' && !l.last && /\s/.test(l.text) ? ` textLength="${n2(n.w)}" lengthAdjust="spacing"` : '';
         return `<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${esc(l.text) || ' '}</tspan>`;
       }).join('');
-      return `<text font-family="${esc(fontStack(n.fontFamily))}" font-size="${n2(n.fontSize)}" font-weight="${n.fontWeight}"${n.italic ? ' font-style="italic"' : ''} fill="${colour(n.colour)}"${ls}${deco} xml:space="preserve">${spans}</text>`;
+      return `${head}>${spans}</text>`;
     }
   }
+}
+
+/** The curve a text-on-path node follows, in artboard coordinates. */
+export function textPathD(n: TextNode): string {
+  const t = n.textPath!;
+  if (t.kind === 'custom' && t.points?.length) return pathData(t.points, t.closed === true, n.x, n.y, n.w, n.h);
+  if (t.kind === 'circle') {
+    const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+    const rx = Math.max(1, n.w / 2 - n.fontSize * 0.9), ry = Math.max(1, n.h / 2 - n.fontSize * 0.9);
+    const a = ((180 + t.bend) * Math.PI) / 180;
+    const P = (q: number) => `${n2(cx + rx * Math.cos(q))} ${n2(cy + ry * Math.sin(q))}`;
+    return `M${P(a)}A${n2(rx)} ${n2(ry)} 0 1 1 ${P(a + Math.PI)}A${n2(rx)} ${n2(ry)} 0 1 1 ${P(a)}`;
+  }
+  const sag = (Math.max(-100, Math.min(100, t.bend)) / 100) * (n.w / 2);
+  const ye = sag >= 0 ? n.y + n.h - n.fontSize * 0.3 : n.y + n.fontSize * 0.9;
+  return `M${n2(n.x)} ${n2(ye)}Q${n2(n.x + n.w / 2)} ${n2(ye - 2 * sag)} ${n2(n.x + n.w)} ${n2(ye)}`;
+}
+/** Vertical text: one column per line of text, read top to bottom, columns left to right. */
+export function verticalLayout(n: TextNode): { cols: string[][]; adv: number; step: number } {
+  const content = n.transform === 'uppercase' ? n.text.toUpperCase() : n.text;
+  return { cols: content.split('\n').map((l) => [...l]), adv: n.fontSize * n.lineHeight, step: n.fontSize + n.letterSpacing };
 }
 
 export interface ArtboardSvgOptions extends RenderOptions {

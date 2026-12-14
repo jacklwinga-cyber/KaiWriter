@@ -179,3 +179,29 @@
 .kw-ds .kw-ks-isobar button{min-height:26px;padding:2px 10px;border-radius:999px}
 .kw-ks-dimmed{opacity:.22;pointer-events:none}
 .kw-ks-comp-row{display:flex;align-items:center;gap:6px}
+/* KaiStudio phase 4: colour picker, gradients, effects, typography */
+.kw-ks-picker{display:flex;flex-direction:column;gap:6px;padding:8px;margin-top:4px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface)}
+.kw-ks-picker small{color:var(--text-secondary);font-size:11px}
+.kw-ks-sv{position:relative;height:120px;border-radius:6px;cursor:crosshair;touch-action:none;background-image:linear-gradient(to top,#000,#0000),linear-gradient(to right,#fff,#fff0)}
+.kw-ks-sv>span{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008;pointer-events:none}
+.kw-ks-sv:focus-visible{outline:2px solid var(--accent-primary);outline-offset:2px}
+.kw-ks-hue{width:100%;appearance:none;height:12px;border-radius:6px;background:linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}
+.kw-ks-picker-row{display:flex;gap:6px;align-items:center}
+.kw-ks-picker-row label{display:flex;gap:4px;align-items:center;font-size:12px}
+.kw-ks-picker-row input{min-width:0}
+.kw-ks-triple .kw-ds-num{flex:1;min-width:0}
+.kw-ks-paint{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.kw-ks-seg{display:flex;flex-wrap:wrap;gap:2px}
+.kw-ds .kw-ks-seg button{flex:1;min-width:0;padding:3px 4px;font-size:11px;min-height:24px}
+.kw-ds .kw-ks-seg button[aria-checked=true]{background:var(--accent-primary);color:var(--on-accent,#fff);border-color:var(--accent-primary)}
+.kw-ks-stopbar{position:relative;height:22px;margin:6px 8px 10px;border-radius:4px;border:1px solid var(--border-color);cursor:copy;touch-action:none;background-color:#fff}
+.kw-ds .kw-ks-stop{position:absolute;top:14px;width:14px;height:14px;min-height:0;padding:0;margin-left:-7px;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #0009;cursor:ew-resize;touch-action:none}
+.kw-ds .kw-ks-stop[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent-primary)}
+.kw-ks-fieldpt,.kw-ks-effect{border:1px solid var(--border-color);border-radius:6px;padding:6px;margin:0;display:flex;flex-direction:column;gap:4px}
+.kw-ks-effect legend,.kw-ks-fieldpt legend{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-size:12px;padding:0 2px}
+.kw-ks-effects{display:flex;flex-direction:column;gap:6px}
+.kw-ks-section{border-top:1px solid var(--border-color);padding-top:6px;margin-top:6px}
+.kw-ks-section>summary{cursor:pointer;font-weight:600;font-size:12px;margin-bottom:6px}
+.kw-ds-filebtn{position:relative;display:inline-flex;align-items:center;padding:4px 10px;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;font-size:12px}
+.kw-ds-filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.kw-ds-filebtn:focus-within{outline:2px solid var(--accent-primary)}

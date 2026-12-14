@@ -7,6 +7,9 @@ import {
 } from '../../lib/design/model';
 import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
 import { fitText } from './fitText';
+import { ColourField, EffectsPanel, Num, PaintEditor, StrokeOptions } from './StylePanels';
+import { TextExtras } from './TextExtras';
+import { useLocalFontFamilies } from './useLocalFonts';
 import type { EditorApi } from './editorTypes';
 import { newId } from '../../lib/brand/brandProfile';
 
@@ -15,35 +18,6 @@ const PDF_SAFE = /^(inter|arimo|tinos|cousine|carlito|caladea|arial|helvetica|he
 
 const toUnit = (pt: number, u: Unit) => Math.round((pt / UNIT_PT[u]) * 100) / 100;
 const fromUnit = (v: number, u: Unit) => v * UNIT_PT[u];
-
-function Num({ label, value, onChange, step = 1, min, max, suffix }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  return (
-    <label className="kw-ds-num">
-      <span>{label}</span>
-      <input type="number" step={step} min={min} max={max} value={draft ?? String(value)}
-        onChange={(e) => { setDraft(e.target.value); const v = parseFloat(e.target.value); if (Number.isFinite(v)) onChange(min !== undefined ? Math.max(min, max !== undefined ? Math.min(max, v) : v) : v); }}
-        onBlur={() => setDraft(null)} />
-      {suffix && <small>{suffix}</small>}
-    </label>
-  );
-}
-
-function ColourField({ label, value, onChange, api, allowNone = true }: { label: string; value: string | null; onChange: (v: string | null) => void; api: EditorApi; allowNone?: boolean }) {
-  return (
-    <div className="kw-ds-colour">
-      <span>{label}</span>
-      <div className="kw-ds-colour-row">
-        <input type="color" aria-label={label} value={(value ?? '#ffffff').toLowerCase()} onChange={(e) => onChange(e.target.value.toUpperCase())} />
-        <input aria-label={`${label} HEX`} value={value ?? ''} placeholder="None" maxLength={7} onChange={(e) => { const v = e.target.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) onChange(v.toUpperCase()); if (!v && allowNone) onChange(null); }} />
-        {allowNone && <button type="button" className="kw-ds-mini" aria-pressed={value === null} onClick={() => onChange(null)} title="No colour">∅</button>}
-      </div>
-      {api.brand && <div className="kw-ds-swatches" role="group" aria-label={`${label} brand colours`}>
-        {api.brand.colours.map((c) => <button key={c.id} type="button" title={`${c.name} ${c.hex}`} aria-label={`${c.name} ${c.hex}`} style={{ background: c.hex }} onClick={() => onChange(c.hex)} />)}
-      </div>}
-    </div>
-  );
-}
 
 export function ArtboardsPanel({ api, zoomTo }: { api: EditorApi; zoomTo: (a: Artboard) => void }) {
   const [preset, setPreset] = useState(ARTBOARD_PRESETS[0].id);
@@ -113,7 +87,8 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
     const next = { ...m, ...patch } as DesignNode;
     return next.type === 'text' ? fitText(next, api.measure) : next;
   }));
-  const fonts = [...new Set([...BUNDLED_FONTS, ...(api.brand ? [api.brand.typography.heading.family, api.brand.typography.body.family, api.brand.typography.accent.family] : []), ...BRAND_FONTS, ...(n.type === 'text' ? [n.fontFamily] : [])])];
+  const local = useLocalFontFamilies();
+  const fonts = [...new Set([...BUNDLED_FONTS, ...local, ...(api.brand ? [api.brand.typography.heading.family, api.brand.typography.body.family, api.brand.typography.accent.family] : []), ...BRAND_FONTS, ...(n.type === 'text' ? [n.fontFamily] : [])])];
   return (
     <div className="kw-ds-props">
       <h3>{n.name}</h3>
@@ -126,14 +101,15 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
         <Num label="Opacity" value={Math.round(n.opacity * 100)} min={0} max={100} suffix="%" onChange={(v) => set({ opacity: v / 100 })} />
       </div>
       {(n.type === 'rect' || n.type === 'ellipse' || n.type === 'polygon' || n.type === 'star' || n.type === 'path' || n.type === 'line') && <>
-        {n.type !== 'line' && <ColourField label="Fill" value={n.fill} onChange={(v) => set({ fill: v })} api={api} />}
-        <ColourField label="Stroke" value={n.stroke} onChange={(v) => set({ stroke: v, ...(v && !n.strokeWidth ? { strokeWidth: 1 } : {}) })} api={api} allowNone={n.type !== 'line'} />
+        {n.type !== 'line' && <PaintEditor label="Fill" solid={n.fill} paint={n.fillPaint} onSolid={(v) => set({ fill: v })} onPaint={(p) => set({ fillPaint: p, ...(p && !n.fill ? { fill: '#4472C4' } : {}) })} api={api} against={a.background} />}
+        <PaintEditor label="Stroke" solid={n.stroke} paint={n.strokePaint} onSolid={(v) => set({ stroke: v, ...(v && !n.strokeWidth ? { strokeWidth: 1 } : {}) })} onPaint={(p) => set({ strokePaint: p, ...(p && !n.strokeWidth ? { strokeWidth: 2 } : {}) })} api={api} allowNone={n.type !== 'line'} against={a.background} />
         <div className="kw-ds-grid2">
           <Num label="Stroke width" value={Math.round(n.strokeWidth * 100) / 100} min={0} step={0.25} suffix="pt" onChange={(v) => set({ strokeWidth: v })} />
           {n.type === 'rect' && <Num label="Corner radius" value={toUnit(n.radius ?? 0, u)} min={0} step={0.5} suffix={u} onChange={(v) => set({ radius: fromUnit(v, u) })} />}
           {(n.type === 'polygon' || n.type === 'star') && <Num label={n.type === 'star' ? 'Points' : 'Sides'} value={n.sides ?? 5} min={3} max={64} onChange={(v) => set({ sides: Math.round(v) })} />}
           {n.type === 'star' && <Num label="Inner size" value={Math.round((n.innerRatio ?? 0.45) * 100)} min={5} max={100} suffix="%" onChange={(v) => set({ innerRatio: v / 100 })} />}
         </div>
+        {(n.stroke || n.strokePaint) && n.strokeWidth > 0 && <StrokeOptions cap={n.strokeCap} join={n.strokeJoin} align={n.strokeAlign} dash={n.dash} closed={n.type !== 'line' && !(n.type === 'path' && !n.closed)} onChange={(p) => set(p)} />}
         {n.type !== 'path' ? <button type="button" onClick={() => {
           const { points, closed } = shapeToPathPoints(n as ShapeNode);
           const p = { ...makePath(points, closed, n, (n as ShapeNode).type === 'line' ? null : (n as ShapeNode).fill, (n as ShapeNode).stroke, (n as ShapeNode).strokeWidth), id: n.id, name: `${n.name} path`, rotation: n.rotation, opacity: n.opacity };
@@ -142,6 +118,10 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
         }}>Convert to path</button> : <button type="button" onClick={editPoints}>Edit points</button>}
       </>}
       <NodeOps api={api} n={n} />
+      <details className="kw-ks-section" open={Boolean(n.effects?.length)}>
+        <summary>Effects{n.effects?.length ? ` (${n.effects.filter((e) => e.on).length})` : ''}</summary>
+        <EffectsPanel effects={n.effects ?? []} onChange={(e) => set({ effects: e })} api={api} />
+      </details>
       {n.type === 'text' && <TextProps n={n} set={set} fonts={fonts} api={api} />}
       {n.type === 'image' && <>
         <label className="kw-ds-text">Fit<select value={n.fit} onChange={(e) => set({ fit: e.target.value as 'contain' })}><option value="contain">Fit inside</option><option value="cover">Fill and crop</option><option value="fill">Stretch</option></select></label>
@@ -179,7 +159,8 @@ function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextN
     <div className="kw-ds-row" role="radiogroup" aria-label="Alignment">
       {(['left', 'center', 'right', 'justify'] as const).map((al) => <button key={al} type="button" role="radio" className="kw-ds-mini" aria-checked={n.align === al} onClick={() => set({ align: al })}>{({ left: '⇤', center: '↔', right: '⇥', justify: '☰' })[al]}<span className="kw-sr">{al}</span></button>)}
     </div>
-    <ColourField label="Text colour" value={n.colour} onChange={(v) => v && set({ colour: v })} api={api} allowNone={false} />
+    <PaintEditor label="Text colour" solid={n.colour} paint={n.fillPaint} onSolid={(v) => v && set({ colour: v })} onPaint={(p) => set({ fillPaint: p })} api={api} allowNone={false} />
+    <TextExtras n={n} set={set} api={api} />
     <p className="kw-ds-hint">* Fonts marked with a star are not part of KaiWriter: PDF and image exports use Arimo in their place.</p>
     <CanvasRewrite key={n.id} n={n} api={api} />
   </>;

@@ -69,7 +69,14 @@ export interface TextNode extends NodeBase {
   align: TextAlign;
   colour: string;
   transform: 'none' | 'uppercase';
+  /** KaiStudio: gradient text, text along a curve, vertical text and fitting the font size to the box. */
+  fillPaint?: Paint;
+  textPath?: TextPathSpec;
+  vertical?: boolean;
+  autoFit?: boolean;
 }
+/** Text along a curve: an arc (bend −100…100), round a circle (start angle in degrees) or a custom path (0–1 of the box). */
+export interface TextPathSpec { kind: 'arc' | 'circle' | 'custom'; bend: number; points?: PathPoint[]; closed?: boolean }
 export interface ImageNode extends NodeBase {
   type: 'image';
   /** A PNG/JPEG/WebP data URL, or an SVG data URL made from a cleaned SVG. */

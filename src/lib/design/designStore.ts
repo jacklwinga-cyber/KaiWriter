@@ -1,7 +1,7 @@
 /** Saving, loading and checking designs. */
 import { newId } from '../brand/brandProfile';
 import { deleteDesignRecord, listDesigns, saveDesignRecord } from '../brand/brandStore';
-import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type SubPath, type Unit } from './model';
+import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type SubPath, type TextPathSpec, type Unit } from './model';
 import { BLEND_MODES, LABEL_HEX, normalizeEffects, normalizePaint, type LabelColour } from './style';
 
 const MAX_NODES = 50000;
@@ -16,6 +16,16 @@ function point(v: unknown): PathPoint | null {
   const p = v as PathPoint;
   const xy = (q: unknown) => (q && typeof q === 'object' ? { x: num((q as PathPoint).x, -10, 11, 0), y: num((q as PathPoint).y, -10, 11, 0) } : undefined);
   return { x: num(p.x, -10, 11, 0), y: num(p.y, -10, 11, 0), ...(p.in ? { in: xy(p.in) } : {}), ...(p.out ? { out: xy(p.out) } : {}) };
+}
+
+function textPathOf(v: unknown): TextPathSpec | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const t = v as Record<string, unknown>;
+  const kind = (['arc', 'circle', 'custom'] as const).find((k) => k === t.kind);
+  if (!kind) return undefined;
+  const pts = kind === 'custom' && Array.isArray(t.points) ? t.points.slice(0, 2000).map(point).filter((p): p is PathPoint => Boolean(p)) : [];
+  if (kind === 'custom' && pts.length < 2) return undefined;
+  return { kind, bend: num(t.bend, -360, 360, kind === 'arc' ? 40 : 0), ...(kind === 'custom' ? { points: pts, closed: t.closed === true } : {}) };
 }
 
 function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | null {
@@ -59,7 +69,9 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
       return { ...common, type: 'text', text: str(n.text, 20000), fontFamily: str(n.fontFamily, 80, 'Inter').replace(/[^\w .'-]/g, '') || 'Inter',
         fontSize: num(n.fontSize, 1, 2000, 24), fontWeight: Math.round(num(n.fontWeight, 100, 900, 400) / 100) * 100, italic: n.italic === true, underline: n.underline === true,
         letterSpacing: num(n.letterSpacing, -50, 200, 0), lineHeight: num(n.lineHeight, 0.5, 5, 1.25),
-        align: (['left', 'center', 'right', 'justify'] as const).find((a) => a === n.align) ?? 'left', colour: hex(n.colour) ?? '#111111', transform: n.transform === 'uppercase' ? 'uppercase' : 'none' };
+        align: (['left', 'center', 'right', 'justify'] as const).find((a) => a === n.align) ?? 'left', colour: hex(n.colour) ?? '#111111', transform: n.transform === 'uppercase' ? 'uppercase' : 'none',
+        ...(fillPaint ? { fillPaint } : {}), ...(textPathOf(n.textPath) ? { textPath: textPathOf(n.textPath) } : {}),
+        ...(n.vertical === true ? { vertical: true } : {}), ...(n.autoFit === true ? { autoFit: true } : {}) };
     case 'image':
       if (typeof n.src !== 'string' || n.src.length > MAX_IMAGE || !IMG.test(n.src)) return null;
       return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain' };
