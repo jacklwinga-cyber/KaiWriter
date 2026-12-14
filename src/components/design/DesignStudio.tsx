@@ -19,6 +19,7 @@ import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { CanvasView } from './CanvasView';
 import { ArtboardProperties, ArtboardsPanel, LayersPanel, NodeProperties } from './DesignPanels';
 import { DRAG_TYPE, LibraryPanel, type LibraryItem } from './LibraryPanel';
+import { BalancePanel } from './BalancePanel';
 import { PrintPanel } from './PrintPanel';
 import { useDesignHistory } from './useDesignHistory';
 import type { EditorApi, Tool, View } from './editorTypes';
@@ -343,6 +344,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   // ---- Export ----
   const [exportOpen, setExportOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
   const [exp, setExp] = useState({ format: 'pdf' as 'pdf' | 'png' | 'jpeg' | 'svg', scope: 'current' as 'current' | 'all', scale: 2, transparent: false, text: 'embed' as 'embed' | 'outline', bleed: false });
   const runExport = async () => {
     setBusy(true); setStatus('Preparing export…');
@@ -403,10 +405,12 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         </label>
         <button type="button" onClick={() => void saveTemplate()} disabled={!brand}>Save as brand template</button>
         <span className="kw-ds-spacer" />
-        <button type="button" onClick={() => { setPrintOpen((o) => !o); setExportOpen(false); }} aria-expanded={printOpen}>Print production…</button>
-        <button type="button" className="kw-ds-primary" onClick={() => { setExportOpen((o) => !o); setPrintOpen(false); }} aria-expanded={exportOpen}>Export…</button>
+        <button type="button" onClick={() => { setBalanceOpen((o) => !o); setPrintOpen(false); setExportOpen(false); }} aria-expanded={balanceOpen}>Balance &amp; contrast</button>
+        <button type="button" onClick={() => { setPrintOpen((o) => !o); setBalanceOpen(false); setExportOpen(false); }} aria-expanded={printOpen}>Print production…</button>
+        <button type="button" className="kw-ds-primary" onClick={() => { setExportOpen((o) => !o); setPrintOpen(false); setBalanceOpen(false); }} aria-expanded={exportOpen}>Export…</button>
       </div>
 
+      {balanceOpen && <BalancePanel artboard={artboard} onClose={() => setBalanceOpen(false)} onSelect={(nodeId) => setSelection([nodeId])} />}
       {printOpen && <PrintPanel design={design} artboard={artboard} brand={brand} onClose={() => setPrintOpen(false)}
         onSelect={(abId, nodeId) => { setActiveArtboardId(abId); setSelection(nodeId ? [nodeId] : []); }} />}
       {exportOpen && (

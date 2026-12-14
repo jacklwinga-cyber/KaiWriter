@@ -71,3 +71,32 @@
 .kw-brand-report ul{list-style:none;padding:0;margin:8px 0 0;font-size:12px;display:flex;flex-direction:column;gap:3px;max-height:320px;overflow:auto}
 .kw-brand-report .is-ok b{color:#1e8449}.kw-brand-report .is-bad{color:#b42318}
 .kw-brand-check input[type=checkbox]{flex-shrink:0;width:16px;height:16px;margin-top:2px}
+/* Ideas: creative assistance */
+.kw-brand-creative{display:flex;flex-direction:column;gap:18px}
+.kw-brand-creative h4{margin:0 0 8px}
+.kw-brand-creative-brief{border:1px solid var(--border-color);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.kw-brand-creative-brief legend{font-weight:700;font-size:13px;padding:0 4px}
+.kw-brand-creative-brief button{align-self:flex-start}
+.kw-brand-creative-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kw-brand-creative-read{margin:0;font-size:13px}
+.kw-brand-concepts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.kw-brand-concept{margin:0;border:1px solid var(--border-color);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--bg-secondary,transparent)}
+.kw-brand-concept-art{background:#fff;border-radius:8px;height:96px;display:flex;align-items:center;justify-content:center;padding:8px}
+.kw-brand-concept-art img{max-width:100%;max-height:100%}
+.kw-brand-concept-symbols{display:flex;gap:8px;height:64px}
+.kw-brand-concept-symbols img{background:#fff;border-radius:8px;padding:6px;height:100%;max-width:50%;object-fit:contain;flex:1}
+.kw-brand-concept figcaption{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.kw-brand-concept small,.kw-brand-palette small,.kw-brand-typepair small,.kw-brand-kit small{color:var(--text-secondary);font-size:12px;line-height:1.35}
+.kw-brand-concept-actions{display:flex;gap:6px;flex-wrap:wrap}
+.kw-brand-palettes,.kw-brand-typepairs,.kw-brand-kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.kw-brand-palette,.kw-brand-typepair,.kw-brand-kit>div{border:1px solid var(--border-color);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.kw-brand-palette button,.kw-brand-typepair button,.kw-brand-kit button{align-self:flex-start;margin-top:auto}
+.kw-brand-palette-swatches{display:flex;height:40px;border-radius:6px;overflow:hidden;border:1px solid var(--border-color)}
+.kw-brand-palette-swatches span{flex:1}
+.kw-brand-typepair>div:not(:last-child){background:#fff;color:#14202e;padding:2px 8px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.kw-brand-patterns{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:10px}
+.kw-brand-pattern{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--border-color);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:12px}
+.kw-brand-pattern img{width:100%;aspect-ratio:1;border-radius:6px;object-fit:cover}
+.kw-brand-icons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.kw-brand-icons img{width:36px;height:36px}
+.kw-brand-creative-gfx{display:flex;flex-direction:column;gap:4px;max-width:240px;margin-bottom:10px}

@@ -86,3 +86,7 @@
 .kw-ds .kw-ds-preflight li.is-error button{border-left-color:#c0392b}
 .kw-ds .kw-ds-preflight li.is-warning button{border-left-color:#d68910}
 .kw-ds-bad{color:#c0392b;font-weight:600}.kw-ds-warn{color:#b9770e;font-weight:600}.kw-ds-good{color:#1e8449;font-weight:600}
+.kw-ds-balance-top{align-items:flex-start;gap:12px}
+.kw-ds-balance-top p{margin:0 0 6px}
+.kw-ds-balance-score{font-size:13px}
+.kw-ds-balance-score b{font-size:24px}

@@ -10,12 +10,13 @@ import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { listLocalFonts } from '../../lib/customFonts';
 import { LogoPreview } from './LogoPreview';
 import { AssetsSection } from './AssetsSection';
+import { CreativeSection } from './CreativeSection';
 import './brand.css';
 
-type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets';
+type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets' | 'ideas';
 const SECTIONS: Array<[Section, string]> = [
   ['company', 'Company'], ['logos', 'Logos'], ['colours', 'Colours'], ['type', 'Typography'],
-  ['contacts', 'Contacts & social'], ['imagery', 'Imagery'], ['guidelines', 'Guidelines'], ['templates', 'Templates'], ['assets', 'Assets & icons'],
+  ['contacts', 'Contacts & social'], ['imagery', 'Imagery'], ['guidelines', 'Guidelines'], ['templates', 'Templates'], ['assets', 'Assets & icons'], ['ideas', 'Ideas'],
 ];
 const ROLES: ColourRole[] = ['primary', 'secondary', 'accent', 'neutral', 'background', 'text'];
 const VARIANT_BG: Record<LogoVariant, string> = { colour: '#FFFFFF', light: '#1B2430', dark: '#F4F6F8', mono: '#FFFFFF', white: '#3A4A5C', black: '#FFFFFF' };
@@ -146,6 +147,7 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
             {section === 'imagery' && <ImagerySection p={active} update={update} setStatus={setStatus} />}
             {section === 'guidelines' && <GuidelinesSection p={active} update={update} />}
             {section === 'assets' && <AssetsSection p={active} />}
+            {section === 'ideas' && <CreativeSection p={active} update={update} onOpenDesign={onOpenDesign ? (id, d) => { void flush(); onOpenDesign(id, d); } : undefined} />}
             {section === 'templates' && <TemplatesSection p={active} update={update} onOpenDesign={onOpenDesign} />}
           </div>
           <p role="status" className="kw-brand-status">{status}</p>
