@@ -2,10 +2,13 @@ import { fitText } from './fitText';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import {
   absolutePoints, centre, findNode, makeShape, makeText, moveNode, nodeBounds, normaliseAngle, pathFromAbsolute, resizeNode, rotateNode, rotatePoint,
-  snapBox, unionBounds, updateNode, removeNodes, addNodes, type Artboard, type Box, type DesignNode, type Guide, type PathNode, type TextNode,
+  snapBox, unionBounds, updateNode, removeNodes, addNodes, UNIT_PT, type Artboard, type Box, type DesignNode, type Guide, type PathNode, type TextNode,
 } from '../../lib/design/model';
 import { layoutText, nodeSvg, cssFont, type Measure } from '../../lib/design/render';
 import type { EditorApi, PenState, View } from './editorTypes';
+import { freehandPoints, insertAnchor, setAnchorKind, splitPathAt, deleteAnchor } from '../../lib/design/geometry';
+import { Minimap, PointToolbar, Rulers } from './CanvasOverlays';
+import { gridPt, RULER, type StudioPrefs } from './studioPrefs';
 
 const HANDLES: Array<[number, number]> = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const CURSORS: Record<string, string> = { '-1,-1': 'nwse-resize', '1,1': 'nwse-resize', '1,-1': 'nesw-resize', '-1,1': 'nesw-resize', '0,-1': 'ns-resize', '0,1': 'ns-resize', '-1,0': 'ew-resize', '1,0': 'ew-resize' };
@@ -19,6 +22,8 @@ type Gesture =
   | { kind: 'pan'; client: { x: number; y: number }; view: View }
   | { kind: 'create'; artboardId: string; start: { x: number; y: number }; id: string; type: string }
   | { kind: 'pen'; index: number; artboardId: string }
+  | { kind: 'pencil'; artboardId: string; points: Array<{ x: number; y: number }> }
+  | { kind: 'pinch'; dist: number; mid: { x: number; y: number }; view: View }
   | { kind: 'point'; id: string; index: number; part: 'anchor' | 'in' | 'out'; start: { x: number; y: number }; startNode: PathNode };
 interface Frame { x: number; y: number; w: number; h: number; rotation: number }
 
@@ -32,17 +37,18 @@ export interface CanvasViewProps {
   editingPathId: string | null;
   setEditingPathId: (id: string | null) => void;
   onDropData: (data: DataTransfer, artboardId: string, at: { x: number; y: number }) => void;
+  prefs: StudioPrefs;
 }
 
-const NodeView = memo(function NodeView({ n, measure }: { n: DesignNode; measure: Measure }) {
+const NodeView = memo(function NodeView({ n, measure, lite }: { n: DesignNode; measure: Measure; lite?: boolean }) {
   // Plain groups draw their children one by one (each stays clickable); clipped, masked or styled groups draw as one.
   if (n.type === 'group' && !n.clip && !n.effects?.some((e) => e.on) && (!n.blend || n.blend === 'normal')) {
-    return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} />)}</g>;
+    return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} />)}</g>;
   }
-  return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true }) }} />;
+  return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true, lite }) }} />;
 });
 
-export function CanvasView({ api, view, setView, snapping, editingTextId, setEditingTextId, editingPathId, setEditingPathId, onDropData }: CanvasViewProps) {
+export function CanvasView({ api, view, setView, snapping, editingTextId, setEditingTextId, editingPathId, setEditingPathId, onDropData, prefs }: CanvasViewProps) {
   const { design, selection, tool } = api;
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -52,6 +58,19 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const [space, setSpace] = useState(false);
   const [pointSel, setPointSel] = useState<number | null>(null);
+  const [pencil, setPencil] = useState<{ artboardId: string; points: Array<{ x: number; y: number }> } | null>(null);
+  const [guideDrag, setGuideDrag] = useState<{ artboardId: string; axis: 'x' | 'y'; index: number | null; at: number; remove: boolean } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 900, h: 600 });
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth || 900, h: el.clientHeight || 600 }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const gridFor = useCallback((a: Artboard) => (prefs.snapGrid ? gridPt(prefs, a.unit) : 0), [prefs]);
 
   const world = useCallback((e: { clientX: number; clientY: number }) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -131,10 +150,73 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
     return top.getAttribute('data-node');
   };
 
+  /** Drags a new guide out of a ruler, or moves one; dropping it on a ruler removes it. */
+  const startGuideDrag = (ab: Artboard, axis: 'x' | 'y', index: number | null, cx: number, cy: number) => {
+    const r = svgRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const step = prefs.snapGrid ? gridPt(prefs, ab.unit) : 0;
+    const calc = (x: number, y: number) => {
+      const wx = (x - r.left - view.x) / view.zoom, wy = (y - r.top - view.y) / view.zoom;
+      let at = axis === 'x' ? wx - ab.x : wy - ab.y;
+      if (step) at = Math.round(at / step) * step;
+      return { artboardId: ab.id, axis, index, at, remove: axis === 'x' ? x - r.left < RULER : y - r.top < RULER };
+    };
+    let cur = calc(cx, cy);
+    setGuideDrag(cur);
+    const move = (ev: PointerEvent) => { cur = calc(ev.clientX, ev.clientY); setGuideDrag(cur); };
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      setGuideDrag(null);
+      if (index === null && cur.remove) return;
+      api.commit((d) => ({
+        ...d, artboards: d.artboards.map((a) => {
+          if (a.id !== ab.id) return a;
+          const list = [...(a.guides ?? [])];
+          if (index !== null) list.splice(index, 1);
+          if (!cur.remove) list.push({ axis, at: Math.round(cur.at * 100) / 100 });
+          return { ...a, guides: list.length ? list : undefined };
+        }),
+      }));
+      api.status(cur.remove ? 'Guide removed.' : index === null ? 'Guide added. Drag it back onto the ruler to remove it.' : 'Guide moved.');
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+
+  const pointAction = (act: 'smooth' | 'corner' | 'add' | 'delete' | 'split' | 'close' | 'done') => {
+    const hit = editingPathId ? findNode(design, editingPathId) : null;
+    if (!hit || hit.node.type !== 'path') return;
+    const n = hit.node; const i = pointSel;
+    if (act === 'done') { setEditingPathId(null); setPointSel(null); return; }
+    if (act === 'close') { api.commit((d) => updateNode(d, n.id, (m) => ({ ...(m as PathNode), closed: !n.closed }))); return; }
+    if (i === null) return;
+    if (act === 'smooth' || act === 'corner') api.commit((d) => updateNode(d, n.id, () => setAnchorKind(n, i, act)));
+    else if (act === 'add') { api.commit((d) => updateNode(d, n.id, () => insertAnchor(n, i))); setPointSel(i + 1); }
+    else if (act === 'delete') { const r = deleteAnchor(n, i); if (r) { api.commit((d) => updateNode(d, n.id, () => r)); setPointSel(null); } }
+    else if (act === 'split') {
+      const parts = splitPathAt(n, i);
+      api.commit((d) => { let dd = updateNode(d, n.id, () => parts[0]); if (parts[1]) dd = addNodes(dd, hit.artboard.id, [parts[1]]); return dd; });
+      setPointSel(null);
+      api.status(parts.length > 1 ? 'Cut into two paths.' : 'The outline is now open at that point.');
+    }
+  };
+
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     if (editingTextId) return;
     const p = world(e);
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* the pointer already ended */ }
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2) {
+        // A second finger: undo whatever the first one started, then pinch to zoom and pan.
+        const g = gesture.current;
+        if (g && g.kind !== 'pan' && g.kind !== 'marquee' && g.kind !== 'pen' && g.kind !== 'pencil' && g.kind !== 'pinch') { api.commit(api.gestureStart()); api.end(); }
+        setMarquee(null); setPencil(null); setGuides(null);
+        const [a1, b1] = [...touches.current.values()];
+        gesture.current = { kind: 'pinch', dist: Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1, mid: { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, view };
+        return;
+      }
+      if (touches.current.size > 2) return;
+    }
     if (e.button === 1 || space || tool === 'hand') { gesture.current = { kind: 'pan', client: { x: e.clientX, y: e.clientY }, view }; return; }
     if (e.button !== 0) return;
     const target = e.target as Element;
@@ -162,6 +244,14 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       }
       return;
     }
+    // A ruler guide: drag to move it, drag it back onto a ruler to remove it.
+    const gd = target.closest('[data-guide]')?.getAttribute('data-guide');
+    if (gd && tool === 'select') {
+      const [abId, idx] = gd.split(':');
+      const ab = design.artboards.find((x) => x.id === abId);
+      const g0 = ab?.guides?.[Number(idx)];
+      if (ab && g0) { startGuideDrag(ab, g0.axis, Number(idx), e.clientX, e.clientY); return; }
+    }
     // Handles of the selection.
     const handle = target.closest('[data-handle]')?.getAttribute('data-handle');
     if (handle && frame && selArtboard && tool === 'select') {
@@ -187,6 +277,11 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
         gesture.current = { kind: 'pen', index: base.points.length, artboardId: base.artboardId };
         return { ...base, points: [...base.points, { x: lp.x, y: lp.y }] };
       });
+      return;
+    }
+    if (tool === 'pencil') {
+      gesture.current = { kind: 'pencil', artboardId: a.id, points: [local] };
+      setPencil({ artboardId: a.id, points: [local] });
       return;
     }
     if (tool !== 'select') {
@@ -231,9 +326,32 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     const p = world(e);
-    if (pen) setHover(p);
+    if (pen || prefs.rulers) setHover(p);
+    if (e.pointerType === 'touch' && touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = gesture.current;
     if (!g) return;
+    if (g.kind === 'pinch') {
+      if (touches.current.size < 2) return;
+      const [a1, b1] = [...touches.current.values()];
+      const r = svgRef.current!.getBoundingClientRect();
+      const dist = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1;
+      const mid = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
+      const z = Math.min(32, Math.max(0.05, g.view.zoom * (dist / g.dist)));
+      const sx = g.mid.x - r.left, sy = g.mid.y - r.top;
+      const wx = (sx - g.view.x) / g.view.zoom, wy = (sy - g.view.y) / g.view.zoom;
+      setView({ zoom: z, x: mid.x - r.left - wx * z, y: mid.y - r.top - wy * z });
+      return;
+    }
+    if (g.kind === 'pencil') {
+      const ab = design.artboards.find((x) => x.id === g.artboardId);
+      if (!ab) return;
+      const q = { x: p.x - ab.x, y: p.y - ab.y };
+      const last = g.points[g.points.length - 1];
+      if (Math.hypot(q.x - last.x, q.y - last.y) * view.zoom < 2) return;
+      g.points.push(q);
+      setPencil({ artboardId: g.artboardId, points: [...g.points] });
+      return;
+    }
     if (g.kind === 'pan') { setView({ ...g.view, x: g.view.x + e.clientX - g.client.x, y: g.view.y + e.clientY - g.client.y }); return; }
     if (g.kind === 'marquee') {
       g.now = p;
@@ -286,7 +404,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       if (snapping && !e.altKey) {
         const moved = { ...g.startBox, x: g.startBox.x + dx, y: g.startBox.y + dy };
         const others = a.children.filter((n) => !g.ids.includes(n.id) && !n.hidden).map(nodeBounds);
-        const s = snapBox(moved, others, a, 6 / view.zoom);
+        const s = snapBox(moved, others, a, 6 / view.zoom, gridFor(a));
         dx += s.dx; dy += s.dy; gl = s.guides;
       }
       setGuides(gl.length ? { artboardId: a.id, list: gl } : null);
@@ -357,11 +475,28 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
     }
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e?: RPointerEvent<SVGSVGElement>) => {
+    if (e?.pointerType === 'touch') {
+      touches.current.delete(e.pointerId);
+      if (gesture.current?.kind === 'pinch') { if (touches.current.size < 2) gesture.current = null; return; }
+    }
     const g = gesture.current;
     gesture.current = null;
     setGuides(null);
     if (!g) return;
+    if (g.kind === 'pencil') {
+      setPencil(null);
+      const ab = design.artboards.find((x) => x.id === g.artboardId);
+      if (!ab || g.points.length < 2) return;
+      const first = g.points[0], last = g.points[g.points.length - 1];
+      // Ending near the start closes the shape.
+      const closed = g.points.length > 8 && Math.hypot(first.x - last.x, first.y - last.y) * view.zoom < 12;
+      const pts = freehandPoints(closed ? g.points.slice(0, -1) : g.points, 1.2 / view.zoom, closed);
+      const ink = api.brand?.colours.find((c) => c.role === 'text')?.hex ?? '#1F2937';
+      const node = pathFromAbsolute(pts, closed, { fill: closed ? api.brand?.colours.find((c) => c.role === 'primary')?.hex ?? '#4472C4' : null, stroke: ink, strokeWidth: 2 });
+      if (node) api.addToArtboard([{ ...node, name: closed ? 'Freehand shape' : 'Freehand line', strokeCap: 'round', strokeJoin: 'round' } as DesignNode], ab.id);
+      return;
+    }
     if (g.kind === 'marquee') {
       setMarquee(null);
       const box = { x: Math.min(g.start.x, g.now.x), y: Math.min(g.start.y, g.now.y), w: Math.abs(g.now.x - g.start.x), h: Math.abs(g.now.y - g.start.y) };
@@ -435,9 +570,11 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
   const editingText = editingTextId ? findNode(design, editingTextId) : null;
   const editingPath = editingPathId ? findNode(design, editingPathId) : null;
   const cursor = space || tool === 'hand' ? 'grab' : tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair';
+  const activeAb = design.artboards.find((a) => a.id === api.activeArtboardId) ?? design.artboards[0];
+  const gridStep = (a: Artboard) => { let s = gridPt(prefs, a.unit); while (s * z < 6) s *= 5; return s; };
 
   return (
-    <div className="kw-ds-canvas-wrap" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+    <div ref={wrapRef} className={`kw-ds-canvas-wrap${prefs.rulers ? ' has-rulers' : ''}`} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
       onDrop={(e) => { e.preventDefault(); const p = world(e); const a = artboardAt(p); onDropData(e.dataTransfer, a.id, { x: p.x - a.x, y: p.y - a.y }); }}>
       {editingTextId && /^[\w-]+$/.test(editingTextId) && <style>{`.kw-ds-canvas [data-node="${editingTextId}"]{visibility:hidden}`}</style>}
       <svg ref={svgRef} className="kw-ds-canvas" style={{ cursor }} role="application" aria-label="Design canvas"
@@ -449,9 +586,23 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
               <text x={0} y={-8 / z} fontSize={12 / z} fill={a.id === api.activeArtboardId ? '#2563EB' : '#6B7280'} className="kw-ds-artboard-label" onPointerDown={(e) => { e.stopPropagation(); api.setActiveArtboard(a.id); api.select([]); }}>{a.name}</text>
               {a.bleed > 0 && <rect x={-a.bleed} y={-a.bleed} width={a.w + 2 * a.bleed} height={a.h + 2 * a.bleed} fill={a.background ?? 'none'} opacity={0.35} stroke="#E11D48" strokeWidth={0.75 / z} strokeDasharray={`${4 / z} ${3 / z}`} pointerEvents="none" />}
               <rect width={a.w} height={a.h} fill={a.background ?? 'url(#kw-ds-checker)'} className="kw-ds-page" pointerEvents="none" />
-              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} />)}</g>
+              {prefs.grid && <>
+                <defs><pattern id={`kw-ks-grid-${a.id}`} width={gridStep(a)} height={gridStep(a)} patternUnits="userSpaceOnUse"><path d={`M${gridStep(a)} 0H0V${gridStep(a)}`} fill="none" stroke="#64748b" strokeOpacity={0.35} strokeWidth={0.75 / z} /></pattern></defs>
+              </>}
+              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} lite={prefs.liteEffects} />)}</g>
+              {prefs.grid && <rect width={a.w} height={a.h} fill={`url(#kw-ks-grid-${a.id})`} pointerEvents="none" />}
               <rect width={a.w} height={a.h} fill="none" stroke={a.id === api.activeArtboardId ? '#2563EB' : '#9CA3AF'} strokeWidth={1 / z} pointerEvents="none" />
               {a.safe > 0 && <rect x={a.safe} y={a.safe} width={Math.max(0, a.w - 2 * a.safe)} height={Math.max(0, a.h - 2 * a.safe)} fill="none" stroke="#0EA5E9" strokeWidth={0.75 / z} strokeDasharray={`${2 / z} ${3 / z}`} pointerEvents="none" />}
+              {prefs.rulers && (a.guides ?? []).map((gd, i) => guideDrag?.artboardId === a.id && guideDrag.index === i ? null : (
+                <g key={`rg${i}`} className="kw-ks-guide">
+                  {gd.axis === 'x' ? <line x1={gd.at} x2={gd.at} y1={-1e5} y2={1e5} strokeWidth={1 / z} /> : <line y1={gd.at} y2={gd.at} x1={-1e5} x2={1e5} strokeWidth={1 / z} />}
+                  {gd.axis === 'x'
+                    ? <line data-guide={`${a.id}:${i}`} className="kw-ks-guide-hit" x1={gd.at} x2={gd.at} y1={-1e5} y2={1e5} strokeWidth={7 / z} pointerEvents={tool === 'select' ? 'stroke' : 'none'} style={{ cursor: 'ew-resize' }} />
+                    : <line data-guide={`${a.id}:${i}`} className="kw-ks-guide-hit" y1={gd.at} y2={gd.at} x1={-1e5} x2={1e5} strokeWidth={7 / z} pointerEvents={tool === 'select' ? 'stroke' : 'none'} style={{ cursor: 'ns-resize' }} />}
+                </g>))}
+              {guideDrag?.artboardId === a.id && !guideDrag.remove && (guideDrag.axis === 'x'
+                ? <line className="kw-ks-guide is-dragging" x1={guideDrag.at} x2={guideDrag.at} y1={-1e5} y2={1e5} strokeWidth={1 / z} pointerEvents="none" />
+                : <line className="kw-ks-guide is-dragging" y1={guideDrag.at} y2={guideDrag.at} x1={-1e5} x2={1e5} strokeWidth={1 / z} pointerEvents="none" />)}
               {guides?.artboardId === a.id && guides.list.map((gd, i) => gd.axis === 'x'
                 ? <line key={i} x1={gd.at} x2={gd.at} y1={gd.from - 10 / z} y2={gd.to + 10 / z} stroke="#EC4899" strokeWidth={1 / z} pointerEvents="none" />
                 : <line key={i} y1={gd.at} y2={gd.at} x1={gd.from - 10 / z} x2={gd.to + 10 / z} stroke="#EC4899" strokeWidth={1 / z} pointerEvents="none" />)}
@@ -472,10 +623,16 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
           )}
           {editingPath && editingPath.node.type === 'path' && <PointEditor n={editingPath.node} a={editingPath.artboard} z={z} selected={pointSel} />}
           {pen && <PenPreview pen={pen} hover={hover} design={design.artboards} z={z} />}
+          {pencil && (() => { const ab = design.artboards.find((x) => x.id === pencil.artboardId); return ab ? <polyline transform={`translate(${ab.x} ${ab.y})`} points={pencil.points.map((q) => `${q.x},${q.y}`).join(' ')} fill="none" stroke="#2563EB" strokeWidth={2 / z} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" /> : null; })()}
           {marquee && <rect x={marquee.x} y={marquee.y} width={marquee.w} height={marquee.h} fill="#2563EB22" stroke="#2563EB" strokeWidth={1 / z} pointerEvents="none" />}
         </g>
         <defs><pattern id="kw-ds-checker" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#fff" /><rect width="8" height="8" fill="#E5E7EB" /><rect x="8" y="8" width="8" height="8" fill="#E5E7EB" /></pattern></defs>
       </svg>
+      {prefs.rulers && activeAb && <Rulers view={view} size={size} artboard={activeAb} pointer={hover}
+        onStartGuide={(axis, e) => { e.preventDefault(); startGuideDrag(activeAb, axis, null, e.clientX, e.clientY); }} />}
+      {guideDrag && <div className="kw-ks-guide-tip" role="status">{guideDrag.remove ? (guideDrag.index === null ? 'Drag onto the artboard' : 'Release to remove') : `${guideDrag.axis === 'x' ? 'X' : 'Y'} ${(guideDrag.at / UNIT_PT[activeAb.unit]).toFixed(activeAb.unit === 'in' ? 3 : 1)} ${activeAb.unit}`}</div>}
+      {prefs.minimap && <Minimap artboards={design.artboards} view={view} size={size} setView={setView} />}
+      {editingPath && editingPath.node.type === 'path' && <PointToolbar n={editingPath.node} index={pointSel} onAction={pointAction} />}
       {editingText && editingText.node.type === 'text' && <TextEditor key={editingText.node.id} n={editingText.node} a={editingText.artboard} view={view} api={api} done={() => setEditingTextId(null)} />}
     </div>
   );

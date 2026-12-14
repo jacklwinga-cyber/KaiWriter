@@ -103,8 +103,12 @@ export interface Artboard {
   unit: Unit;
   bleed: number;
   safe: number;
+  /** Ruler guides the person dragged out, in points from the artboard's top-left. */
+  guides?: RulerGuide[];
   children: DesignNode[];
 }
+/** A guide dragged out of a ruler: x is a vertical line, y a horizontal one. */
+export interface RulerGuide { axis: 'x' | 'y'; at: number }
 export interface Design {
   format: 'kaiwriter-design';
   /** 1: Design canvas. 2: KaiStudio (gradients, effects, masks, compound paths). Older files are upgraded on open. */
@@ -398,7 +402,7 @@ export interface SnapResult { dx: number; dy: number; guides: Guide[] }
  * Snaps a moving box's edges and centre to the artboard (edges, centre, safe area) and to
  * other objects' edges and centres within threshold. Returns the correction and the guides to draw.
  */
-export function snapBox(box: Box, targets: Box[], artboard: Pick<Artboard, 'w' | 'h' | 'safe'>, threshold: number): SnapResult {
+export function snapBox(box: Box, targets: Box[], artboard: Pick<Artboard, 'w' | 'h' | 'safe'> & { guides?: RulerGuide[] }, threshold: number, grid = 0): SnapResult {
   const xs = [box.x, box.x + box.w / 2, box.x + box.w];
   const ys = [box.y, box.y + box.h / 2, box.y + box.h];
   const candX: Array<{ at: number; from: number; to: number }> = [
@@ -411,6 +415,7 @@ export function snapBox(box: Box, targets: Box[], artboard: Pick<Artboard, 'w' |
     candX.push({ at: artboard.safe, from: 0, to: artboard.h }, { at: artboard.w - artboard.safe, from: 0, to: artboard.h });
     candY.push({ at: artboard.safe, from: 0, to: artboard.w }, { at: artboard.h - artboard.safe, from: 0, to: artboard.w });
   }
+  for (const g of artboard.guides ?? []) (g.axis === 'x' ? candX : candY).push({ at: g.at, from: 0, to: g.axis === 'x' ? artboard.h : artboard.w });
   for (const t of targets) {
     for (const at of [t.x, t.x + t.w / 2, t.x + t.w]) candX.push({ at, from: Math.min(t.y, box.y), to: Math.max(t.y + t.h, box.y + box.h) });
     for (const at of [t.y, t.y + t.h / 2, t.y + t.h]) candY.push({ at, from: Math.min(t.x, box.x), to: Math.max(t.x + t.w, box.x + box.w) });
@@ -420,7 +425,13 @@ export function snapBox(box: Box, targets: Box[], artboard: Pick<Artboard, 'w' |
     for (const v of vals) for (const c of cands) { const d = c.at - v; if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(delta)) delta = d; }
     return Number.isFinite(delta) ? delta : 0;
   };
-  const dx = best(xs, candX), dy = best(ys, candY);
+  let dx = best(xs, candX), dy = best(ys, candY);
+  // Grid: the box's top-left corner snaps to the nearest grid line when nothing closer does.
+  if (grid > 0) {
+    const gx = Math.round(box.x / grid) * grid - box.x, gy = Math.round(box.y / grid) * grid - box.y;
+    if (dx === 0 && Math.abs(gx) <= Math.max(threshold, grid / 2)) dx = gx;
+    if (dy === 0 && Math.abs(gy) <= Math.max(threshold, grid / 2)) dy = gy;
+  }
   const guides: Guide[] = [];
   const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
   for (const c of candX) if (xs.some((v) => near(v + dx, c.at)) && (dx !== 0 || xs.some((v) => near(v, c.at)))) guides.push({ axis: 'x', at: c.at, from: Math.min(c.from, box.y + dy), to: Math.max(c.to, box.y + dy + box.h) });

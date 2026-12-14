@@ -84,6 +84,7 @@ export function normalizeDesign(v: unknown): Design | null {
     x: num(a?.x, -1e6, 1e6, 0), y: num(a?.y, -1e6, 1e6, 0), w: num(a?.w, 1, 20000, 595), h: num(a?.h, 1, 20000, 842),
     background: hex(a?.background), unit: (['mm', 'px', 'in', 'pt'] as Unit[]).find((u) => u === a?.unit) ?? 'mm',
     bleed: num(a?.bleed, 0, 100, 0), safe: num(a?.safe, 0, 500, 0),
+    ...(Array.isArray(a?.guides) && a.guides.length ? { guides: (a.guides as Array<Record<string, unknown>>).slice(0, 200).filter((g) => (g?.axis === 'x' || g?.axis === 'y') && Number.isFinite(g?.at)).map((g) => ({ axis: g.axis as 'x' | 'y', at: num(g.at, -1e5, 1e5, 0) })) } : {}),
     children: (Array.isArray(a?.children) ? a.children : []).map((c: unknown) => node(c, budget)).filter((c: DesignNode | null): c is DesignNode => Boolean(c)),
   }));
   if (!artboards.length) return null;

@@ -5,7 +5,6 @@ import {EditOcrModal} from '../components/ui/EditOcrModal';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
 import {FileSupport} from '../components/ui/FileSupport';
 import {WorkspaceHealth} from '../components/ui/WorkspaceHealth';
-import {LogoStudio} from '../components/ui/LogoStudio';
 import {useOpenDocument} from '../lib/useOpenDocument';
 import {ProtectedBackupModal} from '../components/ui/ProtectedBackupModal';
 import {InstallAppButton} from '../components/ui/InstallAppButton';
@@ -23,7 +22,7 @@ import {
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
   CalendarDays, Calculator, Shield, Megaphone, Palette, ClipboardList, ScanText, X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
 import { SettingsModal, ProfileModal, ProUpgradeModal } from '../components/ui/Modals';
 import { LegacyPinProBanner } from '../components/ui/LegacyPinProBanner';
@@ -53,6 +52,8 @@ import { getKaiHubOrigin } from '../lib/site';
 import {useAuth} from '../contexts/useAuth';
 import { SearchPalette } from '../components/ui/SearchPalette';
 import { useSearchPalette } from '../components/ui/useSearchPalette';
+// Brand Studio and KaiStudio load only when opened, so the rest of the dashboard stays light.
+const LogoStudio = lazy(() => import('../components/ui/LogoStudio').then((m) => ({ default: m.LogoStudio })));
 
 type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo';
 
@@ -664,7 +665,7 @@ export function DashboardView() {
           </p>
 
           {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
-          {activeView==='logo'&&<LogoStudio/>}
+          {activeView==='logo'&&<Suspense fallback={<p className="kw-muted" role="status">Opening Brand Studio…</p>}><LogoStudio/></Suspense>}
           {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word, OpenDocument, KaiWriter, text, Markdown and HTML for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, email messages, PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
           {activeView === 'home' && !searchQuery && <section className={styles.welcomeTools} aria-label="Start here">
             <div className={styles.quickActions}>

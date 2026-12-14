@@ -24,15 +24,12 @@ import { BalancePanel } from './BalancePanel';
 import { PrintPanel } from './PrintPanel';
 import { useDesignHistory } from './useDesignHistory';
 import type { EditorApi, Tool, View } from './editorTypes';
+import { comboOf, TOOL_LIST, usePrefs, type ShortcutId, type StudioCommand } from './studioPrefs';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import './design.css';
 
 export interface OpenDesignRequest { profileId: string | null; designId?: string; nonce: number }
 
-const TOOLS: Array<[Tool, string, string, string]> = [
-  ['select', 'Select', 'V', '➤'], ['hand', 'Pan', 'H', '✋'], ['rect', 'Rectangle', 'R', '▭'], ['ellipse', 'Ellipse', 'O', '◯'],
-  ['polygon', 'Polygon', 'P', '⬡'], ['star', 'Star', 'S', '☆'], ['line', 'Line', 'L', '／'], ['pen', 'Pen (vector path)', 'N', '✒'], ['text', 'Text', 'T', 'T'],
-];
-const KEY_TOOL: Record<string, Tool> = Object.fromEntries(TOOLS.map(([t, , k]) => [k.toLowerCase(), t]));
 const MAX_IMAGE_BYTES = 15_000_000;
 
 function readAsDataUrl(file: File): Promise<string> {
@@ -56,6 +53,10 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [side, setSide] = useState<'library' | 'layers' | 'artboards'>('library');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [prefs, updatePrefs] = usePrefs();
+  const [focus, setFocus] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [drawer, setDrawer] = useState<'side' | 'props' | null>(null);
   const clipboard = useRef<DesignNode[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -269,13 +270,44 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
     return { zoom, x: cx - ((cx - v.x) / v.zoom) * zoom, y: cy - ((cy - v.y) / v.zoom) * zoom };
   });
 
+  // ---- Workspace ----
+  const toggleFocus = useCallback((on?: boolean) => {
+    setFocus((cur) => {
+      const next = on ?? !cur;
+      try {
+        if (next && root.current?.requestFullscreen && !document.fullscreenElement) void root.current.requestFullscreen().catch(() => undefined);
+        if (!next && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      } catch { /* full screen is not available here: focus mode still hides the panels */ }
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    const f = () => { if (!document.fullscreenElement) setFocus(false); };
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
+  const runCommand = (c: StudioCommand) => {
+    if (c === 'rulers') updatePrefs((p) => ({ rulers: !p.rulers }));
+    else if (c === 'grid') updatePrefs((p) => ({ grid: !p.grid }));
+    else if (c === 'snapGrid') updatePrefs((p) => { setStatus(p.snapGrid ? 'Snap to grid off.' : 'Snap to grid on.'); return { snapGrid: !p.snapGrid }; });
+    else if (c === 'minimap') updatePrefs((p) => ({ minimap: !p.minimap }));
+    else if (c === 'focus') toggleFocus();
+    else if (c === 'fit') zoomTo(artboard);
+  };
+
   // ---- Keyboard ----
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   const onKey = (e: KeyboardEvent) => {
-    if (!root.current || !root.current.isConnected || isTyping(e.target) || editingTextId) return;
+    if (!root.current || !root.current.isConnected || isTyping(e.target) || editingTextId || shortcutsOpen) return;
     if (e.target instanceof Node && e.target !== document.body && !root.current.contains(e.target)) return;
     const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
     const run = (f: () => void) => { e.preventDefault(); f(); };
+    const combo = comboOf(e)?.toLowerCase();
+    const custom = combo ? (Object.entries(prefs.shortcuts) as Array<[ShortcutId, string]>).find(([, v]) => v && v.toLowerCase() === combo)?.[0] : undefined;
+    if (custom && !(tool === 'pen' && !mod && (k === 'enter' || k === 'backspace'))) {
+      const t = TOOL_LIST.find((x) => x.id === custom);
+      return run(() => (t ? setTool(t.id) : runCommand(custom as StudioCommand)));
+    }
     if (mod && k === 'z') return run(e.shiftKey ? redo : undo);
     if (mod && k === 'y') return run(redo);
     if (mod && k === 'c') return run(copy);
@@ -292,13 +324,12 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
     if (mod) return;
     if (tool === 'pen' && (k === 'delete' || k === 'backspace' || k === 'enter')) return;
     if (k === 'delete' || k === 'backspace') { if (!editingPathId) run(del); return; }
-    if (k === 'escape') return run(() => { setSelection([]); setEditingPathId(null); setTool('select'); });
+    if (k === 'escape') return run(() => { if (focus) toggleFocus(false); setSelection([]); setEditingPathId(null); setTool('select'); });
     const step = e.shiftKey ? 10 : 1;
     if (k === 'arrowleft') return run(() => nudge(-step, 0));
     if (k === 'arrowright') return run(() => nudge(step, 0));
     if (k === 'arrowup') return run(() => nudge(0, -step));
     if (k === 'arrowdown') return run(() => nudge(0, step));
-    if (KEY_TOOL[k] && !e.altKey) return run(() => setTool(KEY_TOOL[k]));
   };
   useEffect(() => { keys.current = onKey; });
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -378,7 +409,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   let objectCount = 0; walk(artboard.children, () => { objectCount++; });
 
   return (
-    <div className="kw-ds" ref={root}>
+    <div className={`kw-ds${focus ? ' is-focus' : ''}`} ref={root} data-studio-theme={prefs.theme === 'auto' ? undefined : prefs.theme}>
+      {focus && <button type="button" className="kw-ks-focus-exit" onClick={() => toggleFocus(false)} title="Leave focus mode (Esc)">Exit focus mode</button>}
       <div className="kw-ds-top" role="toolbar" aria-label="Design">
         <label className="kw-ds-text">Design
           <select value={design.id} onChange={(e) => { const d = designs.find((x) => x.id === e.target.value); if (d) open(d); }}>
@@ -440,10 +472,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       )}
 
       <div className="kw-ds-bar" role="toolbar" aria-label="Tools and arrange">
-        <div className="kw-ds-tools" role="radiogroup" aria-label="Tools">
-          {TOOLS.map(([t, label, key, icon]) => <button key={t} type="button" role="radio" aria-checked={tool === t} title={`${label} (${key})`} aria-label={label} onClick={() => setTool(t)}>{icon}</button>)}
-        </div>
-        <span className="kw-ds-sep" />
+        <button type="button" className="kw-ks-drawer-btn" aria-expanded={drawer === 'side'} onClick={() => setDrawer((d) => (d === 'side' ? null : 'side'))}>Layers &amp; add</button>
+        <button type="button" className="kw-ks-drawer-btn" aria-expanded={drawer === 'props'} onClick={() => setDrawer((d) => (d === 'props' ? null : 'props'))}>Properties</button>
         <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
         <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
         <span className="kw-ds-sep" />
@@ -461,13 +491,32 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         <button type="button" disabled={!sel.length} onClick={() => order('back')} title="Send to back (Ctrl+Shift+[)" aria-label="Send to back">⇊</button>
         <span className="kw-ds-sep" />
         <label className="kw-ds-check"><input type="checkbox" checked={snapping} onChange={(e) => setSnapping(e.target.checked)} />Snap</label>
+        <details className="kw-ks-viewmenu">
+          <summary>View</summary>
+          <div className="kw-ks-viewmenu-body" role="group" aria-label="View options">
+            <label className="kw-ds-check"><input type="checkbox" checked={prefs.rulers} onChange={() => runCommand('rulers')} />Rulers &amp; guides <kbd>{prefs.shortcuts.rulers}</kbd></label>
+            <label className="kw-ds-check"><input type="checkbox" checked={prefs.grid} onChange={() => runCommand('grid')} />Grid <kbd>{prefs.shortcuts.grid}</kbd></label>
+            <label className="kw-ds-check"><input type="checkbox" checked={prefs.snapGrid} onChange={() => runCommand('snapGrid')} />Snap to grid <kbd>{prefs.shortcuts.snapGrid}</kbd></label>
+            <label className="kw-ds-text">Grid spacing ({artboard.unit})
+              <input type="number" min={0.01} max={1000} step="any" value={prefs.gridStep[artboard.unit]} onChange={(e) => { const v = Number(e.target.value); if (v > 0 && v <= 1000) updatePrefs((p) => ({ gridStep: { ...p.gridStep, [artboard.unit]: v } })); }} />
+            </label>
+            <label className="kw-ds-check"><input type="checkbox" checked={prefs.minimap} onChange={() => runCommand('minimap')} />Minimap <kbd>{prefs.shortcuts.minimap}</kbd></label>
+            <label className="kw-ds-check"><input type="checkbox" checked={prefs.liteEffects} onChange={(e) => updatePrefs({ liteEffects: e.target.checked })} />Lighter effects while editing (slower devices)</label>
+            <label className="kw-ds-text">Theme<select value={prefs.theme} onChange={(e) => updatePrefs({ theme: e.target.value as 'auto' | 'light' | 'dark' })}>
+              <option value="auto">Same as KaiWriter</option><option value="light">Light</option><option value="dark">Dark</option>
+            </select></label>
+            <button type="button" onClick={() => runCommand('focus')}>Full-screen focus mode <kbd>{prefs.shortcuts.focus}</kbd></button>
+            <button type="button" onClick={() => setShortcutsOpen(true)}>Keyboard shortcuts…</button>
+          </div>
+        </details>
         <span className="kw-ds-spacer" />
         <button type="button" onClick={() => zoomBy(0.8)} aria-label="Zoom out" title="Zoom out (Ctrl+−)">−</button>
         <button type="button" onClick={() => zoomTo(artboard)} title="Fit the artboard (Ctrl+0)">{Math.round(view.zoom * 100)}%</button>
         <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" title="Zoom in (Ctrl++)">+</button>
       </div>
 
-      <div className="kw-ds-main">
+      {shortcutsOpen && <ShortcutsDialog shortcuts={prefs.shortcuts} onChange={(s) => updatePrefs({ shortcuts: s })} onClose={() => setShortcutsOpen(false)} />}
+      <div className={`kw-ds-main${drawer ? ` drawer-${drawer}` : ''}${prefs.railCollapsed ? ' rail-collapsed' : ''}`}>
         <aside className="kw-ds-side" aria-label="Library, layers and artboards">
           <div className="kw-ds-tabs" role="tablist">
             {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards']] as const).map(([id, label]) =>
@@ -477,8 +526,18 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
           {side === 'layers' && <LayersPanel api={api} />}
           {side === 'artboards' && <ArtboardsPanel api={api} zoomTo={zoomTo} />}
         </aside>
+        <nav className="kw-ks-rail" aria-label="Drawing tools">
+          <div role="radiogroup" aria-label="Tools">
+            {TOOL_LIST.filter((t) => !prefs.railCollapsed || t.id === tool).map((t) => {
+              const key = prefs.shortcuts[t.id];
+              return <button key={t.id} type="button" role="radio" aria-checked={tool === t.id} title={`${t.label}${key ? ` (${key})` : ''}`} aria-label={t.label} onClick={() => setTool(t.id)}>{t.icon}</button>;
+            })}
+          </div>
+          <button type="button" className="kw-ks-rail-toggle" onClick={() => updatePrefs((p) => ({ railCollapsed: !p.railCollapsed }))}
+            aria-expanded={!prefs.railCollapsed} title={prefs.railCollapsed ? 'Show all tools' : 'Collapse the toolbar'} aria-label={prefs.railCollapsed ? 'Show all tools' : 'Collapse the toolbar'}>{prefs.railCollapsed ? '»' : '«'}</button>
+        </nav>
         <CanvasView api={api} view={view} setView={setView} snapping={snapping} editingTextId={editingTextId} setEditingTextId={setEditingTextId}
-          editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} />
+          editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} prefs={prefs} />
         <aside className="kw-ds-propbar" aria-label="Properties">
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
             : sel.length > 1 && selBox ? <SelectionOps api={api} />
@@ -487,7 +546,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       </div>
       <div className="kw-ds-status" role="status" aria-live="polite">
         <span>{artboard.name} · {objectCount} object{objectCount === 1 ? '' : 's'}{brand ? ` · ${brand.name}` : ''}</span>
-        <span>{status || (tool === 'pen' ? 'Pen: click to add points, drag for curves, click the first point to close, Enter to finish.' : 'Saved on this device.')}</span>
+        <span>{status || (tool === 'pen' ? 'Pen: click to add points, drag for curves, click the first point to close, Enter to finish.' : tool === 'pencil' ? 'Pencil: draw freely; end where you started to close the shape.' : 'Saved on this device.')}</span>
       </div>
     </div>
   );
