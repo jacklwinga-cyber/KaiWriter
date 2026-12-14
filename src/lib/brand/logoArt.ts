@@ -19,7 +19,13 @@ const unsafeCss = (css: string) => css.replace(/@import[^;]*;?/gi, '').replace(/
  */
 export function sanitizeSvg(text: string): string {
   if (text.length > 4_000_000) throw new Error('Choose an SVG smaller than 4 MB.');
-  const cleaned = text.replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?>/gi, '');
+  // Event-handler attributes and scripts are removed before parsing too (they never run in a
+  // parsed document, but Chrome still reports them against the page's security policy).
+  let cleaned = text.replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?>/gi, '').replace(/<script\b[\s\S]*?(<\/script\s*>|$)/gi, '');
+  for (let i = 0, prev = ''; i < 50 && prev !== cleaned; i++) {
+    prev = cleaned;
+    cleaned = cleaned.replace(/(<[^>]*?)\son[a-z-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, (_, before: string) => before);
+  }
   const doc = new DOMParser().parseFromString(cleaned, 'image/svg+xml');
   const root = doc.documentElement;
   if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('This file is not a valid SVG image.');

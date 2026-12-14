@@ -4,7 +4,7 @@
  */
 import fontkit from '@pdf-lib/fontkit';
 import {
-  PDFDocument, PDFName, PDFNumber, type PDFFont, type PDFImage, type PDFOperator, type PDFPage,
+  PDFDocument, PDFName, PDFNumber, PDFString, PDFHexString, PDFDict, type PDFFont, type PDFImage, type PDFOperator, type PDFPage,
   appendBezierCurve, beginText, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo,
   popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setFillingCmykColor, setFillingRgbColor, setFontAndSize, setGraphicsState,
   setLineCap, setLineJoin, setLineWidth, setStrokingCmykColor, setStrokingRgbColor, setTextMatrix, showText, stroke, clip, LineCapStyle, LineJoinStyle,
@@ -32,6 +32,22 @@ export interface PdfOptions {
   onSubstitute?: (family: string, used: string) => void;
   /** Turns an image node into PNG bytes at print size (browser canvas). */
   rasterise?: (node: ImageNode) => Promise<Uint8Array>;
+  /**
+   * No transparency in the file (PDF/X-1a): see-through objects are printed solid, their colour
+   * mixed with the artboard background by their opacity. onFlatten reports each one.
+   */
+  flattenTransparency?: boolean;
+  onFlatten?: (node: DesignNode) => void;
+  /** Writes a PDF/X-1a:2001 file: PDF 1.3, output intent, trapping key and file ID. */
+  pdfx?: PdfXOptions;
+}
+export interface PdfXOptions {
+  /** Registered characterisation name, e.g. FOGRA39. */
+  identifier: string;
+  /** Human-readable description of the printing condition. */
+  condition: string;
+  registry?: string;
+  trapped?: boolean;
 }
 export interface PageGeometry { width: number; height: number; trim: { x: number; y: number; w: number; h: number }; bleed: number; slug: number }
 
@@ -61,7 +77,7 @@ export async function exportDesignPdf(design: Design, artboardIds: string[], o: 
     const ox = g.trim.x, oy = slug + bleed;
     /** Artboard point → PDF point (y up). */
     const P = (x: number, y: number): [number, number] => [ox + x, height - (oy + y)];
-    const ctx: Ctx = { doc, page, o, P, fonts, stacks, images, measure, gstates: new Map() };
+    const ctx: Ctx = { doc, page, o, P, fonts, stacks, images, measure, gstates: new Map(), bg: a.background ?? '#FFFFFF', alpha: 1 };
     const ops: Op[] = [];
     if (a.background) {
       const [x0, y0] = P(-bleed, a.h + bleed);
@@ -75,28 +91,64 @@ export async function exportDesignPdf(design: Design, artboardIds: string[], o: 
     page.pushOperators(popGraphicsState());
     if (o.decorate) await o.decorate(page, g, a);
   }
-  return doc.save({ useObjectStreams: false });
+  if (o.pdfx) writePdfX(doc, o.pdfx, o.title ?? design.name);
+  const bytes = await doc.save({ useObjectStreams: false });
+  // pdf-lib always writes a 1.7 header; PDF/X-1a:2001 is PDF 1.3. Same length, so offsets stay valid.
+  if (o.pdfx && bytes[5] === 0x31 && bytes[6] === 0x2e) bytes[7] = 0x33;
+  return bytes;
+}
+
+/** The keys and output intent a PDF/X-1a:2001 file needs. */
+function writePdfX(doc: PDFDocument, x: PdfXOptions, title: string): void {
+  const ctx = doc.context;
+  const info = ctx.lookup(ctx.trailerInfo.Info, PDFDict);
+  info.set(PDFName.of('Title'), PDFString.of(title || 'Untitled'));
+  info.set(PDFName.of('GTS_PDFXVersion'), PDFString.of('PDF/X-1:2001'));
+  info.set(PDFName.of('GTS_PDFXConformance'), PDFString.of('PDF/X-1a:2001'));
+  info.set(PDFName.of('Trapped'), PDFName.of(x.trapped ? 'True' : 'False'));
+  const intent = ctx.obj({
+    Type: 'OutputIntent', S: 'GTS_PDFX',
+    OutputConditionIdentifier: PDFString.of(x.identifier),
+    OutputCondition: PDFString.of(x.condition),
+    RegistryName: PDFString.of(x.registry ?? 'http://www.color.org'),
+    Info: PDFString.of(x.condition),
+  });
+  doc.catalog.set(PDFName.of('OutputIntents'), ctx.obj([ctx.register(intent)]));
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  ctx.trailerInfo.ID = ctx.obj([PDFHexString.of(hex), PDFHexString.of(hex)]);
 }
 
 interface Ctx {
   doc: PDFDocument; page: PDFPage; o: PdfOptions; P: (x: number, y: number) => [number, number];
   fonts: Map<Uint8Array, PDFFont>; stacks: Map<string, FontStack>; images: Map<string, PDFImage | import('pdf-lib').PDFRef>; measure: Measure;
   gstates: Map<string, PDFName>;
+  /** Artboard background, for flattening transparency; and the current opacity. */
+  bg: string; alpha: number;
+}
+/** A colour as it looks at opacity a over the background (for flattening). */
+function mix(hex: string, bg: string, a: number): string {
+  if (a >= 0.999) return hex;
+  const f = hexToRgb(hex), b = hexToRgb(bg);
+  return `#${f.map((v, i) => Math.round(v * a + b[i] * (1 - a)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 }
 
 export function cmykOf(ctx: { o: Pick<PdfOptions, 'cmykFor'> }, hex: string): [number, number, number, number] {
   return ctx.o.cmykFor?.(hex.toUpperCase()) ?? rgbToCmyk(hexToRgb(hex));
 }
-function fillColour(ctx: Ctx, hex: string): Op[] {
+function fillColour(ctx: Ctx, hexIn: string): Op[] {
+  const hex = ctx.o.flattenTransparency ? mix(hexIn, ctx.bg, ctx.alpha) : hexIn;
   if (ctx.o.colour === 'cmyk') { const [c, m, y, k] = cmykOf(ctx, hex); return [setFillingCmykColor(c / 100, m / 100, y / 100, k / 100)]; }
   const [r, g, b] = hexToRgb(hex); return [setFillingRgbColor(r / 255, g / 255, b / 255)];
 }
-function strokeColour(ctx: Ctx, hex: string): Op[] {
+function strokeColour(ctx: Ctx, hexIn: string): Op[] {
+  const hex = ctx.o.flattenTransparency ? mix(hexIn, ctx.bg, ctx.alpha) : hexIn;
   if (ctx.o.colour === 'cmyk') { const [c, m, y, k] = cmykOf(ctx, hex); return [setStrokingCmykColor(c / 100, m / 100, y / 100, k / 100)]; }
   const [r, g, b] = hexToRgb(hex); return [setStrokingRgbColor(r / 255, g / 255, b / 255)];
 }
 function opacityState(ctx: Ctx, alpha: number): Op[] {
-  if (alpha >= 0.999) return [];
+  if (alpha >= 0.999 || ctx.o.flattenTransparency) return [];
   const key = alpha.toFixed(3);
   let name = ctx.gstates.get(key);
   if (!name) {
@@ -163,6 +215,8 @@ async function drawNode(ctx: Ctx, n: DesignNode, parentAlpha: number): Promise<v
   if (n.hidden) return;
   const alpha = Math.max(0, Math.min(1, n.opacity)) * parentAlpha;
   if (n.type === 'group') { for (const c of n.children) await drawNode(ctx, c, alpha); return; }
+  if (ctx.o.flattenTransparency && alpha < 0.999) ctx.o.onFlatten?.(n);
+  ctx.alpha = alpha;
   const ops: Op[] = [pushGraphicsState(), ...opacityState(ctx, alpha), ...rotation(ctx, n)];
   switch (n.type) {
     case 'rect': case 'ellipse': case 'polygon': case 'star':

@@ -115,3 +115,9 @@ describe('logo files', () => {
     expect(resolveLogo(p.logos.secondary, 'horizontal', 'colour', palette)).toBeNull();
   });
 });
+
+it('removes every event handler before parsing an SVG', () => {
+  const out = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg" onload="a()" onclick=\'b()\' viewBox="0 0 10 10"><circle r="2" onmouseover=c() fill="#f00"/><script>x()</script></svg>');
+  expect(out).not.toMatch(/on(load|click|mouseover)|script/i);
+  expect(out).toContain('fill="#f00"');
+});

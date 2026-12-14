@@ -84,3 +84,50 @@ export async function designPdf(design: Design, choice: DigitalPdfChoice, extra:
   }, measure);
   return { bytes, substitutions: [...substitutions] };
 }
+
+/* ---------- Print production ---------- */
+
+export interface PrintChoice {
+  artboardIds: string[];
+  colour: 'cmyk' | 'rgb';
+  standard: 'pdfx1a' | 'pdf';
+  conditionId: string;
+  text: 'embed' | 'outline';
+  includeBleed: boolean;
+  marks: { crop: boolean; bleed: boolean; registration: boolean; colourBars: boolean; pageInfo: boolean };
+  fileName: string;
+  brand?: import('../brand/brandProfile').BrandProfile | null;
+}
+export interface PrintResult { bytes: Uint8Array; substitutions: string[]; flattened: string[]; check: import('./printProduction').PdfXCheck | null }
+
+async function decodePixels(png: Uint8Array): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
+  const bmp = await createImageBitmap(new Blob([png.slice().buffer], { type: 'image/png' }));
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(bmp, 0, 0); bmp.close();
+  return { width: c.width, height: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data };
+}
+
+/** A press-ready PDF: CMYK (exact brand values), marks, bleed and optional PDF/X-1a with checks. */
+export async function printPdf(design: Design, c: PrintChoice): Promise<PrintResult> {
+  const pp = await import('./printProduction');
+  const pdfx = c.standard === 'pdfx1a';
+  const colour = pdfx ? 'cmyk' : c.colour;
+  const cond = pp.OUTPUT_CONDITIONS.find((x) => x.id === c.conditionId) ?? pp.OUTPUT_CONDITIONS[0];
+  const anyMarks = Object.values(c.marks).some(Boolean);
+  const brandCmyk = new Map((c.brand?.colours ?? []).filter((x) => x.cmyk).map((x) => [x.hex.toUpperCase(), x.cmyk!]));
+  const flattened = new Set<string>();
+  const firstBg = design.artboards.find((a) => c.artboardIds.includes(a.id))?.background ?? '#FFFFFF';
+  const { bytes, substitutions } = await designPdf(design, { artboardIds: c.artboardIds, text: c.text, includeBleed: c.includeBleed }, {
+    colour,
+    slug: anyMarks ? pp.MARKS_SLUG : 0,
+    cmykFor: (hex) => brandCmyk.get(hex),
+    flattenTransparency: pdfx,
+    onFlatten: (n) => flattened.add(n.name),
+    pdfx: pdfx ? { identifier: cond.identifier, condition: cond.condition } : undefined,
+    embedImage: colour === 'cmyk' ? pp.cmykImageEmbedder(decodePixels, firstBg) : undefined,
+    decorate: anyMarks ? pp.printerMarks({ ...c.marks, fileName: c.fileName, date: new Date() }) : undefined,
+  });
+  return { bytes, substitutions, flattened: [...flattened], check: pdfx ? await pp.validatePdfX(bytes) : null };
+}

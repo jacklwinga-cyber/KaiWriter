@@ -19,6 +19,7 @@ import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { CanvasView } from './CanvasView';
 import { ArtboardProperties, ArtboardsPanel, LayersPanel, NodeProperties } from './DesignPanels';
 import { DRAG_TYPE, LibraryPanel, type LibraryItem } from './LibraryPanel';
+import { PrintPanel } from './PrintPanel';
 import { useDesignHistory } from './useDesignHistory';
 import type { EditorApi, Tool, View } from './editorTypes';
 import './design.css';
@@ -341,6 +342,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
 
   // ---- Export ----
   const [exportOpen, setExportOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [exp, setExp] = useState({ format: 'pdf' as 'pdf' | 'png' | 'jpeg' | 'svg', scope: 'current' as 'current' | 'all', scale: 2, transparent: false, text: 'embed' as 'embed' | 'outline', bleed: false });
   const runExport = async () => {
     setBusy(true); setStatus('Preparing export…');
@@ -401,9 +403,12 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         </label>
         <button type="button" onClick={() => void saveTemplate()} disabled={!brand}>Save as brand template</button>
         <span className="kw-ds-spacer" />
-        <button type="button" className="kw-ds-primary" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen}>Export…</button>
+        <button type="button" onClick={() => { setPrintOpen((o) => !o); setExportOpen(false); }} aria-expanded={printOpen}>Print production…</button>
+        <button type="button" className="kw-ds-primary" onClick={() => { setExportOpen((o) => !o); setPrintOpen(false); }} aria-expanded={exportOpen}>Export…</button>
       </div>
 
+      {printOpen && <PrintPanel design={design} artboard={artboard} brand={brand} onClose={() => setPrintOpen(false)}
+        onSelect={(abId, nodeId) => { setActiveArtboardId(abId); setSelection(nodeId ? [nodeId] : []); }} />}
       {exportOpen && (
         <div className="kw-ds-export" role="dialog" aria-label="Export design" onKeyDown={(e) => { if (e.key === 'Escape') setExportOpen(false); }}>
           <label className="kw-ds-text">Format<select value={exp.format} onChange={(e) => setExp({ ...exp, format: e.target.value as typeof exp.format })} autoFocus>
@@ -424,7 +429,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
             </select></label>
             {exp.format === 'png' && <label className="kw-ds-check"><input type="checkbox" checked={exp.transparent} onChange={(e) => setExp({ ...exp, transparent: e.target.checked })} />Transparent background</label>}
           </>}
-          <p className="kw-ds-hint">{exp.format === 'svg' ? 'Text is turned into shapes so it looks the same everywhere.' : exp.format === 'pdf' ? 'Shapes, paths and text stay sharp at any size. For printing with marks and CMYK, use Print production.' : 'Pictures are drawn at the chosen size.'}</p>
+          <p className="kw-ds-hint">{exp.format === 'svg' ? 'Text is turned into shapes so it looks the same everywhere.' : exp.format === 'pdf' ? 'Shapes, paths and text stay sharp at any size. For CMYK, marks and PDF/X, use Print production.' : 'Pictures are drawn at the chosen size.'}</p>
           <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy} onClick={() => void runExport()}>{busy ? 'Exporting…' : 'Export'}</button><button type="button" onClick={() => setExportOpen(false)}>Cancel</button></div>
         </div>
       )}
