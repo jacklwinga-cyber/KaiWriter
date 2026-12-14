@@ -1,8 +1,8 @@
 /** Export of artboards from the browser: SVG, PNG/JPEG and vector PDF. */
-import { artboardSvg, canvasMeasure, type Measure } from './render';
+import { artboardSvg, canvasMeasure, nodeSvg, type Measure } from './render';
 import { outlineArtboardText, loadFontStack, stackMeasure, type FontStack } from './fonts';
 import { exportDesignPdf, type PdfOptions } from './pdfExport';
-import { UNIT_PT, walk, type Artboard, type Design, type ImageNode, type TextNode } from './model';
+import { UNIT_PT, nodeBounds, walk, type Artboard, type Design, type DesignNode, type ImageNode, type TextNode } from './model';
 import { svgDataUrl, loadImage } from '../brand/logoArt';
 
 /** Waits until the fonts the artboard uses are ready, so text measures correctly. */
@@ -54,6 +54,36 @@ export async function artboardCanvas(a: Artboard, size: { w: number; h: number }
   return c;
 }
 
+/** The area a node's effects can reach (shadows, glows, extrusion, reflection), in artboard points. */
+export function effectBox(n: DesignNode): { x: number; y: number; w: number; h: number } {
+  const b = nodeBounds(n);
+  let l = 0, t = 0, rr = 0, bt = 0;
+  const all: DesignNode[] = [];
+  walk([n], (k) => all.push(k));
+  for (const k of all) for (const e of k.effects ?? []) {
+    if (!e.on) continue;
+    const reach = e.blur * 1.5 + Math.max(0, e.spread);
+    if (e.kind === 'extrude') { rr = Math.max(rr, e.dx); bt = Math.max(bt, e.dy); l = Math.max(l, -e.dx); t = Math.max(t, -e.dy); continue; }
+    if (e.kind === 'reflection') { bt = Math.max(bt, b.h + Math.abs(e.dy) + e.blur); continue; }
+    l = Math.max(l, reach - e.dx); rr = Math.max(rr, reach + e.dx); t = Math.max(t, reach - e.dy); bt = Math.max(bt, reach + e.dy);
+  }
+  const sw = 'strokeWidth' in n ? n.strokeWidth * 2 : 0;
+  return { x: b.x - l - sw, y: b.y - t - sw, w: b.w + l + rr + 2 * sw, h: b.h + t + bt + 2 * sw };
+}
+/** A node with all its effects as PNG at print resolution, and where it goes. */
+export async function rasteriseNode(n: DesignNode, measure: Measure, ppi = 300): Promise<{ png: Uint8Array; box: { x: number; y: number; w: number; h: number } }> {
+  const box = effectBox(n);
+  const k = Math.min(ppi / 72, 6000 / Math.max(box.w, box.h, 1));
+  const W = Math.max(1, Math.round(box.w * k)), H = Math.max(1, Math.round(box.h * k));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">${nodeSvg({ ...n, opacity: 1, blend: undefined }, { measure, idPrefix: 'r' })}</svg>`;
+  const img = await loadImage(svgDataUrl(svg));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  c.getContext('2d')!.drawImage(img, 0, 0, W, H);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not draw an effect.'))), 'image/png'));
+  return { png: new Uint8Array(await blob.arrayBuffer()), box };
+}
+
 /** PNG bytes of an image node at the resolution it will print (SVG images are drawn crisply). */
 export async function rasteriseImageNode(n: ImageNode, ppi = 300): Promise<Uint8Array> {
   const img = await loadImage(n.src);
@@ -71,18 +101,21 @@ export async function rasteriseImageNode(n: ImageNode, ppi = 300): Promise<Uint8
 }
 
 export interface DigitalPdfChoice { artboardIds: string[]; text: 'embed' | 'outline'; includeBleed?: boolean }
-export async function designPdf(design: Design, choice: DigitalPdfChoice, extra: Partial<PdfOptions> = {}): Promise<{ bytes: Uint8Array; substitutions: string[] }> {
+export async function designPdf(design: Design, choice: DigitalPdfChoice, extra: Partial<PdfOptions> = {}): Promise<{ bytes: Uint8Array; substitutions: string[]; appearance: string[] }> {
   const boards = design.artboards.filter((a) => choice.artboardIds.includes(a.id));
   for (const a of boards) await fontsReady(a);
   const substitutions = new Set<string>();
+  const appearance = new Set<string>();
   const measure = boards.length ? await exportMeasure({ ...boards[0], children: boards.flatMap((b) => b.children) }) : canvasMeasure();
   const bytes = await exportDesignPdf(design, choice.artboardIds, {
     colour: 'rgb', text: choice.text, includeBleed: Boolean(choice.includeBleed),
     rasterise: (n) => rasteriseImageNode(n),
+    rasteriseNode: (n) => rasteriseNode(n, measure),
+    onAppearance: (n, how) => appearance.add(`${n.name}: ${how === 'image' ? 'effects drawn as a 300 ppi image' : 'drawn without effects this PDF can’t hold'}`),
     onSubstitute: (family, used) => substitutions.add(`${family} → ${used}`),
     ...extra,
   }, measure);
-  return { bytes, substitutions: [...substitutions] };
+  return { bytes, substitutions: [...substitutions], appearance: [...appearance] };
 }
 
 /* ---------- Print production ---------- */
@@ -140,6 +173,8 @@ export async function printPdf(design: Design, c: PrintChoice): Promise<PrintRes
     onFlatten: (n) => flattened.add(n.name),
     pdfx: pdfx ? { ...pp.resolveOutputIntent(c.conditionId, c.customCondition, c.icc?.name), profile: c.icc?.bytes } : undefined,
     embedImage: colour === 'cmyk' ? pp.cmykImageEmbedder(decodePixels, firstBg, imageConvert) : undefined,
+    // Effects are only placed as images in RGB files; CMYK and PDF/X files draw those objects without them (listed in the report).
+    ...(colour === 'cmyk' ? { rasteriseNode: undefined, onAppearance: (n: DesignNode) => flattened.add(`${n.name} (effects left out)`) } : {}),
     decorate: anyMarks ? pp.printerMarks({ ...c.marks, fileName: c.fileName, date: new Date() }) : undefined,
   });
   return { bytes, substitutions, flattened: [...flattened], check: pdfx ? await pp.validatePdfX(bytes) : null };

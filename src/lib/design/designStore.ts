@@ -1,9 +1,10 @@
 /** Saving, loading and checking designs. */
 import { newId } from '../brand/brandProfile';
 import { deleteDesignRecord, listDesigns, saveDesignRecord } from '../brand/brandStore';
-import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type Unit } from './model';
+import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type SubPath, type Unit } from './model';
+import { BLEND_MODES, LABEL_HEX, normalizeEffects, normalizePaint, type LabelColour } from './style';
 
-const MAX_NODES = 5000;
+const MAX_NODES = 50000;
 const MAX_IMAGE = 12_000_000;
 const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
@@ -26,8 +27,20 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
     x: num(n.x, -1e5, 1e5, 0), y: num(n.y, -1e5, 1e5, 0), w: num(n.w, 0.1, 1e5, 10), h: num(n.h, 0.1, 1e5, 10),
     rotation: num(n.rotation, -360, 360, 0), opacity: num(n.opacity, 0, 1, 1),
     ...(n.hidden === true ? { hidden: true } : {}), ...(n.locked === true ? { locked: true } : {}),
+    ...(BLEND_MODES.some(([m]) => m === n.blend) && n.blend !== 'normal' ? { blend: n.blend as Design['artboards'][number]['children'][number]['blend'] } : {}),
+    ...(normalizeEffects(n.effects) ? { effects: normalizeEffects(n.effects) } : {}),
+    ...(typeof n.label === 'string' && n.label in LABEL_HEX && n.label !== 'none' ? { label: n.label as LabelColour } : {}),
   };
-  const stroke = { fill: hex(n.fill), stroke: hex(n.stroke), strokeWidth: num(n.strokeWidth, 0, 500, 0) };
+  const fillPaint = normalizePaint(n.fillPaint), strokePaint = normalizePaint(n.strokePaint);
+  const dash = Array.isArray(n.dash) ? n.dash.slice(0, 12).map((v) => num(v, 0, 1000, 0)).filter((v) => v > 0) : [];
+  const stroke = {
+    fill: hex(n.fill), stroke: hex(n.stroke), strokeWidth: num(n.strokeWidth, 0, 500, 0),
+    ...(fillPaint ? { fillPaint } : {}), ...(strokePaint ? { strokePaint } : {}),
+    ...((['butt', 'round', 'square'] as const).find((v) => v === n.strokeCap) ? { strokeCap: n.strokeCap as 'butt' } : {}),
+    ...((['miter', 'round', 'bevel'] as const).find((v) => v === n.strokeJoin) ? { strokeJoin: n.strokeJoin as 'miter' } : {}),
+    ...((['inside', 'outside'] as const).find((v) => v === n.strokeAlign) ? { strokeAlign: n.strokeAlign as 'inside' } : {}),
+    ...(dash.length ? { dash } : {}),
+  };
   switch (n.type) {
     case 'rect': case 'ellipse': case 'polygon': case 'star': case 'line':
       return { ...common, type: n.type, ...stroke,
@@ -36,7 +49,11 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
         ...(n.type === 'star' ? { innerRatio: num(n.innerRatio, 0.05, 1, 0.45) } : {}) };
     case 'path': {
       const pts = (Array.isArray(n.points) ? n.points.slice(0, 2000) : []).map(point).filter((p): p is PathPoint => Boolean(p));
-      return pts.length >= 2 ? { ...common, type: 'path', points: pts, closed: n.closed === true, ...stroke } : null;
+      const subpaths = (Array.isArray(n.subpaths) ? n.subpaths.slice(0, 500) : []).map((sp: Record<string, unknown>) => ({
+        points: (Array.isArray(sp?.points) ? sp.points.slice(0, 4000) : []).map(point).filter((p): p is PathPoint => Boolean(p)), closed: sp?.closed === true,
+      })).filter((sp: SubPath) => sp.points.length >= 2);
+      return pts.length >= 2 ? { ...common, type: 'path', points: pts, closed: n.closed === true, ...stroke,
+        ...(subpaths.length ? { subpaths } : {}), ...(n.fillRule === 'evenodd' ? { fillRule: 'evenodd' as const } : {}) } : null;
     }
     case 'text':
       return { ...common, type: 'text', text: str(n.text, 20000), fontFamily: str(n.fontFamily, 80, 'Inter').replace(/[^\w .'-]/g, '') || 'Inter',
@@ -48,7 +65,8 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
       return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain' };
     case 'group': {
       const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
-      return children.length ? withGroupBounds({ ...common, type: 'group', children }) : null;
+      return children.length ? withGroupBounds({ ...common, type: 'group', children,
+        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}) }) : null;
     }
     default: return null;
   }
@@ -70,8 +88,9 @@ export function normalizeDesign(v: unknown): Design | null {
   }));
   if (!artboards.length) return null;
   const base = newDesign();
+  // Schema 1 (Design canvas) files need no changes to become schema 2: every new field is optional.
   return {
-    format: 'kaiwriter-design', version: 1,
+    format: 'kaiwriter-design', version: 2,
     id: typeof d.id === 'string' && /^[\w-]{1,64}$/.test(d.id) ? d.id : base.id,
     name: str(d.name, 120, 'Untitled design') || 'Untitled design',
     brandId: typeof d.brandId === 'string' ? d.brandId.slice(0, 64) : null,

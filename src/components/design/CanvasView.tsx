@@ -35,7 +35,10 @@ export interface CanvasViewProps {
 }
 
 const NodeView = memo(function NodeView({ n, measure }: { n: DesignNode; measure: Measure }) {
-  if (n.type === 'group') return <g data-node={n.id} opacity={n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} />)}</g>;
+  // Plain groups draw their children one by one (each stays clickable); clipped, masked or styled groups draw as one.
+  if (n.type === 'group' && !n.clip && !n.effects?.some((e) => e.on) && (!n.blend || n.blend === 'normal')) {
+    return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} />)}</g>;
+  }
   return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true }) }} />;
 });
 
