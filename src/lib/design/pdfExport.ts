@@ -48,6 +48,8 @@ export interface PdfXOptions {
   condition: string;
   registry?: string;
   trapped?: boolean;
+  /** The printer's ICC profile, embedded as the output intent's DestOutputProfile. */
+  profile?: Uint8Array;
 }
 export interface PageGeometry { width: number; height: number; trim: { x: number; y: number; w: number; h: number }; bleed: number; slug: number }
 
@@ -112,6 +114,7 @@ function writePdfX(doc: PDFDocument, x: PdfXOptions, title: string): void {
     OutputCondition: PDFString.of(x.condition),
     RegistryName: PDFString.of(x.registry ?? 'http://www.color.org'),
     Info: PDFString.of(x.condition),
+    ...(x.profile ? { DestOutputProfile: ctx.register(ctx.flateStream(x.profile, { N: 4 })) } : {}),
   });
   doc.catalog.set(PDFName.of('OutputIntents'), ctx.obj([ctx.register(intent)]));
   const bytes = new Uint8Array(16);

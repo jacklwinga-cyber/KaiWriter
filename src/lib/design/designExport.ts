@@ -97,6 +97,8 @@ export interface PrintChoice {
   marks: { crop: boolean; bleed: boolean; registration: boolean; colourBars: boolean; pageInfo: boolean };
   fileName: string;
   brand?: import('../brand/brandProfile').BrandProfile | null;
+  /** A printer profile for colour-managed CMYK, and how to map colours into it. */
+  icc?: { bytes: Uint8Array; name: string; intent: import('./icc').Intent } | null;
 }
 export interface PrintResult { bytes: Uint8Array; substitutions: string[]; flattened: string[]; check: import('./printProduction').PdfXCheck | null }
 
@@ -109,6 +111,8 @@ async function decodePixels(png: Uint8Array): Promise<{ width: number; height: n
   return { width: c.width, height: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data };
 }
 
+const hexToRgbTuple = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+
 /** A press-ready PDF: CMYK (exact brand values), marks, bleed and optional PDF/X-1a with checks. */
 export async function printPdf(design: Design, c: PrintChoice): Promise<PrintResult> {
   const pp = await import('./printProduction');
@@ -119,14 +123,21 @@ export async function printPdf(design: Design, c: PrintChoice): Promise<PrintRes
   const brandCmyk = new Map((c.brand?.colours ?? []).filter((x) => x.cmyk).map((x) => [x.hex.toUpperCase(), x.cmyk!]));
   const flattened = new Set<string>();
   const firstBg = design.artboards.find((a) => c.artboardIds.includes(a.id))?.background ?? '#FFFFFF';
+  let convert: ((rgb: [number, number, number]) => [number, number, number, number]) | undefined;
+  let imageConvert: ((r: number, g: number, b: number) => [number, number, number, number]) | undefined;
+  if (colour === 'cmyk' && c.icc) {
+    const icc = await import('./icc');
+    const conv = icc.iccConverter(icc.parseIcc(c.icc.bytes), c.icc.intent);
+    convert = conv.rgb; imageConvert = icc.imageTable(conv);
+  }
   const { bytes, substitutions } = await designPdf(design, { artboardIds: c.artboardIds, text: c.text, includeBleed: c.includeBleed }, {
     colour,
     slug: anyMarks ? pp.MARKS_SLUG : 0,
-    cmykFor: (hex) => brandCmyk.get(hex),
+    cmykFor: (hex) => brandCmyk.get(hex) ?? (convert ? convert(hexToRgbTuple(hex)) : undefined),
     flattenTransparency: pdfx,
     onFlatten: (n) => flattened.add(n.name),
-    pdfx: pdfx ? { identifier: cond.identifier, condition: cond.condition } : undefined,
-    embedImage: colour === 'cmyk' ? pp.cmykImageEmbedder(decodePixels, firstBg) : undefined,
+    pdfx: pdfx ? { identifier: cond.identifier, condition: c.icc ? `${cond.condition} (profile: ${c.icc.name})` : cond.condition, profile: c.icc?.bytes } : undefined,
+    embedImage: colour === 'cmyk' ? pp.cmykImageEmbedder(decodePixels, firstBg, imageConvert) : undefined,
     decorate: anyMarks ? pp.printerMarks({ ...c.marks, fileName: c.fileName, date: new Date() }) : undefined,
   });
   return { bytes, substitutions, flattened: [...flattened], check: pdfx ? await pp.validatePdfX(bytes) : null };

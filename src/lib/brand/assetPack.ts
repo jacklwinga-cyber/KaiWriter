@@ -6,7 +6,7 @@
 import JSZip from 'jszip';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { LOGO_LAYOUTS, LOGO_VARIANTS, brandColour, colourCmyk, hexToRgb, luminance, type BrandProfile, type LogoLayout, type LogoRole, type LogoVariant } from './brandProfile';
+import { LOGO_LAYOUTS, LOGO_VARIANTS, brandColour, colourCmyk, hexToRgb, luminance, type BrandProfile, type LogoLayout, type LogoRole, type LogoSource, type LogoVariant } from './brandProfile';
 import { canvasBlob, cropCanvas, cropSvg, fromBase64, hasLogo, logoToCanvas, resolveLogo, variantPalette } from './logoArt';
 import {
   ANDROID_ADAPTIVE_XML, ANDROID_DENSITIES, HEAD_SNIPPET, ICNS_TYPES, MACOS_ICON_SIZES, androidBackgroundXml, buildIcns, buildIco, encodeOpaquePng,
@@ -16,6 +16,8 @@ import { loadFontStack } from '../design/fonts';
 
 export interface PackOptions {
   logos: boolean; social: boolean; web: boolean; appIcons: boolean; guidelines: boolean; source: boolean;
+  /** Turn text in SVG logos into shapes, so they look the same everywhere. */
+  outlineText?: boolean;
   /** Background colour of app icons and profile images. */
   iconBackground: string;
   /** Logo layout used on icons. */
@@ -24,6 +26,23 @@ export interface PackOptions {
   iconPadding: number;
 }
 export interface PackResult { blob: Blob; files: number; report: ValidationLine[]; notes: string[] }
+
+/** A copy of the profile whose SVG logos have their text turned into shapes. */
+async function outlineProfileLogos(p: BrandProfile, onProgress: (s: string) => void): Promise<BrandProfile> {
+  const { outlineSvgText } = await import('../design/svgOutline');
+  const done = new Map<string, string>();
+  const fix = async (src: LogoSource | undefined): Promise<LogoSource | undefined> => {
+    if (!src || src.kind !== 'svg' || !/<text[\s>]/.test(src.data)) return src;
+    if (!done.has(src.data)) { onProgress('Turning logo text into shapes…'); done.set(src.data, (await outlineSvgText(src.data)).svg); }
+    return { ...src, data: done.get(src.data)! };
+  };
+  const set = async (s: BrandProfile['logos']['primary']) => ({
+    ...s,
+    sources: Object.fromEntries(await Promise.all(Object.entries(s.sources).map(async ([k, v]) => [k, await fix(v)]))),
+    overrides: Object.fromEntries(await Promise.all(Object.entries(s.overrides).map(async ([k, v]) => [k, await fix(v)]))),
+  });
+  return { ...p, logos: { primary: await set(p.logos.primary), secondary: await set(p.logos.secondary) } };
+}
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'brand';
 async function pngBytes(c: HTMLCanvasElement): Promise<Uint8Array> { return new Uint8Array(await (await canvasBlob(c)).arrayBuffer()); }
@@ -59,7 +78,8 @@ function iconCanvas(size: number, art: HTMLCanvasElement | null, o: { bg: string
 }
 
 /** Builds the asset pack ZIP. onProgress reports what is being made. */
-export async function buildAssetPack(p: BrandProfile, o: PackOptions, onProgress: (s: string) => void = () => undefined): Promise<PackResult> {
+export async function buildAssetPack(input: BrandProfile, o: PackOptions, onProgress: (s: string) => void = () => undefined): Promise<PackResult> {
+  const p = o.outlineText === false ? input : await outlineProfileLogos(input, onProgress);
   const zip = new JSZip();
   const root = slug(p.name);
   const files: AssetFile[] = [];

@@ -90,3 +90,6 @@
 .kw-ds-balance-top p{margin:0 0 6px}
 .kw-ds-balance-score{font-size:13px}
 .kw-ds-balance-score b{font-size:24px}
+.kw-ds .kw-ds-filebtn{position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--border-color);border-radius:6px;padding:4px 10px;font-size:13px}
+.kw-ds .kw-ds-filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.kw-ds-icc{display:flex;flex-direction:column;gap:6px}
