@@ -1,0 +1,59 @@
+/** Brand profiles and designs, kept in their own on-device database. */
+import { getStorageOwner } from '../idb';
+import { normalizeBrandProfile, LIMITS, type BrandProfile } from './brandProfile';
+
+const connections = new Map<string, Promise<IDBDatabase>>();
+function db(): Promise<IDBDatabase> {
+  const owner = getStorageOwner();
+  let c = connections.get(owner);
+  if (c) return c;
+  c = new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(owner === 'guest' ? 'kaiwriter-brand' : `kaiwriter-brand:${owner}`, 1);
+    r.onupgradeneeded = () => {
+      if (!r.result.objectStoreNames.contains('profiles')) r.result.createObjectStore('profiles', { keyPath: 'id' });
+      if (!r.result.objectStoreNames.contains('designs')) r.result.createObjectStore('designs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); connections.delete(owner); }; resolve(r.result); };
+    r.onerror = () => { connections.delete(owner); reject(r.error); };
+  });
+  connections.set(owner, c);
+  return c;
+}
+function run<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  return db().then((d) => new Promise<T | undefined>((resolve, reject) => {
+    const tx = d.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(req ? req.result : undefined);
+    tx.onerror = () => reject(tx.error ?? new Error('Device storage failed.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Device storage is full. Remove some images or profiles, then try again.'));
+  }));
+}
+
+export async function listBrandProfiles(): Promise<BrandProfile[]> {
+  const rows = (await run<unknown[]>('profiles', 'readonly', (s) => s.getAll())) ?? [];
+  return rows.map(normalizeBrandProfile).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+export async function saveBrandProfile(p: BrandProfile): Promise<BrandProfile> {
+  const clean = normalizeBrandProfile({ ...p, updatedAt: Date.now() });
+  const existing = await listBrandProfiles();
+  if (!existing.some((e) => e.id === clean.id) && existing.length >= LIMITS.profiles) throw new Error(`You can keep up to ${LIMITS.profiles} brand profiles.`);
+  await run('profiles', 'readwrite', (s) => s.put(clean));
+  return clean;
+}
+export async function deleteBrandProfile(id: string): Promise<void> {
+  await run('profiles', 'readwrite', (s) => s.delete(id));
+}
+
+/** Designs from the design canvas: stored as plain objects, validated by the canvas. */
+export async function listDesigns<T extends { id: string; updatedAt: number }>(): Promise<T[]> {
+  const rows = ((await run<T[]>('designs', 'readonly', (s) => s.getAll())) ?? []);
+  return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+export async function saveDesignRecord<T extends { id: string }>(d: T): Promise<void> {
+  await run('designs', 'readwrite', (s) => s.put(d));
+}
+export async function deleteDesignRecord(id: string): Promise<void> {
+  await run('designs', 'readwrite', (s) => s.delete(id));
+}
+/** Test helper: forget open connections after the fake database is reset. */
+export function resetBrandStoreForTests(): void { connections.clear(); }
