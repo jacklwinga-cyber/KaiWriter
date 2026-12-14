@@ -56,7 +56,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
 
   return (
     <div className={`${styles.ribbonToolbar} ${styles.denseRibbon}`} style={{ flex: '1 1 auto', overflow: 'visible' }}>
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Proofing">
         <button type="button" className={styles.largeToolBtn} style={large} onClick={onProofread} title="Spelling & Grammar (F7)">
           <SpellCheck {...icon} /><span>Spelling &amp; Grammar</span>
         </button>
@@ -77,7 +77,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
         </div>
       </div>
 
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Comments">
         <button type="button" className={styles.largeToolBtn} style={large} onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined)} title="Comment on the selected text (Ctrl+Alt+M)">
           <MessageSquarePlus {...icon} /><span>New Comment</span>
@@ -87,7 +87,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
         </div>
       </div>
 
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Tracking">
         <button type="button" className={styles.largeToolBtn} aria-pressed={tracking} onClick={() => setTrackChanges(!tracking)}
           title={tracking ? 'Stop tracking changes' : 'Keep a record of insertions and deletions so they can be accepted or rejected'}
           style={{ ...large, ...(tracking ? { background: 'var(--accent-light)', boxShadow: 'inset 0 0 0 1px var(--accent-primary)', borderRadius: 6 } : {}) }}>
@@ -109,7 +109,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
         </div>
       </div>
 
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Changes">
         <button type="button" className={styles.largeToolBtn} style={large} disabled={none} title="Accept the selected change and move to the next"
           onMouseDown={(e) => e.preventDefault()} onClick={() => editor.dispatchCommand(ACCEPT_CHANGE_COMMAND, 'current')}>
           <Check size={24} style={{ color: none ? undefined : 'var(--accent-success, #2f9e6e)' }} /><span>Accept</span>
@@ -129,7 +129,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
       </div>
 
       {onCompare && (
-        <div className={styles.compactRibbonGroup} style={{ borderRight: 'none' }}>
+        <div className={styles.compactRibbonGroup} role="group" aria-label="Compare" style={{ borderRight: 'none' }}>
           <button type="button" className={styles.largeToolBtn} style={large} onClick={onCompare}
             title="Compare two versions of a document, or combine another reviser’s copy (shown as tracked changes)">
             <GitCompare {...icon} /><span>Compare</span>

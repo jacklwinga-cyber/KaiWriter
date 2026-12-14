@@ -41,7 +41,7 @@ export function ReferencesRibbon() {
 
   return (
     <div className={`${styles.ribbonToolbar} ${styles.denseRibbon}`} style={{ flex: "0 0 auto", overflow: "visible" }}>
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Table of contents">
         <Dropdown label="Table of Contents" icon={<ListTree {...icon} />}>
           {(close) => (
             <div style={{ minWidth: 230 }}>
@@ -61,7 +61,7 @@ export function ReferencesRibbon() {
         </Dropdown>
       </div>
 
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Footnotes">
         <button type="button" className={styles.largeToolBtn} title="Insert a footnote at the bottom of the page (Ctrl+Alt+F)"
           onClick={() => editor.dispatchCommand(INSERT_NOTE_COMMAND, 'footnote')} style={{ border: 'none', background: 'transparent', color: 'inherit' }}>
           <Superscript {...icon} />
@@ -89,7 +89,7 @@ export function ReferencesRibbon() {
         </div>
       </div>
 
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Captions">
         <button type="button" className={styles.largeToolBtn} title="Add a numbered caption (Figure, Table, Equation)" onClick={() => setDialog('caption')}
           style={{ border: 'none', background: 'transparent', color: 'inherit' }}>
           <ImageIcon {...icon} />

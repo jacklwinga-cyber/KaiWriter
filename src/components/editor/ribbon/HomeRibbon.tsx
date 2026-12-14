@@ -358,12 +358,12 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
 
       {fontMessage&&<div role="status" style={{flexBasis:'100%',fontSize:12}}>{fontMessage} <button onClick={()=>setFontMessage('')}>Dismiss</button></div>}
       {/* ── Clipboard ─────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Clipboard">
         <button type="button" className={styles.largeToolBtn} onClick={() => handleClipboard('paste')} title="Paste">
           <ClipboardPaste size={20} />
           <span style={{ fontSize: '12px' }}>Paste</span>
         </button>
-        <div className={styles.ribbonColumn}>
+        <div className={`${styles.ribbonColumn} kw-clip-col`}>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('cut')}   title="Cut" data-caption="Cut" aria-label="Cut">  <Scissors size={14} /></button>
           <button type="button" className={styles.toolbarBtn} onClick={() => handleClipboard('copy')}  title="Copy" data-caption="Copy" aria-label="Copy"> <Copy     size={14} /></button>
           <FormatPainterButton />
@@ -371,7 +371,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       </div>
 
       {/* ── Font ──────────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Font">
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
             {/* Font family: each name in its own font, recently used first */}
@@ -485,7 +485,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       </div>
 
       {/* ── Paragraph ─────────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Paragraph">
         <div className={styles.ribbonColumn}>
           <div className={styles.compactRibbonRow}>
             <button type="button" title="Bullet list"
@@ -590,7 +590,7 @@ export function HomeRibbon({ onOpenStyles }: HomeRibbonProps) {
       </div>
 
       {/* ── Styles gallery ────────────────────────────────────────────── */}
-      <div className={styles.compactRibbonGroup}>
+      <div className={styles.compactRibbonGroup} role="group" aria-label="Styles">
         <div className={styles.styleGallery}>
           {[
             { tag: 'paragraph', label: 'Normal',    preview: 'AaBb',      previewStyle: { fontSize: 12 } },

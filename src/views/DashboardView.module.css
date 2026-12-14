@@ -1082,3 +1082,11 @@
   .searchInput { min-height: 32px; }
   .guestBannerBtn, .templateHeading button { min-height: 32px; }
 }
+
+/* Quick start: the last document's name stays on one line. */
+.quickName{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quickActions button{min-width:0}
+.bannerClose{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;margin-left:auto;padding:0;border:none;border-radius:6px;background:none;color:var(--dash-text-muted);cursor:pointer}
+.bannerClose:hover{background:var(--bg-hover);color:var(--dash-text)}
+@media (max-width:600px){.guestBanner{flex-wrap:wrap;justify-content:flex-start;font-size:12px;padding:8px 12px}}
+.quickActions{margin-bottom:16px}

@@ -21,7 +21,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
-  CalendarDays, Calculator, Shield, Megaphone, Palette, ClipboardList,
+  CalendarDays, Calculator, Shield, Megaphone, Palette, ClipboardList, ScanText, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
@@ -67,6 +67,9 @@ export function DashboardView() {
   const navigate = useNavigate();
   const [conversionOpen,setConversionOpen]=useState(false);
   const [editOcr,setEditOcr]=useState(false);
+  // The storage note can be hidden; Account ▸ Local workspaces says the same.
+  const [storageNoteHidden,setStorageNoteHidden]=useState(()=>{try{return localStorage.getItem('kw-storage-note-hidden')==='1';}catch{return false;}});
+  const hideStorageNote=()=>{setStorageNoteHidden(true);try{localStorage.setItem('kw-storage-note-hidden','1');}catch{/* private mode: hidden for this visit */}};
   const {open:openDocument,notice:openNotice}=useOpenDocument();
   const [isLibraryOpen,setIsLibraryOpen]=useState(false);
   const [toolMessage,setToolMessage]=useState('');
@@ -416,7 +419,7 @@ export function DashboardView() {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
     logo:{title:'Logo Studio',subtitle:'Create your visual identity. Design locally, export your artwork, or prepare a brief for AI ideas.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
-    home: { title: 'Welcome back', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
+    home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
     new: {
       title: activePackId
         ? (TEMPLATE_PACKS.find((p) => p.id === activePackId)?.name ?? 'Start a new document')
@@ -432,6 +435,8 @@ export function DashboardView() {
   };
 
   const { title, subtitle } = viewTitles[activeView];
+  // Pinned documents list first; Continue writing opens the one edited last.
+  const lastEdited = recentDocs.reduce<StoredDocument | undefined>((a, d) => (!a || d.lastModified > a.lastModified ? d : a), undefined);
 
   return (
     <div className={styles.galleryShell}>
@@ -477,7 +482,7 @@ export function DashboardView() {
             Trash
             {trashedDocs.length > 0 && <span className={styles.trashCount}>{trashedDocs.length}</span>}
           </button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}>Edit / OCR</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Logo Studio</button>
         </nav>
@@ -629,10 +634,11 @@ export function DashboardView() {
           </div>
         </header>
 
-        {(
+        {!storageNoteHidden && (
           <div className={styles.guestBanner}>
             <span>Documents are stored on this device. Optional Premium proofreading sends text only when you request it. Keep a backup of important work.</span>
             <button type="button" className={styles.guestBannerBtn} onClick={() => openAccount()}>Local workspaces</button>
+            <button type="button" className={styles.bannerClose} aria-label="Hide this note" title="Hide this note" onClick={hideStorageNote}><X size={16} aria-hidden /></button>
           </div>
         )}
         {!isCloudAccount && user && !isPro && (
@@ -661,7 +667,27 @@ export function DashboardView() {
           {activeView==='logo'&&<LogoStudio/>}
           {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word, OpenDocument, KaiWriter, text, Markdown and HTML for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, email messages, PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
           {activeView === 'home' && !searchQuery && <section className={styles.welcomeTools} aria-label="Start here">
-            <details className={styles.welcomeHelp}>
+            <div className={styles.quickActions}>
+              <button type="button" onClick={() => void (async () => { if (await ensureCanCreateDoc()) navigate(`/doc/${createDocumentId()}`); })()}>
+                <FilePlus size={22} aria-hidden /><strong>Blank document</strong><span>Start writing straight away.</span>
+              </button>
+              <button type="button" onClick={() => openDocument()}>
+                <FolderOpen size={22} aria-hidden /><strong>Open a file</strong><span>Word, PDF, OpenDocument, Markdown and more.</span>
+              </button>
+              {lastEdited ? (
+                <button type="button" onClick={() => navigate(`/doc/${lastEdited.id}`)}>
+                  <Clock size={22} aria-hidden /><strong>Continue writing</strong><span className={styles.quickName}>{lastEdited.name || 'Untitled document'}</span>
+                </button>
+              ) : (
+                <button type="button" onClick={() => { setActivePackId(null); setCategoryFilter('all'); setActiveView('new'); }}>
+                  <LayoutGrid size={22} aria-hidden /><strong>Browse templates</strong><span>CVs, invoices, reports, letters and more.</span>
+                </button>
+              )}
+              <button type="button" onClick={() => setEditOcr(true)}>
+                <ScanText size={22} aria-hidden /><strong>Scan to text</strong><span>Turn a photo or scanned PDF into editable text.</span>
+              </button>
+            </div>
+            <details className={styles.welcomeHelp} open={!recentDocs.length || undefined}>
               <summary>Getting started · saving, sharing and signatures</summary>
               <div className={styles.helpGrid}>
                 <div><strong>Save for editing</strong><p>Use Save in the editor to export a Word (.docx) file for other apps. Changes are also stored in this workspace on this device.</p></div>

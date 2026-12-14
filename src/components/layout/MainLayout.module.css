@@ -770,3 +770,12 @@ fieldset.ribbonToolbar{min-width:0}
   .statusBar::-webkit-scrollbar { display: none; }
   .statusLeft, .statusRight { flex: 0 0 auto; white-space: nowrap; }
 }
+
+/* Clipboard: Cut, Copy and Format Painter as small buttons with the label beside the icon, as in Word. */
+:global(.kw-clip-col) .toolbarBtn[data-caption]{flex-direction:row;justify-content:flex-start;gap:6px;min-height:24px;height:24px;padding:2px 6px}
+:global(.kw-clip-col) .toolbarBtn[data-caption]::after{font-size:11px}
+
+/* One ribbon height for every tab, so the page doesn't jump when switching tabs. */
+@media (min-width: 701px) {
+  .ribbonContainer > div { min-height: 108px; display: flex; flex-direction: column; justify-content: center; }
+}
