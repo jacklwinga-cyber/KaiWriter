@@ -12,7 +12,7 @@ export function LandingView() {
   return (
     <KaiHubShell activeAppId="kaiwriter" variant="writer" pageScroll>
       <div className={styles.page}>
-        <nav className={styles.subnav}>
+        <nav className={styles.subnav} aria-label="KaiWriter">
           <a href="#features">Features</a>
           <a href="#pricing">Personal edition</a>
         </nav>

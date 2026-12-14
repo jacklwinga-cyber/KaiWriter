@@ -77,7 +77,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
       {pages&&page?<PaginationPlugin page={page} layout={design??DEFAULT_PAGE_LAYOUT} showRuler={Boolean(guides.ruler)} pageColor={design?.pageColor} decor={decor} border={borderCss} title={title}/>:decor}
       <div className={styles.editorInner} style={{outline:guides.boundaries?'1px dashed #6d8196':undefined,outlineOffset:'-1px'}}>
         <RichTextPlugin
-          contentEditable={<ContentEditable spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} lang={proofingLang} {...(design?.hyphenation?{'data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
+          contentEditable={<ContentEditable tabIndex={0} spellCheck={true} autoCorrect="off" autoCapitalize="off" aria-label="Document content" className={styles.editorInput} lang={proofingLang} {...(design?.hyphenation?{'data-kw-hyphenate':''}:{})} style={{fontFamily:FONT_CATALOG.find(f=>f.label===design?.designFont)?.value??design?.designFont,columnCount:Math.min(3,Math.max(1,columns)),columnGap:"36px"}} />}
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />

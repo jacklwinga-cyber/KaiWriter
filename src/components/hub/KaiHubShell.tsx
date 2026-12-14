@@ -102,7 +102,7 @@ export function KaiHubShell({ activeAppId, children, variant, pageScroll }: KaiH
           </div>
         </div>
 
-        <nav className={styles.headerNav}>
+        <nav className={styles.headerNav} aria-label="KaiHub apps">
           {resolvedVariant === 'writer' && (
             <a href={hubHome} className={styles.navLink}>
               All apps <ExternalLink size={12} />

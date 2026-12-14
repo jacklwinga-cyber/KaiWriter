@@ -490,6 +490,7 @@ export function DashboardView() {
               type="button"
               className={styles.addFolderBtn}
               title="New folder"
+              aria-label="New folder"
               onClick={() => {
                 setIsCreatingFolder(true);
                 setTimeout(() => newFolderInputRef.current?.focus(), 30);
@@ -603,7 +604,7 @@ export function DashboardView() {
         </div>
       </aside>
 
-      <div className={styles.mainColumn}>
+      <main className={styles.mainColumn}>
         <header className={styles.topBar}>
           <span className={styles.appTitle}>KaiWriter</span>
           <div className={styles.searchWrap}>
@@ -1035,7 +1036,7 @@ export function DashboardView() {
             </div>
           </footer>
         )}
-      </div>
+      </main>
 
       {conversionOpen&&<ConvertDocumentModal onClose={()=>setConversionOpen(false)}/>}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>

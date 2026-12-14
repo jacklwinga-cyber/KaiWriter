@@ -126,7 +126,7 @@ export function MainLayout({
   return (
     <div className={styles.appContainer}>
       <LegacyPinProBanner onSignIn={() => openAccount('signin')} />
-      <div className={styles.titleBar}>
+      <header className={styles.titleBar}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
           <div className={styles.windowControls}>
             <div className={`${styles.windowControl} ${styles.close}`} />
@@ -268,24 +268,25 @@ export function MainLayout({
           </button>
 
         </div>
-      </div>
+      </header>
 
-      <div className={styles.ribbonContainer} hidden={ribbonCollapsed} data-collapsed={ribbonCollapsed || undefined}>
+      <div className={styles.ribbonContainer} role="region" aria-label="Ribbon" hidden={ribbonCollapsed} data-collapsed={ribbonCollapsed || undefined}>
         <div ref={ribbonHost} inert={readOnly&&!['View','Mathematics'].includes(activeTab??'')} style={{opacity:readOnly&&!['View','Mathematics'].includes(activeTab??'') ? .45 : 1}}>{toolbar}</div>
       </div>
 
       <div className={styles.workspace}>
         <ResizablePanel side="left" readOnly={readOnly}>{leftSidebar}</ResizablePanel>
-        <div className={styles.editorColumn}>
+        <main className={styles.editorColumn} aria-label="Document">
+          <h1 className="kw-sr-only">{documentName || 'Untitled document'}</h1>
           {editorTopBar}
           <div className={styles.editorScrollArea} data-editor-scroll>
             {children}
           </div>
-        </div>
+        </main>
         <ResizablePanel side="right" readOnly={readOnly}>{rightSidebar}</ResizablePanel>
       </div>
 
-      {statusBar}
+      {statusBar && <footer>{statusBar}</footer>}
 
       <ProfileModal
         isOpen={isProfileOpen}

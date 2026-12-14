@@ -92,7 +92,7 @@ export function TabsDialog({ tabs, metric, onApply, onClose }: {
           <button type="button" style={button} onClick={() => setList([])}>Clear All</button>
           <span style={{ flex: 1 }} />
           <button type="button" style={button} onClick={onClose}>Cancel</button>
-          <button type="button" style={{ ...button, background: 'var(--accent-primary)', color: '#fff', border: 'none' }} onClick={() => {
+          <button type="button" style={{ ...button, background: 'var(--accent-primary)', color: 'var(--on-accent)', border: 'none' }} onClick={() => {
             // A position typed but not yet set is set too, as in Word.
             let next = list;
             const typed = Number(position.replace(',', '.'));

@@ -162,7 +162,7 @@ export function BordersShadingDialog({ onClose, initialPen = DEFAULT_PEN }: { on
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" style={button} onClick={onClose}>Cancel</button>
-          <button type="button" style={{ ...button, background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: '#fff' }} onClick={apply}>OK</button>
+          <button type="button" style={{ ...button, background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: 'var(--on-accent)' }} onClick={apply}>OK</button>
         </div>
       </div>
     </div>

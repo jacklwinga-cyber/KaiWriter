@@ -114,7 +114,7 @@ export function CompareDialog({ documentId, documentName, getContent, pageLayout
 
   const field: React.CSSProperties = { padding: '6px 8px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: 13, width: '100%', boxSizing: 'border-box' };
   const button: React.CSSProperties = { padding: '7px 14px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 13 };
-  const primary: React.CSSProperties = { ...button, background: 'var(--accent-primary)', color: '#fff', border: 'none' };
+  const primary: React.CSSProperties = { ...button, background: 'var(--accent-primary)', color: 'var(--on-accent)', border: 'none' };
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>

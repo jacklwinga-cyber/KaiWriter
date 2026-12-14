@@ -44,7 +44,7 @@ export function ReadModeBar() {
       <BookOpen size={15} aria-hidden />
       <span>Read Mode — editing is paused.</span>
       <button type="button" onClick={() => setViewMode('print')}
-        style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--accent-primary)', background: 'var(--accent-primary)', color: '#fff', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer' }}>
+        style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--accent-primary)', background: 'var(--accent-primary)', color: 'var(--on-accent)', fontFamily: 'inherit', fontSize: 12, cursor: 'pointer' }}>
         <PencilLine size={14} aria-hidden /><span>Edit Document</span>
       </button>
     </div>

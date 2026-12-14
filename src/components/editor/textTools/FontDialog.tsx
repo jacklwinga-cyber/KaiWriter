@@ -149,7 +149,7 @@ export function FontDialog({
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" onClick={onClose} style={{ ...field, cursor: 'pointer' }}>Cancel</button>
-          <button type="submit" style={{ ...field, cursor: 'pointer', background: 'var(--accent-primary)', color: '#fff', border: 'none' }}>OK</button>
+          <button type="submit" style={{ ...field, cursor: 'pointer', background: 'var(--brand-primary)', color: '#fff', border: 'none' }}>OK</button>
         </div>
       </form>
     </div>,

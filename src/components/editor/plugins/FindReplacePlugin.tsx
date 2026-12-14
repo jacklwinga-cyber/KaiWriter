@@ -364,7 +364,7 @@ export function FindReplacePlugin() {
           </div>
           <div style={{ fontSize: 12 }}>
             <button type="button" aria-expanded={showFormat} onClick={() => setShowFormat((v) => !v)}
-              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--brand-primary)', cursor: 'pointer', fontSize: 12 }}>
+              style={{ background: 'none', border: 'none', padding: 0, color: 'var(--text-primary)', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}>
               {showFormat ? '▾' : '▸'} Format{formatOn ? ' (on)' : ''}
             </button>
             {showFormat && (

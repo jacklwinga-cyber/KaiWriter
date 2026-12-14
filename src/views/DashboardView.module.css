@@ -1074,3 +1074,11 @@
 .welcomeTools + .packGrid .packCard{padding:16px}.welcomeTools + .packGrid .packIcon{margin-bottom:10px;padding:6px;width:22px;height:22px}
 @media(max-width:1000px){.quickActions{grid-template-columns:repeat(2,minmax(0,1fr))}.helpGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.quickActions,.helpGrid{grid-template-columns:1fr}.templateHeading{align-items:flex-start}.welcomeRow button{width:100%}}
+
+/* Touch screens: every control is at least 32px tall, so it can be tapped reliably (WCAG 2.2 target size). */
+@media (pointer: coarse) {
+  .addFolderBtn { width: 32px; height: 32px; }
+  .searchBar button { min-width: 32px; min-height: 32px; }
+  .searchInput { min-height: 32px; }
+  .guestBannerBtn, .templateHeading button { min-height: 32px; }
+}

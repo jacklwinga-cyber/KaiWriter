@@ -24,7 +24,7 @@ const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8
 const heading: React.CSSProperties = { fontSize: 12, fontWeight: 600, marginTop: 4 };
 const actions: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 };
 const button: React.CSSProperties = { padding: '4px 12px', border: '1px solid var(--border-color)', borderRadius: 5, background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 12 };
-const primary: React.CSSProperties = { ...button, background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: '#fff' };
+const primary: React.CSSProperties = { ...button, background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)', color: 'var(--on-accent)' };
 
 /** Cell Margins: the space between each cell's edge and its text, for the whole table. */
 export function CellMarginsPanel({ close }: { close: () => void }) {

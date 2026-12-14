@@ -431,7 +431,8 @@
 }
 
 .navTabActive {
-  color: var(--brand-primary);
+  /* Readable on both themes; the underline carries the brand colour. */
+  color: var(--text-primary);
   border-bottom-color: var(--brand-primary);
   font-weight: 600;
 }
@@ -762,3 +763,10 @@ fieldset.ribbonToolbar{min-width:0}
  .titleActions .saveAction,.titleActions .shareAction{padding:6px 8px!important;min-width:36px;justify-content:center}
 }
 @media(max-width:600px){.titleBar>.title>span{display:none!important}.titleBar>.title input{text-align:left!important;text-overflow:ellipsis}}
+
+/* Phones: the status bar scrolls sideways instead of being cut off. */
+@media (max-width: 640px) {
+  .statusBar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 16px; }
+  .statusBar::-webkit-scrollbar { display: none; }
+  .statusLeft, .statusRight { flex: 0 0 auto; white-space: nowrap; }
+}
