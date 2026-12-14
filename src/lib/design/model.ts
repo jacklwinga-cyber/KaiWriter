@@ -4,6 +4,7 @@
  * node rotates about its own centre. Group children keep artboard coordinates.
  */
 import { newId } from '../brand/brandProfile';
+import type { BlendMode, Effect, LabelColour, Paint, StrokeAlign, StrokeCap, StrokeJoin } from './style';
 
 export const PT_PER_MM = 72 / 25.4;
 export const PT_PER_IN = 72;
@@ -20,24 +21,39 @@ interface NodeBase extends Box {
   opacity: number;
   hidden?: boolean;
   locked?: boolean;
+  /** KaiStudio (schema 2): blend mode, non-destructive effects and a layer colour label. */
+  blend?: BlendMode;
+  effects?: Effect[];
+  label?: LabelColour;
 }
-export interface ShapeNode extends NodeBase {
-  type: 'rect' | 'ellipse' | 'polygon' | 'star' | 'line';
+/** Paint and stroke style shared by shapes and paths (schema 2 fields are optional). */
+interface Painted {
   fill: string | null;
   stroke: string | null;
   strokeWidth: number;
+  /** A gradient or colour field drawn instead of the flat fill / stroke colour. */
+  fillPaint?: Paint;
+  strokePaint?: Paint;
+  strokeCap?: StrokeCap;
+  strokeJoin?: StrokeJoin;
+  strokeAlign?: StrokeAlign;
+  dash?: number[];
+}
+export interface SubPath { points: PathPoint[]; closed: boolean }
+export interface ShapeNode extends NodeBase, Painted {
+  type: 'rect' | 'ellipse' | 'polygon' | 'star' | 'line';
   radius?: number;
   sides?: number;
   innerRatio?: number;
 }
-export interface PathNode extends NodeBase {
+export interface PathNode extends NodeBase, Painted {
   type: 'path';
   /** Points in 0–1 of the node's box, so resizing only changes w and h. */
   points: PathPoint[];
   closed: boolean;
-  fill: string | null;
-  stroke: string | null;
-  strokeWidth: number;
+  /** Further outlines of a compound path (holes, separate parts), in the same 0–1 space. */
+  subpaths?: SubPath[];
+  fillRule?: 'nonzero' | 'evenodd';
 }
 export type TextAlign = 'left' | 'center' | 'right' | 'justify';
 export interface TextNode extends NodeBase {
@@ -65,6 +81,12 @@ export interface ImageNode extends NodeBase {
 export interface GroupNode extends NodeBase {
   type: 'group';
   children: DesignNode[];
+  /** 'clip': the top child's outline clips the rest; 'mask': its brightness masks them. */
+  clip?: 'clip' | 'mask';
+  /** Layers panel: shown open or closed. */
+  collapsed?: boolean;
+  /** A top-level layer (Sky, Mountains…) rather than an ordinary group. */
+  layer?: boolean;
 }
 export type DesignNode = ShapeNode | PathNode | TextNode | ImageNode | GroupNode;
 export type NodeType = DesignNode['type'];
@@ -85,7 +107,8 @@ export interface Artboard {
 }
 export interface Design {
   format: 'kaiwriter-design';
-  version: 1;
+  /** 1: Design canvas. 2: KaiStudio (gradients, effects, masks, compound paths). Older files are upgraded on open. */
+  version: 1 | 2;
   id: string;
   name: string;
   brandId: string | null;
@@ -128,7 +151,7 @@ export function newArtboard(preset: ArtboardPreset = ARTBOARD_PRESETS[0], name =
 }
 export function newDesign(name = 'Untitled design', brandId: string | null = null, preset?: ArtboardPreset): Design {
   const now = Date.now();
-  return { format: 'kaiwriter-design', version: 1, id: newId(), name, brandId, createdAt: now, updatedAt: now, artboards: [newArtboard(preset)] };
+  return { format: 'kaiwriter-design', version: 2, id: newId(), name, brandId, createdAt: now, updatedAt: now, artboards: [newArtboard(preset)] };
 }
 /** The x position for a new artboard to the right of the others. */
 export function nextArtboardX(d: Design): number {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CanvasRewrite } from './CanvasRewrite';
+import { NodeOps } from './PathOpsPanel';
 import {
   ARTBOARD_PRESETS, UNIT_PT, findNode, moveToIndex, newArtboard, nextArtboardX, shapeToPathPoints, updateArtboard, updateNode, rotateNode, centre,
   type Artboard, type DesignNode, type ShapeNode, type TextNode, type Unit, makePath,
@@ -178,6 +179,7 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
           api.status('Converted to a path. Double-click it to edit its points.');
         }}>Convert to path</button> : <button type="button" onClick={editPoints}>Edit points</button>}
       </>}
+      <NodeOps api={api} n={n} />
       {n.type === 'text' && <TextProps n={n} set={set} fonts={fonts} api={api} />}
       {n.type === 'image' && <>
         <label className="kw-ds-text">Fit<select value={n.fit} onChange={(e) => set({ fit: e.target.value as 'contain' })}><option value="contain">Fit inside</option><option value="cover">Fill and crop</option><option value="fill">Stretch</option></select></label>

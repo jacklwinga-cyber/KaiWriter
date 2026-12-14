@@ -18,6 +18,7 @@ import { canvasBlob, canvasPng, loadImage, logoToCanvas, resolveLogo, sanitizeSv
 import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { CanvasView } from './CanvasView';
 import { ArtboardProperties, ArtboardsPanel, LayersPanel, NodeProperties } from './DesignPanels';
+import { SelectionOps } from './PathOpsPanel';
 import { DRAG_TYPE, LibraryPanel, type LibraryItem } from './LibraryPanel';
 import { BalancePanel } from './BalancePanel';
 import { PrintPanel } from './PrintPanel';
@@ -352,9 +353,9 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       const boards = exp.scope === 'all' ? design.artboards : [artboard];
       const base = design.name || 'Design';
       if (exp.format === 'pdf') {
-        const { bytes, substitutions } = await designPdf(design, { artboardIds: boards.map((b) => b.id), text: exp.text, includeBleed: exp.bleed }, { title: design.name, author: brand ? brand.company.tradingName || brand.company.legalName || brand.name : undefined });
+        const { bytes, substitutions, appearance } = await designPdf(design, { artboardIds: boards.map((b) => b.id), text: exp.text, includeBleed: exp.bleed }, { title: design.name, author: brand ? brand.company.tradingName || brand.company.legalName || brand.name : undefined });
         await downloadBlob(new Blob([bytes.slice().buffer], { type: 'application/pdf' }), exportFilename(base, 'pdf'));
-        setStatus(`PDF exported${substitutions.length ? `. Fonts replaced: ${substitutions.join(', ')}` : ''}.`);
+        setStatus(`PDF exported${substitutions.length ? `. Fonts replaced: ${substitutions.join(', ')}` : ''}${appearance.length ? `. ${appearance.length} object${appearance.length === 1 ? '' : 's'} with effects placed as images: ${appearance.slice(0, 3).join('; ')}${appearance.length > 3 ? '…' : ''}` : ''}.`);
       } else {
         for (const b of boards) {
           const name = boards.length > 1 ? `${base} - ${b.name}` : base;
@@ -480,7 +481,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
           editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} />
         <aside className="kw-ds-propbar" aria-label="Properties">
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
-            : sel.length > 1 && selBox ? <div className="kw-ds-panel-body"><h4>{sel.length} objects</h4><p className="kw-ds-hint">Drag to move them together. Use the toolbar to align, distribute or group them.</p></div>
+            : sel.length > 1 && selBox ? <SelectionOps api={api} />
               : <ArtboardProperties key={artboard.id} api={api} a={artboard} />}
         </aside>
       </div>

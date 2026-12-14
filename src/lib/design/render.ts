@@ -1,5 +1,6 @@
 /** Draws designs as SVG — the same markup on screen and in exported files. */
-import { centre, pathData, polygonPoints, type Artboard, type DesignNode, type TextNode, UNIT_PT } from './model';
+import { centre, pathData, polygonPoints, type Artboard, type DesignNode, type PathNode, type ShapeNode, type TextNode, UNIT_PT } from './model';
+import { filterDefs, paintDefs } from './style';
 
 export type Measure = (text: string, font: string, letterSpacing: number) => number;
 export const ASCENT = 0.8;
@@ -86,36 +87,119 @@ export interface RenderOptions {
   outlines?: Map<string, string>;
   /** Show hidden nodes faintly (never in exports). */
   showHidden?: boolean;
+  /** Prefix for gradient, filter and clip ids, when one page shows the same node twice (thumbnails). */
+  idPrefix?: string;
+  /** Cheaper effects for low-powered devices (smaller blurs). */
+  lite?: boolean;
 }
 
-/** One node as SVG markup. */
+/** One node as SVG markup, with its gradients, effects, blend mode and masks. */
 export function nodeSvg(n: DesignNode, o: RenderOptions): string {
   if (n.hidden && !o.showHidden) return '';
+  const pre = `${o.idPrefix ?? 'ks'}-${n.id}`;
+  const defs: string[] = [];
   const c = centre(n);
   const rot = n.type !== 'group' && n.rotation ? ` transform="rotate(${n2(n.rotation)} ${n2(c.x)} ${n2(c.y)})"` : '';
-  const op = n.opacity < 1 ? ` opacity="${n2(Math.max(0, n.opacity))}"` : '';
-  const ghost = n.hidden ? ' opacity="0.25"' : '';
-  const attrs = `${rot}${op || ghost}`;
+  const effects = n.effects?.filter((e) => e.on) ?? [];
+  let body = elementSvg(n, o, pre, defs);
+  if (!body) return '';
+  // Extra copies drawn by the renderer: 3D extrude behind, reflection below.
+  const extrude = effects.find((e) => e.kind === 'extrude');
+  const reflection = effects.find((e) => e.kind === 'reflection');
+  if (extrude) {
+    const steps = Math.max(1, Math.min(60, Math.round(extrude.spread || 12)));
+    let copies = '';
+    for (let i = steps; i >= 1; i--) copies += `<g transform="translate(${n2((extrude.dx * i) / steps)} ${n2((extrude.dy * i) / steps)})">${body}</g>`;
+    defs.push(`<filter id="${pre}-x"><feFlood flood-color="${extrude.colour}" flood-opacity="${n2(extrude.opacity)}"/><feComposite operator="in" in2="SourceAlpha"/></filter>`);
+    body = `<g filter="url(#${pre}-x)">${copies}</g>${body}`;
+  }
+  const filter = filterDefs(`${pre}-fx`, effects, o.lite);
+  if (filter) { defs.push(filter); body = `<g filter="url(#${pre}-fx)">${body}</g>`; }
+  if (rot) body = `<g${rot}>${body}</g>`;
+  if (reflection) {
+    const bottom = c.y + n.h / 2;
+    const fade = Math.max(0.1, Math.min(1, reflection.spread || 0.5));
+    defs.push(`<linearGradient id="${pre}-rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${n2(reflection.opacity)}"/><stop offset="${n2(fade)}" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${pre}-rm" maskContentUnits="userSpaceOnUse"><rect x="${n2(n.x - n.w)}" y="${n2(bottom + reflection.dy)}" width="${n2(n.w * 3)}" height="${n2(n.h)}" fill="url(#${pre}-rg)"/></mask>`);
+    const flipped = `<g transform="translate(0 ${n2(2 * bottom + reflection.dy)}) scale(1 -1)">${body}</g>`;
+    body = `${body}<g mask="url(#${pre}-rm)"${reflection.blur ? ` filter="url(#${pre}-rb)"` : ''}>${flipped}</g>`;
+    if (reflection.blur) defs.push(`<filter id="${pre}-rb"><feGaussianBlur stdDeviation="${n2(reflection.blur / 2)}"/></filter>`);
+  }
+  const op = n.hidden ? 0.25 : n.opacity;
+  const blend = n.blend && n.blend !== 'normal' ? ` style="mix-blend-mode:${n.blend}"` : '';
+  const wrap = op < 1 || blend || defs.length;
+  if (!wrap) return body;
+  return `<g${op < 1 ? ` opacity="${n2(Math.max(0, op))}"` : ''}${blend}>${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${body}</g>`;
+}
+
+function strokeAttrs(n: ShapeNode | PathNode, strokeRef: string, scale = 1): string {
+  if (!n.stroke && !n.strokePaint) return ' stroke="none"';
+  const width = n.strokeWidth * scale;
+  if (width <= 0) return ' stroke="none"';
+  const cap = n.strokeCap ?? 'round', join = n.strokeJoin ?? 'round';
+  const dash = n.dash?.length ? ` stroke-dasharray="${n.dash.map(n2).join(' ')}"` : '';
+  return ` stroke="${strokeRef}" stroke-width="${n2(width)}" stroke-linecap="${cap}" stroke-linejoin="${join}"${dash}`;
+}
+
+/** The geometry of a shape or path, without paint. */
+function geometry(n: ShapeNode | PathNode): { tag: string; attrs: string } {
+  const c = centre(n);
+  if (n.type === 'rect') return { tag: 'rect', attrs: `x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}"${n.radius ? ` rx="${n2(Math.min(n.radius, n.w / 2, n.h / 2))}"` : ''}` };
+  if (n.type === 'ellipse') return { tag: 'ellipse', attrs: `cx="${n2(c.x)}" cy="${n2(c.y)}" rx="${n2(n.w / 2)}" ry="${n2(n.h / 2)}"` };
+  if (n.type === 'line') return { tag: 'line', attrs: `x1="${n2(n.x)}" y1="${n2(c.y)}" x2="${n2(n.x + n.w)}" y2="${n2(c.y)}"` };
+  if (n.type === 'path') {
+    const d = [pathData(n.points, n.closed, n.x, n.y, n.w, n.h), ...(n.subpaths ?? []).map((sp) => pathData(sp.points, sp.closed, n.x, n.y, n.w, n.h))].join('');
+    return { tag: 'path', attrs: `d="${d}"${n.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : ''}` };
+  }
+  const pts = polygonPoints(n.sides ?? (n.type === 'star' ? 5 : 6), n.type === 'star' ? n.innerRatio ?? 0.45 : undefined);
+  return { tag: 'polygon', attrs: `points="${pts.map((p) => `${n2(n.x + p.x * n.w)},${n2(n.y + p.y * n.h)}`).join(' ')}"` };
+}
+/** The outline of a node for clip paths (shapes, paths and text). */
+export function clipShapeSvg(n: DesignNode, o: RenderOptions): string {
+  if (n.type === 'group') return n.children.map((k) => clipShapeSvg(k, o)).join('');
+  if (n.type === 'text' || n.type === 'image') return nodeSvg({ ...n, effects: undefined, blend: undefined, opacity: 1, hidden: false }, o);
+  const g = geometry(n);
+  const c = centre(n);
+  return `<${g.tag} ${g.attrs}${n.rotation ? ` transform="rotate(${n2(n.rotation)} ${n2(c.x)} ${n2(c.y)})"` : ''}/>`;
+}
+
+function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]): string {
   switch (n.type) {
-    case 'group': return `<g${op}>${n.children.map((k) => nodeSvg(k, o)).join('')}</g>`;
-    case 'rect': case 'ellipse': case 'polygon': case 'star': case 'line': {
-      const paint = `fill="${n.type === 'line' ? 'none' : colour(n.fill)}" stroke="${colour(n.stroke)}" stroke-width="${n2(n.stroke ? n.strokeWidth : 0)}"`;
-      if (n.type === 'rect') return `<rect x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}"${n.radius ? ` rx="${n2(Math.min(n.radius, n.w / 2, n.h / 2))}"` : ''} ${paint}${attrs}/>`;
-      if (n.type === 'ellipse') return `<ellipse cx="${n2(c.x)}" cy="${n2(c.y)}" rx="${n2(n.w / 2)}" ry="${n2(n.h / 2)}" ${paint}${attrs}/>`;
-      if (n.type === 'line') return `<line x1="${n2(n.x)}" y1="${n2(c.y)}" x2="${n2(n.x + n.w)}" y2="${n2(c.y)}" ${paint} stroke-linecap="round"${attrs}/>`;
-      const pts = polygonPoints(n.sides ?? (n.type === 'star' ? 5 : 6), n.type === 'star' ? n.innerRatio ?? 0.45 : undefined);
-      return `<polygon points="${pts.map((p) => `${n2(n.x + p.x * n.w)},${n2(n.y + p.y * n.h)}`).join(' ')}" ${paint} stroke-linejoin="round"${attrs}/>`;
+    case 'group': {
+      const kids = n.children;
+      if (n.clip && kids.length > 1) {
+        // The top object is the clipping shape or mask, as in other vector editors.
+        const shape = kids[kids.length - 1], rest = kids.slice(0, -1);
+        const inner = rest.map((k) => nodeSvg(k, o)).join('');
+        if (n.clip === 'clip') { defs.push(`<clipPath id="${pre}-c">${clipShapeSvg(shape, o)}</clipPath>`); return `<g clip-path="url(#${pre}-c)">${inner}</g>`; }
+        defs.push(`<mask id="${pre}-m" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">${nodeSvg({ ...shape, hidden: false }, o)}</mask>`);
+        return `<g mask="url(#${pre}-m)">${inner}</g>`;
+      }
+      return `<g>${kids.map((k) => nodeSvg(k, o)).join('')}</g>`;
     }
-    case 'path':
-      return `<path d="${pathData(n.points, n.closed, n.x, n.y, n.w, n.h)}" fill="${n.closed ? colour(n.fill) : 'none'}" stroke="${colour(n.stroke)}" stroke-width="${n2(n.stroke ? n.strokeWidth : 0)}" stroke-linejoin="round" stroke-linecap="round"${attrs}/>`;
+    case 'rect': case 'ellipse': case 'polygon': case 'star': case 'line': case 'path': {
+      const g = geometry(n);
+      let fillRef = n.type === 'line' || (n.type === 'path' && !n.closed && !n.subpaths?.some((sp) => sp.closed)) ? 'none' : colour(n.fill);
+      if (n.fillPaint && fillRef !== 'none') { const p = paintDefs(`${pre}-f`, n.fillPaint, n); defs.push(p.defs); fillRef = p.ref; }
+      let strokeRef = colour(n.stroke);
+      if (n.strokePaint) { const p = paintDefs(`${pre}-s`, n.strokePaint, n); defs.push(p.defs); strokeRef = p.ref; }
+      const align = n.strokeAlign ?? 'center';
+      if (align !== 'center' && fillRef !== 'none' && (n.stroke || n.strokePaint) && n.strokeWidth > 0) {
+        const fillEl = `<${g.tag} ${g.attrs} fill="${fillRef}" stroke="none"/>`;
+        const strokeEl = `<${g.tag} ${g.attrs} fill="none"${strokeAttrs(n, strokeRef, 2)}/>`;
+        if (align === 'outside') return `${strokeEl}${fillEl}`;
+        defs.push(`<clipPath id="${pre}-in"><${g.tag} ${g.attrs}/></clipPath>`);
+        return `${fillEl}<g clip-path="url(#${pre}-in)">${strokeEl}</g>`;
+      }
+      return `<${g.tag} ${g.attrs} fill="${fillRef}"${strokeAttrs(n, strokeRef)}/>`;
+    }
     case 'image': {
       const par = n.fit === 'fill' ? 'none' : n.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
       const safe = /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/i.test(n.src) ? n.src : '';
-      return safe ? `<image href="${esc(safe)}" x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}" preserveAspectRatio="${par}"${attrs}/>` : '';
+      return safe ? `<image href="${esc(safe)}" x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}" preserveAspectRatio="${par}"/>` : '';
     }
     case 'text': {
       const outline = o.outlines?.get(n.id);
-      if (outline !== undefined) return `<path d="${outline}" fill="${colour(n.colour)}"${attrs}/>`;
+      if (outline !== undefined) return `<path d="${outline}" fill="${colour(n.colour)}"/>`;
       const lay = layoutText(n, o.measure);
       const deco = n.underline ? ' text-decoration="underline"' : '';
       const ls = n.letterSpacing ? ` letter-spacing="${n2(n.letterSpacing)}"` : '';
@@ -123,7 +207,7 @@ export function nodeSvg(n: DesignNode, o: RenderOptions): string {
         const justify = n.align === 'justify' && !l.last && /\s/.test(l.text) ? ` textLength="${n2(n.w)}" lengthAdjust="spacing"` : '';
         return `<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${esc(l.text) || ' '}</tspan>`;
       }).join('');
-      return `<text font-family="${esc(fontStack(n.fontFamily))}" font-size="${n2(n.fontSize)}" font-weight="${n.fontWeight}"${n.italic ? ' font-style="italic"' : ''} fill="${colour(n.colour)}"${ls}${deco} xml:space="preserve"${attrs}>${spans}</text>`;
+      return `<text font-family="${esc(fontStack(n.fontFamily))}" font-size="${n2(n.fontSize)}" font-weight="${n.fontWeight}"${n.italic ? ' font-style="italic"' : ''} fill="${colour(n.colour)}"${ls}${deco} xml:space="preserve">${spans}</text>`;
     }
   }
 }

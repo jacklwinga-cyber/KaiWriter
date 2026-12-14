@@ -4,12 +4,14 @@
  */
 import fontkit from '@pdf-lib/fontkit';
 import {
-  PDFDocument, PDFName, PDFNumber, PDFString, PDFHexString, PDFDict, type PDFFont, type PDFImage, type PDFOperator, type PDFPage,
+  PDFDocument, PDFName, PDFNumber, PDFOperator, PDFOperatorNames, setDashPattern, PDFString, PDFHexString, PDFDict, type PDFFont, type PDFImage, type PDFPage,
   appendBezierCurve, beginText, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo,
   popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setFillingCmykColor, setFillingRgbColor, setFontAndSize, setGraphicsState,
   setLineCap, setLineJoin, setLineWidth, setStrokingCmykColor, setStrokingRgbColor, setTextMatrix, showText, stroke, clip, LineCapStyle, LineJoinStyle,
 } from 'pdf-lib';
-import { absolutePoints, centre, polygonPoints, type Artboard, type Design, type DesignNode, type ImageNode, type PathPoint, type TextNode } from './model';
+import { absolutePoints, centre, nodeBounds, polygonPoints, type Artboard, type Design, type DesignNode, type ImageNode, type PathNode, type PathPoint, type ShapeNode, type TextNode } from './model';
+import { nodeOutlines } from './geometry';
+import { needsRaster, type Gradient } from './style';
 import { loadFontStack, outlineText, placeText, type FontStack } from './fonts';
 import type { Measure } from './render';
 import { hexToRgb, rgbToCmyk } from '../brand/brandProfile';
@@ -38,6 +40,13 @@ export interface PdfOptions {
    */
   flattenTransparency?: boolean;
   onFlatten?: (node: DesignNode) => void;
+  /**
+   * Draws a node with effects, masks or other looks PDF vectors can't hold as a 300 ppi image
+   * (box in artboard points). Without it such nodes are drawn without those looks.
+   */
+  rasteriseNode?: (node: DesignNode) => Promise<{ png: Uint8Array; box: { x: number; y: number; w: number; h: number } }>;
+  /** Reports each node drawn as an image, or drawn without a look the file can't hold. */
+  onAppearance?: (node: DesignNode, how: 'image' | 'simplified') => void;
   /** Writes a PDF/X-1a:2001 file: PDF 1.3, output intent, trapping key and file ID. */
   pdfx?: PdfXOptions;
 }
@@ -132,6 +141,7 @@ interface Ctx {
   gstates: Map<string, PDFName>;
   /** Artboard background, for flattening transparency; and the current opacity. */
   bg: string; alpha: number;
+  shadings?: number;
 }
 /** A colour as it looks at opacity a over the background (for flattening). */
 function mix(hex: string, bg: string, a: number): string {
@@ -182,15 +192,6 @@ function pathOps(ctx: Ctx, pts: PathPoint[], closed: boolean): Op[] {
   if (closed && pts.length > 2) { seg(pts[pts.length - 1], pts[0]); ops.push(closePath()); }
   return ops;
 }
-function paint(ctx: Ctx, fillHex: string | null, strokeHex: string | null, width: number, closed = true): Op[] {
-  const f = closed && fillHex, s = strokeHex && width > 0;
-  if (!f && !s) return [endPath()];
-  const ops: Op[] = [];
-  if (f) ops.push(...fillColour(ctx, fillHex!));
-  if (s) ops.push(...strokeColour(ctx, strokeHex!), setLineWidth(width), setLineJoin(LineJoinStyle.Round), setLineCap(LineCapStyle.Round));
-  ops.push(f && s ? fillAndStroke() : f ? fill() : stroke());
-  return ops;
-}
 const K = 0.5522847498;
 function shapePoints(n: import('./model').ShapeNode): PathPoint[] {
   const { x, y, w, h } = n;
@@ -217,25 +218,73 @@ function shapePoints(n: import('./model').ShapeNode): PathPoint[] {
   return polygonPoints(n.sides ?? (n.type === 'star' ? 5 : 6), n.type === 'star' ? n.innerRatio ?? 0.45 : undefined).map((p) => ({ x: x + p.x * w, y: y + p.y * h }));
 }
 
+const BLEND_PDF: Record<string, string> = {
+  multiply: 'Multiply', screen: 'Screen', overlay: 'Overlay', darken: 'Darken', lighten: 'Lighten', 'color-dodge': 'ColorDodge', 'color-burn': 'ColorBurn',
+  'hard-light': 'HardLight', 'soft-light': 'SoftLight', difference: 'Difference', exclusion: 'Exclusion', hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity',
+};
+function blendState(ctx: Ctx, n: DesignNode): Op[] {
+  const bm = n.blend && BLEND_PDF[n.blend];
+  if (!bm || ctx.o.flattenTransparency) return [];
+  const key = `bm:${bm}`;
+  let name = ctx.gstates.get(key);
+  if (!name) {
+    name = ctx.page.node.newExtGState('GS', ctx.doc.context.register(ctx.doc.context.obj({ Type: 'ExtGState', BM: PDFName.of(bm) })));
+    ctx.gstates.set(key, name);
+  }
+  return [setGraphicsState(name)];
+}
+/** Whether this node must be drawn as an image to look right (effects, masks, conic / field paint, see-through gradients). */
+function rasterNeeded(n: DesignNode): boolean {
+  if (n.effects?.some((e) => e.on)) return true;
+  if (n.type === 'group') return n.clip === 'mask';
+  if (n.type !== 'text' && n.type !== 'image') {
+    const p = (n as ShapeNode | PathNode).fillPaint;
+    if (p && (p.kind === 'conic' || p.kind === 'field' || p.stops.some((st) => st.opacity < 1))) return true;
+    if ((n as ShapeNode | PathNode).strokePaint || ((n as ShapeNode | PathNode).strokeAlign ?? 'center') !== 'center') return true;
+  }
+  return false;
+}
+
 async function drawNode(ctx: Ctx, n: DesignNode, parentAlpha: number): Promise<void> {
   if (n.hidden) return;
   const alpha = Math.max(0, Math.min(1, n.opacity)) * parentAlpha;
-  if (n.type === 'group') { for (const c of n.children) await drawNode(ctx, c, alpha); return; }
+  if (rasterNeeded(n)) {
+    if (ctx.o.rasteriseNode && !ctx.o.flattenTransparency) { await drawRaster(ctx, n, parentAlpha); ctx.o.onAppearance?.(n, 'image'); return; }
+    ctx.o.onAppearance?.(n, 'simplified');
+  } else if (ctx.o.flattenTransparency && needsRaster(n)) ctx.o.onAppearance?.(n, 'simplified');
+  if (n.type === 'group') {
+    if (n.clip === 'clip' && n.children.length > 1) {
+      const shape = n.children[n.children.length - 1], rest = n.children.slice(0, -1);
+      const clipOps: Op[] = [];
+      for (const o of nodeOutlines(shape)) if (o.points.length > 1) clipOps.push(...pathOps(ctx, o.points, true));
+      ctx.page.pushOperators(pushGraphicsState(), ...clipOps, clip(), endPath());
+      for (const c of rest) await drawNode(ctx, c, alpha);
+      ctx.page.pushOperators(popGraphicsState());
+      return;
+    }
+    for (const c of n.children) await drawNode(ctx, c, alpha);
+    return;
+  }
   if (ctx.o.flattenTransparency && alpha < 0.999) ctx.o.onFlatten?.(n);
   ctx.alpha = alpha;
-  const ops: Op[] = [pushGraphicsState(), ...opacityState(ctx, alpha), ...rotation(ctx, n)];
+  const ops: Op[] = [pushGraphicsState(), ...opacityState(ctx, alpha), ...blendState(ctx, n), ...rotation(ctx, n)];
   switch (n.type) {
     case 'rect': case 'ellipse': case 'polygon': case 'star':
-      ops.push(...pathOps(ctx, shapePoints(n), true), ...paint(ctx, n.fill, n.stroke, n.strokeWidth));
+      ops.push(...pathOps(ctx, shapePoints(n), true), ...paintNode(ctx, n, n.fill, true));
       break;
     case 'line': {
       const cy = n.y + n.h / 2;
-      ops.push(...pathOps(ctx, [{ x: n.x, y: cy }, { x: n.x + n.w, y: cy }], false), ...paint(ctx, null, n.stroke, n.strokeWidth, false));
+      ops.push(...pathOps(ctx, [{ x: n.x, y: cy }, { x: n.x + n.w, y: cy }], false), ...paintNode(ctx, n, null, false));
       break;
     }
-    case 'path':
-      if (n.points.length > 1) ops.push(...pathOps(ctx, absolutePoints(n), n.closed), ...paint(ctx, n.closed ? n.fill : null, n.stroke, n.strokeWidth, n.closed));
+    case 'path': {
+      if (n.points.length < 2) break;
+      const subs = [{ points: absolutePoints(n), closed: n.closed }, ...(n.subpaths ?? []).map((sp) => ({ points: absolutePoints({ ...n, points: sp.points }), closed: sp.closed }))];
+      for (const sp of subs) if (sp.points.length > 1) ops.push(...pathOps(ctx, sp.points, sp.closed));
+      const anyClosed = subs.some((sp) => sp.closed);
+      ops.push(...paintNode(ctx, n, anyClosed ? n.fill : null, anyClosed, n.fillRule === 'evenodd'));
       break;
+    }
     case 'image':
       ops.push(...(await imageOps(ctx, n)));
       break;
@@ -245,6 +294,84 @@ async function drawNode(ctx: Ctx, n: DesignNode, parentAlpha: number): Promise<v
   }
   ops.push(popGraphicsState());
   ctx.page.pushOperators(...ops);
+}
+
+/** Fill (flat colour or vector gradient) and stroke with the node's caps, joins and dashes. */
+function paintNode(ctx: Ctx, n: ShapeNode | PathNode, fillHex: string | null, closed: boolean, evenOdd = false): Op[] {
+  const grad = closed && n.fillPaint && (n.fillPaint.kind === 'linear' || n.fillPaint.kind === 'radial') ? n.fillPaint as Gradient : null;
+  const strokeOps: Op[] = [];
+  const s = n.stroke && n.strokeWidth > 0;
+  if (s) {
+    const cap = n.strokeCap ?? 'round', join = n.strokeJoin ?? 'round';
+    strokeOps.push(...strokeColour(ctx, n.stroke!), setLineWidth(n.strokeWidth),
+      setLineJoin(join === 'miter' ? LineJoinStyle.Miter : join === 'bevel' ? LineJoinStyle.Bevel : LineJoinStyle.Round),
+      setLineCap(cap === 'butt' ? LineCapStyle.Butt : cap === 'square' ? LineCapStyle.Projecting : LineCapStyle.Round),
+      ...(n.dash?.length ? [setDashPattern(n.dash, 0)] : []));
+  }
+  if (grad && !ctx.o.flattenTransparency) {
+    // The outline is already built: clip to it, paint the gradient, then rebuild it for the stroke.
+    const outline = pathOpsFor(ctx, n);
+    const sh = shading(ctx, grad, nodeBounds({ ...n, rotation: 0 } as DesignNode));
+    const ops: Op[] = [PDFOperator.of(evenOdd ? PDFOperatorNames.ClipEvenOdd : PDFOperatorNames.ClipNonZero), endPath(), pushGraphicsState(), PDFOperator.of(PDFOperatorNames.ShadingFill, [sh]), popGraphicsState()];
+    if (s) ops.push(...outline, ...strokeOps, stroke());
+    return ops;
+  }
+  const f = closed && (fillHex ?? (grad ? grad.stops[0].colour : null));
+  if (!f && !s) return [endPath()];
+  const ops: Op[] = [];
+  if (f) ops.push(...fillColour(ctx, f));
+  ops.push(...strokeOps);
+  if (f && s) ops.push(evenOdd ? PDFOperator.of(PDFOperatorNames.FillEvenOddAndStroke) : fillAndStroke());
+  else if (f) ops.push(evenOdd ? PDFOperator.of(PDFOperatorNames.FillEvenOdd) : fill());
+  else ops.push(stroke());
+  return ops;
+}
+function pathOpsFor(ctx: Ctx, n: ShapeNode | PathNode): Op[] {
+  if (n.type !== 'path') return pathOps(ctx, shapePoints(n), true);
+  const ops: Op[] = [];
+  for (const sp of [{ points: n.points, closed: n.closed }, ...(n.subpaths ?? [])]) {
+    const pts = absolutePoints({ ...n, points: sp.points });
+    if (pts.length > 1) ops.push(...pathOps(ctx, pts, sp.closed));
+  }
+  return ops;
+}
+/** A PDF axial or radial shading for a gradient over a box (stitched exponential functions for each stop pair). */
+function shading(ctx: Ctx, g: Gradient, box: { x: number; y: number; w: number; h: number }): PDFName {
+  const c = ctx.doc.context;
+  const cmyk = ctx.o.colour === 'cmyk';
+  const comp = (hex: string) => (cmyk ? cmykOf(ctx, hex).map((v) => v / 100) : hexToRgb(hex).map((v) => v / 255));
+  const stops = g.stops.length >= 2 ? g.stops : [g.stops[0], g.stops[0]];
+  const pieces = stops.slice(1).map((b, i) => c.obj({ FunctionType: 2, Domain: [0, 1], C0: comp(stops[i].colour), C1: comp(b.colour), N: 1 }));
+  const fn = pieces.length === 1 ? pieces[0] : c.obj({
+    FunctionType: 3, Domain: [0, 1], Functions: pieces.map((p) => c.register(p)),
+    Bounds: stops.slice(1, -1).map((st) => st.offset), Encode: pieces.flatMap(() => [0, 1]),
+  });
+  const first = stops[0].offset, last = stops[stops.length - 1].offset;
+  const map = (u: number, v: number) => ctx.P(box.x + u * box.w, box.y + v * box.h);
+  let dict;
+  if (g.kind === 'linear') {
+    const r = (g.angle * Math.PI) / 180, dx = Math.cos(r) / 2 / g.scale, dy = Math.sin(r) / 2 / g.scale;
+    const a = map(0.5 - dx + 2 * dx * first, 0.5 - dy + 2 * dy * first), b = map(0.5 - dx + 2 * dx * last, 0.5 - dy + 2 * dy * last);
+    dict = c.obj({ ShadingType: 2, ColorSpace: cmyk ? 'DeviceCMYK' : 'DeviceRGB', Coords: [...a, ...b], Function: c.register(fn), Domain: [0, 1], Extend: [true, true] });
+  } else {
+    const [cx, cy] = map(g.cx, g.cy);
+    const rr = 0.71 * g.scale * Math.max(box.w, box.h);
+    dict = c.obj({ ShadingType: 3, ColorSpace: cmyk ? 'DeviceCMYK' : 'DeviceRGB', Coords: [cx, cy, rr * first, cx, cy, rr * last], Function: c.register(fn), Domain: [0, 1], Extend: [true, true] });
+  }
+  const res = ctx.page.node.normalizedEntries();
+  let shDict = res.Resources.lookup(PDFName.of('Shading'));
+  if (!shDict) { shDict = c.obj({}); res.Resources.set(PDFName.of('Shading'), shDict); }
+  const name = PDFName.of(`Sh${(ctx.shadings = (ctx.shadings ?? 0) + 1)}`);
+  (shDict as PDFDict).set(name, c.register(dict));
+  return name;
+}
+/** A node with looks PDF vectors can't hold, placed as a 300 ppi image. */
+async function drawRaster(ctx: Ctx, n: DesignNode, parentAlpha: number): Promise<void> {
+  const { png, box } = await ctx.o.rasteriseNode!(n);
+  const img = await ctx.doc.embedPng(png);
+  const name = ctx.page.node.newXObject('Im', img.ref);
+  const [px, py] = ctx.P(box.x, box.y + box.h);
+  ctx.page.pushOperators(pushGraphicsState(), ...opacityState(ctx, parentAlpha), ...blendState(ctx, n), concatTransformationMatrix(box.w, 0, 0, box.h, px, py), drawObject(name), popGraphicsState());
 }
 
 async function imageOps(ctx: Ctx, n: ImageNode): Promise<Op[]> {
