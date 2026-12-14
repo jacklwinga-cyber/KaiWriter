@@ -13,6 +13,9 @@ describe('workspace availability during cloud failures',()=>{
   mocks.session.mockResolvedValue({data:{session:{user:{id:'cloud-user',email:'writer@example.test',app_metadata:{},user_metadata:{}},access_token:'test-token'}},error:null});
   await act(async()=>{render(<AuthProvider><p>Workspace available</p></AuthProvider>);});
   expect(screen.getByText('Workspace available')).toBeTruthy();
+  // The optional requests start after a dynamic import that settles in real time. Wait until both
+  // stalled mocks are running, so the bounded waits below are measured and nothing outlives this test.
+  await act(async()=>{await vi.waitFor(()=>{expect(mocks.details).toHaveBeenCalledWith('cloud-user');expect(mocks.merge).toHaveBeenCalledWith('cloud-user');});});
   await act(async()=>{await vi.advanceTimersByTimeAsync(16_000);});
   expect(screen.getByText('Workspace available')).toBeTruthy();
  });
