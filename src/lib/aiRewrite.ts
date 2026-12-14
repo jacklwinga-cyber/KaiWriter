@@ -44,6 +44,11 @@ export function anthropicKeyConnected(): boolean {
   return session?.scope === getStorageOwner();
 }
 
+/** The connected key, for other features that use the same consent rules (never stored). */
+export function anthropicSessionKey(): string | null {
+  return anthropicKeyConnected() ? session!.apiKey : null;
+}
+
 export type RewriteErrorCode = 'empty' | 'too_long' | 'no_key' | 'bad_key' | 'rate_limited' | 'refused' | 'timeout' | 'network' | 'invalid_response' | 'upstream';
 
 export class RewriteError extends Error {

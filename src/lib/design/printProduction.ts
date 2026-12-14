@@ -49,7 +49,7 @@ export function effectivePpi(n: ImageNode, scale = 1): number {
 
 export type PreflightLevel = 'error' | 'warning' | 'info';
 export interface PreflightItem { level: PreflightLevel; code: string; message: string; artboardId: string; nodeId?: string }
-export interface PreflightOptions { colour: 'rgb' | 'cmyk'; pdfx: boolean; text: 'embed' | 'outline'; includeBleed: boolean; brand?: BrandProfile | null; minPpi?: number; goodPpi?: number }
+export interface PreflightOptions { colour: 'rgb' | 'cmyk'; pdfx: boolean; text: 'embed' | 'outline'; includeBleed: boolean; brand?: BrandProfile | null; minPpi?: number; goodPpi?: number; convert?: (rgb: [number, number, number]) => [number, number, number, number]; profileName?: string }
 
 const mm = (pt: number) => `${(pt / PT_PER_MM).toFixed(1)} mm`;
 /** Total ink of a colour once converted to CMYK, in per cent. */
@@ -64,7 +64,8 @@ export function preflightDesign(design: Design, artboardIds: string[], o: Prefli
   const out: PreflightItem[] = [];
   const minPpi = o.minPpi ?? 150, goodPpi = o.goodPpi ?? 250;
   const brandCmyk = new Map((o.brand?.colours ?? []).filter((c) => c.cmyk).map((c) => [c.hex.toUpperCase(), c.cmyk!]));
-  const cmykFor = (hex: string) => brandCmyk.get(hex.toUpperCase()) ?? rgbToCmyk(hexToRgb(hex));
+  const toCmyk = o.convert ?? rgbToCmyk;
+  const cmykFor = (hex: string) => brandCmyk.get(hex.toUpperCase()) ?? toCmyk(hexToRgb(hex));
   const fontsSeen = new Set<string>();
   for (const a of design.artboards.filter((x) => artboardIds.includes(x.id))) {
     const add = (level: PreflightLevel, code: string, message: string, nodeId?: string) => out.push({ level, code, message, artboardId: a.id, nodeId });
@@ -205,12 +206,12 @@ function circle(cx: number, cy: number, r: number) {
 /* ---------- CMYK images ---------- */
 
 /** RGBA pixels → CMYK bytes, composited over a background (no transparency in PDF/X-1a). */
-export function rgbaToCmyk(rgba: Uint8ClampedArray | Uint8Array, bg: [number, number, number] = [255, 255, 255]): Uint8Array {
+export function rgbaToCmyk(rgba: Uint8ClampedArray | Uint8Array, bg: [number, number, number] = [255, 255, 255], convert: (r: number, g: number, b: number) => [number, number, number, number] = (r, g, b) => rgbToCmyk([r, g, b])): Uint8Array {
   const n = rgba.length / 4, out = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) {
     const a = rgba[i * 4 + 3] / 255;
     const r = rgba[i * 4] * a + bg[0] * (1 - a), g = rgba[i * 4 + 1] * a + bg[1] * (1 - a), b = rgba[i * 4 + 2] * a + bg[2] * (1 - a);
-    const [c, m, y, k] = rgbToCmyk([r, g, b]);
+    const [c, m, y, k] = convert(r, g, b);
     out[i * 4] = Math.round(c * 2.55); out[i * 4 + 1] = Math.round(m * 2.55); out[i * 4 + 2] = Math.round(y * 2.55); out[i * 4 + 3] = Math.round(k * 2.55);
   }
   return out;
@@ -223,10 +224,10 @@ async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
 }
 export type PixelDecoder = (png: Uint8Array) => Promise<{ width: number; height: number; data: Uint8ClampedArray | Uint8Array }>;
 /** An embedImage hook that writes images as DeviceCMYK, flattened onto the artboard background. */
-export function cmykImageEmbedder(decode: PixelDecoder, background = '#FFFFFF'): NonNullable<PdfOptions['embedImage']> {
+export function cmykImageEmbedder(decode: PixelDecoder, background = '#FFFFFF', convert?: (r: number, g: number, b: number) => [number, number, number, number]): NonNullable<PdfOptions['embedImage']> {
   return async (doc, _node, png) => {
     const px = await decode(await png());
-    const data = await deflate(rgbaToCmyk(px.data, hexToRgb(background)));
+    const data = await deflate(rgbaToCmyk(px.data, hexToRgb(background), convert));
     const stream = doc.context.stream(data, { Type: 'XObject', Subtype: 'Image', Width: px.width, Height: px.height, ColorSpace: 'DeviceCMYK', BitsPerComponent: 8, Filter: 'FlateDecode' });
     return doc.context.register(stream);
   };

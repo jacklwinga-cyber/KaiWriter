@@ -38,6 +38,11 @@ export function openAIKeyConnected(): boolean {
   return session?.scope === getStorageOwner();
 }
 
+/** The connected key and model, for other features that use the same consent rules (never stored). */
+export function openAISessionKey(): { apiKey: string; model: string } | null {
+  return openAIKeyConnected() ? { apiKey: session!.apiKey, model: session!.model } : null;
+}
+
 export function openAIModel(): string {
   return openAIKeyConnected() ? session!.model : DEFAULT_OPENAI_MODEL;
 }

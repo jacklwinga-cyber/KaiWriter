@@ -6,13 +6,14 @@ import type { ValidationLine } from '../../lib/brand/iconFormats';
 import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
 import { LogoPreview } from './LogoPreview';
 
-const GROUPS: Array<[keyof Pick<PackOptions, 'logos' | 'social' | 'web' | 'appIcons' | 'guidelines' | 'source'>, string, string]> = [
+const GROUPS: Array<[keyof Pick<PackOptions, 'logos' | 'social' | 'web' | 'appIcons' | 'guidelines' | 'source' | 'outlineText'>, string, string]> = [
   ['logos', 'Logo files', 'Every layout and version as SVG, PNG and PDF, transparent and tightly cropped.'],
   ['social', 'Social media', 'Profile images and cover images for LinkedIn, X, Facebook and YouTube.'],
   ['web', 'Website icons', 'favicon.ico, favicon.svg (with dark mode), Apple touch icon, PWA icons and manifest.'],
   ['appIcons', 'App icons', 'iOS and macOS asset catalogues and .icns, Android adaptive icons with a monochrome layer.'],
   ['guidelines', 'Brand guidelines PDF', 'Logo use, colours with HEX, RGB and CMYK, typography, voice and contact details.'],
   ['source', 'Editable source', 'The .kwbrand file to open and edit this brand again.'],
+  ['outlineText', 'Text as shapes', 'Turns the words in SVG logos into outlines, so they look the same on every computer and at the printer.'],
 ];
 
 /** Downloads every brand asset as one ZIP, with platform checks for the icons. */
@@ -20,7 +21,7 @@ export function AssetsSection({ p }: { p: BrandProfile }) {
   const palette = useMemo(() => variantPalette(p), [p]);
   const choices = useMemo(() => [...new Map([...p.colours.map((c) => [c.hex.toUpperCase(), c.name] as const), ['#FFFFFF', 'White'] as const, ['#000000', 'Black'] as const]).entries()], [p.colours]);
   const [o, setO] = useState<PackOptions>(() => ({
-    logos: true, social: true, web: true, appIcons: true, guidelines: true, source: true,
+    logos: true, social: true, web: true, appIcons: true, guidelines: true, source: true, outlineText: true,
     iconBackground: brandColour(p, 'primary').toUpperCase(), iconLayout: p.logos.primary.sources.symbol || p.logos.primary.design ? 'symbol' : 'horizontal', iconPadding: 0.18,
   }));
   const [busy, setBusy] = useState('');
@@ -46,7 +47,7 @@ export function AssetsSection({ p }: { p: BrandProfile }) {
     <div className="kw-brand-assets">
       <fieldset className="kw-brand-assets-groups"><legend>Include</legend>
         {GROUPS.map(([k, label, note]) => (
-          <label key={k} className="kw-brand-check"><input type="checkbox" checked={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.checked })} /><span><b>{label}</b><small>{note}</small></span></label>
+          <label key={k} className="kw-brand-check"><input type="checkbox" checked={o[k] ?? false} onChange={(e) => setO({ ...o, [k]: e.target.checked })} /><span><b>{label}</b><small>{note}</small></span></label>
         ))}
       </fieldset>
       <div className="kw-brand-assets-icon">

@@ -100,3 +100,11 @@
 .kw-brand-icons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .kw-brand-icons img{width:36px;height:36px}
 .kw-brand-creative-gfx{display:flex;flex-direction:column;gap:4px;max-width:240px;margin-bottom:10px}
+.kw-brand-ai{border:1px solid var(--border-color);border-radius:10px;padding:8px 14px}
+.kw-brand-ai summary{cursor:pointer;font-weight:700;font-size:13px}
+.kw-brand-ai-body{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-width:640px}
+.kw-brand-ai-sent{display:flex;flex-direction:column;gap:2px;font-size:12px;border-left:3px solid var(--border-color);padding:4px 10px;color:var(--text-secondary)}
+.kw-brand-ai-sent b{color:var(--text-primary)}
+.kw-brand-ai-actions{display:flex;gap:8px}
+.kw-brand-ai-tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:#7c3aed;color:#fff;margin-right:6px;vertical-align:1px}
+.kw-brand .kw-brand-link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:inherit}

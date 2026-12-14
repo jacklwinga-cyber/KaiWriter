@@ -7,6 +7,7 @@ import {
 import { buildBrandKit, KIT_PIECES, type KitImage, type KitKind } from '../../lib/brand/brandKit';
 import { canvasPng, hasLogo, loadImage, logoToCanvas, resolveLogo, svgDataUrl, svgSize, variantPalette } from '../../lib/brand/logoArt';
 import { saveDesign } from '../../lib/design/designStore';
+import { AiLogoIdeas } from './AiLogoIdeas';
 
 type Upd = (fn: (p: BrandProfile) => BrandProfile) => void;
 interface Props { p: BrandProfile; update: Upd; onOpenDesign?: (profileId: string, designId?: string) => void }
@@ -37,6 +38,7 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
   const [graphic, setGraphic] = useState<GraphicKind | 'none'>('waves');
+  const [aiConcepts, setAiConcepts] = useState<LogoConcept[]>([]);
   const name = p.company.tradingName || p.company.legalName || p.name;
   const reading = useMemo(() => readBrief(round ? `${name}#${round}` : name, p.company.description, p.company.industry), [name, p.company.description, p.company.industry, round]);
   const shownReading = useMemo(() => ({ ...reading, name: name.trim() || 'Your Brand' }), [reading, name]);
@@ -48,11 +50,19 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
 
   const setCompany = (k: 'description' | 'industry' | 'tagline', v: string) => update((x) => ({ ...x, company: { ...x.company, [k]: v } }));
 
-  const applyConcept = (c: LogoConcept, role: LogoRole) => {
+  const applyConcept = async (c: LogoConcept, role: LogoRole) => {
     const has = hasLogo(p, role) && (Object.keys(p.logos[role].sources).length > 0 || Object.keys(p.logos[role].overrides).length > 0);
     if (has && !window.confirm(`Replace the current ${role} logo files with the “${c.title}” concept? Your other brand settings stay as they are.`)) return;
+    setBusy(true);
+    let svgs = { horizontal: c.horizontal, stacked: c.stacked, symbol: c.symbol };
+    try {
+      // Text becomes shapes, so the logo keeps its font everywhere it is shown or exported.
+      const { outlineSvgText } = await import('../../lib/design/svgOutline');
+      svgs = { horizontal: (await outlineSvgText(c.horizontal)).svg, stacked: (await outlineSvgText(c.stacked)).svg, symbol: (await outlineSvgText(c.symbol)).svg };
+    } catch { /* keep live text if the fonts could not load */ }
+    finally { setBusy(false); }
     update((x) => ({ ...x, logos: { ...x.logos, [role]: { design: x.logos[role].design, overrides: {}, sources: {
-      horizontal: svgSource(c.horizontal, `${c.title} horizontal`), stacked: svgSource(c.stacked, `${c.title} stacked`), symbol: svgSource(c.symbol, `${c.title} symbol`),
+      horizontal: svgSource(svgs.horizontal, `${c.title} horizontal`), stacked: svgSource(svgs.stacked, `${c.title} stacked`), symbol: svgSource(svgs.symbol, `${c.title} symbol`),
     } } } }));
     setStatus(`The “${c.title}” concept is now your ${role} logo. Its light, dark and one-colour versions are made automatically on the Logos tab.`);
   };
@@ -103,15 +113,17 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
         <button type="button" onClick={() => setRound((r) => r + 1)}>More ideas</button>
       </fieldset>
 
+      <AiLogoIdeas brief={{ name, description: p.company.description, industry: p.company.industry, tagline: p.company.tagline }} onIdeas={(cs) => setAiConcepts(cs)} />
+
       <section aria-labelledby="kw-cr-logos">
         <h4 id="kw-cr-logos">Logo concepts</h4>
         <div className="kw-brand-concepts">
-          {concepts.map((c) => (
+          {[...aiConcepts, ...concepts].map((c) => (
             <figure key={c.id} className="kw-brand-concept">
               <div className="kw-brand-concept-art"><img src={svgDataUrl(c.horizontal)} alt={`${c.title} logo concept`} /></div>
               <div className="kw-brand-concept-symbols"><img src={svgDataUrl(c.symbol)} alt="" /><img src={svgDataUrl(c.stacked)} alt="" /></div>
-              <figcaption><b>{c.title}</b><small>{c.rationale}</small></figcaption>
-              <div className="kw-brand-concept-actions"><button type="button" onClick={() => applyConcept(c, 'primary')}>Use as primary logo</button><button type="button" onClick={() => applyConcept(c, 'secondary')}>Use as secondary</button></div>
+              <figcaption><b>{c.id.startsWith('ai-') && <span className="kw-brand-ai-tag">AI</span>}{c.title}</b><small>{c.rationale}</small></figcaption>
+              <div className="kw-brand-concept-actions"><button type="button" disabled={busy} onClick={() => void applyConcept(c, 'primary')}>Use as primary logo</button><button type="button" disabled={busy} onClick={() => void applyConcept(c, 'secondary')}>Use as secondary</button></div>
             </figure>
           ))}
         </div>
