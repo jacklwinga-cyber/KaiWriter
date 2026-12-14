@@ -115,3 +115,12 @@
 .kw-brand-copy small{color:var(--text-secondary,#55606e);font-weight:400}
 .kw-brand-copy input,.kw-brand-copy textarea{font:inherit;padding:6px 8px;border:1px solid var(--border-color,#c5ced9);border-radius:6px;width:100%;box-sizing:border-box}
 .kw-brand-copy .kw-brand-link{justify-self:start}
+
+/* Team sharing */
+.kw-brand-share{display:grid;gap:8px;border:1px solid var(--border-color,#c5ced9);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--bg-secondary,transparent)}
+.kw-brand-share label{display:grid;gap:4px;font-size:13px}
+.kw-brand-share input,.kw-brand-share textarea{font:inherit;padding:6px 8px;border:1px solid var(--border-color,#c5ced9);border-radius:6px}
+.kw-brand-share h4{margin:0}
+.kw-brand-share ul{margin:0;padding-left:20px;font-size:13px}
+.kw-brand-row{display:flex;flex-wrap:wrap;gap:8px}
+.kw-brand-warn{margin:0;font-size:13px;color:#8a4b00;background:#fff4e0;border-radius:6px;padding:6px 8px}

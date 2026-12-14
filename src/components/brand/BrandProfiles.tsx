@@ -11,6 +11,8 @@ import { listLocalFonts } from '../../lib/customFonts';
 import { LogoPreview } from './LogoPreview';
 import { AssetsSection } from './AssetsSection';
 import { CreativeSection } from './CreativeSection';
+import { ShareForm, UpdateReview } from './TeamShare';
+import { MAX_PACK_BYTES, packProfile, placeDesigns, readPack, updatedCopy, type BrandPack } from '../../lib/brand/brandShare';
 import './brand.css';
 
 type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets' | 'ideas';
@@ -34,6 +36,8 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
   const saveTimer = useRef<number | undefined>(undefined);
   const pending = useRef<BrandProfile | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const [review, setReview] = useState<{ mine: BrandProfile; pack: BrandPack } | null>(null);
 
   useEffect(() => {
     listBrandProfiles().then((rows) => { setProfiles(rows); setActiveId((id) => id || rows[0]?.id || ''); })
@@ -83,23 +87,42 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
     setActiveId(profiles?.find((p) => p.id !== active.id)?.id ?? '');
     setStatus('Profile deleted.');
   };
-  const exportProfile = async () => {
+  const exportProfile = async (publisher: string, note: string) => {
     if (!active) return;
-    await flush();
-    await downloadBlob(new Blob([JSON.stringify({ format: 'kaiwriter-brand', version: 1, profile: active }, null, 1)], { type: 'application/json' }), exportFilename(active.name || 'Brand', 'kwbrand'));
-    setStatus('Brand profile exported. Open it on another device with “Import profile”.');
+    try {
+      await flush();
+      const { listSavedDesigns } = await import('../../lib/design/designStore');
+      const text = packProfile(active, await listSavedDesigns(), { publisher, note });
+      await downloadBlob(new Blob([text], { type: 'application/json' }), exportFilename(active.name || 'Brand', 'kwbrand'));
+      setSharing(false);
+      setStatus('Team file saved. Send it to your team; they open it with “Import profile…”.');
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not save the team file.'); }
+  };
+  /** Saves an opened team file, either over your copy of the same profile or as a separate one. */
+  const applyPack = async (pack: BrandPack, mode: 'update' | 'new') => {
+    try {
+      const { listSavedDesigns, saveDesign } = await import('../../lib/design/designStore');
+      const localIds = new Set((await listSavedDesigns()).map((d) => d.id));
+      const mine = profiles?.find((x) => x.id === pack.profile.id);
+      const base = mode === 'update' && mine ? updatedCopy(mine, pack.profile)
+        : mine ? { ...pack.profile, id: newId(), name: `${pack.profile.name} (imported)`.slice(0, 80), createdAt: Date.now() } : pack.profile;
+      const placed = placeDesigns({ ...base, teamFile: { publishedAt: pack.publishedAt, importedAt: Date.now(), publisher: pack.publisher } }, pack.designs, localIds, newId, mode === 'update');
+      for (const d of placed.designs) await saveDesign(d);
+      const saved = await saveBrandProfile(placed.profile);
+      setProfiles((rows) => [saved, ...(rows ?? []).filter((x) => x.id !== saved.id)]);
+      setActiveId(saved.id);
+      setReview(null);
+      setStatus(mode === 'update' ? `“${saved.name}” updated from the team file.` : `Brand profile imported${placed.designs.length ? ` with ${placed.designs.length} design ${placed.designs.length === 1 ? 'template' : 'templates'}` : ''}.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not import the profile.'); }
   };
   const importProfile = async (file: File) => {
     try {
-      if (file.size > 60 * 1024 * 1024) throw new Error('Choose a brand profile smaller than 60 MB.');
-      const data = JSON.parse(await file.text());
-      if (data?.format !== 'kaiwriter-brand' || data.version !== 1 || !data.profile) throw new Error('This is not a KaiWriter brand profile.');
-      const p = normalizeBrandProfile(data.profile);
-      const clash = profiles?.some((x) => x.id === p.id);
-      const saved = await saveBrandProfile(clash ? { ...p, id: newId(), name: `${p.name} (imported)`.slice(0, 80) } : p);
-      setProfiles((rows) => [saved, ...(rows ?? []).filter((x) => x.id !== saved.id)]);
-      setActiveId(saved.id);
-      setStatus('Brand profile imported.');
+      if (file.size > MAX_PACK_BYTES) throw new Error('Choose a brand profile smaller than 60 MB.');
+      await flush();
+      const pack = await readPack(await file.text());
+      const mine = profiles?.find((x) => x.id === pack.profile.id);
+      if (mine) { setReview({ mine, pack }); setActiveId(mine.id); setStatus(''); return; }
+      await applyPack(pack, 'new');
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not import the profile.'); }
   };
 
@@ -131,10 +154,12 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
             <div className="kw-brand-head-actions">
               {onOpenDesign && <button type="button" className="kw-brand-primary" onClick={() => { void flush(); onOpenDesign(active.id); }}>Design with this brand</button>}
               <button type="button" onClick={() => void create(active)}>Duplicate</button>
-              <button type="button" onClick={() => void exportProfile()}>Export profile</button>
+              <button type="button" aria-expanded={sharing} onClick={() => setSharing((v) => !v)}>Share with team…</button>
               <button type="button" className="kw-brand-danger" onClick={() => void remove()}>Delete</button>
             </div>
           </header>
+          {sharing && <ShareForm profile={active} onSave={(who, note) => void exportProfile(who, note)} onCancel={() => setSharing(false)} />}
+          {review && review.mine.id === active.id && <UpdateReview mine={review.mine} pack={review.pack} onUpdate={() => void applyPack(review.pack, 'update')} onKeepBoth={() => void applyPack(review.pack, 'new')} onCancel={() => { setReview(null); setStatus('Nothing was changed.'); }} />}
           <nav className="kw-brand-tabs" role="tablist" aria-label="Brand profile sections">
             {SECTIONS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)}>{label}</button>)}
           </nav>
