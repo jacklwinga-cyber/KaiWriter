@@ -36,13 +36,16 @@ it('opens a Word file with macros, objects, charts, text boxes and controls, and
   zip.file('word/charts/chart1.xml', '<c:chartSpace/>');
   const bytes = await zip.generateAsync({ type: 'uint8array' });
   const out = await importDocumentFile(new NodeFile([bytes], 'probe.docx') as unknown as File);
-  // Text that survives: the text box's text, content controls, both tick boxes and the text after the object.
-  for (const k of ['FALLBACKBOXWORDS', 'CONTROLWORDS', 'CHECKLABEL', '☒', 'LEGACYLABEL', 'AFTEROBJECT']) expect(out.content).toContain(k);
+  // Text that survives: the text box (now a KaiWriter text box, without Word's fallback copy), content controls,
+  // both tick boxes and the text after the object.
+  expect(out.content).toContain('"shape":"textbox"');
+  expect(out.content).not.toContain('FALLBACKBOXWORDS');
+  for (const k of ['TEXTBOXWORDS', 'CONTROLWORDS', 'CHECKLABEL', '☒', 'LEGACYLABEL', 'AFTEROBJECT']) expect(out.content).toContain(k);
   expect(out.warnings).toEqual(expect.arrayContaining([
     'This file contains macros. KaiWriter never runs macros, and they are not kept.',
     '1 embedded object (such as an Excel sheet) is not kept. Copy it from the original file if you need it.',
-    '1 chart is not kept. Re-create it with Insert ▸ Chart.',
-    '1 text box: the text is kept as ordinary paragraphs, but not the box, its border or its position.',
+    '1 chart: KaiWriter keeps the numbers saved in the file as a column, bar, line or pie chart. Chart styling, axes and 3-D effects are not kept, and a chart without saved numbers is left out.',
+    '1 text box is kept as a KaiWriter text box with its text, fill and outline. Mixed fonts or colours inside a box become one look, and a box\'s position on the page is approximate.',
     '2 content controls are kept as plain text. Drop-down lists and date pickers keep the value shown.',
     '2 tick boxes are kept as ☒ or ☐ characters.',
     '1 picture is in a format browsers cannot show (such as EMF or WMF). Save it as PNG in Word to keep it.',

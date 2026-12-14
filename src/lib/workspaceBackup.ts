@@ -4,6 +4,7 @@ import {validateDocumentContent,validateDocumentBranding} from './validateDocume
 import { getStorageOwner,openDb,storageKey } from './idb';
 import { loadBusinessLibrary, saveBusinessLibrary } from './businessLibrary';
 import { downloadBlob } from './exportPlainText';
+import { exportBrandBackup, prepareBrandRestore } from './brand/brandBackup';
 export async function createWorkspaceBackup(scope=getStorageOwner()):Promise<string> {
  const library=loadBusinessLibrary(scope);const db=await openDb(scope);
  const snapshot=await new Promise<Record<string,unknown[]>>((resolve,reject)=>{
@@ -12,8 +13,8 @@ export async function createWorkspaceBackup(scope=getStorageOwner()):Promise<str
   tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
  });
  const {documents,...stores}=snapshot;
- const assets=await exportBackupAssets();
- const backup=JSON.stringify({format:'kaiwriter-backup',version:2,exportedAt:new Date().toISOString(),documents,stores,library,calendar:loadCalendar(scope),assets});
+ const assets=await exportBackupAssets();const brand=await exportBrandBackup();
+ const backup=JSON.stringify({format:'kaiwriter-backup',version:2,exportedAt:new Date().toISOString(),documents,stores,library,calendar:loadCalendar(scope),assets,brand});
  if(new TextEncoder().encode(backup).byteLength>60_000_000)throw new Error('Complete backup exceeds 60 MB. Export large fonts or artwork separately, then reduce the library before retrying.');
  return backup;
 }
@@ -57,7 +58,7 @@ async function restoreBackup(file:File,scope:string):Promise<number> {
   }
  }
  if(new Set(backup.documents.map((d:{id:string})=>d.id)).size!==backup.documents.length)throw new Error('Backup contains duplicate document IDs.');
- const assets=await prepareBackupAssets(backup.assets);
+ const assets=await prepareBackupAssets(backup.assets);const brand=await prepareBrandRestore(backup.brand);
  const ids=new Map<string,string>();const folders=new Map<string,string>();
  for(const d of backup.documents)if(!d.purgedAt)ids.set(d.id,crypto.randomUUID());
  for(const f of stores.folders??[])folders.set(f.id,crypto.randomUUID());
@@ -87,6 +88,8 @@ async function restoreBackup(file:File,scope:string):Promise<number> {
     for(const kind of ['versions','comments'])for(const entry of stores[kind]??[]){const documentId=ids.get(entry.documentId);if(documentId)tx.objectStore(kind).put({...entry,id:crypto.randomUUID(),documentId});}
    } catch(error){tx.abort();reject(error);}
   });
+  // Brand profiles and designs are added as copies after the documents are safely written.
+  await brand.apply();
  } catch(error) {
   try{rollback();await assets.rollbackFonts();}catch{throw new Error('Documents were not restored. Workspace metadata could not be rolled back because device storage is unavailable. Keep your backup and retry after freeing space.');}
   throw error;

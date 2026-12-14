@@ -35,15 +35,16 @@ function CustomMarginsDialog({initial,onApply,onClose}:{initial:PageMargins;onAp
   if(Object.values(twips).some(v=>!Number.isFinite(v)||v<0||v>5760)){setError('Each margin must be from 0 to 10.16 cm.');return;}onApply(twips);onClose();};
  const field:React.CSSProperties={padding:'6px 8px',borderRadius:6,border:'1px solid var(--border-color)',background:'var(--bg-primary)',color:'var(--text-primary)',fontSize:13,width:90};
  return <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.45)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center'}} onMouseDown={onClose}>
-  <form role="dialog" aria-label="Custom margins" onMouseDown={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape')onClose();if(e.key==='Enter'){e.preventDefault();apply();}}} onSubmit={e=>e.preventDefault()}
-   style={{width:'min(340px,calc(100vw - 32px))',background:'var(--bg-surface)',color:'var(--text-primary)',borderRadius:10,padding:20,boxShadow:'0 10px 40px rgba(0,0,0,.3)',fontSize:13,display:'flex',flexDirection:'column',gap:12}}>
+  <div role="dialog" aria-modal="true" aria-label="Custom margins" onMouseDown={e=>e.stopPropagation()}
+   style={{width:'min(340px,calc(100vw - 32px))',background:'var(--bg-surface)',color:'var(--text-primary)',borderRadius:10,padding:20,boxShadow:'0 10px 40px rgba(0,0,0,.3)',fontSize:13}}>
+  <form onKeyDown={e=>{if(e.key==='Escape')onClose();if(e.key==='Enter'){e.preventDefault();apply();}}} onSubmit={e=>e.preventDefault()} style={{display:'flex',flexDirection:'column',gap:12}}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h2 style={{margin:0,fontSize:16}}>Custom margins</h2><button type="button" onClick={onClose} aria-label="Close" style={{background:'none',border:'none',cursor:'pointer',color:'inherit'}}><X size={18}/></button></div>
    <div style={{display:'grid',gridTemplateColumns:'auto auto auto',gap:8,alignItems:'center',justifyContent:'start'}}>
     {(['top','bottom','left','right'] as const).map((side,i)=><label key={side} style={{display:'contents'}}><span style={{textTransform:'capitalize'}}>{side}</span><input autoFocus={i===0} type="number" step={0.1} min={0} value={values[side]} style={field} onChange={e=>{setValues(v=>({...v,[side]:e.target.value}));setError('');}}/><span>cm</span></label>)}
    </div>
    {error&&<p role="alert" style={{margin:0,color:'var(--accent-error,#dc2626)'}}>{error}</p>}
    <div style={{display:'flex',justifyContent:'flex-end',gap:8}}><button type="button" onClick={onClose} style={{...field,width:'auto',cursor:'pointer'}}>Cancel</button><button type="button" onClick={apply} style={{...field,width:'auto',cursor:'pointer',background:'var(--accent-primary)',color:'#fff',border:'none'}}>OK</button></div>
-  </form>
+  </form></div>
  </div>;
 }
 

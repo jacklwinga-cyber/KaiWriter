@@ -1,0 +1,91 @@
+/** Saving, loading and checking designs. */
+import { newId } from '../brand/brandProfile';
+import { deleteDesignRecord, listDesigns, saveDesignRecord } from '../brand/brandStore';
+import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type Unit } from './model';
+
+const MAX_NODES = 5000;
+const MAX_IMAGE = 12_000_000;
+const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+const hex = (v: unknown): string | null => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null);
+const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$|^data:image\/svg\+xml;charset=utf-8,[^<>"]*$/i;
+
+function point(v: unknown): PathPoint | null {
+  if (!v || typeof v !== 'object') return null;
+  const p = v as PathPoint;
+  const xy = (q: unknown) => (q && typeof q === 'object' ? { x: num((q as PathPoint).x, -10, 11, 0), y: num((q as PathPoint).y, -10, 11, 0) } : undefined);
+  return { x: num(p.x, -10, 11, 0), y: num(p.y, -10, 11, 0), ...(p.in ? { in: xy(p.in) } : {}), ...(p.out ? { out: xy(p.out) } : {}) };
+}
+
+function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | null {
+  if (!v || typeof v !== 'object' || budget.left-- <= 0 || depth > 20) return null;
+  const n = v as Record<string, unknown>;
+  const common = {
+    id: typeof n.id === 'string' && /^[\w-]{1,64}$/.test(n.id) ? n.id : newId(),
+    name: str(n.name, 120, 'Layer'),
+    x: num(n.x, -1e5, 1e5, 0), y: num(n.y, -1e5, 1e5, 0), w: num(n.w, 0.1, 1e5, 10), h: num(n.h, 0.1, 1e5, 10),
+    rotation: num(n.rotation, -360, 360, 0), opacity: num(n.opacity, 0, 1, 1),
+    ...(n.hidden === true ? { hidden: true } : {}), ...(n.locked === true ? { locked: true } : {}),
+  };
+  const stroke = { fill: hex(n.fill), stroke: hex(n.stroke), strokeWidth: num(n.strokeWidth, 0, 500, 0) };
+  switch (n.type) {
+    case 'rect': case 'ellipse': case 'polygon': case 'star': case 'line':
+      return { ...common, type: n.type, ...stroke,
+        ...(n.type === 'rect' ? { radius: num(n.radius, 0, 1e5, 0) } : {}),
+        ...(n.type === 'polygon' || n.type === 'star' ? { sides: Math.round(num(n.sides, 3, 64, n.type === 'star' ? 5 : 6)) } : {}),
+        ...(n.type === 'star' ? { innerRatio: num(n.innerRatio, 0.05, 1, 0.45) } : {}) };
+    case 'path': {
+      const pts = (Array.isArray(n.points) ? n.points.slice(0, 2000) : []).map(point).filter((p): p is PathPoint => Boolean(p));
+      return pts.length >= 2 ? { ...common, type: 'path', points: pts, closed: n.closed === true, ...stroke } : null;
+    }
+    case 'text':
+      return { ...common, type: 'text', text: str(n.text, 20000), fontFamily: str(n.fontFamily, 80, 'Inter').replace(/[^\w .'-]/g, '') || 'Inter',
+        fontSize: num(n.fontSize, 1, 2000, 24), fontWeight: Math.round(num(n.fontWeight, 100, 900, 400) / 100) * 100, italic: n.italic === true, underline: n.underline === true,
+        letterSpacing: num(n.letterSpacing, -50, 200, 0), lineHeight: num(n.lineHeight, 0.5, 5, 1.25),
+        align: (['left', 'center', 'right', 'justify'] as const).find((a) => a === n.align) ?? 'left', colour: hex(n.colour) ?? '#111111', transform: n.transform === 'uppercase' ? 'uppercase' : 'none' };
+    case 'image':
+      if (typeof n.src !== 'string' || n.src.length > MAX_IMAGE || !IMG.test(n.src)) return null;
+      return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain' };
+    case 'group': {
+      const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
+      return children.length ? withGroupBounds({ ...common, type: 'group', children }) : null;
+    }
+    default: return null;
+  }
+}
+
+/** Checks a stored or imported design; returns null when it is not one. */
+export function normalizeDesign(v: unknown): Design | null {
+  if (!v || typeof v !== 'object') return null;
+  const d = v as Record<string, unknown>;
+  if (d.format !== 'kaiwriter-design' || !Array.isArray(d.artboards)) return null;
+  const budget = { left: MAX_NODES };
+  const artboards: Artboard[] = d.artboards.slice(0, 50).map((a: Record<string, unknown>) => ({
+    id: typeof a?.id === 'string' && /^[\w-]{1,64}$/.test(a.id) ? a.id : newId(),
+    name: str(a?.name, 120, 'Artboard'),
+    x: num(a?.x, -1e6, 1e6, 0), y: num(a?.y, -1e6, 1e6, 0), w: num(a?.w, 1, 20000, 595), h: num(a?.h, 1, 20000, 842),
+    background: hex(a?.background), unit: (['mm', 'px', 'in', 'pt'] as Unit[]).find((u) => u === a?.unit) ?? 'mm',
+    bleed: num(a?.bleed, 0, 100, 0), safe: num(a?.safe, 0, 500, 0),
+    children: (Array.isArray(a?.children) ? a.children : []).map((c: unknown) => node(c, budget)).filter((c: DesignNode | null): c is DesignNode => Boolean(c)),
+  }));
+  if (!artboards.length) return null;
+  const base = newDesign();
+  return {
+    format: 'kaiwriter-design', version: 1,
+    id: typeof d.id === 'string' && /^[\w-]{1,64}$/.test(d.id) ? d.id : base.id,
+    name: str(d.name, 120, 'Untitled design') || 'Untitled design',
+    brandId: typeof d.brandId === 'string' ? d.brandId.slice(0, 64) : null,
+    createdAt: num(d.createdAt, 0, 1e14, base.createdAt), updatedAt: num(d.updatedAt, 0, 1e14, base.updatedAt),
+    artboards,
+  };
+}
+
+export async function listSavedDesigns(): Promise<Design[]> {
+  return (await listDesigns<Design>()).map(normalizeDesign).filter((d): d is Design => Boolean(d));
+}
+export async function saveDesign(d: Design): Promise<void> {
+  const size = JSON.stringify(d).length;
+  if (size > 80_000_000) throw new Error('This design is too large to save. Remove or shrink some images.');
+  await saveDesignRecord({ ...d, updatedAt: Date.now() });
+}
+export const deleteDesign = deleteDesignRecord;

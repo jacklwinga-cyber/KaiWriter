@@ -9,6 +9,7 @@ import { mergeRegister } from '@lexical/utils';
 import { $createImageNode, $isImageNode, ImageNode } from '../nodes/ImageNode';
 import { drawingAltText, type Drawing } from '../../../lib/drawings';
 import { drawingPng } from '../../../lib/rasterize';
+import { DRAWING_PLACEHOLDER } from '../../../lib/docxDrawingImport';
 import { showEditorNotice } from '../editorNotice';
 import { INSERT_DRAWING_COMMAND, OPEN_DRAWING_DIALOG_COMMAND } from './drawingCommands';
 import { DrawingDialog } from './DrawingDialog';
@@ -53,7 +54,9 @@ export function DrawingPlugin() {
           if (m === 'destroyed') drawnAt.delete(key);
           else if (m === 'updated') redraw(key);
           else if (!drawnAt.has(key)) {
-            // Existing drawings: remember their size without redrawing.
+            // Existing drawings: remember their size without redrawing (a Word import's placeholder is drawn now).
+            const placeholder = editor.getEditorState().read(() => { const node = $getNodeByKey(key); return $isImageNode(node) && node.getSrc() === DRAWING_PLACEHOLDER; });
+            if (placeholder) { redraw(key); continue; }
             editor.getEditorState().read(() => {
               const node = $getNodeByKey(key);
               const drawing = $isImageNode(node) ? node.getDrawing() : null;

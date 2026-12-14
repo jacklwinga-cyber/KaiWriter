@@ -1,0 +1,494 @@
+/**
+ * Brand Studio's design canvas: artboards with objects you drag, resize, rotate, group,
+ * align and layer, with snapping, undo, zoom, vector paths and typography — and exports
+ * to SVG, PNG and vector PDF. Designs are saved on this device.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ARTBOARD_PRESETS, addNodes, alignNodes, cloneNode, distributeNodes, findNode, groupNodes, makeImage, makeShape, makeText, moveNode,
+  newDesign, nodeBounds, removeNodes, reorder, ungroup, unionBounds, updateNodes, walk,
+  type AlignMode, type Artboard, type Design, type DesignNode, type OrderMove,
+} from '../../lib/design/model';
+import { canvasMeasure } from '../../lib/design/render';
+import { listSavedDesigns, normalizeDesign, saveDesign, deleteDesign } from '../../lib/design/designStore';
+import { artboardCanvas, artboardSvgFile, designPdf, exportPixels } from '../../lib/design/designExport';
+import { listBrandProfiles, saveBrandProfile } from '../../lib/brand/brandStore';
+import { newId, type BrandProfile } from '../../lib/brand/brandProfile';
+import { canvasBlob, canvasPng, loadImage, logoToCanvas, resolveLogo, sanitizeSvg, svgDataUrl, svgSize, variantPalette } from '../../lib/brand/logoArt';
+import { downloadBlob, exportFilename } from '../../lib/exportPlainText';
+import { CanvasView } from './CanvasView';
+import { ArtboardProperties, ArtboardsPanel, LayersPanel, NodeProperties } from './DesignPanels';
+import { DRAG_TYPE, LibraryPanel, type LibraryItem } from './LibraryPanel';
+import { BalancePanel } from './BalancePanel';
+import { PrintPanel } from './PrintPanel';
+import { useDesignHistory } from './useDesignHistory';
+import type { EditorApi, Tool, View } from './editorTypes';
+import './design.css';
+
+export interface OpenDesignRequest { profileId: string | null; designId?: string; nonce: number }
+
+const TOOLS: Array<[Tool, string, string, string]> = [
+  ['select', 'Select', 'V', '➤'], ['hand', 'Pan', 'H', '✋'], ['rect', 'Rectangle', 'R', '▭'], ['ellipse', 'Ellipse', 'O', '◯'],
+  ['polygon', 'Polygon', 'P', '⬡'], ['star', 'Star', 'S', '☆'], ['line', 'Line', 'L', '／'], ['pen', 'Pen (vector path)', 'N', '✒'], ['text', 'Text', 'T', 'T'],
+];
+const KEY_TOOL: Record<string, Tool> = Object.fromEntries(TOOLS.map(([t, , k]) => [k.toLowerCase(), t]));
+const MAX_IMAGE_BYTES = 15_000_000;
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
+}
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+export function DesignStudio({ request }: { request?: OpenDesignRequest | null }) {
+  const history = useDesignHistory(useMemo(() => newDesign('Untitled design'), []));
+  const { design, commit, begin, end, undo, redo, reset, canUndo, canRedo } = history;
+  const [designs, setDesigns] = useState<Design[]>([]);
+  const [brands, setBrands] = useState<BrandProfile[]>([]);
+  const [selection, setSelection] = useState<string[]>([]);
+  const [activeArtboardId, setActiveArtboardId] = useState(design.artboards[0].id);
+  const [tool, setTool] = useState<Tool>('select');
+  const [view, setView] = useState<View>({ zoom: 0.8, x: 40, y: 40 });
+  const [snapping, setSnapping] = useState(true);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [editingPathId, setEditingPathId] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const [side, setSide] = useState<'library' | 'layers' | 'artboards'>('library');
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const clipboard = useRef<DesignNode[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const importInput = useRef<HTMLInputElement>(null);
+  const measure = useMemo(() => canvasMeasure(), []);
+  const brand = brands.find((b) => b.id === design.brandId) ?? null;
+  const templateIds = useMemo(() => new Set(brands.flatMap((b) => b.templates.map((t) => t.designId ?? ''))), [brands]);
+  const listed = designs.filter((d) => !templateIds.has(d.id) || d.id === design.id);
+  const artboard = design.artboards.find((a) => a.id === activeArtboardId) ?? design.artboards[0];
+
+  const refreshLists = useCallback(async () => {
+    const [ds, bs] = await Promise.all([listSavedDesigns(), listBrandProfiles()]);
+    setDesigns(ds.sort((a, b) => b.updatedAt - a.updatedAt));
+    setBrands(bs);
+    return { ds, bs };
+  }, []);
+
+  const open = useCallback((d: Design) => {
+    reset(d);
+    setActiveArtboardId(d.artboards[0].id);
+    setSelection([]); setEditingTextId(null); setEditingPathId(null); setTool('select');
+    setView({ zoom: Math.min(1, 700 / Math.max(d.artboards[0].w, d.artboards[0].h)), x: 40, y: 40 });
+  }, [reset]);
+
+  // First load: open the most recent design, or start one.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      let ds: Design[] = []; let bs: BrandProfile[] = [];
+      try { ({ ds, bs } = await refreshLists()); } catch { /* storage unavailable: start empty */ }
+      if (!live) return;
+      const templates = new Set(bs.flatMap((b) => b.templates.map((t) => t.designId ?? '')));
+      const own = ds.filter((d) => !templates.has(d.id)).sort((a, b) => b.updatedAt - a.updatedAt);
+      if (!request && own.length) open(own[0]);
+      setLoaded(true);
+    })();
+    return () => { live = false; };
+  }, [refreshLists, open, request]);
+
+  // Requests from Brand profiles: design with a brand, or start from a template.
+  useEffect(() => {
+    if (!request) return;
+    let live = true;
+    void (async () => {
+      const { ds, bs } = await refreshLists();
+      if (!live) return;
+      const b = bs.find((x) => x.id === request.profileId) ?? null;
+      if (request.designId?.startsWith('template:')) {
+        const t = ds.find((x) => x.id === request.designId!.slice(9));
+        if (!t) { setStatus('That template’s design is no longer on this device.'); return; }
+        const copy = normalizeDesign(JSON.parse(JSON.stringify({ ...t, id: newId(), name: t.name.replace(/ \(template\)$/, ''), brandId: b?.id ?? t.brandId, createdAt: Date.now() })))!;
+        copy.artboards = copy.artboards.map((a) => ({ ...a, id: newId(), children: a.children.map((n) => cloneNode(n)) }));
+        open(copy);
+        setStatus(`New design from the template “${t.name.replace(/ \(template\)$/, "")}”.`);
+      } else if (request.designId) {
+        const d = ds.find((x) => x.id === request.designId);
+        if (d) open(d);
+      } else {
+        open(newDesign(b ? `${b.name} design` : 'Untitled design', b?.id ?? null));
+        setStatus(b ? `New design using ${b.name}.` : 'New design.');
+      }
+    })();
+    return () => { live = false; };
+  }, [request, refreshLists, open]);
+
+  // Autosave.
+  useEffect(() => {
+    if (!loaded) return;
+    const t = window.setTimeout(() => {
+      void saveDesign(design).then(() => setDesigns((ds) => [{ ...design, updatedAt: Date.now() }, ...ds.filter((x) => x.id !== design.id)]))
+        .catch((e: unknown) => setStatus(e instanceof Error ? e.message : 'Could not save this design.'));
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [design, loaded]);
+
+  // Keep selection and active artboard valid after undo, delete and so on.
+  const liveSelection = useMemo(() => selection.filter((id) => findNode(design, id)), [selection, design]);
+
+  const select = useCallback((ids: string[]) => {
+    setSelection(ids);
+    const first = ids.map((id) => findNode(design, id)).find(Boolean);
+    if (first) setActiveArtboardId(first.artboard.id);
+  }, [design]);
+  const addToArtboard = useCallback((nodes: DesignNode[], artboardId?: string) => {
+    const id = artboardId ?? artboard.id;
+    commit((d) => addNodes(d, id, nodes));
+    setActiveArtboardId(id);
+    setSelection(nodes.map((n) => n.id));
+  }, [commit, artboard.id]);
+
+  const api: EditorApi = {
+    design, commit, begin, end, gestureStart: history.gestureStart,
+    selection: liveSelection, select, activeArtboardId: artboard.id, setActiveArtboard: setActiveArtboardId,
+    tool, setTool, measure, brand, addToArtboard, status: setStatus,
+  };
+
+  // ---- Library items, files and drops ----
+  const place = (a: Artboard, w: number, h: number, at?: { x: number; y: number }) => {
+    const cx = at?.x ?? a.w / 2, cy = at?.y ?? a.h / 2;
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
+  };
+  const addItem = async (item: LibraryItem, artboardId?: string, at?: { x: number; y: number }) => {
+    const a = design.artboards.find((x) => x.id === (artboardId ?? artboard.id)) ?? artboard;
+    const unit = Math.min(a.w, a.h);
+    const accent = brand?.colours.find((c) => c.role === 'primary')?.hex ?? brand?.colours[0]?.hex ?? '#4472C4';
+    if (item.kind === 'colour') {
+      const target = at ? topNodeAt(a, at) : null;
+      const ids = target ? [target] : liveSelection;
+      if (!ids.length) { setStatus('Select an object first, or drop the colour onto one.'); return; }
+      commit((d) => updateNodes(d, ids, (n) => n.type === 'text' ? { ...n, colour: item.hex } : n.type === 'image' || n.type === 'group' ? n : n.type === 'line' ? { ...n, stroke: item.hex } : { ...n, fill: item.hex }));
+      setStatus(`Applied ${item.hex}.`);
+      return;
+    }
+    if (item.kind === 'shape') {
+      const s = unit * 0.3;
+      addToArtboard([makeShape(item.shape, place(a, item.shape === 'line' ? s * 1.5 : s, item.shape === 'line' ? 0 : s, at), accent)], a.id);
+      return;
+    }
+    if (item.kind === 'text') {
+      const f = brand?.typography[item.style];
+      const size = f?.sizePt ?? (item.style === 'heading' ? 36 : item.style === 'body' ? 14 : 11);
+      const text = item.style === 'heading' ? 'Heading' : item.style === 'body' ? 'Body text — click twice to edit.' : 'LABEL';
+      const ink = brand?.colours.find((c) => c.role === 'text')?.hex ?? '#111111';
+      const node = makeText(text, place(a, Math.min(a.w * 0.8, size * 14), size * 1.3, at), {
+        fontSize: size, fontFamily: f?.family ?? 'Inter', fontWeight: f?.weight ?? (item.style === 'heading' ? 700 : 400), italic: f?.style === 'italic',
+        lineHeight: f?.lineHeight ?? 1.25, letterSpacing: f?.letterSpacing ?? 0, transform: f?.transform ?? (item.style === 'accent' ? 'uppercase' : 'none'), colour: ink,
+        name: `${item.style[0].toUpperCase()}${item.style.slice(1)} text`,
+      });
+      addToArtboard([node], a.id);
+      return;
+    }
+    if (item.kind === 'image') {
+      const img = brand?.imagery.find((x) => x.id === item.id);
+      if (!img) return;
+      const el = await loadImage(img.data);
+      const k = Math.min(1, (unit * 0.5) / Math.max(el.naturalWidth, el.naturalHeight));
+      addToArtboard([makeImage(img.data, place(a, el.naturalWidth * k, el.naturalHeight * k, at), el.naturalWidth, el.naturalHeight, img.name)], a.id);
+      return;
+    }
+    if (item.kind === 'logo' && brand) {
+      const palette = variantPalette(brand);
+      const src = resolveLogo(brand.logos[item.role], item.layout, item.variant, palette);
+      if (!src) return;
+      let url: string; let w: number; let h: number;
+      if (src.kind === 'svg' && !src.needsPixelVariant) { url = svgDataUrl(src.data); const s = svgSize(src.data); w = s.width; h = s.height; }
+      else { const c = await logoToCanvas(src, Math.min(2400, Math.max(800, src.width || 400)), palette); url = canvasPng(c); w = c.width; h = c.height; }
+      const k = (unit * 0.45) / Math.max(w, h);
+      addToArtboard([makeImage(url, place(a, w * k, h * k, at), w, h, `${brand.name} logo`)], a.id);
+    }
+  };
+  const topNodeAt = (a: Artboard, p: { x: number; y: number }): string | null => {
+    for (let i = a.children.length - 1; i >= 0; i--) {
+      const n = a.children[i]; const b = nodeBounds(n);
+      if (!n.hidden && !n.locked && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return n.id;
+    }
+    return null;
+  };
+  const addFiles = async (files: File[], artboardId?: string, at?: { x: number; y: number }) => {
+    const a = design.artboards.find((x) => x.id === (artboardId ?? artboard.id)) ?? artboard;
+    const nodes: DesignNode[] = [];
+    for (const f of files) {
+      try {
+        if (f.size > MAX_IMAGE_BYTES) throw new Error(`${f.name} is larger than 15 MB.`);
+        let url: string;
+        if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) url = svgDataUrl(sanitizeSvg(await f.text()));
+        else if (/^image\/(png|jpeg|webp)$/.test(f.type)) url = await readAsDataUrl(f);
+        else throw new Error(`${f.name} is not a PNG, JPEG, WebP or SVG image.`);
+        const el = await loadImage(url);
+        const unit = Math.min(a.w, a.h);
+        const k = Math.min(1, (unit * 0.6) / Math.max(el.naturalWidth, el.naturalHeight));
+        const off = nodes.length * 12;
+        nodes.push(makeImage(url, place(a, el.naturalWidth * k, el.naturalHeight * k, at ? { x: at.x + off, y: at.y + off } : undefined), el.naturalWidth, el.naturalHeight, f.name.replace(/\.[^.]+$/, '').slice(0, 60)));
+      } catch (e) { setStatus(e instanceof Error ? e.message : `Could not add ${f.name}.`); }
+    }
+    if (nodes.length) addToArtboard(nodes, a.id);
+  };
+  const onDropData = (dt: DataTransfer, artboardId: string, at: { x: number; y: number }) => {
+    const raw = dt.getData(DRAG_TYPE);
+    if (raw) { try { void addItem(JSON.parse(raw) as LibraryItem, artboardId, at); } catch { /* not ours */ } return; }
+    if (dt.files?.length) void addFiles([...dt.files], artboardId, at);
+  };
+
+  // ---- Commands ----
+  const sel = liveSelection;
+  const del = () => { if (sel.length) { commit((d) => removeNodes(d, sel)); setSelection([]); } };
+  const duplicate = () => {
+    if (!sel.length) return;
+    const copies = sel.map((id) => findNode(design, id)).filter(Boolean).map((h) => ({ a: h!.artboard.id, n: moveNode(cloneNode(h!.node), 10, 10) }));
+    commit((d) => copies.reduce((dd, c) => addNodes(dd, c.a, [c.n]), d));
+    setSelection(copies.map((c) => c.n.id));
+  };
+  const copy = () => { clipboard.current = sel.map((id) => findNode(design, id)?.node).filter((n): n is DesignNode => Boolean(n)).map((n) => cloneNode(n)); if (sel.length) setStatus(`Copied ${sel.length} object${sel.length > 1 ? 's' : ''}.`); };
+  const paste = () => { if (!clipboard.current.length) return; const nodes = clipboard.current.map((n) => moveNode(cloneNode(n), 10, 10)); clipboard.current = nodes; addToArtboard(nodes.map((n) => cloneNode(n))); };
+  const group = () => { const r = groupNodes(design, sel); if (r.id) { commit(r.design); setSelection([r.id]); } else if (sel.length > 1) setStatus('Objects on different artboards or in different groups cannot be grouped together.'); };
+  const doUngroup = () => { let d = design; const ids: string[] = []; for (const id of sel) { const r = ungroup(d, id); d = r.design; ids.push(...(r.ids.length ? r.ids : [id])); } if (d !== design) { commit(d); setSelection(ids); } };
+  const order = (m: OrderMove) => { if (sel.length) commit((d) => sel.reduce((dd, id) => reorder(dd, id, m), d)); };
+  const align = (m: AlignMode) => { if (sel.length) commit((d) => alignNodes(d, sel, m, sel.length === 1)); };
+  const distribute = (axis: 'h' | 'v') => { if (sel.length >= 3) commit((d) => distributeNodes(d, sel, axis)); else setStatus('Select three or more objects to distribute them.'); };
+  const nudge = (dx: number, dy: number) => { if (sel.length) commit((d) => updateNodes(d, sel, (n) => (n.locked ? n : moveNode(n, dx, dy)))); };
+  const selectAll = () => setSelection(artboard.children.filter((n) => !n.locked && !n.hidden).map((n) => n.id));
+  const zoomTo = useCallback((a: Artboard) => {
+    const el = root.current?.querySelector('.kw-ds-canvas-wrap');
+    const w = el?.clientWidth || 900, h = el?.clientHeight || 600;
+    const zoom = Math.max(0.05, Math.min(8, Math.min((w - 80) / a.w, (h - 80) / a.h)));
+    setView({ zoom, x: (w - a.w * zoom) / 2 - a.x * zoom, y: (h - a.h * zoom) / 2 - a.y * zoom });
+    setActiveArtboardId(a.id);
+  }, []);
+  const zoomBy = (k: number) => setView((v) => {
+    const el = root.current?.querySelector('.kw-ds-canvas-wrap');
+    const cx = (el?.clientWidth || 900) / 2, cy = (el?.clientHeight || 600) / 2;
+    const zoom = Math.max(0.05, Math.min(16, v.zoom * k));
+    return { zoom, x: cx - ((cx - v.x) / v.zoom) * zoom, y: cy - ((cy - v.y) / v.zoom) * zoom };
+  });
+
+  // ---- Keyboard ----
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  const onKey = (e: KeyboardEvent) => {
+    if (!root.current || !root.current.isConnected || isTyping(e.target) || editingTextId) return;
+    if (e.target instanceof Node && e.target !== document.body && !root.current.contains(e.target)) return;
+    const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
+    const run = (f: () => void) => { e.preventDefault(); f(); };
+    if (mod && k === 'z') return run(e.shiftKey ? redo : undo);
+    if (mod && k === 'y') return run(redo);
+    if (mod && k === 'c') return run(copy);
+    if (mod && k === 'x') return run(() => { copy(); del(); });
+    if (mod && k === 'v') return run(paste);
+    if (mod && k === 'd') return run(duplicate);
+    if (mod && k === 'a') return run(selectAll);
+    if (mod && k === 'g') return run(e.shiftKey ? doUngroup : group);
+    if (mod && (k === '=' || k === '+')) return run(() => zoomBy(1.25));
+    if (mod && k === '-') return run(() => zoomBy(0.8));
+    if (mod && k === '0') return run(() => zoomTo(artboard));
+    if (mod && k === ']') return run(() => order(e.shiftKey ? 'front' : 'forward'));
+    if (mod && k === '[') return run(() => order(e.shiftKey ? 'back' : 'backward'));
+    if (mod) return;
+    if (tool === 'pen' && (k === 'delete' || k === 'backspace' || k === 'enter')) return;
+    if (k === 'delete' || k === 'backspace') { if (!editingPathId) run(del); return; }
+    if (k === 'escape') return run(() => { setSelection([]); setEditingPathId(null); setTool('select'); });
+    const step = e.shiftKey ? 10 : 1;
+    if (k === 'arrowleft') return run(() => nudge(-step, 0));
+    if (k === 'arrowright') return run(() => nudge(step, 0));
+    if (k === 'arrowup') return run(() => nudge(0, -step));
+    if (k === 'arrowdown') return run(() => nudge(0, step));
+    if (KEY_TOOL[k] && !e.altKey) return run(() => setTool(KEY_TOOL[k]));
+  };
+  useEffect(() => { keys.current = onKey; });
+  useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+
+  // ---- Designs ----
+  const rename = (name: string) => commit((d) => ({ ...d, name: name.slice(0, 120) }));
+  const newOne = (presetId: string) => {
+    const p = ARTBOARD_PRESETS.find((x) => x.id === presetId) ?? ARTBOARD_PRESETS[0];
+    open(newDesign(`${p.label}${brand ? ` · ${brand.name}` : ''}`, design.brandId, p));
+    setStatus(`New ${p.label} design.`);
+  };
+  const duplicateDesign = () => {
+    const copy = normalizeDesign(JSON.parse(JSON.stringify({ ...design, id: newId(), name: `${design.name} copy`, createdAt: Date.now() })))!;
+    open(copy); setStatus('Design duplicated.');
+  };
+  const removeDesign = async () => {
+    if (!window.confirm(`Delete “${design.name}” from this device? This cannot be undone.`)) return;
+    await deleteDesign(design.id);
+    const rest = listed.filter((d) => d.id !== design.id);
+    setDesigns(rest);
+    open(rest[0] ?? newDesign());
+    setStatus('Design deleted.');
+  };
+  const exportSource = () => void downloadBlob(new Blob([JSON.stringify(design)], { type: 'application/json' }), exportFilename(design.name, 'kwdesign'));
+  const importSource = async (f: File) => {
+    try {
+      if (f.size > 80_000_000) throw new Error('Choose a design smaller than 80 MB.');
+      const d = normalizeDesign(JSON.parse(await f.text()));
+      if (!d) throw new Error('This is not a KaiWriter design.');
+      open({ ...d, id: designs.some((x) => x.id === d.id) ? newId() : d.id });
+      setStatus(`Opened ${d.name}.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not open that file.'); }
+  };
+  const saveTemplate = async () => {
+    if (!brand) { setStatus('Choose a brand profile for this design first.'); return; }
+    const t = normalizeDesign(JSON.parse(JSON.stringify({ ...design, id: newId(), name: `${design.name} (template)` })))!;
+    await saveDesign(t);
+    const fresh = (await listBrandProfiles()).find((b) => b.id === brand.id) ?? brand;
+    const saved = await saveBrandProfile({ ...fresh, templates: [...fresh.templates, { id: newId(), name: design.name, kind: 'design', designId: t.id, updatedAt: Date.now() }] });
+    setBrands((bs) => bs.map((b) => (b.id === saved.id ? saved : b)));
+    setStatus(`Saved as a template in ${brand.name}. Use it from Brand profiles ▸ Templates.`);
+  };
+
+  // ---- Export ----
+  const [exportOpen, setExportOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
+  const [exp, setExp] = useState({ format: 'pdf' as 'pdf' | 'png' | 'jpeg' | 'svg', scope: 'current' as 'current' | 'all', scale: 2, transparent: false, text: 'embed' as 'embed' | 'outline', bleed: false });
+  const runExport = async () => {
+    setBusy(true); setStatus('Preparing export…');
+    try {
+      const boards = exp.scope === 'all' ? design.artboards : [artboard];
+      const base = design.name || 'Design';
+      if (exp.format === 'pdf') {
+        const { bytes, substitutions } = await designPdf(design, { artboardIds: boards.map((b) => b.id), text: exp.text, includeBleed: exp.bleed }, { title: design.name, author: brand ? brand.company.tradingName || brand.company.legalName || brand.name : undefined });
+        await downloadBlob(new Blob([bytes.slice().buffer], { type: 'application/pdf' }), exportFilename(base, 'pdf'));
+        setStatus(`PDF exported${substitutions.length ? `. Fonts replaced: ${substitutions.join(', ')}` : ''}.`);
+      } else {
+        for (const b of boards) {
+          const name = boards.length > 1 ? `${base} - ${b.name}` : base;
+          if (exp.format === 'svg') await downloadBlob(new Blob([await artboardSvgFile(b, true)], { type: 'image/svg+xml' }), exportFilename(name, 'svg'));
+          else {
+            const c = await artboardCanvas(b, exportPixels(b, exp.scale), exp.format === 'png' && exp.transparent);
+            await downloadBlob(await canvasBlob(c, exp.format === 'png' ? 'image/png' : 'image/jpeg', 0.92), exportFilename(name, exp.format === 'png' ? 'png' : 'jpg'));
+          }
+        }
+        setStatus(`${exp.format.toUpperCase()} exported.`);
+      }
+      setExportOpen(false);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Export failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const selNodes = sel.map((id) => findNode(design, id)).filter(Boolean);
+  const single = selNodes.length === 1 ? selNodes[0]! : null;
+  const selBox = unionBounds(selNodes.map((h) => nodeBounds(h!.node)));
+  let objectCount = 0; walk(artboard.children, () => { objectCount++; });
+
+  return (
+    <div className="kw-ds" ref={root}>
+      <div className="kw-ds-top" role="toolbar" aria-label="Design">
+        <label className="kw-ds-text">Design
+          <select value={design.id} onChange={(e) => { const d = designs.find((x) => x.id === e.target.value); if (d) open(d); }}>
+            {!listed.some((d) => d.id === design.id) && <option value={design.id}>{design.name}</option>}
+            {listed.map((d) => <option key={d.id} value={d.id}>{d.id === design.id ? design.name : d.name}</option>)}
+          </select>
+        </label>
+        <input className="kw-ds-name" aria-label="Design name" value={design.name} maxLength={120} onChange={(e) => rename(e.target.value)} />
+        <label className="kw-ds-text">New
+          <select value="" onChange={(e) => e.target.value && newOne(e.target.value)} aria-label="New design">
+            <option value="">New design…</option>
+            {[...new Set(ARTBOARD_PRESETS.map((p) => p.group))].map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
+          </select>
+        </label>
+        <button type="button" onClick={duplicateDesign}>Duplicate</button>
+        <button type="button" onClick={() => void removeDesign()}>Delete</button>
+        <button type="button" onClick={() => importInput.current?.click()}>Open file…</button>
+        <input hidden ref={importInput} type="file" accept=".kwdesign,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importSource(f); }} />
+        <button type="button" onClick={exportSource} title="Editable source file you can open again later">Save file</button>
+        <label className="kw-ds-text">Brand
+          <select value={design.brandId ?? ''} onChange={(e) => commit((d) => ({ ...d, brandId: e.target.value || null }))}>
+            <option value="">No brand</option>
+            {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <button type="button" onClick={() => void saveTemplate()} disabled={!brand}>Save as brand template</button>
+        <span className="kw-ds-spacer" />
+        <button type="button" onClick={() => { setBalanceOpen((o) => !o); setPrintOpen(false); setExportOpen(false); }} aria-expanded={balanceOpen}>Balance &amp; contrast</button>
+        <button type="button" onClick={() => { setPrintOpen((o) => !o); setBalanceOpen(false); setExportOpen(false); }} aria-expanded={printOpen}>Print production…</button>
+        <button type="button" className="kw-ds-primary" onClick={() => { setExportOpen((o) => !o); setPrintOpen(false); setBalanceOpen(false); }} aria-expanded={exportOpen}>Export…</button>
+      </div>
+
+      {balanceOpen && <BalancePanel artboard={artboard} onClose={() => setBalanceOpen(false)} onSelect={(nodeId) => setSelection([nodeId])} />}
+      {printOpen && <PrintPanel design={design} artboard={artboard} brand={brand} onClose={() => setPrintOpen(false)}
+        onSelect={(abId, nodeId) => { setActiveArtboardId(abId); setSelection(nodeId ? [nodeId] : []); }} />}
+      {exportOpen && (
+        <div className="kw-ds-export" role="dialog" aria-label="Export design" onKeyDown={(e) => { if (e.key === 'Escape') setExportOpen(false); }}>
+          <label className="kw-ds-text">Format<select value={exp.format} onChange={(e) => setExp({ ...exp, format: e.target.value as typeof exp.format })} autoFocus>
+            <option value="pdf">PDF (vector)</option><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG (vector)</option>
+          </select></label>
+          <label className="kw-ds-text">Artboards<select value={exp.scope} onChange={(e) => setExp({ ...exp, scope: e.target.value as 'current' | 'all' })}>
+            <option value="current">This artboard ({artboard.name})</option><option value="all">All {design.artboards.length} artboards</option>
+          </select></label>
+          {exp.format === 'pdf' && <>
+            <label className="kw-ds-text">Text<select value={exp.text} onChange={(e) => setExp({ ...exp, text: e.target.value as 'embed' | 'outline' })}>
+              <option value="embed">Embed fonts (searchable text)</option><option value="outline">Outline text (shapes, no fonts)</option>
+            </select></label>
+            <label className="kw-ds-check"><input type="checkbox" checked={exp.bleed} onChange={(e) => setExp({ ...exp, bleed: e.target.checked })} />Include bleed</label>
+          </>}
+          {(exp.format === 'png' || exp.format === 'jpeg') && <>
+            <label className="kw-ds-text">Size<select value={exp.scale} onChange={(e) => setExp({ ...exp, scale: Number(e.target.value) })}>
+              {[1, 2, 3, 4].map((s) => { const px = exportPixels(artboard, s); return <option key={s} value={s}>{s}× · {px.w} × {px.h} px</option>; })}
+            </select></label>
+            {exp.format === 'png' && <label className="kw-ds-check"><input type="checkbox" checked={exp.transparent} onChange={(e) => setExp({ ...exp, transparent: e.target.checked })} />Transparent background</label>}
+          </>}
+          <p className="kw-ds-hint">{exp.format === 'svg' ? 'Text is turned into shapes so it looks the same everywhere.' : exp.format === 'pdf' ? 'Shapes, paths and text stay sharp at any size. For CMYK, marks and PDF/X, use Print production.' : 'Pictures are drawn at the chosen size.'}</p>
+          <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy} onClick={() => void runExport()}>{busy ? 'Exporting…' : 'Export'}</button><button type="button" onClick={() => setExportOpen(false)}>Cancel</button></div>
+        </div>
+      )}
+
+      <div className="kw-ds-bar" role="toolbar" aria-label="Tools and arrange">
+        <div className="kw-ds-tools" role="radiogroup" aria-label="Tools">
+          {TOOLS.map(([t, label, key, icon]) => <button key={t} type="button" role="radio" aria-checked={tool === t} title={`${label} (${key})`} aria-label={label} onClick={() => setTool(t)}>{icon}</button>)}
+        </div>
+        <span className="kw-ds-sep" />
+        <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+        <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+        <span className="kw-ds-sep" />
+        <button type="button" onClick={group} disabled={sel.length < 2} title="Group (Ctrl+G)">Group</button>
+        <button type="button" onClick={doUngroup} disabled={!selNodes.some((h) => h!.node.type === 'group')} title="Ungroup (Ctrl+Shift+G)">Ungroup</button>
+        <span className="kw-ds-sep" />
+        {([['left', '⇤', 'Align left'], ['hcenter', '↔', 'Align centre'], ['right', '⇥', 'Align right'], ['top', '⤒', 'Align top'], ['vcenter', '↕', 'Align middle'], ['bottom', '⤓', 'Align bottom']] as Array<[AlignMode, string, string]>).map(([m, icon, label]) =>
+          <button key={m} type="button" disabled={!sel.length} onClick={() => align(m)} title={`${label}${sel.length === 1 ? ' (to the artboard)' : ''}`} aria-label={label}>{icon}</button>)}
+        <button type="button" disabled={sel.length < 3} onClick={() => distribute('h')} title="Distribute horizontally" aria-label="Distribute horizontally">⋯</button>
+        <button type="button" disabled={sel.length < 3} onClick={() => distribute('v')} title="Distribute vertically" aria-label="Distribute vertically">⋮</button>
+        <span className="kw-ds-sep" />
+        <button type="button" disabled={!sel.length} onClick={() => order('front')} title="Bring to front (Ctrl+Shift+])" aria-label="Bring to front">⇈</button>
+        <button type="button" disabled={!sel.length} onClick={() => order('forward')} title="Bring forward (Ctrl+])" aria-label="Bring forward">▲</button>
+        <button type="button" disabled={!sel.length} onClick={() => order('backward')} title="Send backward (Ctrl+[)" aria-label="Send backward">▼</button>
+        <button type="button" disabled={!sel.length} onClick={() => order('back')} title="Send to back (Ctrl+Shift+[)" aria-label="Send to back">⇊</button>
+        <span className="kw-ds-sep" />
+        <label className="kw-ds-check"><input type="checkbox" checked={snapping} onChange={(e) => setSnapping(e.target.checked)} />Snap</label>
+        <span className="kw-ds-spacer" />
+        <button type="button" onClick={() => zoomBy(0.8)} aria-label="Zoom out" title="Zoom out (Ctrl+−)">−</button>
+        <button type="button" onClick={() => zoomTo(artboard)} title="Fit the artboard (Ctrl+0)">{Math.round(view.zoom * 100)}%</button>
+        <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" title="Zoom in (Ctrl++)">+</button>
+      </div>
+
+      <div className="kw-ds-main">
+        <aside className="kw-ds-side" aria-label="Library, layers and artboards">
+          <div className="kw-ds-tabs" role="tablist">
+            {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards']] as const).map(([id, label]) =>
+              <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
+          </div>
+          {side === 'library' && <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} />}
+          {side === 'layers' && <LayersPanel api={api} />}
+          {side === 'artboards' && <ArtboardsPanel api={api} zoomTo={zoomTo} />}
+        </aside>
+        <CanvasView api={api} view={view} setView={setView} snapping={snapping} editingTextId={editingTextId} setEditingTextId={setEditingTextId}
+          editingPathId={editingPathId} setEditingPathId={setEditingPathId} onDropData={onDropData} />
+        <aside className="kw-ds-propbar" aria-label="Properties">
+          {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
+            : sel.length > 1 && selBox ? <div className="kw-ds-panel-body"><h4>{sel.length} objects</h4><p className="kw-ds-hint">Drag to move them together. Use the toolbar to align, distribute or group them.</p></div>
+              : <ArtboardProperties key={artboard.id} api={api} a={artboard} />}
+        </aside>
+      </div>
+      <div className="kw-ds-status" role="status" aria-live="polite">
+        <span>{artboard.name} · {objectCount} object{objectCount === 1 ? '' : 's'}{brand ? ` · ${brand.name}` : ''}</span>
+        <span>{status || (tool === 'pen' ? 'Pen: click to add points, drag for curves, click the first point to close, Enter to finish.' : 'Saved on this device.')}</span>
+      </div>
+    </div>
+  );
+}
+

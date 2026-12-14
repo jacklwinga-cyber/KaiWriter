@@ -42,7 +42,7 @@ export function $formulaResult(node: TextNode, field: FormulaField): string | nu
   // The field's own cell doesn't count towards itself.
   grid[row][col] = '';
   const value = evaluateFormula(field.formula, grid, row, col);
-  return typeof value === 'number' ? formatResult(value, field.format) : '!Syntax Error';
+  return typeof value === 'number' ? formatResult(value, field.format) : value.display;
 }
 
 /**

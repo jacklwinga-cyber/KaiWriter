@@ -417,7 +417,7 @@ export function DashboardView() {
   });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
-    logo:{title:'Logo Studio',subtitle:'Create your visual identity. Design locally, export your artwork, or prepare a brief for AI ideas.'},
+    logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork. Everything stays on this device.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
     home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
     new: {
@@ -484,7 +484,7 @@ export function DashboardView() {
           </button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Logo Studio</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Brand Studio</button>
         </nav>
 
         {/* ── Folders section ── */}

@@ -13,6 +13,7 @@ import { MAX_TABLE_NESTING, tableNestingDepth } from './wordPreflight';
  * Every pass is optional: if one fails, the document opens as it did before.
  * Nothing leaves the device.
  */
+import { applyDrawingMarkers, markWordDrawings } from './docxDrawingImport';
 import { openDocumentArchive } from './safeArchive';
 import { readDocxStyles, usedParagraphStyles } from './docxStyleImport';
 import type { SavedStyles } from './documentStyles';
@@ -42,6 +43,8 @@ export interface DocxPrepared {
   breaks: SectionBreakInfo[];
   /** Word's "Different Odd & Even Pages". */
   evenAndOdd?: boolean;
+  /** document.xml as Word wrote it (for the import report), when it was marked. */
+  sourceXml?: string;
 }
 
 const NOTHING = (bytes: ArrayBuffer): DocxPrepared => ({ bytes, styleMap: [], savedStyles: null, wordComments: [], tables: [], lists: [], sections: [], breaks: [] });
@@ -78,12 +81,15 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
       if (found.xml) xml = found.xml;
     } catch { /* one section */ }
     const pass = (fn: (x: string) => string | null) => { try { xml = fn(xml) ?? xml; } catch { /* skip this pass */ } };
+    // Text boxes, shapes and charts first, before other passes put markers in their text.
+    try { const charts = await readCharts(zip, xml, await read('word/_rels/document.xml.rels')); pass((x) => markWordDrawings(x, charts)); } catch { /* keep mammoth's text */ }
     if (out.wordComments.length) pass(markComments);
     pass(markReferenceFields);
     pass(markParagraphFormats);
     pass(markRunFormats);
     pass(markImageLayouts);
     if (xml !== documentXml) {
+      out.sourceXml = documentXml;
       zip.file('word/document.xml', xml);
       out.bytes = await zip.generateAsync({ type: 'arraybuffer' });
     }
@@ -104,6 +110,7 @@ export function markDocxHtml(html: string): string {
 /** The converted editor state with everything the markers and XML hold put back. */
 export function finishDocx(content: string, prepared: DocxPrepared): { content: string; comments: ImportedComment[] } {
   const step = (fn: (s: string) => string) => { try { content = fn(content); } catch { /* keep the state from before this pass */ } };
+  step(applyDrawingMarkers);
   step(applyRunMarkers);
   step(applyImageMarkers);
   let comments: ImportedComment[] = [];
@@ -331,3 +338,21 @@ export function freshCommentIds(content: string, comments: ImportedComment[], ne
   for (const [from, to] of ids) content = content.split(`"${from}"`).join(`"${to}"`);
   return { content, comments: comments.map((c) => ({ ...c, id: ids.get(c.id)!, ...(c.parentId ? { parentId: ids.get(c.parentId) ?? c.parentId } : {}) })) };
 }
+
+/** Chart parts the document refers to, by relationship id (at most 50). */
+async function readCharts(zip: { file(name: string): { async(t: 'string'): Promise<string> } | null }, xml: string, rels: string | undefined): Promise<Map<string, string>> {
+  const charts = new Map<string, string>();
+  if (!rels || !/drawingml\/2006\/chart"/.test(xml)) return charts;
+  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    if (charts.size >= 50) break;
+    const id = /\bId="([^"]+)"/.exec(m[0])?.[1];
+    const type = /\bType="([^"]+)"/.exec(m[0])?.[1] ?? '';
+    const target = /\bTarget="([^"]+)"/.exec(m[0])?.[1] ?? '';
+    if (!id || !/\/chart$/.test(type) || /^[a-z]+:|\.\.\/\.\./i.test(target)) continue;
+    const name = target.startsWith('/') ? target.slice(1) : `word/${target}`.replace(/word\/\.\.\//, '');
+    const part = await zip.file(name)?.async('string');
+    if (part && part.length < 2_000_000) charts.set(id, part);
+  }
+  return charts;
+}
+

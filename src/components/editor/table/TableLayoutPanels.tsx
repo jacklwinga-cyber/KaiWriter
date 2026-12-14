@@ -10,7 +10,7 @@ import { $getTableIndent, $setTableIndent } from './tableIndent';
 import { $insertFormulaResult, $setCellSize, $setDesign, $setVerticalAlign, $tableContext, $tableTextGrid } from './tableActions';
 import { $measureColumnWidths } from './tableDom';
 import { $getRowCantSplit, $getTableDesign, $getTableMargins, $setRowCantSplit, $setTableMargins, DEFAULT_CELL_MARGINS } from './tableDesign';
-import { FORMULA_FUNCTIONS, NUMBER_FORMATS, suggestedFormula } from './tableFormula';
+import { NUMBER_FORMATS, PASTE_FUNCTIONS, suggestedFormula } from './tableFormula';
 
 const PX_PER_CM = 96 / 2.54;
 const cm = (px: number) => (Math.round((px / PX_PER_CM) * 100) / 100).toString();
@@ -93,13 +93,13 @@ export function FormulaPanel({ close }: { close: () => void }) {
       </div>
       <div style={row}>
         <label style={{ ...row, gap: 4 }}>Paste function
-          <select aria-label="Paste function" value="" onChange={(e) => { if (e.target.value) setFormula(`=${e.target.value}(ABOVE)`); }} style={{ ...field, width: 100 }}>
+          <select aria-label="Paste function" value="" onChange={(e) => { const f = e.target.value; if (f) setFormula(['SUM', 'AVERAGE', 'COUNT', 'MAX', 'MIN', 'PRODUCT'].includes(f) ? `=${f}(ABOVE)` : `=${f}()`); }} style={{ ...field, width: 100 }}>
             <option value="">…</option>
-            {FORMULA_FUNCTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
+            {PASTE_FUNCTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </label>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Use ABOVE, BELOW, LEFT or RIGHT. The answer is put in as text, so it won't update when the numbers change.</div>
+      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Use ABOVE, BELOW, LEFT or RIGHT, cells such as A1 or B2:B5 (columns are letters, rows numbers), and + − * / ^ %. The answer updates when the numbers change.</div>
       {error && <div role="alert" style={{ fontSize: 12, color: '#c0392b' }}>{error}</div>}
       <div style={actions}><button type="button" style={primary} onClick={apply}>OK</button></div>
     </div>
