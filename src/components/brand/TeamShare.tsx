@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { readScoped, writeScoped } from '../../lib/scopedLocal';
 import type { BrandProfile } from '../../lib/brand/brandProfile';
 import { describeChanges, editedLocally, olderThanMine, type BrandPack } from '../../lib/brand/brandShare';
 
@@ -6,7 +7,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: '2-digit'
 
 /** Saving a profile as a team file: who is publishing it and what changed. */
 export function ShareForm({ profile, onSave, onCancel }: { profile: BrandProfile; onSave: (publisher: string, note: string) => void; onCancel: () => void }) {
-  const [publisher, setPublisher] = useState(() => { try { return localStorage.getItem('kaiwriter-brand-publisher') ?? ''; } catch { return ''; } });
+  const [publisher, setPublisher] = useState(() => { return readScoped('kaiwriter-brand-publisher') ?? ''; });
   const [note, setNote] = useState('');
   const templates = profile.templates.filter((t) => t.kind === 'design').length;
   return (
@@ -15,7 +16,7 @@ export function ShareForm({ profile, onSave, onCancel }: { profile: BrandProfile
       <label>Your name (optional)<input value={publisher} maxLength={100} onChange={(e) => setPublisher(e.target.value)} /></label>
       <label>What changed (optional)<textarea rows={2} maxLength={1000} value={note} placeholder="For example: new secondary colour and updated phone number" onChange={(e) => setNote(e.target.value)} /></label>
       <div className="kw-brand-row">
-        <button type="button" className="kw-brand-primary" onClick={() => { try { localStorage.setItem('kaiwriter-brand-publisher', publisher.trim()); } catch { /* optional */ } onSave(publisher, note); }}>Save team file</button>
+        <button type="button" className="kw-brand-primary" onClick={() => { writeScoped('kaiwriter-brand-publisher', publisher.trim()); onSave(publisher, note); }}>Save team file</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
     </div>

@@ -63,6 +63,13 @@ only document text or text typed into the AI panel.
 - **Encrypted backup and restore:** Settings ▸ Workspace protection & updates ▸ Export encrypted
   checkpoint, and Unlock and restore a copy.
 - **Delete:** delete documents and designs, empty the trash, Clear profile, or clear the site's data in the browser.
+- **Delete a whole workspace:** Settings ▸ Workspace protection ▸ *Delete this workspace from this device*
+  (type DELETE to confirm). It removes that workspace's documents, versions, comments, folders, brand
+  profiles, designs, printer profiles, crash-recovery copies, encrypted checkpoints, cached imports,
+  signatures and writing settings, and nothing belonging to other workspaces. Cloud copies are not
+  touched. Fonts you added stay, because they are shared by every workspace on the device.
+- **Cached conversions** of imported files are kept per workspace for 24 hours, so one workspace
+  never reuses another's.
 - Not in this edition: a one-click "download all my data" file. Documents can be exported one by one, and the encrypted checkpoint holds everything.
 
 ## Cloud edition (present in the code, switched off)

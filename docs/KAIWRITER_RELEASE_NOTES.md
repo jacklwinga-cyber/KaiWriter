@@ -41,6 +41,16 @@
 - Ctrl+Shift+P opens the Font dialog in its Size box, as in Word. It no longer opens
   New from Template (still in the File menu), which left the open document.
 
+### Workspace data
+- **Delete this workspace from this device** (Settings ▸ Workspace protection): after typing DELETE,
+  it removes everything one workspace keeps on the device: documents and their history, brand and
+  printer profiles, recovery copies, encrypted checkpoints, cached imports and settings. Other
+  workspaces and device settings are kept.
+- **AutoCorrect entries, the default document design and the brand publisher name** now belong to
+  their workspace instead of being shared by every workspace on the device. Existing values are
+  copied into each workspace the first time it opens them, so nothing disappears.
+- **Cached imports** are kept per workspace, so one workspace never reuses a conversion made in another.
+
 ### Proofreading engine (KaiProofread 1.1)
 - **Whole documents of any length** are checked. The check used to stop at 100,000 characters,
   100 misspellings and 150 grammar points; a 50-page document now gets every finding.

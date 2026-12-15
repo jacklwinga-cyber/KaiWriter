@@ -10,6 +10,7 @@ import { normalizePageLayout, pageBorderOf, PAGE_BORDER_WIDTHS, type PageBorderS
 import { showEditorNotice } from '../editorNotice';
 import styles from '../../layout/MainLayout.module.css';
 import './layoutRibbon.css';
+import { writeScoped } from '../../../lib/scopedLocal';
 
 const DESIGN_THEMES = [
   { name: 'Executive', font: 'Arial', color: '#164e63' },
@@ -66,8 +67,8 @@ export function DesignRibbon({ layout, onChange }: { layout: PageLayout; onChang
   };
   const setDefault = () => {
     try {
-      localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ designFont: layout.designFont, accentColor: layout.accentColor, pageColor: layout.pageColor, pageBorder: layout.pageBorder, pageBorderStyle: layout.pageBorderStyle, pageBorderWidth: layout.pageBorderWidth, pageBorderColor: layout.pageBorderColor }));
-      showEditorNotice('Design saved as the default for new blank documents on this device.');
+      if (!writeScoped(DEFAULTS_KEY, JSON.stringify({ designFont: layout.designFont, accentColor: layout.accentColor, pageColor: layout.pageColor, pageBorder: layout.pageBorder, pageBorderStyle: layout.pageBorderStyle, pageBorderWidth: layout.pageBorderWidth, pageBorderColor: layout.pageBorderColor }))) throw new Error('storage refused');
+      showEditorNotice('Design saved as the default for new blank documents in this workspace.');
     } catch {
       showEditorNotice('Could not save the design default. Device storage may be full.');
     }
