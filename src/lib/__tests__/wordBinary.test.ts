@@ -191,6 +191,18 @@ describe('comments from .doc', () => {
     expect(marks.length > 0).toBe(expected.some((c) => c.quote));
   });
 
+  it('reads comment dates (Word 2002 and later) as LibreOffice does', async () => {
+    const dates = async (dir: string, f: string) => ((await importDocumentFile(new NodeFile([read(dir, f)], f) as unknown as File)).comments ?? []).map((c) => new Date(c.createdAt).toISOString().slice(0, 16));
+    expect(await dates('word', 'footnote.doc')).toEqual(['2009-06-22T14:46']);
+    expect(await dates('word', 'test-fields.doc')).toEqual(['2010-11-19T14:56']);
+    expect(await dates('converted', '13-comments.doc')).toEqual(['2026-01-02T10:00']);
+    // The other two comments have no date (LibreOffice shows 0-00-00); they get the time the file was opened.
+    const before = Date.now();
+    const marks = (await importDocumentFile(new NodeFile([read('word', 'MarkAuthorsTable.doc')], 'a.doc') as unknown as File)).comments!;
+    expect(new Date(marks[0].createdAt).toISOString().slice(0, 16)).toBe('2010-05-26T09:12');
+    expect(marks.slice(1).every((c) => c.createdAt >= before)).toBe(true);
+  });
+
   it('ties a ranged comment to exactly its text', async () => {
     const opened = await importDocumentFile(new NodeFile([read('converted', '13-comments.doc')], 'a.doc') as unknown as File);
     const docx = await importDocumentFile(new NodeFile([readFileSync(path.resolve(__dirname, 'fixtures/docx/13-comments.docx'))], 'a.docx') as unknown as File);
