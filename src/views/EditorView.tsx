@@ -1,4 +1,5 @@
 import {compatibilityReport,layoutInUse,CHECK_DOCUMENT_EVENT,type FormatReport} from '../lib/documentCompatibility';
+import { readScoped } from '../lib/scopedLocal';
 import { ReadModeBar } from '../components/editor/view/ReadModePlugin';
 import { DrawingPlugin } from '../components/editor/insert/DrawingPlugin';
 import { EquationPlugin } from '../components/editor/equations/EquationPlugin';
@@ -146,7 +147,7 @@ function EditorWorkspace({
   const [pageSize, setPageSize] = useState(initialPageLayout?.pageSize ?? DEFAULT_PAGE_LAYOUT.pageSize);
   const [orientation, setOrientation] = useState(initialPageLayout?.orientation ?? 'Portrait');
   const [margins, setMargins] = useState(initialPageLayout?.margins ?? 'Normal');
-  const [layoutOptions,setLayoutOptions]=useState<PageLayout>(()=>{if(initialPageLayout)return initialPageLayout;try{return normalizePageLayout({...DEFAULT_PAGE_LAYOUT,...JSON.parse(localStorage.getItem('kaiwriter-design-default')??'{}')});}catch{return DEFAULT_PAGE_LAYOUT;}});
+  const [layoutOptions,setLayoutOptions]=useState<PageLayout>(()=>{if(initialPageLayout)return initialPageLayout;try{return normalizePageLayout({...DEFAULT_PAGE_LAYOUT,...JSON.parse(readScoped('kaiwriter-design-default')??'{}')});}catch{return DEFAULT_PAGE_LAYOUT;}});
 
   // Page size and margins in screen pixels (96 per inch; Word measures in twips, 1440 per inch).
   const page = pageDimensions({pageSize,orientation,margins,customMargins:layoutOptions.customMargins});

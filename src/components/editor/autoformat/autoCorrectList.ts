@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { AUTOCORRECT_ENTRIES } from './autoFormatRules';
+import { readScoped, writeScoped } from '../../../lib/scopedLocal';
 
 const KEY = 'kaiwriter-autocorrect';
 const MAX_ENTRIES = 1000;
@@ -26,7 +27,7 @@ export function normalizeKey(word: string): string {
 
 function load(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Stored> | null;
+    const raw = JSON.parse(readScoped(KEY) ?? 'null') as Partial<Stored> | null;
     if (raw && typeof raw === 'object') {
       const added: Record<string, string> = {};
       for (const [k, v] of Object.entries(raw.added ?? {})) {
@@ -61,7 +62,7 @@ function save(next: Stored) {
   stored = next;
   merged = null;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    if (!writeScoped(KEY, JSON.stringify(next))) throw new Error('storage refused');
   } catch {
     // Not saved; still applies for this session.
   }

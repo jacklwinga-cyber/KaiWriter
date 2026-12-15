@@ -41,3 +41,13 @@ export async function spillGet(key: string): Promise<string | null> {
 export async function spillDelete(key: string): Promise<void> {
   try { await run('readwrite', (s) => s.delete(key)); } catch { /* nothing to clear */ }
 }
+
+/** Delete every entry whose key matches; returns how many went. */
+export async function spillDeleteWhere(match: (key: string) => boolean): Promise<number> {
+  try {
+    const keys = (await run('readonly', (s) => s.getAllKeys())) as IDBValidKey[];
+    const doomed = keys.filter((k): k is string => typeof k === 'string' && match(k));
+    for (const k of doomed) await run('readwrite', (s) => s.delete(k));
+    return doomed.length;
+  } catch { return 0; }
+}
