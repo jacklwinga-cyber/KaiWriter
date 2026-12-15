@@ -12,7 +12,7 @@ KaiStudio is the vector design and illustration workspace in Brand Studio (Brand
 | Objects and layers | Nested groups and named layers, thumbnails, visibility, lock, drag reorder, search, colour labels, isolate, rename, duplicate, clipping paths and masks, opacity and blend modes, reusable components with linked instances, align and distribute, numeric position, size and rotation; undo/redo for every change |
 | Colour | Solid, linear, radial and conic gradients with multiple stops, on-canvas gradient handles, a colour-field fill (soft colour spots) instead of mesh gradients, colour wheel, eyedropper where the browser supports it, HEX/RGB/HSL, document and brand palettes, harmony suggestions, contrast checks |
 | Effects (non-destructive) | Drop and inner shadow, inner and outer glow, Gaussian blur, bloom/neon, reflection, ambient light, metallic, glass, bevel, 3D extrude; a "lite effects" setting for low-powered devices |
-| Typography | Rich text: bold, italic, underline and colour on parts of one text box (Ctrl+B / Ctrl+I / Ctrl+U or the bar above the box while editing), kept in SVG, PDF, outlines and the project file; font family and weight, letter spacing, line height, alignment, text on an arc, circle or custom path, vertical text, gradient text, auto-fit, convert text to paths, font import with a licence reminder |
+| Typography | Rich text: font, size, bold, italic, underline and colour on parts of one text box (lines grow to their largest text) (Ctrl+B / Ctrl+I / Ctrl+U or the bar above the box while editing), kept in SVG, PDF, outlines and the project file; font family and weight, letter spacing, line height, alignment, text on an arc, circle or custom path, vertical text, gradient text, auto-fit, convert text to paths, font import with a licence reminder |
 | Illustration | Procedural stars, particles, clouds, mountains, dunes, stones, cacti, grass, shrubs, patterns, lens flare and light beams; the editable example **Beyond the Crimson Horizon** (New design ▸ Examples) |
 | Artboards | Several per design with their own size and background; presets (logo, app icon, social, business card, poster, flyer, magazine, book, web, wallpaper, packaging, apparel, large format) and custom sizes; duplicate; batch resize |
 | Projects | Named designs, thumbnails, search, folders, duplicate, automatic saving, version history (up to 30, named versions kept first), crash recovery, `.kwdesign` project files, per-workspace storage |
@@ -52,7 +52,7 @@ Devices with GPU rendering paint faster than this headless browser. The unit tes
 
 ## Known limits
 
-- Rich text mixes bold, italic, underline and colour only; one text box keeps one font family and size. Text on a path and vertical text use one style (their mixed styles are kept and come back when the text is straightened). An AI rewrite of a text box replaces its mixed styles (Ctrl+Z brings them back).
+- Rich text mixes font, size, bold, italic, underline and colour; letter spacing, line spacing and alignment apply to the whole text box. Text on a path and vertical text use one style (their mixed styles are kept and come back when the text is straightened). An AI rewrite of a text box replaces its mixed styles (Ctrl+Z brings them back).
 - In PDF export, gradient text, text on a path and vertical text are drawn as images; everything else stays vector.
 - The colour field is a soft-spot blend, not a true mesh gradient.
 - The eyedropper works only in browsers with the EyeDropper API (Chrome and Edge).

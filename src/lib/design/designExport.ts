@@ -1,5 +1,6 @@
 /** Export of artboards from the browser: SVG, PNG/JPEG and vector PDF. */
-import { artboardSvg, canvasMeasure, nodeSvg, type Measure } from './render';
+import { artboardSvg, canvasMeasure, nodeSvg, segFont, type Measure } from './render';
+import { hasRuns, segments } from './richText';
 import { outlineArtboardText, loadFontStack, stackMeasure, type FontStack } from './fonts';
 import { exportDesignPdf, type PdfOptions } from './pdfExport';
 import { UNIT_PT, nodeBounds, walk, type Artboard, type Design, type DesignNode, type ImageNode, type TextNode } from './model';
@@ -9,7 +10,12 @@ import { svgDataUrl, loadImage } from '../brand/logoArt';
 export async function fontsReady(a: Artboard): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
   const wanted = new Set<string>();
-  walk(a.children, (n) => { if (n.type === 'text') wanted.add(`${n.italic ? 'italic ' : ''}${n.fontWeight >= 600 ? 700 : 400} 16px "${n.fontFamily.replace(/"/g, '')}"`); });
+  const add = (family: string, weight: number, italic: boolean) => wanted.add(`${italic ? 'italic ' : ''}${weight >= 600 ? 700 : 400} 16px "${family.replace(/"/g, '')}"`);
+  walk(a.children, (n) => {
+    if (n.type !== 'text') return;
+    add(n.fontFamily, n.fontWeight, n.italic);
+    if (hasRuns(n)) for (const s of segments(n)) add(s.style.family, s.style.weight, s.style.italic);
+  });
   await Promise.all([...wanted].map((f) => document.fonts.load(f).catch(() => undefined)));
 }
 
@@ -20,14 +26,12 @@ async function exportMeasure(a: Artboard): Promise<Measure> {
   const stacks = new Map<string, FontStack>();
   const texts: TextNode[] = [];
   walk(a.children, (n) => { if (n.type === 'text') texts.push(n); });
-  const { cssFont } = await import('./render');
-  const { hasRuns, segments } = await import('./richText');
   for (const t of texts) {
     // Each style a text box uses (its own and its mixed-style parts) needs its own font file.
-    const styles = [{ weight: t.fontWeight, italic: t.italic }, ...(hasRuns(t) ? segments(t).map((s) => s.style) : [])];
+    const styles = [{ family: t.fontFamily, size: t.fontSize, weight: t.fontWeight, italic: t.italic }, ...(hasRuns(t) ? segments(t).map((s) => s.style) : [])];
     for (const st of styles) {
-      const font = cssFont({ ...t, fontWeight: st.weight, italic: st.italic });
-      if (!stacks.has(font)) stacks.set(font, await loadFontStack(t.fontFamily, st.weight, st.italic));
+      const font = segFont(t, { style: st });
+      if (!stacks.has(font)) stacks.set(font, await loadFontStack(st.family, st.weight, st.italic));
     }
   }
   return stackMeasure(stacks, base);

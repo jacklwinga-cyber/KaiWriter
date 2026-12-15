@@ -11,6 +11,7 @@ import {
 import fontkit from '@pdf-lib/fontkit';
 import { PT_PER_MM, nodeBounds, walk, type Artboard, type Design, type DesignNode, type ImageNode } from './model';
 import { isBundledFamily, loadFontStack } from './fonts';
+import { hasRuns, segments } from './richText';
 import type { PageGeometry, PdfOptions } from './pdfExport';
 import { hexToRgb, luminance, rgbToCmyk, type BrandProfile } from '../brand/brandProfile';
 
@@ -122,9 +123,11 @@ export function preflightDesign(design: Design, artboardIds: string[], o: Prefli
           if (o.colour === 'cmyk' && !isVectorImage(n)) add('info', 'image-cmyk', `“${n.name}” is converted from RGB to CMYK; bright colours may look duller in print.`, n.id);
         }
         if (n.type === 'text') {
-          if (n.fontSize < 6) add('warning', 'small-text', `“${n.name}” is ${n.fontSize} pt. Text under 6 pt can be hard to read in print.`, n.id);
-          const fam = n.fontFamily;
-          if (!isBundledFamily(fam) && !fontsSeen.has(fam)) { fontsSeen.add(fam); add('warning', 'font', `The font ${fam} is not built into KaiWriter, so the PDF uses Arimo (or a font you installed) in its place. Check the proof.`, n.id); }
+          const smallest = Math.min(n.fontSize, ...(hasRuns(n) ? segments(n).map((s) => s.style.size) : []));
+          if (smallest < 6) add('warning', 'small-text', `“${n.name}” has text at ${smallest} pt. Text under 6 pt can be hard to read in print.`, n.id);
+          for (const fam of new Set([n.fontFamily, ...(hasRuns(n) ? segments(n).map((s) => s.style.family) : [])])) {
+            if (!isBundledFamily(fam) && !fontsSeen.has(fam)) { fontsSeen.add(fam); add('warning', 'font', `The font ${fam} is not built into KaiWriter, so the PDF uses Arimo (or a font you installed) in its place. Check the proof.`, n.id); }
+          }
           if (o.colour === 'cmyk') {
             const [c, m, y, k] = cmykFor(n.colour);
             if (luminance(hexToRgb(n.colour)) < 0.04 && c + m + y > 0 && n.fontSize < 14) add('warning', 'rich-black-text', `“${n.name}” is small black text printed in four colours (C${c} M${m} Y${y} K${k}). Use 100% black (#000000) so it stays sharp.`, n.id);

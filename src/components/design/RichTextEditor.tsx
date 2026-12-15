@@ -6,7 +6,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { removeNodes, updateNode, type Artboard, type TextNode } from '../../lib/design/model';
 import { cssFont, layoutText } from '../../lib/design/render';
-import { clearRange, colourRange, rangeState, remapRuns, toggleStyle, type StyleToggle, type TextRun } from '../../lib/design/richText';
+import { clearRange, colourRange, fontRange, rangeState, remapRuns, toggleStyle, type StyleToggle, type TextRun } from '../../lib/design/richText';
+import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
+import { useLocalFontFamilies } from './useLocalFonts';
+
+const SIZES = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 60, 72, 96, 120, 144];
 import type { EditorApi, View } from './editorTypes';
 import { fitText } from './fitText';
 import { editorHtml, selectionOffsets, setSelectionOffsets, textOf } from './richEditorDom';
@@ -27,11 +31,14 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
   // Text on a path, vertical text and uppercase that changes length are drawn in one style.
   const styled = !n.textPath && !n.vertical && (n.transform !== 'uppercase' || n.text.toUpperCase().length === n.text.length);
   const node = (d: Doc): TextNode => ({ ...n, text: d.text, runs: d.runs });
+  const local = useLocalFontFamilies();
+  const fonts = [...new Set([n.fontFamily, ...BUNDLED_FONTS, ...local, ...(api.brand ? [api.brand.typography.heading.family, api.brand.typography.body.family, api.brand.typography.accent.family] : []), ...BRAND_FONTS, ...(state.family ? [state.family] : [])])];
+  const sizes = [...new Set([...SIZES, n.fontSize, ...(state.size ? [state.size] : [])])].sort((x, y) => x - y);
 
   const paint = (a2: number, b2: number) => {
     const el = ref.current;
     if (!el) return;
-    el.innerHTML = editorHtml(node(doc.current), styled);
+    el.innerHTML = editorHtml(node(doc.current), styled, view.zoom);
     setSelectionOffsets(el, a2, b2);
     lastSel.current = { a: a2, b: b2 };
     setShown(doc.current);
@@ -48,7 +55,7 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.innerHTML = editorHtml(node(doc.current), styled);
+    el.innerHTML = editorHtml(node(doc.current), styled, view.zoom);
     el.focus();
     setSelectionOffsets(el, 0, doc.current.text.length);
     // Runs once: the editor owns its content until it closes.
@@ -113,6 +120,14 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
     el?.focus();
   };
   const toggle = (what: StyleToggle) => format((t, a2, b2) => toggleStyle(t, a2, b2, what));
+  /** Font or size from the bar's lists: applies to the selection kept from before the list opened. */
+  const setFont = (patch: { family?: string; size?: number }) => {
+    const { a: a2, b: b2 } = lastSel.current;
+    const lo = Math.min(a2, b2), hi = Math.max(a2, b2);
+    ref.current?.focus();
+    if (hi <= lo) { setSelectionOffsets(ref.current!, lo, hi); api.status('Select some of the text first, then choose a font or size.'); return; }
+    change({ text: doc.current.text, runs: fontRange(node(doc.current), lo, hi, patch) }, lo, hi);
+  };
 
   const undoRedo = (redo: boolean) => {
     const from = redo ? future.current : history.current, to = redo ? history.current : future.current;
@@ -135,13 +150,21 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
     else if (k === 'y') { e.preventDefault(); undoRedo(true); }
   };
 
-  const lines = Math.max(1, layoutText({ ...node(shown), text: shown.text || ' ' }, api.measure).lines.length);
+  const boxHeight = layoutText({ ...node(shown), text: shown.text || ' ' }, api.measure).height;
   const left = (a.x + n.x) * view.zoom + view.x, top = (a.y + n.y) * view.zoom + view.y;
   const keep = (e: React.MouseEvent) => e.preventDefault(); // keeps the text selection when a button is pressed
   return (
     <div ref={wrap} className="kw-ks-rte" onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node | null)) finish(); }}>
       {styled && (
         <div className="kw-ks-rte-bar" role="toolbar" aria-label="Style the selected text" style={{ left, top: Math.max(0, top - 38) }}>
+          <select aria-label="Font of the selected text" value={state.family ?? ''} onChange={(e) => setFont({ family: e.target.value })}>
+            {!state.family && <option value="" disabled>Mixed fonts</option>}
+            {fonts.map((f) => <option key={f} value={f}>{f.replace(/^KaiWriter /, '')}</option>)}
+          </select>
+          <select aria-label="Size of the selected text" value={state.size ?? ''} onChange={(e) => setFont({ size: Number(e.target.value) })}>
+            {!state.size && <option value="" disabled>Mixed</option>}
+            {sizes.map((z) => <option key={z} value={z}>{z} pt</option>)}
+          </select>
           <button type="button" onMouseDown={keep} onClick={() => toggle('bold')} aria-pressed={state.bold} title="Bold (Ctrl+B)"><b>B</b></button>
           <button type="button" onMouseDown={keep} onClick={() => toggle('italic')} aria-pressed={state.italic} title="Italic (Ctrl+I)"><i>I</i></button>
           <button type="button" onMouseDown={keep} onClick={() => toggle('underline')} aria-pressed={state.underline} title="Underline (Ctrl+U)"><u>U</u></button>
@@ -159,7 +182,7 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
         onPaste={(e) => { e.preventDefault(); replaceSelection(e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')); }}
         onDrop={(e) => e.preventDefault()}
         style={{
-          left, top, width: n.w * view.zoom, minHeight: lines * n.fontSize * n.lineHeight * view.zoom + 4,
+          left, top, width: n.w * view.zoom, minHeight: boxHeight * view.zoom + 4,
           font: cssFont({ ...n, fontSize: n.fontSize * view.zoom }), lineHeight: n.lineHeight, letterSpacing: `${n.letterSpacing * view.zoom}px`, color: n.colour,
           textAlign: n.align === 'justify' ? 'justify' : n.align, textTransform: n.transform, transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
         }} />

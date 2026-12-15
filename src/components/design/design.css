@@ -241,4 +241,5 @@
 .kw-ks-rte-bar button{min-width:30px;height:28px;padding:0 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-primary,#111827);font-size:13px;cursor:pointer}
 .kw-ks-rte-bar button:hover{background:var(--bg-hover,#eef2f7)}
 .kw-ks-rte-bar button[aria-pressed="true"]{background:var(--accent-primary,#2563eb);color:var(--on-accent,#fff)}
+.kw-ks-rte-bar select{height:28px;max-width:150px;border:1px solid var(--border-color,#d1d5db);border-radius:6px;background:var(--bg-surface,#fff);color:var(--text-primary,#111827);font-size:12px}
 .kw-ks-rte-bar input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--border-color,#d1d5db);border-radius:6px;background:none;cursor:pointer}

@@ -8,7 +8,7 @@ import {
 } from '../../lib/design/model';
 import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
 import { fitText } from './fitText';
-import { remapRuns } from '../../lib/design/richText';
+import { remapRuns, scaleRunSizes } from '../../lib/design/richText';
 import { ColourField, EffectsPanel, Num, PaintEditor, StrokeOptions } from './StylePanels';
 import { TextExtras } from './TextExtras';
 import { useLocalFontFamilies } from './useLocalFonts';
@@ -148,7 +148,7 @@ function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextN
       <button key={k} type="button" className="kw-ds-mini" onClick={() => set({ fontFamily: f.family, fontWeight: f.weight, italic: f.style === 'italic', fontSize: f.sizePt, lineHeight: f.lineHeight, letterSpacing: f.letterSpacing, transform: f.transform })}>{k[0].toUpperCase() + k.slice(1)}</button>))}</div>}
     <label className="kw-ds-text">Font<select value={n.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })}>{fonts.map((f) => <option key={f} value={f}>{f.replace(/^KaiWriter /, '')}{PDF_SAFE.test(f) || f.startsWith('KaiWriter ') ? '' : ' *'}</option>)}</select></label>
     <div className="kw-ds-grid2">
-      <Num label="Size" value={Math.round(n.fontSize * 10) / 10} min={1} max={2000} step={0.5} suffix="pt" onChange={(v) => set({ fontSize: v })} />
+      <Num label="Size" value={Math.round(n.fontSize * 10) / 10} min={1} max={2000} step={0.5} suffix="pt" onChange={(v) => set({ fontSize: v, ...(n.runs ? { runs: scaleRunSizes(n.runs, v / n.fontSize) } : {}) })} />
       <label className="kw-ds-num"><span>Weight</span><select value={n.fontWeight} onChange={(e) => set({ fontWeight: Number(e.target.value) })}>{[300, 400, 500, 600, 700, 800, 900].map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
       <Num label="Letter spacing" value={Math.round(n.letterSpacing * 100) / 100} step={0.1} min={-50} max={200} suffix="pt" onChange={(v) => set({ letterSpacing: v })} />
       <Num label="Line height" value={n.lineHeight} step={0.05} min={0.5} max={5} onChange={(v) => set({ lineHeight: v })} />
