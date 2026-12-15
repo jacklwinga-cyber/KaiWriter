@@ -60,11 +60,14 @@ export function WritingAssistSidebarPlugin({
   const autoRan = useRef(false);
   const checkedText = useRef('');
   const requestId = useRef(0);
+  const running = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
   const [online, setOnline] = useState(false);
   const [premiumReady,setPremiumReady]=useState(premiumConnected);
-  useEffect(()=>{const update=()=>{requestId.current++;setPremiumReady(premiumConnected());setOnline(false);setIssues([]);setLoading(false);};window.addEventListener('kaiwriter-premium-changed',update);return()=>window.removeEventListener('kaiwriter-premium-changed',update);},[]);
+  useEffect(()=>{const update=()=>{requestId.current++;running.current?.abort();setPremiumReady(premiumConnected());setOnline(false);setIssues([]);setLoading(false);};window.addEventListener('kaiwriter-premium-changed',update);return()=>window.removeEventListener('kaiwriter-premium-changed',update);},[]);
 
-  useEffect(()=>{const changed=()=>{requestId.current++;setLoading(false);setIssues([]);setLastChecked(null);setProfile(null);setToneGoal(loadAdvancedPreferences().tone);};window.addEventListener('kaiwriter-writing-changed',changed);return()=>window.removeEventListener('kaiwriter-writing-changed',changed);},[]);
+  useEffect(()=>{const changed=()=>{requestId.current++;running.current?.abort();setLoading(false);setIssues([]);setLastChecked(null);setProfile(null);setToneGoal(loadAdvancedPreferences().tone);};window.addEventListener('kaiwriter-writing-changed',changed);return()=>window.removeEventListener('kaiwriter-writing-changed',changed);},[]);
 
   const visibleIssues = useMemo(() => {
     const filtered = issues.filter((issue) => !dismissed.has(issue.id));
@@ -80,6 +83,10 @@ export function WritingAssistSidebarPlugin({
 
   const runCheck = useCallback(async (nextScope: CheckScope = scope, nextTab: AssistTab = tab) => {
     const ticket = ++requestId.current;
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    setProgress(null);
     setLoading(true);
     setError(null);setNotice('');
     setScope(nextScope);
@@ -104,6 +111,8 @@ export function WritingAssistSidebarPlugin({
         accessToken, online,
         languageCode: languageToolCode,
         disabled: false,
+        signal: controller.signal,
+        onProgress: (fraction) => { if (ticket === requestId.current) setProgress(fraction); },
       });
       if(ticket!==requestId.current)return;
       if (entireText !== getPlainTextFromEditor(editor)) throw new Error('The document changed. Run the check again.');
@@ -113,9 +122,9 @@ export function WritingAssistSidebarPlugin({
       setDismissed(new Set());
       setLastChecked(Date.now());
     } catch (err) {
-      if(ticket===requestId.current)setError(err instanceof Error ? err.message : 'Could not run proofread.');
+      if(ticket===requestId.current&&!(err instanceof DOMException&&err.name==='AbortError'))setError(err instanceof Error ? err.message : 'Could not run proofread.');
     } finally {
-      if(ticket===requestId.current)setLoading(false);
+      if(ticket===requestId.current){setLoading(false);setProgress(null);if(running.current===controller)running.current=null;}
     }
   }, [editor, scope, tab, accessToken, online, languageToolCode]);
 
@@ -253,6 +262,12 @@ export function WritingAssistSidebarPlugin({
         </div>
       )}
 
+      {loading && progress !== null && progress < 1 && (
+        <p role="status" aria-live="polite" style={{ padding: '4px 12px', fontSize: 12 }}>
+          Checking the document… {Math.round(progress * 100)}%
+          <progress value={progress} max={1} aria-label="Check progress" style={{ display: 'block', width: '100%', marginTop: 4 }} />
+        </p>
+      )}
       {error && <p className={assistStyles.error} role="alert">{error}</p>}
       {notice&&<p role="status" style={{padding:12,fontSize:13}}>{notice}</p>}
 

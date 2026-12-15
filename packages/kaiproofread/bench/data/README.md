@@ -1,0 +1,14 @@
+# KaiProofread benchmark data
+
+Used only to measure the engine (`npm run bench:proofread`). Nothing here is shipped in an app.
+
+| File | What it is | Source and licence |
+| --- | --- | --- |
+| `pud.json` | 1,000 edited news and Wikipedia sentences, used as correct writing: anything flagged here counts as a false alarm | Universal Dependencies English PUD treebank, CC BY-SA 3.0 (https://github.com/UniversalDependencies/UD_English-PUD) |
+| `ewt.json` | 1,055 web sentences (blogs, reviews, e-mail) containing 1,248 real typos marked `Typo=Yes` with their correct form | Universal Dependencies English Web Treebank, CC BY-SA 4.0 (https://github.com/UniversalDependencies/UD_English-EWT) |
+| `grammar-cases.json` | 70 grammar and usage errors, each paired with its corrected sentence | Written for KaiProofread, CC0 |
+
+`pud.json` and `ewt.json` are extracts of the original treebanks (sentence text and typo
+annotations only) and keep their CC BY-SA licences; credit: the Universal Dependencies
+contributors, the PUD treebank (CoNLL 2017 shared task) and the English Web Treebank
+(Silveira et al. 2014, Linguistic Data Consortium release LDC2012T13, UD conversion).

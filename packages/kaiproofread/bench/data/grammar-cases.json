@@ -1,0 +1,495 @@
+{
+ "source": "Written for KaiProofread (CC0). Each case pairs an error with its corrected sentence.",
+ "cases": [
+  {
+   "category": "modal-of",
+   "wrong": "We could of left earlier.",
+   "right": "We could have left earlier.",
+   "original": "of",
+   "correction": "have"
+  },
+  {
+   "category": "modal-of",
+   "wrong": "You should of told me.",
+   "right": "You should have told me.",
+   "original": "of",
+   "correction": "have"
+  },
+  {
+   "category": "article",
+   "wrong": "It took a hour to arrive.",
+   "right": "It took an hour to arrive.",
+   "original": "a",
+   "correction": "an"
+  },
+  {
+   "category": "article",
+   "wrong": "She is a honest person.",
+   "right": "She is an honest person.",
+   "original": "a",
+   "correction": "an"
+  },
+  {
+   "category": "article",
+   "wrong": "He bought an new car.",
+   "right": "He bought a new car.",
+   "original": "an",
+   "correction": "a"
+  },
+  {
+   "category": "article",
+   "wrong": "This is an useful tool.",
+   "right": "This is a useful tool.",
+   "original": "an",
+   "correction": "a"
+  },
+  {
+   "category": "agreement",
+   "wrong": "He have finished the report.",
+   "right": "He has finished the report.",
+   "original": "have",
+   "correction": "has"
+  },
+  {
+   "category": "agreement",
+   "wrong": "She don't like coffee.",
+   "right": "She doesn't like coffee.",
+   "original": "don't",
+   "correction": "doesn't"
+  },
+  {
+   "category": "agreement",
+   "wrong": "They was late again.",
+   "right": "They were late again.",
+   "original": "was",
+   "correction": "were"
+  },
+  {
+   "category": "agreement",
+   "wrong": "The results is clear.",
+   "right": "The results are clear.",
+   "original": "is",
+   "correction": "are"
+  },
+  {
+   "category": "its-its",
+   "wrong": "Its a lovely day today.",
+   "right": "It's a lovely day today.",
+   "original": "Its",
+   "correction": "It's"
+  },
+  {
+   "category": "its-its",
+   "wrong": "The company changed it's name.",
+   "right": "The company changed its name.",
+   "original": "it's",
+   "correction": "its"
+  },
+  {
+   "category": "your-youre",
+   "wrong": "Your welcome to join us.",
+   "right": "You're welcome to join us.",
+   "original": "Your",
+   "correction": "You're"
+  },
+  {
+   "category": "your-youre",
+   "wrong": "I think your right about that.",
+   "right": "I think you're right about that.",
+   "original": "your",
+   "correction": "you're"
+  },
+  {
+   "category": "their-there",
+   "wrong": "Their going to the meeting.",
+   "right": "They're going to the meeting.",
+   "original": "Their",
+   "correction": "They're"
+  },
+  {
+   "category": "their-there",
+   "wrong": "I left my keys over their.",
+   "right": "I left my keys over there.",
+   "original": "their",
+   "correction": "there"
+  },
+  {
+   "category": "than-then",
+   "wrong": "She is taller then her brother.",
+   "right": "She is taller than her brother.",
+   "original": "then",
+   "correction": "than"
+  },
+  {
+   "category": "than-then",
+   "wrong": "I would rather walk then drive.",
+   "right": "I would rather walk than drive.",
+   "original": "then",
+   "correction": "than"
+  },
+  {
+   "category": "confused",
+   "wrong": "Don't loose your ticket.",
+   "right": "Don't lose your ticket.",
+   "original": "loose",
+   "correction": "lose"
+  },
+  {
+   "category": "confused",
+   "wrong": "There were less people than expected.",
+   "right": "There were fewer people than expected.",
+   "original": "less",
+   "correction": "fewer"
+  },
+  {
+   "category": "confused",
+   "wrong": "The news will effect the market.",
+   "right": "The news will affect the market.",
+   "original": "effect",
+   "correction": "affect"
+  },
+  {
+   "category": "confused",
+   "wrong": "Whose going to the party?",
+   "right": "Who's going to the party?",
+   "original": "Whose",
+   "correction": "Who's"
+  },
+  {
+   "category": "confused",
+   "wrong": "Please get off of the table.",
+   "right": "Please get off the table.",
+   "original": "off of",
+   "correction": "off"
+  },
+  {
+   "category": "confused",
+   "wrong": "We meet everyday at noon.",
+   "right": "We meet every day at noon.",
+   "original": "everyday",
+   "correction": "every day"
+  },
+  {
+   "category": "misheard",
+   "wrong": "For all intensive purposes, it is done.",
+   "right": "For all intents and purposes, it is done.",
+   "original": "all intensive purposes",
+   "correction": "all intents and purposes"
+  },
+  {
+   "category": "misheard",
+   "wrong": "They gave him free reign over the budget.",
+   "right": "They gave him free rein over the budget.",
+   "original": "free reign",
+   "correction": "free rein"
+  },
+  {
+   "category": "misheard",
+   "wrong": "We waited with baited breath.",
+   "right": "We waited with bated breath.",
+   "original": "baited breath",
+   "correction": "bated breath"
+  },
+  {
+   "category": "misheard",
+   "wrong": "It's a mute point now.",
+   "right": "It's a moot point now.",
+   "original": "mute point",
+   "correction": "moot point"
+  },
+  {
+   "category": "misheard",
+   "wrong": "I could care less about it.",
+   "right": "I couldn't care less about it.",
+   "original": "could care less",
+   "correction": "couldn't care less"
+  },
+  {
+   "category": "repeated",
+   "wrong": "The the report is ready.",
+   "right": "The report is ready.",
+   "original": "The the",
+   "correction": "The"
+  },
+  {
+   "category": "repeated",
+   "wrong": "We need to to finish today.",
+   "right": "We need to finish today.",
+   "original": "to to",
+   "correction": "to"
+  },
+  {
+   "category": "punctuation",
+   "wrong": "I saw it , then left.",
+   "right": "I saw it, then left.",
+   "original": "it ,",
+   "correction": "it,"
+  },
+  {
+   "category": "punctuation",
+   "wrong": "Wait!! Are you sure??",
+   "right": "Wait! Are you sure?",
+   "original": "!!",
+   "correction": "!"
+  },
+  {
+   "category": "capitals",
+   "wrong": "i went to the shop.",
+   "right": "I went to the shop.",
+   "original": "i",
+   "correction": "I"
+  },
+  {
+   "category": "spacing",
+   "wrong": "This is the end.the next part starts here.",
+   "right": "This is the end. The next part starts here.",
+   "original": "end.the",
+   "correction": "end. The"
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Me and him went to the shop.",
+   "right": "He and I went to the shop.",
+   "original": "Me and him",
+   "correction": "He and I"
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Between you and I, it failed.",
+   "right": "Between you and me, it failed.",
+   "original": "you and I",
+   "correction": "you and me"
+  },
+  {
+   "category": "verb-form",
+   "wrong": "I seen the film yesterday.",
+   "right": "I saw the film yesterday.",
+   "original": "seen",
+   "correction": "saw"
+  },
+  {
+   "category": "verb-form",
+   "wrong": "He did went to school.",
+   "right": "He did go to school.",
+   "original": "went",
+   "correction": "go"
+  },
+  {
+   "category": "verb-form",
+   "wrong": "She has wrote three books.",
+   "right": "She has written three books.",
+   "original": "wrote",
+   "correction": "written"
+  },
+  {
+   "category": "conditional",
+   "wrong": "If I would have known, I would have come.",
+   "right": "If I had known, I would have come.",
+   "original": "would have known",
+   "correction": "had known"
+  },
+  {
+   "category": "comma-splice",
+   "wrong": "The data shows a clear trend, it is rising.",
+   "right": "The data shows a clear trend; it is rising.",
+   "original": ", it",
+   "correction": ";"
+  },
+  {
+   "category": "spelling",
+   "wrong": "Alot of people came.",
+   "right": "A lot of people came.",
+   "original": "Alot",
+   "correction": "A lot"
+  },
+  {
+   "category": "spelling",
+   "wrong": "I recieved your letter.",
+   "right": "I received your letter.",
+   "original": "recieved",
+   "correction": "received"
+  },
+  {
+   "category": "spelling",
+   "wrong": "Please seperate the files.",
+   "right": "Please separate the files.",
+   "original": "seperate",
+   "correction": "separate"
+  },
+  {
+   "category": "spelling",
+   "wrong": "It definately works.",
+   "right": "It definitely works.",
+   "original": "definately",
+   "correction": "definitely"
+  },
+  {
+   "category": "agreement",
+   "wrong": "Each of the students have a book.",
+   "right": "Each of the students has a book.",
+   "original": "have",
+   "correction": "has"
+  },
+  {
+   "category": "agreement",
+   "wrong": "Neither of them are ready.",
+   "right": "Neither of them is ready.",
+   "original": "are",
+   "correction": "is"
+  },
+  {
+   "category": "word-choice",
+   "wrong": "Irregardless of the cost, we will go.",
+   "right": "Regardless of the cost, we will go.",
+   "original": "Irregardless",
+   "correction": "Regardless"
+  },
+  {
+   "category": "word-choice",
+   "wrong": "Could you borrow me a pen?",
+   "right": "Could you lend me a pen?",
+   "original": "borrow",
+   "correction": "lend"
+  },
+  {
+   "category": "word-choice",
+   "wrong": "We discussed about the plan.",
+   "right": "We discussed the plan.",
+   "original": "discussed about",
+   "correction": "discussed"
+  },
+  {
+   "category": "comparative",
+   "wrong": "He is more taller than me.",
+   "right": "He is taller than me.",
+   "original": "more taller",
+   "correction": "taller"
+  },
+  {
+   "category": "comparative",
+   "wrong": "This is the most best option.",
+   "right": "This is the best option.",
+   "original": "most best",
+   "correction": "best"
+  },
+  {
+   "category": "agreement",
+   "wrong": "There is many reasons.",
+   "right": "There are many reasons.",
+   "original": "is",
+   "correction": "are"
+  },
+  {
+   "category": "noun-form",
+   "wrong": "Peoples are waiting outside.",
+   "right": "People are waiting outside.",
+   "original": "Peoples",
+   "correction": "People"
+  },
+  {
+   "category": "noun-form",
+   "wrong": "I have three informations.",
+   "right": "I have three pieces of information.",
+   "original": "informations",
+   "correction": "pieces of information"
+  },
+  {
+   "category": "agreement",
+   "wrong": "He go to work by bus.",
+   "right": "He goes to work by bus.",
+   "original": "go",
+   "correction": "goes"
+  },
+  {
+   "category": "verb-form",
+   "wrong": "She can sings well.",
+   "right": "She can sing well.",
+   "original": "sings",
+   "correction": "sing"
+  },
+  {
+   "category": "their-there",
+   "wrong": "They're house is big.",
+   "right": "Their house is big.",
+   "original": "They're",
+   "correction": "Their"
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "Lets go home.",
+   "right": "Let's go home.",
+   "original": "Lets",
+   "correction": "Let's"
+  },
+  {
+   "category": "its-its",
+   "wrong": "The dog wagged it's tail.",
+   "right": "The dog wagged its tail.",
+   "original": "it's",
+   "correction": "its"
+  },
+  {
+   "category": "agreement",
+   "wrong": "We was told to wait.",
+   "right": "We were told to wait.",
+   "original": "was",
+   "correction": "were"
+  },
+  {
+   "category": "verb-form",
+   "wrong": "I am agree with you.",
+   "right": "I agree with you.",
+   "original": "am agree",
+   "correction": "agree"
+  },
+  {
+   "category": "word-choice",
+   "wrong": "He suggested me to go.",
+   "right": "He suggested that I go.",
+   "original": "suggested me to",
+   "correction": "suggested that I"
+  },
+  {
+   "category": "modal-of",
+   "wrong": "Should of known better.",
+   "right": "Should have known better.",
+   "original": "of",
+   "correction": "have"
+  },
+  {
+   "category": "noun-form",
+   "wrong": "She is the women in charge.",
+   "right": "She is the woman in charge.",
+   "original": "women",
+   "correction": "woman"
+  },
+  {
+   "category": "confused",
+   "wrong": "Could you please advice me?",
+   "right": "Could you please advise me?",
+   "original": "advice",
+   "correction": "advise"
+  },
+  {
+   "category": "confused",
+   "wrong": "The principle reason is cost.",
+   "right": "The principal reason is cost.",
+   "original": "principle",
+   "correction": "principal"
+  },
+  {
+   "category": "control",
+   "wrong": "I accept all except one.",
+   "right": "I accept all except one.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We affect change slowly.",
+   "right": "We affect change slowly.",
+   "original": "",
+   "correction": ""
+  }
+ ]
+}

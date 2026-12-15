@@ -41,6 +41,22 @@
 - Ctrl+Shift+P opens the Font dialog in its Size box, as in Word. It no longer opens
   New from Template (still in the File menu), which left the open document.
 
+### Proofreading engine (KaiProofread 1.1)
+- **Whole documents of any length** are checked. The check used to stop at 100,000 characters,
+  100 misspellings and 150 grammar points; a 50-page document now gets every finding.
+- **One background language worker** does all spelling, grammar and style checks, so typing stays
+  responsive during a long check. It keeps its dictionaries loaded between checks (about a tenth of
+  a second saved each time) and closes after five idle minutes.
+- **Progress and cancelling:** Spelling & Grammar shows how far a long check has got, and starting
+  a new check stops the old one.
+- **Spelling moved into KaiProofread**, so KaiNotes and KaiKeys can use the same rules. It now skips
+  links, e-mail addresses, code, file paths, acronyms, names with inner capitals (KaiWriter, iPhone)
+  and words joined to digits, and puts the likeliest correction first (a swapped pair of letters,
+  as in "teh", comes before other one-letter changes).
+- **Benchmarks:** `npm run bench:proofread` measures false alarms on 1,000 edited sentences, recall on
+  1,248 real typos and 68 grammar errors, and speed. Results are in KAIPROOFREAD_BENCHMARKS.md, and the
+  normal test run fails if accuracy falls below them.
+
 ### Known limits
 - Complex Word layouts can differ slightly from Word; the import report lists what was not kept.
 - PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified.

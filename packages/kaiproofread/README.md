@@ -24,6 +24,27 @@ Options: `language` (default `en-GB`), `checks` (switch off `grammar`,
 `spelling`, `punctuation`, `clarity` or `tone`), `tone`, `style`, `limit`.
 Offsets are UTF-16 positions in the input string.
 
+## Spelling and long documents
+
+The engine has no dictionary of its own; pass any object with `correct(word)` and
+`suggest(word)` (KaiWriter passes a Hunspell dictionary loaded with nspell):
+
+```ts
+import { proofread, proofreadDocument } from '@kainoter/kaiproofread';
+
+proofread('I recieve it.', { dictionary, accepted: ['Prowire'] });
+// → a 'spelling' finding for "recieve" with suggestions ranked closest first
+
+for (const step of proofreadDocument(longText, { dictionary, chunkSize: 8000 })) {
+  report(step.done / step.total, step.findings); // offsets are in the whole text
+}
+```
+
+`proofreadDocument` splits at paragraph breaks (then sentence ends, then spaces), so no rule sees
+half a sentence, and shares the spelling cache between chunks. `spellingFindings`,
+`rankSuggestions`, `splitIntoChunks` and `maskNonProse` are exported for apps that want only part
+of this.
+
 ## Apps that can't run TypeScript
 
 `rules/kaiproofread-rules.json` holds the word lists (misheard phrases,
@@ -35,6 +56,11 @@ fails if it is out of date.
 
 - KaiWriter: live checking, Spelling & Grammar, Writing Suggestions, Word Count readability
 - KaiNotes (web): Writing Tools ▸ Proofread (a vendored copy in `app/src/lib/kaiproofread`)
+
+## Benchmarks
+
+`npm run bench:proofread` (from the KaiWriter root) writes `docs/KAIPROOFREAD_BENCHMARKS.md`
+and `bench/baseline.json`; the data and its licences are in `bench/data/README.md`.
 
 ## Tests
 
