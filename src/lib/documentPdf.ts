@@ -36,7 +36,8 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   for(let offset=0,index=0;offset<canvas.height-Math.max(2,Math.ceil(scale*2));offset+=sliceHeight,index++){
    if(signal?.aborted)throw new Error('Conversion cancelled.');if(index)pdf.addPage();page.height=Math.min(sliceHeight,canvas.height-offset);
    const context=page.getContext('2d');if(!context)throw new Error('Could not render PDF.');context.drawImage(canvas,0,offset,canvas.width,page.height,0,0,page.width,page.height);
-   pdf.addImage(page.toDataURL('image/png'),'PNG',0,0,width/20,page.height/(canvas.width/(width/20)));
+   // FAST: a lighter deflate. The default level searched long runs of white for minutes on short, sparse documents.
+   pdf.addImage(page.toDataURL('image/png'),'PNG',0,0,width/20,page.height/(canvas.width/(width/20)),undefined,'FAST');
    drawTextLayerPage(pdf,textLayer,index,(width/20)/pageWidth,unicodeFont);
    if(layout.printBoundary){const frame=boundaryDesign(layout.boundaryDesign);const weight=boundaryThickness(layout.boundaryThickness);pdf.setDrawColor(frame.color);pdf.setLineWidth(weight);pdf.setLineDashPattern(frame.style==='dashed'?[5,3]:[],0);const w=width/20,h=height/20;pdf.rect(14,14,w-28,h-28);if(frame.style==='double'||['artdeco','certificate','botanical'].includes(frame.id)){pdf.setLineWidth(Math.max(.5,weight/3));pdf.rect(20,20,w-40,h-40);}if(['artdeco','certificate','botanical'].includes(frame.id)){for(const x of [24,w-24])for(const y of [24,h-24]){pdf.circle(x,y,3,'S');}}pdf.setLineDashPattern([],0);}
 
