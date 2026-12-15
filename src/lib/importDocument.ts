@@ -47,6 +47,8 @@ export function htmlToEditorState(html:string,savedStyles:SavedStyles|null=null)
  editor.update(()=>{
   // Bookmark ids move to a data attribute first: the sanitizer drops ids that clash with browser names ("target", "name"…).
   const dom=sanitizedDocumentDom(html.replace(/<a id="([A-Za-z][\w-]{0,39})">/g,'<a data-kw-anchor="$1">'));
+  // KaiWriter's HTML export lists note text after the body; the notes themselves come back from their marks.
+  if(dom.querySelector('sup[data-note]'))for(const s of Array.from(dom.querySelectorAll('section[data-notes]')))s.remove();
   if(dom.body.querySelectorAll('*').length>50000)throw new Error('This document contains too many elements. Split it into smaller files.');
   // Word bookmarks (<a id> with no address) in headings become heading anchors, so links to them keep working.
   const headingAnchors:Array<{text:string;anchor:string}>=[];

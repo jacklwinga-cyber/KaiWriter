@@ -107,20 +107,37 @@ export function richPieces(t: TextNode, measure: Measure): TextNode[] {
   const lay = layoutText(t, measure);
   const out: TextNode[] = [];
   for (const l of lay.lines) {
+    const parts = segs.map((s) => ({ s, lo: Math.max(l.start, s.a), hi: Math.min(l.end, s.b) })).filter((p) => p.hi > p.lo);
+    // Justified lines (not the last of a paragraph): the spare width goes into the spaces, as in plain text.
+    let gap = 0;
+    const lineText = content.slice(l.start, l.end).replace(/\s+$/, '');
+    const spaces = (lineText.match(/ /g) ?? []).length;
+    if (t.align === 'justify' && !l.last && spaces) {
+      const natural = parts.reduce((sum, p) => sum + measure(content.slice(p.lo, Math.min(p.hi, l.start + lineText.length)), segFont(t, p.s), t.letterSpacing) + t.letterSpacing, -t.letterSpacing);
+      gap = Math.max(0, (t.w - natural) / spaces);
+    }
     let x = l.x;
-    for (const s of segs) {
-      const lo = Math.max(l.start, s.a), hi = Math.min(l.end, s.b);
-      if (hi <= lo) continue;
-      const text = content.slice(lo, hi);
-      const w = measure(text, segFont(t, s), t.letterSpacing);
+    for (const { s, lo, hi } of parts) {
       const piece = { fontFamily: s.style.family, fontSize: s.style.size, lineHeight: t.lineHeight };
-      out.push({
-        ...t, id: `${t.id}:${lo}`, runs: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
-        x, y: l.baseline - firstBaseline(piece), w: w + piece.fontSize, align: 'left', fontFamily: piece.fontFamily, fontSize: piece.fontSize,
-        fontWeight: s.style.weight, italic: s.style.italic, underline: s.style.underline, colour: s.style.colour,
-        ...(s.own.colour ? { fillPaint: undefined } : {}),
-      });
-      x += w + t.letterSpacing;
+      const place = (text: string, at: number) => {
+        const w = measure(text, segFont(t, s), t.letterSpacing);
+        out.push({
+          ...t, id: `${t.id}:${at}`, runs: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
+          x, y: l.baseline - firstBaseline(piece), w: w + piece.fontSize, align: 'left', fontFamily: piece.fontFamily, fontSize: piece.fontSize,
+          fontWeight: s.style.weight, italic: s.style.italic, underline: s.style.underline, colour: s.style.colour,
+          ...(s.own.colour ? { fillPaint: undefined } : {}),
+        });
+        return w;
+      };
+      const text = content.slice(lo, hi);
+      if (!gap) { x += place(text, lo) + t.letterSpacing; continue; }
+      // Word by word, so each space can be widened.
+      let at = lo;
+      for (const chunk of text.split(/( +)/).filter(Boolean)) {
+        if (/^ +$/.test(chunk)) x += measure(chunk, segFont(t, s), t.letterSpacing) + t.letterSpacing + gap * chunk.length;
+        else x += place(chunk, at) + t.letterSpacing;
+        at += chunk.length;
+      }
     }
   }
   return out;

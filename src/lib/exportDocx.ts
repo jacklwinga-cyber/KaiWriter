@@ -380,7 +380,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   if(notes.has(node.$?.generatedReference??''))continue;
   if(['paragraph','heading','quote','listitem'].includes(node.type)) {
    const heading=node.type==='heading'?({h1:HeadingLevel.HEADING_1,h2:HeadingLevel.HEADING_2,h3:HeadingLevel.HEADING_3,h4:HeadingLevel.HEADING_4,h5:HeadingLevel.HEADING_5,h6:HeadingLevel.HEADING_6}[node.tag??'h1']):undefined;
-   const named=typeof node.$?.kwStyle==='string'?node.$.kwStyle:undefined;
+   const named=typeof node.$?.kwStyle==='string'?node.$.kwStyle:node.type==='quote'?'Quote':undefined;
    result.push(new Paragraph({...(named?styledParagraphOptions(node,named):{...paragraphOptions(node),heading}),...paragraphMarkRevision(node),children:[...columnBreakRun(node),...(node.type==='heading'?headingWrapped:captionWrapped)(node as RefNode,await inline(node.children,notes))]}));
    result.push(...captionParagraphs(node.children));
   } else if(node.type==='toc') {
@@ -547,8 +547,9 @@ export async function addTextWatermark(blob:Blob,watermark:TextWatermark,content
 function documentStylesFor(root:SerializedNode|undefined,layout:PageLayout){
  const base={run:{font:layout.designFont??'Arial',size:22},paragraph:{spacing:{after:120}}};
  const saved=parseSavedStyles(root?.$?.kwStyles);
- if(!saved)return {default:{document:base}};
- const own=docxStyles(saved) as {default:Record<string,{run?:object;paragraph?:object}>;paragraphStyles:unknown[]};
+ // Always write the styles Word's blank document lacks (Quote, Caption…), so a quote or
+ // caption keeps its style when the file is opened again, even with no saved styles.
+ const own=docxStyles(saved??null) as {default:Record<string,{run?:object;paragraph?:object}>;paragraphStyles:unknown[]};
  const doc=own.default.document;
  return {...own,default:{...own.default,document:{run:{...base.run,...doc?.run},paragraph:{...base.paragraph,...doc?.paragraph}}}} as unknown as import('docx').IStylesOptions;
 }
