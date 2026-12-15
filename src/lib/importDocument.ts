@@ -144,8 +144,9 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
  } else if(ext==='doc') {
   const {wordBinaryToHtml}=await import('./wordBinary');
-  const {html,warnings:docWarnings}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
+  const {html,warnings:docWarnings,pageLayout:docLayout}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
   content=htmlToEditorState(html);
+  if(docLayout)pageLayout={...pageLayout,...docLayout};
   warnings.push(...docWarnings);
  } else if(ext==='rtf') {
   const {rtfToHtml}=await import('./rtfDocument');

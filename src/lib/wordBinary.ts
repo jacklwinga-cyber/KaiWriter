@@ -11,7 +11,9 @@
  */
 import { CP1252 } from './rtfDocument';
 
-export interface WordBinaryResult { html: string; warnings: string[] }
+import { wordPageLayout, type PageLayout } from './pageLayout';
+
+export interface WordBinaryResult { html: string; warnings: string[]; pageLayout?: PageLayout }
 
 class DocError extends Error {}
 const OLD_WORD = 'This document was saved by an older version of Word (Word 95 or earlier), which KaiWriter cannot open. Open it in Word or LibreOffice and save it as .docx.';
@@ -402,6 +404,50 @@ export async function wordBinaryToHtml(bytes: Uint8Array): Promise<WordBinaryRes
   }
 }
 
+/** The first section's page size, margins, numbering and title-page setting (PlcfSed then SEPX), and facing pages (DOP). */
+function sectionLayout(doc: Bytes, table: Bytes, [fcSed, lcbSed]: [number, number], [fcDop, lcbDop]: [number, number]): PageLayout {
+  let width = 12240, height = 15840, left = 1800, right = 1800, top = 1440, bottom = 1440;
+  let titlePage = false, restart = false, start = 1, nfc = 0;
+  try {
+    // PlcfSed: (n + 1) cps, then n 12-byte SEDs; fcSepx is at offset 2 of each.
+    const n = (lcbSed - 4) / 16;
+    if (Number.isInteger(n) && n >= 1) {
+      const fcSepx = table.i32(fcSed + (n + 1) * 4 + 2);
+      if (fcSepx > 0) {
+        const cb = doc.i16(fcSepx);
+        if (cb > 0) {
+          for (const sp of sprms(doc, fcSepx + 2, fcSepx + 2 + cb)) {
+            const u = () => doc.u16(sp.at), i = () => doc.i16(sp.at), b = () => doc.u8(sp.at);
+            switch (sp.op) {
+              case 0xb01f: width = u(); break;
+              case 0xb020: height = u(); break;
+              case 0xb021: left = u(); break;
+              case 0xb022: right = u(); break;
+              case 0x9023: top = Math.abs(i()); break;
+              case 0x9024: bottom = Math.abs(i()); break;
+              case 0x300a: titlePage = b() !== 0; break;
+              case 0x3011: restart = b() !== 0; break;
+              case 0x501c: start = u(); break;
+              case 0x300e: nfc = b(); break;
+            }
+          }
+        }
+      }
+    }
+  } catch { /* a damaged section table keeps Word's defaults */ }
+  const ok = (v: number, max: number, d: number) => (Number.isFinite(v) && v > 0 && v <= max ? v : d);
+  width = ok(width, 31680, 12240); height = ok(height, 31680, 15840);
+  const margins = { top, right, bottom, left };
+  const margin = { getAttribute: (k: string) => String(margins[k.slice(2) as keyof typeof margins]), hasAttribute: () => true } as unknown as Element;
+  const layout = wordPageLayout(width, height, margin);
+  if (titlePage) layout.differentFirstPage = true;
+  if (restart && start >= 0 && start < 32768) layout.pageNumberStart = start;
+  const fmt = ({ 1: 'upperRoman', 2: 'lowerRoman', 3: 'upperLetter', 4: 'lowerLetter' } as const)[nfc as 1 | 2 | 3 | 4];
+  if (fmt) layout.pageNumberFormat = fmt;
+  try { if (lcbDop >= 2 && (table.u8(fcDop) & 1)) layout.differentOddEven = true; } catch { /* no DOP */ }
+  return layout;
+}
+
 function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult {
   const doc = stream('WordDocument');
   if (!doc) throw new DocError('This file has no Word text in it. If it is an Excel or PowerPoint file, open it in that program.');
@@ -632,9 +678,68 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
 
   // The main text ends with a paragraph mark; leave it out of the last paragraph's text.
   const html = story(0, ccpText, false);
-  warnings.push('Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes and PNG or JPEG pictures. Headers, footers, comments, text boxes and page layout are not imported.');
+
+  /** A header or footer story as KaiWriter's header text: one line per paragraph, fields as tokens. */
+  const headerText = (from: number, to: number): string => {
+    const lines: string[] = [];
+    let line = '';
+    const fields: { inst: string; result: boolean; token: string | null }[] = [];
+    const token = (inst: string) => (/^\s*(NUMPAGES|SECTIONPAGES)\b/i.test(inst) ? '{pages}' : /^\s*PAGE\b/i.test(inst) ? '{page}' : /^\s*TITLE\b/i.test(inst) ? '{title}' : /^\s*(DATE|CREATEDATE|SAVEDATE|PRINTDATE|TIME)\b/i.test(inst) ? '{date}' : null);
+    const endLine = (fc: number | undefined) => {
+      const jc = fc === undefined ? 0 : findRun(papx, fc)?.jc ?? 0;
+      const text = line.replace(/^ +| +$/g, '').replace(/[\t ]+$/, '');
+      if (text.trim()) lines.push(text.includes('\t') ? text : jc === 1 ? `\t${text}` : jc === 2 ? `\t\t${text}` : text);
+      line = '';
+    };
+    for (let cp = from; cp < to; cp += 1) {
+      const ch = chars[cp];
+      if (ch === undefined) continue;
+      const fc = fcs[cp];
+      const code = ch.charCodeAt(0);
+      const cpx = findRun(chpx, fc) ?? {};
+      if (code === 0x13) { fields.push({ inst: '', result: false, token: null }); continue; }
+      if (code === 0x14 && fields.length) { const f = fields[fields.length - 1]; f.result = true; f.token = token(f.inst); if (f.token && !fields.slice(0, -1).some((g) => g.token || !g.result)) line += f.token; continue; }
+      if (code === 0x15 && fields.length) { const f = fields.pop()!; if (!f.result) { const t = token(f.inst); if (t && !fields.some((g) => !g.result)) line += t; } continue; }
+      const open = fields.find((f) => !f.result || f.token);
+      if (open) { const last = fields[fields.length - 1]; if (!last.result) last.inst += ch; continue; }
+      if (cpx.del || cpx.vanish) continue;
+      if (code === 0x0d || code === 0x07 || code === 0x0b) { endLine(code === 0x0b ? undefined : fc); continue; }
+      if (code === 0x09) { line += '\t'; continue; }
+      if (code === 0x1e) { line += '‑'; continue; }
+      if (code < 0x20 || cpx.spec) continue;
+      line += ch;
+    }
+    if (line) endLine(undefined);
+    return lines.join('\n');
+  };
+
+  // Headers and footers (PlcfHdd): six note separators, then six stories per section:
+  // even header, odd header, even footer, odd footer, first-page header, first-page footer.
+  const pageLayout = sectionLayout(doc, table, fcLcb(6), fcLcb(31));
+  let headerStories = 0;
+  const [fcHdd, lcbHdd] = fcLcb(11);
+  if (ccpHdd > 0 && lcbHdd >= 4 * 13) {
+    const n = lcbHdd / 4;
+    const base = ccpText + ccpFtn;
+    const at = (k: number) => table.u32(fcHdd + k * 4);
+    const text = (k: number) => {
+      if (k + 1 >= n) return '';
+      const a = at(k), b = at(k + 1);
+      if (!(b > a) || a > ccpHdd || b > ccpHdd) return '';
+      return headerText(base + a, base + b);
+    };
+    const [evenH, oddH, evenF, oddF, firstH, firstF] = [6, 7, 8, 9, 10, 11].map(text);
+    if (oddH) pageLayout.headerText = oddH;
+    if (oddF) pageLayout.footerText = oddF;
+    if (pageLayout.differentFirstPage) { pageLayout.firstHeaderText = firstH; pageLayout.firstFooterText = firstF; }
+    if (pageLayout.differentOddEven) { pageLayout.evenHeaderText = evenH; pageLayout.evenFooterText = evenF; }
+    headerStories = [oddH, oddF, evenH, evenF, firstH, firstF].filter(Boolean).length;
+  }
+  if (!pageLayout.differentOddEven) { delete pageLayout.evenHeaderText; delete pageLayout.evenFooterText; }
+
+  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures, page size and margins${headerStories ? ', headers and footers' : ''}. Comments, text boxes and drawn shapes are not imported; only the first section's page settings are used.`);
   if (unsupportedPictures) warnings.push(`${unsupportedPictures} picture${unsupportedPictures === 1 ? ' is' : 's are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures === 1 ? 'was' : 'were'} left out.`);
   if (deletions) warnings.push('Tracked changes were accepted: deleted text is left out and inserted text is kept.');
   if (drawings) warnings.push(`${drawings} floating picture${drawings === 1 ? ' or shape was' : 's or shapes were'} left out.`);
-  return { html, warnings };
+  return { html, warnings, pageLayout };
 }
