@@ -12,7 +12,8 @@ export function useFileActions(handler: (action:string)=>void|Promise<void>) {
     const local=(e:Event)=>run((e as CustomEvent<string>).detail);
     const keys=(e:KeyboardEvent)=>{
       if(isTauri()||!(e.metaKey||e.ctrlKey)||e.altKey||document.querySelector('[aria-modal="true"]'))return;
-      const action=({n:'new',o:'open',s:e.shiftKey?'saveas':'save',p:e.shiftKey?'template':'print'} as Record<string,string>)[e.key.toLowerCase()];
+      // Ctrl+N and Ctrl+O only without Shift: Ctrl+Shift+N is Word's Normal style shortcut.
+      const action=({n:e.shiftKey?'':'new',o:e.shiftKey?'':'open',s:e.shiftKey?'saveas':'save',p:e.shiftKey?'template':'print'} as Record<string,string>)[e.key.toLowerCase()];
       if(action){e.preventDefault();run(action);}
     };
     window.addEventListener('kaiwriter-file-action',local);window.addEventListener('keydown',keys);

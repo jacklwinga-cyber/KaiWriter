@@ -254,8 +254,21 @@ export class TocNode extends DecoratorNode<ReactNode> {
 
   static getType(): string { return TOC_TYPE; }
   static clone(node: TocNode): TocNode { return new TocNode(node.__levels, node.__entries, node.__key); }
-  /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
-  static importDOM(): null { return null; }
+  /** KaiWriter's own HTML export (<nav data-toc>); other web pages have none. */
+  static importDOM(): DOMConversionMap {
+    return {
+      nav: (el: HTMLElement) => (el.hasAttribute('data-toc') ? {
+        priority: 3,
+        conversion: (e: HTMLElement) => {
+          const entries = normalizeTocEntries(Array.from(e.querySelectorAll('p')).map((p) => {
+            const [text, page = ''] = (p.textContent ?? '').split('\t');
+            return { level: Number(p.getAttribute('data-level')) || 1, text, anchor: p.getAttribute('data-anchor') || null, page };
+          }));
+          return { node: $createTocNode(Number(e.getAttribute('data-toc')) || 3, entries), forChild: () => null };
+        },
+      } : null),
+    };
+  }
   constructor(levels = 3, entries: TocEntry[] = [], key?: NodeKey) {
     super(key);
     this.__levels = levels;
@@ -271,6 +284,8 @@ export class TocNode extends DecoratorNode<ReactNode> {
     nav.setAttribute('data-toc', String(this.__levels));
     for (const e of this.__entries) {
       const p = document.createElement('p');
+      p.setAttribute('data-level', String(e.level));
+      if (e.anchor) p.setAttribute('data-anchor', e.anchor);
       p.textContent = `${e.text}\t${e.page}`;
       nav.appendChild(p);
     }

@@ -15,6 +15,7 @@ import {
 import { listVersions, saveVersion, type DocumentVersion } from '../../lib/versionStore';
 import type { DocumentBranding } from '../../lib/branding';
 import { DEFAULT_BRAND_COLOR } from '../../lib/branding';
+import { useDialogFocus } from './useDialogFocus';
 
 interface ModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export function SettingsModal({ isOpen, onClose, children }: ModalProps & {child
   const [previousOpen,setPreviousOpen]=useState(isOpen);
   if(previousOpen!==isOpen){setPreviousOpen(isOpen);if(isOpen&&isDev)setQaStatus(getLegacyPinProQaStatus());}
 
+  useDialogFocus(onClose, isOpen);
   if (!isOpen) return null;
 
   const runQaAction = (action: () => void) => {
@@ -39,7 +41,7 @@ export function SettingsModal({ isOpen, onClose, children }: ModalProps & {child
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: isDev ? '440px' : undefined }} onClick={e => e.stopPropagation()}>
+      <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Settings" style={{ ...modalStyle, width: isDev ? '440px' : undefined }} onClick={e => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Settings</h2>
           <button onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
@@ -184,6 +186,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
   }
 
 
+  useDialogFocus(onClose, isOpen);
   if (!isOpen) return null;
 
   const handleCreatePin = async () => {
@@ -278,7 +281,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: '420px' }} onClick={e => e.stopPropagation()}>
+      <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Account" style={{ ...modalStyle, width: '420px' }} onClick={e => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Account</h2>
           <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
@@ -523,6 +526,7 @@ export function ProUpgradeModal({ isOpen, onClose, reason }: ModalProps & { reas
   const [loading, setLoading] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
 
+  useDialogFocus(onClose, isOpen);
   if (!isOpen) return null;
 
   const handleStartTrial = async () => {
@@ -545,7 +549,7 @@ export function ProUpgradeModal({ isOpen, onClose, reason }: ModalProps & { reas
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: '440px' }} onClick={e => e.stopPropagation()}>
+      <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="KaiWriter Pro" style={{ ...modalStyle, width: '440px' }} onClick={e => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={20} style={{ color: 'var(--accent-gold)' }} /> KaiWriter Pro
@@ -638,6 +642,7 @@ export function VersionHistoryModal({
       .finally(()=>{if(active)setLoadedFor(documentId);});
     return()=>{active=false;};
   },[isOpen,documentId,isPro]);
+  useDialogFocus(onClose,isOpen);
   if(!isOpen)return null;
   const handleManualSnapshot=async()=>{
     if(saving)return;setSaving(true);setHistoryError('');
@@ -657,7 +662,7 @@ export function VersionHistoryModal({
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: '480px', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
+      <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Version History" style={{ ...modalStyle, width: '480px', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <History size={20} /> Version History
@@ -753,6 +758,7 @@ export function BrandSettingsModal({
   }
 
 
+  useDialogFocus(onClose, isOpen);
   if (!isOpen) return null;
 
   const handleLogoUpload = (file: File | null) => {
@@ -778,7 +784,7 @@ export function BrandSettingsModal({
 
   return (
     <div style={overlayStyle} onClick={onClose}>
-      <div style={{ ...modalStyle, width: '440px' }} onClick={(e) => e.stopPropagation()}>
+      <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Document branding" style={{ ...modalStyle, width: '440px' }} onClick={(e) => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Palette size={20} /> Document Branding

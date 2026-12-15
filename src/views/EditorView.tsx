@@ -543,12 +543,15 @@ function EditorLayout({
             setOrientation={setOrientation}
             margins={margins}
             setMargins={setMargins}
-            onOpenStyles={() => setIsRightSidebarOpen(true)}
+            // Opening a pane leaves Focus mode, which hides every pane.
+            onOpenStyles={() => { setIsFocusMode(false); setIsRightSidebarOpen(true); }}
             onOpenNavigation={() => {
+              setIsFocusMode(false);
               setLeftPane('navigation');
               setIsLeftSidebarOpen(true);
             }}
             onOpenComments={() => {
+              setIsFocusMode(false);
               setLeftPane('comments');
               setIsLeftSidebarOpen(true);
             }}

@@ -55,7 +55,7 @@ function previewHtml(json: string): string {
   try {
     const editor = createEditor({ nodes: EDITOR_NODES, onError: (e) => { throw e; } });
     editor.setEditorState(editor.parseEditorState(json));
-    return editor.getEditorState().read(() => $generateHtmlFromNodes(editor, null));
+    return editor.read(() => $generateHtmlFromNodes(editor, null));
   } catch {
     return `<pre style="white-space:pre-wrap;font:inherit">${escape(lexicalToPlainText(JSON.parse(json)))}</pre>`;
   }

@@ -33,9 +33,12 @@ endnote. Any difference not listed below fails the test.
 
 ## Known losses
 
+A table of contents now survives HTML and Markdown: KaiWriter writes it in a form it reads back
+(a hidden comment in Markdown, a marked `<nav>` in HTML), so it reopens as a table of contents
+that Update Table refreshes.
+
 | Format | What is lost |
 | --- | --- |
-| HTML, Markdown | A table of contents becomes its entries as plain text, not a live table of contents. Every heading and word is kept. |
 | Plain text | Everything except the words and paragraph breaks: headings, lists, tables, pictures, notes, formatting. |
 | Markdown | Page layout, colours, fonts, alignment, comments, merged table cells (split so columns line up), picture sizes and positions. Tracked changes are saved as if accepted. |
 | HTML | Page layout, headers and footers, comments. Tracked changes are saved as if accepted. |

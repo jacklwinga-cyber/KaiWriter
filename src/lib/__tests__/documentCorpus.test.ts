@@ -37,10 +37,7 @@ function measure(state: State): Record<Measure, string> {
 }
 
 /** What each format cannot carry, per file: format → measures that may change. */
-const KNOWN_LOSSES: Record<string, Partial<Record<Format, Measure[]>>> = {
-  // A table of contents becomes its entries as plain text (no live field) in HTML, Markdown and text.
-  '12-toc.docx': { html: ['words'], md: ['words'] },
-};
+const KNOWN_LOSSES: Record<string, Partial<Record<Format, Measure[]>>> = {};
 // Plain text keeps only words: structure and notes are not part of a .txt file.
 const TXT_KEEPS: Measure[] = ['words'];
 
@@ -106,5 +103,20 @@ describe('structures found missing by the corpus', () => {
     const st = { root: { type: 'root', children: [{ type: 'quote', children: [{ type: 'text', text: 'Quoted words', format: 0 }] }] } };
     const back = JSON.parse((await importDocumentFile(asFile(await readBlob(await lexicalToDocxBlob(st as never, 'q')), 'q.docx'))).content) as State;
     expect(all(back.root).some((n) => n.type === 'quote')).toBe(true);
+  });
+});
+
+describe('table of contents through HTML and Markdown', () => {
+  it('reopens as a table of contents with its entries', async () => {
+    const file = '12-toc.docx';
+    const opened = await importDocumentFile(asFile(readFileSync(path.resolve(__dirname, 'fixtures/docx', file)), file));
+    const state = JSON.parse(opened.content) as State;
+    const toc = (s: State) => all(s.root).filter((n) => n.type === 'toc').map((n) => JSON.stringify((n as unknown as { entries: unknown }).entries));
+    expect(toc(state).length).toBe(1);
+    for (const format of ['html', 'md'] as const) expect(toc(await roundTrip(format, state, opened.pageLayout, file))).toEqual(toc(state));
+    // Markdown viewers show the entries as a list; the settings sit in a hidden comment.
+    const md = editorStateToMarkdown(state);
+    expect(md).toMatch(/^<!-- kw:toc \{/m);
+    expect(md).toMatch(/^- \S/m);
   });
 });
