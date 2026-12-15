@@ -41,6 +41,17 @@
 - Ctrl+Shift+P opens the Font dialog in its Size box, as in Word. It no longer opens
   New from Template (still in the File menu), which left the open document.
 
+### Thesaurus and word data (KaiLexicon 1.0)
+- **Review ▸ Thesaurus (Shift+F7)** shows words with a similar meaning, opposites and more
+  general words for the word at the caret, grouped by meaning, from WordNet 3.1. Click a word to
+  replace the one in the document (Ctrl+Z undoes it); the arrow beside it looks that word up.
+  The data downloads only when the thesaurus is first used and then works offline.
+- **Spelling suggestions** are ordered by how common each word is, so the likeliest correction
+  comes first more often (first-choice fixes for misspellings: 42.4% → 43.9% on the benchmark).
+- **Subject word packs** (Settings ▸ Advanced proofreading): legal, medical, finance and
+  business, technology, and academic and science words the spelling dictionary does not know.
+  Each is a dictionary add-on you can switch off, export or remove.
+
 ### Workspace data
 - **Delete this workspace from this device** (Settings ▸ Workspace protection): after typing DELETE,
   it removes everything one workspace keeps on the device: documents and their history, brand and

@@ -1,4 +1,5 @@
 import {AdvancedWritingSettings} from '../../ui/AdvancedWritingSettings';
+import {openThesaurus} from '../thesaurus/thesaurusPane';
 import {addonAlternatives} from '../../../lib/advancedWriting';
 import {useEditorPreferences} from '../../../contexts/useEditorPreferences';
 import {applyImportantText} from '../../../lib/importantText';
@@ -27,10 +28,10 @@ export function WritingTools(){
   </details>
   <details><summary>Alternative words</summary>
    <p>Local word bank for common words. Alternatives can change meaning; review before replacing.</p>
-   <button type="button" onClick={pick}>Use selected word</button>
+   <button type="button" onClick={pick}>Use selected word</button> <button type="button" onClick={openThesaurus}>Open the thesaurus (Shift+F7)</button>
    <input aria-label="Find alternative words" placeholder="Try important, clear or improve" value={lookup} onChange={event=>{setLookup(event.target.value);setTarget(null);}} style={{width:'100%',boxSizing:'border-box'}}/>
    <div>{alternatives.map(word=><button type="button" key={word} onClick={()=>target?replace(word):setMessage(`Select “${lookup}” in the document, then choose Use selected word to replace it.`)}>{word}</button>)}</div>
-   {lookup&&!alternatives.length&&<p>No alternatives in the local word bank for this word. Spelling suggestions are available through Check grammar &amp; spelling.</p>}
+   {lookup&&!alternatives.length&&<p>No alternatives in the local word bank for this word. Try the thesaurus (Shift+F7), which covers about 75,000 words.</p>}
   </details>
   <details><summary>Proofreading settings &amp; add-ons</summary><AdvancedWritingSettings onApplyImportant={()=>setMessage(applyImportantText(editor)?'Important style applied. Use Undo to restore it.':'Select text in the document first.')}/></details>
   {message&&<p role="status">{message}</p>}

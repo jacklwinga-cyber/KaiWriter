@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { $createParagraphNode, $createTextNode, $getRoot, createEditor } from 'lexical';
+import { commonnessRank, handleLanguageRequest, type LanguageReply } from '../languageService';
+import { baseForms, lookUp, matchCase, setThesaurusLoader } from '../thesaurus';
+import { withSubjectPack, withoutSubjectPack, isSubjectPackInstalled } from '../subjectPacks';
+import { $wordAtSelection, replaceTarget } from '../../components/editor/thesaurus/thesaurusSelection';
+import type { ProofContext } from '../offlineProofreading';
+import { DEFAULT_ADVANCED } from '../advancedWriting';
+
+const root = path.resolve(__dirname, '../../..');
+const publicJson = (rel: string) => JSON.parse(readFileSync(path.join(root, 'public', rel), 'utf8'));
+setThesaurusLoader(async (key) => publicJson(`lexicon/thesaurus/${key}.json`));
+
+const ctx = (accepted: string[] = []): ProofContext => ({
+  language: 'en-US', prefs: { ...DEFAULT_ADVANCED, grammar: false, punctuation: false, clarity: false } as never,
+  addons: [], accepted, includeSuggestions: false,
+} as ProofContext);
+async function check(text: string, accepted: string[] = []) {
+  const replies: LanguageReply[] = [];
+  await handleLanguageRequest({ id: 1, op: 'document', text, ctx: ctx(accepted) }, (r) => replies.push(r));
+  return replies.flatMap((r) => ('issues' in r ? r.issues : []));
+}
+
+describe('KaiLexicon data', () => {
+  it('matches the manifest checksums (the committed data is what the build script wrote)', () => {
+    const manifest = publicJson('lexicon/manifest.json');
+    expect(manifest.format).toBe('kailexicon-manifest');
+    for (const [rel, info] of Object.entries(manifest.outputs as Record<string, { sha256: string }>)) {
+      const digest = createHash('sha256').update(readFileSync(path.join(root, rel))).digest('hex');
+      expect(digest, rel).toBe(info.sha256);
+    }
+    expect(readFileSync(path.join(root, 'public/licenses/WordNet.txt'), 'utf8')).toContain('Princeton University');
+    expect(readFileSync(path.join(root, 'public/licenses/SCOWL.txt'), 'utf8')).toContain('Kevin Atkinson');
+  });
+});
+
+describe('frequency-ranked spelling suggestions', () => {
+  it('ranks common words before rare ones', async () => {
+    const rank = await commonnessRank();
+    expect(rank('the')).toBe(35);
+    expect(rank('actuation')).toBe(60);
+    expect(rank('receive')).toBeDefined();
+    expect(rank('zzzzq')).toBeUndefined();
+  });
+
+  it('puts the common correction first', async () => {
+    const [issue] = await check('We will recieve it tomorrow.');
+    expect(issue.original).toBe('recieve');
+    expect(issue.suggestions[0]).toBe('receive');
+  });
+});
+
+describe('offline thesaurus', () => {
+  it('finds meanings, similar and opposite words', async () => {
+    const entry = await lookUp('happy');
+    expect(entry?.word).toBe('happy');
+    const all = entry!.senses.flatMap((s) => s.synonyms);
+    expect(all).toContain('glad');
+    expect(entry!.senses.some((s) => s.antonyms.includes('unhappy'))).toBe(true);
+    expect(entry!.senses[0].gloss.length).toBeGreaterThan(5);
+  });
+
+  it('looks up the dictionary form of an inflected word', async () => {
+    expect(baseForms('running')).toContain('run');
+    expect(baseForms('studies')).toContain('study');
+    expect((await lookUp('Studies'))?.word).toBe('study');
+    expect((await lookUp('cars'))?.senses.some((s) => s.broader.length > 0)).toBe(true);
+    expect(await lookUp('qzxv')).toBeNull();
+    expect(await lookUp('two words')).toBeNull();
+  });
+
+  it('matches capitals when replacing', () => {
+    expect(matchCase('Happy', 'glad')).toBe('Glad');
+    expect(matchCase('HAPPY', 'glad')).toBe('GLAD');
+    expect(matchCase('happy', 'glad')).toBe('glad');
+  });
+
+  it('replaces the word at the caret in the document', () => {
+    const editor = createEditor({ onError: (e) => { throw e; } });
+    let key = '';
+    editor.update(() => {
+      const text = $createTextNode('We are very happy today.');
+      $getRoot().append($createParagraphNode().append(text));
+      key = text.getKey();
+      text.select(14, 14); // inside "happy"
+    }, { discrete: true });
+    const target = editor.getEditorState().read($wordAtSelection);
+    expect(target).toEqual({ key, start: 12, end: 17, text: 'happy' });
+    const next = replaceTarget(editor, target!, 'glad');
+    expect(next?.text).toBe('glad');
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe('We are very glad today.');
+    // The word changed since it was picked: nothing is replaced.
+    expect(replaceTarget(editor, target!, 'cheerful')).toBeNull();
+  });
+});
+
+describe('subject word packs', () => {
+  it('installs a pack as a dictionary add-on whose words are then accepted', async () => {
+    expect((await check('The court granted certiorari.')).map((i) => i.original)).toContain('certiorari');
+    const packs = await withSubjectPack([], 'legal', async (url) => publicJson(url.slice(1)));
+    expect(isSubjectPackInstalled(packs, 'legal')).toBe(true);
+    expect(packs[0].words).toContain('certiorari');
+    expect(await check('The court granted certiorari.', packs[0].words)).toEqual([]);
+    expect(withoutSubjectPack(packs, 'legal')).toEqual([]);
+  });
+
+  it('keeps British and American spellings checked and never hides a near-typo of a common word', () => {
+    for (const id of ['legal', 'medical', 'finance', 'technology', 'academic']) {
+      const words: string[] = publicJson(`lexicon/packs/${id}.json`).words;
+      expect(words.length, id).toBeGreaterThan(20);
+      for (const w of ['organisation', 'organization', 'realize', 'negociate', 'authorization']) expect(words, id).not.toContain(w);
+    }
+  });
+
+  it('refuses a damaged pack', async () => {
+    await expect(withSubjectPack([], 'legal', async () => ({ format: 'kaiwriter-subject-pack', words: ['<script>'] }))).rejects.toThrow('not valid');
+  });
+});

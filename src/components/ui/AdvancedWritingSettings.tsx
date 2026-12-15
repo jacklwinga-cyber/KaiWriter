@@ -4,11 +4,13 @@ import {useRef,useState} from 'react';
 import {loadAdvancedPreferences,saveAdvancedPreferences,loadDictionaryAddons,saveDictionaryAddons,parseDictionaryAddon,DICTIONARY_EXAMPLE,type DictionaryAddon} from '../../lib/advancedWriting';
 import {PremiumProofreadingSettings} from './PremiumProofreadingSettings';
 import {downloadBlob} from '../../lib/exportPlainText';
+import {SUBJECT_PACKS,isSubjectPackInstalled,withSubjectPack,withoutSubjectPack,type SubjectPackId} from '../../lib/subjectPacks';
 export function AdvancedWritingSettings({onApplyImportant}:{onApplyImportant?:()=>void}){
  const [prefs,setPrefs]=useState(loadAdvancedPreferences);const [packs,setPacks]=useState(loadDictionaryAddons);const [paste,setPaste]=useState(''),[message,setMessage]=useState('');const fileInput=useRef<HTMLInputElement>(null);
  const save=(next:typeof prefs)=>{try{saveAdvancedPreferences(next);setPrefs(next);setMessage('Proofreading settings saved for this workspace.');}catch{setMessage('Could not save settings. Check available storage.');}};
  const savePacks=(next:DictionaryAddon[])=>{try{saveDictionaryAddons(next);setPacks(next);return true;}catch(error){setMessage(error instanceof Error?error.message:'Could not save dictionaries.');return false;}};
  const importText=(text:string,name:string)=>{try{const pack=parseDictionaryAddon(text,name);if(packs.some(item=>item.name===pack.name)){setMessage('An add-on with this name already exists. Rename it or remove the existing add-on first.');return;}if(savePacks([...packs,pack])){setPaste('');setMessage(`Added ${pack.name}. It is available for every document in this workspace.`);}}catch(error){setMessage(error instanceof Error?error.message:'Dictionary could not be imported.');}};
+ const toggleSubject=async(id:SubjectPackId,on:boolean)=>{const name=SUBJECT_PACKS.find(p=>p.id===id)?.name??'';try{if(!on){if(savePacks(withoutSubjectPack(packs,id)))setMessage(`Removed the ${name} word pack.`);return;}setMessage(`Downloading the ${name} word pack…`);const next=await withSubjectPack(packs,id);if(savePacks(next))setMessage(`Added the ${name} word pack. Its words are no longer marked as spelling errors in this workspace.`);}catch(error){setMessage(error instanceof Error?error.message:'Could not add the word pack.');}};
  const importFile=async(file:File)=>{try{if(file.size>500000)throw new Error('Choose a dictionary smaller than 500 KB.');importText(await file.text(),file.name.replace(/\.[^.]+$/,''));}catch(error){setMessage(error instanceof Error?error.message:'File could not be read.');}};
  const choose=async()=>{try{if(isTauri()&&navigator.platform.toLowerCase().includes('mac')){const picked=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');if(picked){if(!/\.(json|txt)$/i.test(picked.name))throw new Error('Choose a JSON dictionary or TXT word list.');if(picked.bytes.length>500000)throw new Error('Choose a dictionary smaller than 500 KB.');importText(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(picked.bytes)),picked.name.replace(/\.[^.]+$/,''));}return;}fileInput.current?.click();}catch(error){setMessage(error instanceof Error?error.message:'Could not open a file. Paste your dictionary below instead.');}};
  return <section aria-label="Advanced writing settings" className={styles.panel}>
@@ -20,6 +22,10 @@ export function AdvancedWritingSettings({onApplyImportant}:{onApplyImportant?:()
  <div><label><input type="checkbox" checked={prefs.strict} onChange={e=>save({...prefs,strict:e.target.checked})}/> Detailed review (LanguageTool “picky” mode when connected)</label></div>
  <p>Local grammar checks suggest possible issues. Review each change for meaning; no sentence rewrites are applied automatically.</p>
  <PremiumProofreadingSettings/>
+ <fieldset style={{border:'1px solid var(--border-color)',borderRadius:8,margin:'8px 0',padding:'6px 10px'}}><legend>Subject word packs</legend>
+ <p style={{margin:'0 0 6px'}}>Specialist words the spelling dictionary does not know, from WordNet 3.1. Switch on the subjects you write about; each is downloaded once and kept in this workspace.</p>
+ {SUBJECT_PACKS.map(pack=><div key={pack.id}><label><input type="checkbox" checked={isSubjectPackInstalled(packs,pack.id)} onChange={e=>void toggleSubject(pack.id,e.target.checked)}/> {pack.name} <span style={{color:'var(--text-secondary)'}}>({pack.about})</span></label></div>)}
+ </fieldset>
  <details><summary>Dictionary add-ons · {packs.length} installed</summary>
  <p>Add specialist words, alternative words and preferred phrases for any writing subject. Supports TXT word lists (one word per line) and KaiWriter JSON dictionaries, up to 500 KB each. Add-ons stay local to this workspace.</p>
  <div><button type="button" onClick={()=>void choose()}>Import dictionary add-on…</button><input ref={fileInput} type="file" accept=".json,.txt" hidden onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/></div>

@@ -54,7 +54,8 @@ self.addEventListener('fetch',e=>{
  if(e.request.mode==='navigate'){
   e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html')).then(r=>r||fetch(e.request)));return;
  }
- if(u.pathname.startsWith('/ocr/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request);if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
+ // OCR models and KaiLexicon data (thesaurus, subject packs) are cached the first time they are used.
+ if(u.pathname.startsWith('/ocr/')||u.pathname.startsWith('/lexicon/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request);if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
  // Only public app files are cached; account and document API responses bypass this worker.
  if(u.pathname.startsWith('/assets/')&&!FILES.includes(u.pathname)){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));return;}
  if(FILES.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));
@@ -63,7 +64,7 @@ self.addEventListener('fetch',e=>{
 export function offlineFiles(directory:string,prefix=''):string[]{
  return readdirSync(join(directory,prefix),{withFileTypes:true}).flatMap(entry=>{
   const name=prefix?`${prefix}/${entry.name}`:entry.name;
-  if(name==='ocr'||name==='native')return [];
+  if(name==='ocr'||name==='native'||name==='lexicon')return [];
   if(entry.isDirectory())return offlineFiles(directory,name);
   return name!=='sw.js'&&/\.(mjs|js|css|html|svg|png|jpg|ico|wasm|gz|webmanifest)$/.test(name)?['/'+name]:[];
  });
