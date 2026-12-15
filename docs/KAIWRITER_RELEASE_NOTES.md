@@ -1,5 +1,28 @@
 # KaiWriter release notes
 
+## 0.3.0 (15 December 2026)
+
+### Fixed
+- **Print Studio** keeps the chosen settings when you move between sections.
+- **Logo, Business Card and Print Studio** data now stays in its own workspace.
+- **Crash copies** of very large documents and designs are kept instead of being dropped, and
+  a warning appears when browser storage is nearly full.
+- **Word lists set by a style** (for example "List Bullet") open as real lists.
+- **Quotes** export to Word with Word's Quote style.
+- **Footnotes** survive HTML and Markdown export and re-import.
+- **PDF export** of short, picture-heavy documents is about three times faster.
+
+### Improved
+- KaiStudio PDFs draw curved, vertical, gradient and justified mixed-style text as sharp vector
+  artwork.
+- Security updates for the HTML sanitiser, e-mail reader, router and validation libraries.
+- A 34-document compatibility corpus checks Word, HTML, Markdown and text round trips on every
+  build (see DOCUMENT_COMPATIBILITY.md).
+
+### Known limits
+- Complex Word layouts can differ slightly from Word; the import report lists what was not kept.
+- PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified.
+
 ## Unreleased (PR #2)
 
 ### New

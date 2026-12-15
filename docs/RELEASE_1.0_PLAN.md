@@ -81,6 +81,12 @@ the repository, the test run, the build or the hosting settings. Nothing is esti
 - Release notes, onboarding copy, a free/premium proposal and a beta plan.
 - No billing is switched on without approval.
 
+### Stage 5 results (15 December 2026)
+- Release notes and the in-app release list cover 0.3.0.
+- The privacy document is rewritten for the device-only edition and names the real controls.
+- COMMERCIAL_READINESS.md: positioning, a free/premium proposal (nothing enabled), a beta plan,
+  verified running-cost facts and the owner's decisions.
+
 ## Needs the owner (cannot be done from this session)
 - Mac app rebuild and signing (needs a Mac with Xcode and the Apple Developer account).
 - Vercel plan, build-machine and billing changes. The turbo build machine above is a cost to review, not something I will change.
