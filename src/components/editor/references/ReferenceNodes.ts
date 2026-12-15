@@ -8,6 +8,7 @@ import {
   $applyNodeReplacement,
   createCommand,
   DecoratorNode,
+  type DOMConversionMap,
   type DOMExportOutput,
   type LexicalCommand,
   type LexicalEditor,
@@ -93,9 +94,20 @@ export class NoteNode extends DecoratorNode<ReactNode> {
   __text: string;
 
   static getType(): string { return NOTE_TYPE; }
+  /** A note mark from KaiWriter's HTML export (<sup data-note="footnote" title="note text">). */
+  static importDOM(): DOMConversionMap {
+    return {
+      sup: (el: HTMLElement) => (el.hasAttribute('data-note') ? {
+        priority: 3,
+        conversion: (e: HTMLElement) => {
+          const kind = e.getAttribute('data-note') ?? '';
+          return { node: $createNoteNode(isNoteKind(kind) ? kind : 'footnote', (e.getAttribute('title') ?? '').slice(0, 5000)) };
+        },
+      } : null),
+    };
+  }
   static clone(node: NoteNode): NoteNode { return new NoteNode(node.__kind, node.__text, node.__noteId, node.__key); }
   /** Copy and paste inside KaiWriter keeps these nodes through the editor clipboard; pasted web HTML has none. */
-  static importDOM(): null { return null; }
   constructor(kind: NoteKind = 'footnote', text = '', noteId = newReferenceId(), key?: NodeKey) {
     super(key);
     this.__kind = kind;

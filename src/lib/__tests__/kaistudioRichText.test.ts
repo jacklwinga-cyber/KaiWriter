@@ -167,3 +167,30 @@ describe('KaiStudio rich text', () => {
     expect(raw).toMatch(/Arimo/);
   }, 30_000);
 });
+
+describe('KaiStudio justified mixed-style text', () => {
+  it('spreads each full line across the box by widening the spaces, leaving the last line alone', () => {
+    const t = makeText('one two three four five six seven eight nine ten eleven twelve', box(0, 0, 200, 120), { fontSize: 20, align: 'justify' });
+    const styled = { ...t, runs: toggleStyle(t, 4, 7, 'bold') };
+    const lay = layoutText(styled, measure);
+    expect(lay.lines.length).toBeGreaterThan(1);
+    const pieces = richPieces(styled, measure);
+    const firstLineY = pieces[0].y;
+    const first = pieces.filter((p) => p.y === firstLineY || Math.abs(p.y - firstLineY) < 1);
+    // Word by word: the first line's last word ends at the right edge of the box.
+    const last = first[first.length - 1];
+    expect(last.x + last.text.length * 10).toBeCloseTo(200, 0); // 20px regular text: 10 per character
+    expect(first.every((p) => !/ /.test(p.text))).toBe(true);
+    // The last line keeps natural spacing: its pieces are not split into words.
+    const lastLine = lay.lines[lay.lines.length - 1];
+    const lastPieces = pieces.filter((p) => p.id.split(':')[1] && Number(p.id.split(':').pop()) >= lastLine.start);
+    expect(lastPieces[0].x).toBe(0);
+    expect(lastPieces.reduce((w, p) => w + p.text.length * 10, 0)).toBeLessThan(200);
+  });
+
+  it('leaves left-aligned mixed-style text in one piece per style', () => {
+    const t = text('Hello brave world');
+    const pieces = richPieces({ ...t, runs: toggleStyle(t, 6, 11, 'bold') }, measure);
+    expect(pieces.map((p) => p.text)).toEqual(['Hello ', 'brave', ' world']);
+  });
+});

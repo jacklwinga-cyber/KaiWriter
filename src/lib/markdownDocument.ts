@@ -44,9 +44,11 @@ import {
   TableNode,
   TableRowNode,
 } from '@lexical/table';
-import { $createParagraphNode, $createTextNode, $getRoot, $isElementNode, createEditor, type ElementNode } from 'lexical';
+import { $createParagraphNode, $createTextNode, $getRoot, $isElementNode, $isParagraphNode, $isTextNode, createEditor, type ElementNode, type TextNode } from 'lexical';
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { $createImageNode, $isImageNode, ImageNode } from '../components/editor/nodes/ImageNode';
+import { withNotesHtml } from '../components/editor/references/notesHtml';
+import { $createNoteNode } from '../components/editor/references/ReferenceNodes';
 
 const HR: ElementTransformer = {
   dependencies: [HorizontalRuleNode],
@@ -147,11 +149,41 @@ export function editorStateToMarkdown(stateJson: unknown): string {
   return body + (footer ? `\n\n${footer}` : '') + '\n';
 }
 
+/** Replace each "[^id]" whose note text is known with a footnote. */
+function $placeMarkdownNotes(notes: Map<string, string>) {
+  const visit = (node: ElementNode) => {
+    for (const child of node.getChildren()) {
+      if ($isElementNode(child)) { visit(child); continue; }
+      if (!$isTextNode(child)) continue;
+      let current: TextNode | null = child;
+      while (current) {
+        const m: RegExpExecArray | null = /\[\^([^\]\s]{1,32})\]/.exec(current.getTextContent());
+        if (!m || !notes.has(m[1])) break;
+        const parts: TextNode[] = current.splitText(m.index, m.index + m[0].length);
+        const marker = m.index === 0 ? parts[0] : parts[1];
+        const rest: TextNode | undefined = m.index === 0 ? parts[1] : parts[2];
+        marker.replace($createNoteNode('footnote', notes.get(m[1])!));
+        current = rest ?? null;
+      }
+    }
+  };
+  visit($getRoot());
+  // Remove paragraphs left empty by the note lines.
+  for (const block of $getRoot().getChildren()) if ($isParagraphNode(block) && block.getTextContentSize() === 0 && block.getChildrenSize() === 0 && block.getNextSibling() === null && block.getPreviousSibling() !== null) block.remove();
+}
+
 /** A serialized editor state from Markdown. */
 export function markdownToEditorState(markdown: string): string {
   const editor = headlessEditor();
+  // Markdown footnotes: "[^1]: text" lines are the notes; "[^1]" in the text marks where each goes.
+  const notes = new Map<string, string>();
+  const text = markdown.replace(/\r\n?/g, '\n').replace(/^\[\^([^\]\s]{1,32})\]:[ \t]*(.*)$/gm, (_m, id: string, note: string) => {
+    if (!notes.has(id)) notes.set(id, note.trim().slice(0, 5000));
+    return '';
+  });
   editor.update(() => {
-    $convertFromMarkdownString(markdown.replace(/\r\n?/g, '\n'), MARKDOWN_TRANSFORMERS, undefined, false);
+    $convertFromMarkdownString(text.replace(/\n{3,}$/,'\n'), MARKDOWN_TRANSFORMERS, undefined, false);
+    if (notes.size) $placeMarkdownNotes(notes);
     const root = $getRoot();
     if (root.getChildrenSize() === 0) root.append($createParagraphNode().append($createTextNode('')));
   }, { discrete: true });
@@ -164,7 +196,8 @@ const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 export function editorStateToHtml(stateJson: unknown, title: string): string {
   const editor = headlessEditor();
   editor.setEditorState(editor.parseEditorState(JSON.stringify(acceptedView(stateJson))));
-  const body = editor.read(() => $generateHtmlFromNodes(editor, null));
+  // Footnote and endnote text after the body, as in print and PDF.
+  const body = withNotesHtml(editor.read(() => $generateHtmlFromNodes(editor, null)), editor);
   return `<!doctype html>
 <html lang="en">
 <head>

@@ -23,6 +23,7 @@ import { markImageLayouts, applyImageMarkers } from './docxImageImport';
 import { markReferenceFields, markReferenceHtml, applyReferenceMarkers } from './docxReferenceImport';
 import { markComments, readWordComments, applyCommentMarkers, type ImportedComment } from './docxCommentImport';
 import { readDocxListFormats, type DocxListFormat } from './docxListImport';
+import { applyStyleNumbering } from './docxStyleNumbering';
 import { listStyleInfo } from '../components/editor/lists/listStyles';
 import { applySectionMarkers, evenAndOddHeaders, readWordSections, sectionBreaks, type WordSection } from './docxSectionImport';
 import type { SectionBreakInfo } from './sections';
@@ -54,12 +55,16 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
   try {
     const zip = await openDocumentArchive(bytes.slice(0));
     const read = (name: string) => zip.file(name)?.async('string') ?? Promise.resolve(undefined);
-    const [documentXml, stylesXml, numberingXml, commentsXml, extendedXml] = await Promise.all([
+    // eslint-disable-next-line prefer-const -- only documentXml is reassigned
+    let [documentXml, stylesXml, numberingXml, commentsXml, extendedXml] = await Promise.all([
       read('word/document.xml'), read('word/styles.xml'), read('word/numbering.xml'), read('word/comments.xml'), read('word/commentsExtended.xml'),
     ]);
     // The worker's safety check rejects these; don't parse them here.
     if (!documentXml || /<!DOCTYPE|<!ENTITY/i.test(documentXml) || tableNestingDepth(documentXml) > MAX_TABLE_NESTING) return NOTHING(bytes);
     const out = NOTHING(bytes);
+    const wordXml = documentXml;
+    // Lists whose numbering comes from a paragraph style ("List Bullet", "List Number"…).
+    try { documentXml = applyStyleNumbering(documentXml, stylesXml) ?? documentXml; } catch { /* plain paragraphs */ }
     try {
       const styles = stylesXml ? readDocxStyles(stylesXml, usedParagraphStyles(documentXml)) : null;
       if (styles) { out.styleMap = styles.styleMap; out.savedStyles = styles.saved; }
@@ -88,8 +93,8 @@ export async function prepareDocx(bytes: ArrayBuffer): Promise<DocxPrepared> {
     pass(markParagraphFormats);
     pass(markRunFormats);
     pass(markImageLayouts);
-    if (xml !== documentXml) {
-      out.sourceXml = documentXml;
+    if (xml !== wordXml) {
+      out.sourceXml = wordXml;
       zip.file('word/document.xml', xml);
       out.bytes = await zip.generateAsync({ type: 'arraybuffer' });
     }

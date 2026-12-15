@@ -78,6 +78,16 @@ export function usedParagraphStyles(documentXml: string): Set<string> {
  * Read styles.xml. Custom styles are those Word marks as custom, plus any
  * other style the document uses that KaiWriter has no built-in for.
  */
+/** Whether a paragraph style (or one it is based on) carries list numbering. */
+function numbersParagraphs(id: string, idOf: Map<string, Element>): boolean {
+  for (let cur: string | null = id, n = 0; cur && n < 10; n += 1) {
+    const numId = attr(child(child(child(idOf.get(cur), 'pPr'), 'numPr'), 'numId'), 'val');
+    if (numId !== null) return numId !== '0';
+    cur = attr(child(idOf.get(cur), 'basedOn'), 'val');
+  }
+  return false;
+}
+
 export function readDocxStyles(stylesXml: string, used: Set<string> = new Set()): DocxStyleImport {
   const doc = new DOMParser().parseFromString(stylesXml, 'application/xml');
   const styleMap: string[] = [];
@@ -96,6 +106,9 @@ export function readDocxStyles(stylesXml: string, used: Set<string> = new Set())
       continue;
     }
     if ((attr(s, 'customStyle') !== '1' && !used.has(id)) || builtInIds.has(id)) continue;
+    // A style that numbers its paragraphs ("List Bullet", "List Number"…) makes a list:
+    // mapping it to a plain paragraph would hide the list from the converter.
+    if (numbersParagraphs(id, idOf)) continue;
     // Custom styles: their block follows what they're based on (a heading stays a heading).
     let block: StyleBlock = 'p';
     for (let curId: string | null = id, n = 0; curId && n < 10; n += 1) {

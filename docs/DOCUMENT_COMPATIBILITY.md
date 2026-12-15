@@ -1,0 +1,55 @@
+# KaiWriter document compatibility
+
+What KaiWriter keeps when it opens and saves each format, as checked by the
+automated corpus test (`src/lib/__tests__/documentCorpus.test.ts`). KaiWriter does
+not promise perfect Microsoft Word compatibility; this page lists what is tested and
+what is known to be lost.
+
+## Formats
+
+| Format | Open | Save | Notes |
+| --- | --- | --- | --- |
+| Word (.docx) | Yes | Yes | The main exchange format. See the corpus results below. |
+| PDF | Read and convert | Yes | Export keeps selectable text, links, bookmarks, equations (as text) and tables. Opening a PDF converts its text; layout is not kept. |
+| HTML (.html, .htm) | Yes | Yes | Scripts, external pictures and unsafe markup are removed on opening. |
+| Markdown (.md) | Yes | Yes | GitHub-style tables, footnotes as `[^1]`. |
+| Plain text (.txt) | Yes | Yes | Words and paragraphs only. |
+| OpenDocument (.odt) | Yes | No | Text, headings, lists, tables and embedded pictures. Not part of the round-trip corpus, because KaiWriter cannot save .odt. |
+| KaiWriter (.kaiwriter) | Yes | Yes | Complete: everything in the document. |
+| RTF | No | No | Not supported. Save as .docx from the other application. |
+
+## The test corpus
+
+34 Word files:
+
+- **18 feature files** (`fixtures/docx`), one Word feature each: styles, fonts and colours, lists, tables, inline, floating and cropped pictures, links, headers and footers by section, page numbers, footnotes, a table of contents, comments, tracked changes, columns, section breaks, page breaks, borders and spacing.
+- **5 files saved by Microsoft Word** (`fixtures/docx/genuine-word`), from the Apache POI project's test data.
+- **11 realistic business documents** (`fixtures/corpus`, made by `scripts/generate-corpus.py` with python-docx): a business letter, an invoice with a totals table, a CV with bullet lists, meeting minutes with numbered actions, an academic essay with a quote and references, a policy with two-level numbering, a two-column newsletter, a report with a picture, caption and a landscape appendix, a contract with numbered clauses and a signature table, multilingual text (French, German, Polish, Czech, Greek, Russian, Japanese, Arabic, symbols), and a 20-page handbook with 48 headings.
+
+Each file is opened, then saved and reopened as Word, HTML, Markdown and plain text.
+After each round trip the test compares: every word in order, and the number of
+headings, tables, list items, pictures and quotes, and the text of every footnote and
+endnote. Any difference not listed below fails the test.
+
+## Known losses
+
+| Format | What is lost |
+| --- | --- |
+| HTML, Markdown | A table of contents becomes its entries as plain text, not a live table of contents. Every heading and word is kept. |
+| Plain text | Everything except the words and paragraph breaks: headings, lists, tables, pictures, notes, formatting. |
+| Markdown | Page layout, colours, fonts, alignment, comments, merged table cells (split so columns line up), picture sizes and positions. Tracked changes are saved as if accepted. |
+| HTML | Page layout, headers and footers, comments. Tracked changes are saved as if accepted. |
+| Word | Features KaiWriter has no equivalent for, such as SmartArt editing, macros and embedded fonts, are listed in the import report shown after opening a Word file. |
+
+The test checks structure and text. It does not compare how pages look, such as
+line breaks, exact spacing or where pages break; check those by eye before sending
+an important document.
+
+## Fixed by the corpus
+
+Building the corpus found four problems, now fixed:
+
+1. Lists whose numbering comes from a paragraph style (Word's "List Bullet" and "List Number" styles, common in real documents) opened as plain paragraphs.
+2. A quote created in KaiWriter was saved to Word without the Quote style, and Word files saved by KaiWriter did not define that style, so quotes came back as ordinary paragraphs.
+3. Footnote text was lost when a document was saved as HTML and opened again.
+4. Markdown footnotes (`[^1]`) opened as literal text instead of footnotes.
