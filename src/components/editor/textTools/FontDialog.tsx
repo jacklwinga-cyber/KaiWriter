@@ -27,8 +27,11 @@ export function FontDialog({
   initial,
   onApply,
   onClose,
+  focusSize = false,
 }: {
   initial: FontSettings;
+  /** Start in the Size box (Ctrl+Shift+P). */
+  focusSize?: boolean;
   onApply: (settings: FontSettings) => void;
   onClose: () => void;
 }) {
@@ -88,7 +91,7 @@ export function FontDialog({
           </div>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             Size
-            <select value={s.size} onChange={(e) => set({ size: e.target.value })} style={{ ...field, width: 80 }}>
+            <select value={s.size} onChange={(e) => set({ size: e.target.value })} style={{ ...field, width: 80 }} autoFocus={focusSize}>
               {!s.size && <option value="">–</option>}
               {s.size && !FONT_SIZES.includes(s.size) && <option value={s.size}>{s.size}</option>}
               {FONT_SIZES.map((v) => <option key={v} value={v}>{v}</option>)}

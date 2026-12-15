@@ -21,7 +21,8 @@ export function $selectedTextNodes(selection: RangeSelection): TextNode[] {
   });
 }
 
-export const OPEN_FONT_DIALOG_COMMAND: LexicalCommand<void> = createCommand('OPEN_FONT_DIALOG_COMMAND');
+/** Opens the Font dialog; 'size' puts the cursor in the Size box (Word's Ctrl+Shift+P). */
+export const OPEN_FONT_DIALOG_COMMAND: LexicalCommand<'size' | void> = createCommand('OPEN_FONT_DIALOG_COMMAND');
 
 export function $readFontSettings(): FontSettings | null {
   const selection = $getSelection();

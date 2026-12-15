@@ -42,7 +42,7 @@ pub fn run() {
         let mut file = SubmenuBuilder::new(app, "File");
         for (id, label, key) in [
           ("new", "New Document", "CmdOrCtrl+N"),
-          ("template", "New from Template…", "CmdOrCtrl+Shift+P"),
+          ("template", "New from Template…", ""),
           ("open", "Open…", "CmdOrCtrl+O"),
           ("recent", "Open Recent…", ""),
           ("close", "Close Document", "CmdOrCtrl+W"),
