@@ -98,6 +98,9 @@
         "application/rtf": [
           ".rtf"
         ],
+        "application/msword": [
+          ".doc"
+        ],
         "application/x-kaiwriter": [
           ".kaiwriter"
         ],
@@ -163,6 +166,7 @@
             "application/vnd.oasis.opendocument.text",
             "application/rtf",
             "text/rtf",
+            "application/msword",
             "application/x-kaiwriter",
             "text/plain",
             "text/markdown",
@@ -172,6 +176,7 @@
             ".docx",
             ".odt",
             ".rtf",
+            ".doc",
             ".kaiwriter",
             ".txt",
             ".md",

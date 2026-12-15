@@ -48,7 +48,7 @@ describe('Open with KaiWriter and the share sheet', () => {
   it('declares the installed app as a handler for documents and PDFs', () => {
     const m = JSON.parse(readFileSync(resolve('public/manifest.webmanifest'), 'utf8'));
     const exts = m.file_handlers.flatMap((h: { accept: Record<string, string[]> }) => Object.values(h.accept).flat());
-    for (const e of ['.docx', '.odt', '.rtf', '.txt', '.md', '.pdf', '.epub']) expect(exts).toContain(e);
+    for (const e of ['.docx', '.doc', '.odt', '.rtf', '.txt', '.md', '.pdf', '.epub']) expect(exts).toContain(e);
     expect(m.share_target.action).toBe('/share-target');
     expect(m.share_target.params.files[0].accept).toContain('application/pdf');
     expect(m.launch_handler.client_mode).toContain('focus-existing');

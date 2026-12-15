@@ -142,6 +142,11 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const {importOpenDocument}=await import('./openDocument');
   content=htmlToEditorState(await importOpenDocument(await file.arrayBuffer()));
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
+ } else if(ext==='doc') {
+  const {wordBinaryToHtml}=await import('./wordBinary');
+  const {html,warnings:docWarnings}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
+  content=htmlToEditorState(html);
+  warnings.push(...docWarnings);
  } else if(ext==='rtf') {
   const {rtfToHtml}=await import('./rtfDocument');
   // RTF is 7-bit text; read it byte for byte so \'hh escapes and any stray 8-bit bytes survive.
@@ -155,7 +160,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const {markdownToEditorState}=await import('./markdownDocument');
   content=markdownToEditorState(await readDocumentText(file));
  } else if(ext==='html'||ext==='htm') {content=htmlToEditorState(await readDocumentText(file));warnings.push('External images and unsafe HTML were removed.');}
- else throw new Error('Choose a DOCX, ODT, RTF, KaiWriter, TXT, Markdown or HTML document. Legacy .doc files need to be saved as .docx or .rtf first.');
+ else throw new Error('Choose a DOCX, DOC, ODT, RTF, KaiWriter, TXT, Markdown or HTML document.');
  validateDocumentContent(content);
  return {content,name:file.name.replace(/\.[^.]+$/,''),warnings,pageLayout,...(comments?.length?{comments}:{})};
 }
@@ -164,7 +169,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
 export async function importDocumentFile(file:File,signal?:AbortSignal,onProgress?:(message:string)=>void):Promise<ImportedDocument>{
  if(signal?.aborted)throw new Error('Opening cancelled.');
  if(file.size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
- if(!/\.(docx|odt|rtf)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
+ if(!/\.(docx|doc|odt|rtf)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
  const {importCacheKey,cachedImport,cacheImport}=await import('./importCache');
  onProgress?.('Reading and identifying this document…');const bytes=await file.arrayBuffer();const key=await importCacheKey(bytes,file.name);const cached=await cachedImport(key);
  if(signal?.aborted)throw new Error('Opening cancelled.');
