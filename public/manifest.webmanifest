@@ -95,6 +95,9 @@
         "application/vnd.oasis.opendocument.text": [
           ".odt"
         ],
+        "application/rtf": [
+          ".rtf"
+        ],
         "application/x-kaiwriter": [
           ".kaiwriter"
         ],
@@ -158,6 +161,8 @@
           "accept": [
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.oasis.opendocument.text",
+            "application/rtf",
+            "text/rtf",
             "application/x-kaiwriter",
             "text/plain",
             "text/markdown",
@@ -166,6 +171,7 @@
             "application/epub+zip",
             ".docx",
             ".odt",
+            ".rtf",
             ".kaiwriter",
             ".txt",
             ".md",

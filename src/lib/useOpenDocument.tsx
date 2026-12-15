@@ -61,7 +61,7 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
    const box=await caches.open('kaiwriter-shared');const saved=await box.match('/shared/file');if(!saved)return;
    const name=decodeURIComponent(saved.headers.get('x-kw-name')??'Shared file');
    // Some apps share a file without an extension: name it from its type so it opens the right way.
-   const ext:Record<string,string>={'application/pdf':'pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx','application/vnd.oasis.opendocument.text':'odt','application/epub+zip':'epub','text/plain':'txt','text/markdown':'md','text/html':'html'};const blob=await saved.blob();await caches.delete('kaiwriter-shared');
+   const ext:Record<string,string>={'application/pdf':'pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx','application/vnd.oasis.opendocument.text':'odt','application/rtf':'rtf','text/rtf':'rtf','application/epub+zip':'epub','text/plain':'txt','text/markdown':'md','text/html':'html'};const blob=await saved.blob();await caches.delete('kaiwriter-shared');
    await importFile(new File([blob],/\.[a-z0-9]{2,9}$/i.test(name)||!ext[blob.type]?name:`${name}.${ext[blob.type]}`,{type:blob.type}));
   }catch{setMessage('Could not open the shared item.');}})();
  },[importFile]);
@@ -72,14 +72,14 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
    void (async()=>{try{
     // The Mac's own file window first; if this build lacks it or it fails, use the dialog plugin instead.
     if(navigator.platform.toLowerCase().includes('mac')){setMessage('Opening the file window…');let native=true;try{const {invoke}=await import('@tauri-apps/api/core');const result=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');setMessage('');if(result)await importFile(new File([new Uint8Array(result.bytes)],result.name));}catch{native=false;setMessage('');}if(native)return;}
-    const {open:pick}=await import('@tauri-apps/plugin-dialog');const path=await pick({multiple:false,directory:false,filters:[{name:'Documents',extensions:['docx','odt','kaiwriter','txt','md','markdown','html','htm',...READER_EXTENSIONS]}]});if(!path||Array.isArray(path))return;
+    const {open:pick}=await import('@tauri-apps/plugin-dialog');const path=await pick({multiple:false,directory:false,filters:[{name:'Documents',extensions:['docx','odt','rtf','kaiwriter','txt','md','markdown','html','htm',...READER_EXTENSIONS]}]});if(!path||Array.isArray(path))return;
     const {stat,readFile}=await import('@tauri-apps/plugin-fs');if((await stat(path)).size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
     const bytes=await readFile(path);await importFile(new File([bytes],path.split(/[\\/]/).pop()??'Document'));
    }catch(error){setMessage(error instanceof Error?error.message:String(error));}})();
    return;
   }
   // Open the system picker in the original click task, before any asynchronous import.
-  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.odt','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');// Kept in the page but out of sight: Safari will not open the window for a hidden input.
+  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.odt','.rtf','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');// Kept in the page but out of sight: Safari will not open the window for a hidden input.
   picker.setAttribute('aria-hidden','true');picker.tabIndex=-1;Object.assign(picker.style,{position:'fixed',left:'-9999px',top:'0',width:'1px',height:'1px',opacity:'0'});
   picker.onchange=()=>{setChoosing(false);setMessage('');const file=picker.files?.[0];picker.remove();input.current=null;if(file)void importFile(file);};
   picker.oncancel=()=>{setChoosing(false);setMessage('');picker.remove();input.current=null;};document.body.append(picker);

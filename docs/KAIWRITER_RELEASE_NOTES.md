@@ -28,6 +28,11 @@
 - Settings, Account, Pro, Version History and Branding windows close with Escape and are
   announced to screen readers as dialogs.
 
+### Added after the 0.3.0 review
+- Rich Text (.rtf): open RTF from Word, LibreOffice, TextEdit and WordPad, and export with
+  File ▸ Export Rich Text (.rtf). Headings, formatting, lists, tables, links, notes, PNG and
+  JPEG pictures and page breaks are kept; the compatibility corpus now checks RTF too.
+
 ### Known limits
 - Complex Word layouts can differ slightly from Word; the import report lists what was not kept.
 - PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified.

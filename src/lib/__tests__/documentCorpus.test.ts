@@ -2,7 +2,7 @@
  * Document compatibility corpus: every Word file in fixtures/docx (feature fixtures),
  * fixtures/docx/genuine-word (files saved by Microsoft Word) and fixtures/corpus (realistic
  * business documents, scripts/generate-corpus.py) is opened, then saved and reopened as
- * Word, HTML, Markdown and plain text. Text, headings, tables, list items, pictures, quotes
+ * Word, HTML, Markdown, Rich Text and plain text. Text, headings, tables, list items, pictures, quotes
  * and notes must survive each round trip, except the losses listed in KNOWN_LOSSES, which
  * docs/DOCUMENT_COMPATIBILITY.md explains. A new loss fails the test.
  */
@@ -14,6 +14,7 @@ import { importDocumentFile, htmlToEditorState } from '../importDocument';
 import { lexicalToDocxBlob } from '../exportDocx';
 import { editorStateToHtml, editorStateToMarkdown, markdownToEditorState } from '../markdownDocument';
 import { lexicalToPlainText } from '../exportPlainText';
+import { editorStateToRtf } from '../rtfDocument';
 
 vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
 const readBlob = (blob: Blob) => new Promise<ArrayBuffer>((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result as ArrayBuffer); r.readAsArrayBuffer(blob); });
@@ -24,7 +25,7 @@ type State = { root: N };
 const all = (n: N): N[] => [n, ...(n.children ?? []).flatMap(all)];
 const words = (s: string) => s.normalize('NFC').replace(/[\u00a0\u2007\u202f]/g, ' ').split(/[^\p{L}\p{N}£€$%]+/u).filter(Boolean);
 
-type Format = 'docx' | 'html' | 'md' | 'txt';
+type Format = 'docx' | 'html' | 'md' | 'rtf' | 'txt';
 type Measure = 'words' | 'heading' | 'table' | 'listitem' | 'image' | 'quote' | 'notes';
 function measure(state: State): Record<Measure, string> {
   const nodes = all(state.root);
@@ -49,6 +50,7 @@ async function roundTrip(format: Format, state: State, layout: unknown, name: st
     case 'docx': return JSON.parse((await importDocumentFile(asFile(await readBlob(await lexicalToDocxBlob(state as never, name, null, layout as never)), name))).content);
     case 'html': return JSON.parse(htmlToEditorState(editorStateToHtml(state, name)));
     case 'md': return JSON.parse(markdownToEditorState(editorStateToMarkdown(state)));
+    case 'rtf': return JSON.parse((await importDocumentFile(asFile((await editorStateToRtf(state)).rtf, name.replace(/\.docx$/, '.rtf')))).content);
     case 'txt': return JSON.parse((await importDocumentFile(asFile(lexicalToPlainText(state as never), name.replace(/\.docx$/, '.txt')))).content);
   }
 }
@@ -60,11 +62,11 @@ describe('document compatibility corpus', () => {
     expect(FILES.filter((f) => f.dir.endsWith('corpus')).length).toBeGreaterThanOrEqual(10);
   });
 
-  it.each(FILES)('$file keeps its content through Word, HTML, Markdown and plain text', async ({ dir, file }) => {
+  it.each(FILES)('$file keeps its content through Word, HTML, Markdown, Rich Text and plain text', async ({ dir, file }) => {
     const opened = await importDocumentFile(asFile(readFileSync(path.resolve(__dirname, dir, file)), file));
     const state = JSON.parse(opened.content) as State;
     const before = measure(state);
-    for (const format of ['docx', 'html', 'md', 'txt'] as const) {
+    for (const format of ['docx', 'html', 'md', 'rtf', 'txt'] as const) {
       const after = measure(await roundTrip(format, state, opened.pageLayout, file));
       const may = KNOWN_LOSSES[file]?.[format] ?? [];
       const keeps = format === 'txt' ? TXT_KEEPS : (Object.keys(before) as Measure[]);
@@ -113,7 +115,7 @@ describe('table of contents through HTML and Markdown', () => {
     const state = JSON.parse(opened.content) as State;
     const toc = (s: State) => all(s.root).filter((n) => n.type === 'toc').map((n) => JSON.stringify((n as unknown as { entries: unknown }).entries));
     expect(toc(state).length).toBe(1);
-    for (const format of ['html', 'md'] as const) expect(toc(await roundTrip(format, state, opened.pageLayout, file))).toEqual(toc(state));
+    for (const format of ['html', 'md', 'rtf'] as const) expect(toc(await roundTrip(format, state, opened.pageLayout, file))).toEqual(toc(state));
     // Markdown viewers show the entries as a list; the settings sit in a hidden comment.
     const md = editorStateToMarkdown(state);
     expect(md).toMatch(/^<!-- kw:toc \{/m);

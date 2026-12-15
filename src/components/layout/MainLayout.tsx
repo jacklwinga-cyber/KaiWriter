@@ -39,7 +39,7 @@ interface MainLayoutProps {
   isPro?: boolean;
   onExportDocx?: () => void;
   onExportTxt?: () => void;
-  onExportFormat?: (format:'html'|'md') => void;
+  onExportFormat?: (format:'html'|'md'|'rtf') => void;
   /** Print (with preview and page range) or save a PDF. */
   onExportPdf?: (mode?: 'print' | 'export') => void;
   onRequestUpgrade?: () => void;
@@ -201,6 +201,7 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportTxt?.();}}>Export plain text (.txt)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('html');}}>Export web document (.html)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('md');}}>Export Markdown (.md)…</button>
+                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('rtf');}}>Export Rich Text (.rtf)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onShare?.();}}>Share…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportReview?.();}}>Save review copy…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('export');else window.print();}}>Export as PDF…</button>

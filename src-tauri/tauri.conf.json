@@ -43,6 +43,7 @@
         "ext": [
           "docx",
           "odt",
+          "rtf",
           "kaiwriter",
           "txt",
           "md",
@@ -55,6 +56,7 @@
         "contentTypes": [
           "org.openxmlformats.wordprocessingml.document",
           "org.oasis-open.opendocument.text",
+          "public.rtf",
           "public.plain-text",
           "net.daringfireball.markdown",
           "public.html"
