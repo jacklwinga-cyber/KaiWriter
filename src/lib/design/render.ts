@@ -253,6 +253,8 @@ export interface ArtboardSvgOptions extends RenderOptions {
   includeBleed?: boolean;
   /** Draw at this physical unit in the width/height attributes. */
   physical?: boolean;
+  /** Animated SVG: each top-level object or layer fades in, one after another (SVG animation, no scripts). */
+  animate?: { step: number; duration: number };
 }
 /** A whole artboard as a standalone SVG file. */
 export function artboardSvg(a: Artboard, o: ArtboardSvgOptions): string {
@@ -260,5 +262,7 @@ export function artboardSvg(a: Artboard, o: ArtboardSvgOptions): string {
   const unit = a.unit;
   const size = (pt: number) => (o.physical && unit !== 'px' ? `${n2(pt / UNIT_PT[unit])}${unit === 'pt' ? 'pt' : unit}` : n2(unit === 'px' ? pt / UNIT_PT.px : pt));
   const bg = a.background ? `<rect x="${n2(-b)}" y="${n2(-b)}" width="${n2(a.w + 2 * b)}" height="${n2(a.h + 2 * b)}" fill="${colour(a.background)}"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size(a.w + 2 * b)}" height="${size(a.h + 2 * b)}" viewBox="${n2(-b)} ${n2(-b)} ${n2(a.w + 2 * b)} ${n2(a.h + 2 * b)}"><title>${esc(a.name)}</title>${bg}${a.children.map((n) => nodeSvg(n, o)).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size(a.w + 2 * b)}" height="${size(a.h + 2 * b)}" viewBox="${n2(-b)} ${n2(-b)} ${n2(a.w + 2 * b)} ${n2(a.h + 2 * b)}"><title>${esc(a.name)}</title>${bg}${a.children.map((n, i) => (o.animate
+    ? `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${n2(i * o.animate.step)}s" dur="${n2(o.animate.duration)}s" fill="freeze"/>${nodeSvg(n, o)}</g>`
+    : nodeSvg(n, o))).join('')}</svg>`;
 }

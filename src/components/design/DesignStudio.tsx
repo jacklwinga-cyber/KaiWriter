@@ -4,6 +4,7 @@
  * to SVG, PNG and vector PDF. Designs are saved on this device.
  */
 import { GeneratePanel } from './GeneratePanel';
+import { FORMAT_EXT, FORMAT_LABELS, exportTargets, pixelSize, uniqueNames, type ExportFormat, type ExportScope } from '../../lib/design/exportPlan';
 import { ProjectsDialog, VersionsDialog } from './ProjectDialogs';
 import { designThumbnail } from './thumbnail';
 import { autoVersionDue, clearRecoveryDraft, draftNeedsRecovery, listVersions, readRecoveryDraft, restoredFrom, saveVersion, versionAsCopy, writeRecoveryDraft, type DesignVersion, type RecoveryDraft } from '../../lib/design/projects';
@@ -469,27 +470,48 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [exportOpen, setExportOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [balanceOpen, setBalanceOpen] = useState(false);
-  const [exp, setExp] = useState({ format: 'pdf' as 'pdf' | 'png' | 'jpeg' | 'svg', scope: 'current' as 'current' | 'all', scale: 2, transparent: false, text: 'embed' as 'embed' | 'outline', bleed: false });
+  const [exp, setExp] = useState({ formats: ['pdf'] as ExportFormat[], scope: 'current' as ExportScope, scale: 2, width: 0, transparent: false, text: 'embed' as 'embed' | 'outline', bleed: false });
   const runExport = async () => {
     setBusy(true); setStatus('Preparing export…');
     try {
-      const boards = exp.scope === 'all' ? design.artboards : [artboard];
-      const base = design.name || 'Design';
-      if (exp.format === 'pdf') {
-        const { bytes, substitutions, appearance } = await designPdf(design, { artboardIds: boards.map((b) => b.id), text: exp.text, includeBleed: exp.bleed }, { title: design.name, author: brand ? brand.company.tradingName || brand.company.legalName || brand.name : undefined });
-        await downloadBlob(new Blob([bytes.slice().buffer], { type: 'application/pdf' }), exportFilename(base, 'pdf'));
-        setStatus(`PDF exported${substitutions.length ? `. Fonts replaced: ${substitutions.join(', ')}` : ''}${appearance.length ? `. ${appearance.length} object${appearance.length === 1 ? '' : 's'} with effects placed as images: ${appearance.slice(0, 3).join('; ')}${appearance.length > 3 ? '…' : ''}` : ''}.`);
-      } else {
-        for (const b of boards) {
-          const name = boards.length > 1 ? `${base} - ${b.name}` : base;
-          if (exp.format === 'svg') await downloadBlob(new Blob([await artboardSvgFile(b, true)], { type: 'image/svg+xml' }), exportFilename(name, 'svg'));
-          else {
-            const c = await artboardCanvas(b, exportPixels(b, exp.scale), exp.format === 'png' && exp.transparent);
-            await downloadBlob(await canvasBlob(c, exp.format === 'png' ? 'image/png' : 'image/jpeg', 0.92), exportFilename(name, exp.format === 'png' ? 'png' : 'jpg'));
+      const picked = sel.map((id) => findNode(design, id)?.node).filter((n): n is DesignNode => Boolean(n));
+      const targets = exportTargets(design, artboard, exp.scope, picked);
+      if (!targets.length) throw new Error(exp.scope === 'layers' ? 'This artboard has no visible layers or objects to export.' : 'Select one or more objects first.');
+      if (!exp.formats.length) throw new Error('Choose at least one format.');
+      const files: Array<{ name: string; blob: Blob }> = [];
+      const notes: string[] = [];
+      for (const f of exp.formats) {
+        if (f === 'pdf') {
+          const pdfDesign = targets.some((t) => t.isObject) ? { ...design, artboards: targets.map((t) => t.artboard) } : design;
+          const { bytes, substitutions, appearance } = await designPdf(pdfDesign, { artboardIds: targets.map((t) => t.artboard.id), text: exp.text, includeBleed: exp.bleed && !targets.some((t) => t.isObject) }, { title: design.name, author: brand ? brand.company.tradingName || brand.company.legalName || brand.name : undefined });
+          files.push({ name: exportFilename(targets.length === 1 ? targets[0].name : design.name || 'Design', 'pdf'), blob: new Blob([bytes.slice().buffer], { type: 'application/pdf' }) });
+          if (substitutions.length) notes.push(`Fonts replaced: ${substitutions.join(', ')}`);
+          if (appearance.length) notes.push(`${appearance.length} object${appearance.length === 1 ? '' : 's'} with effects placed in the PDF as images`);
+          continue;
+        }
+        for (const t of targets) {
+          if (f === 'svg' || f === 'svg-animated') {
+            const svg = await artboardSvgFile(t.artboard, true, f === 'svg-animated' ? { step: 0.35, duration: 0.9 } : undefined);
+            files.push({ name: exportFilename(`${t.name}${f === 'svg-animated' ? ' (animated)' : ''}`, 'svg'), blob: new Blob([svg], { type: 'image/svg+xml' }) });
+          } else {
+            const transparent = (f === 'png' || f === 'webp') && (exp.transparent || t.isObject);
+            const c = await artboardCanvas(t.artboard, pixelSize(t.artboard, exp.scale, exp.width || undefined), transparent);
+            const type = f === 'png' ? 'image/png' : f === 'webp' ? 'image/webp' : 'image/jpeg';
+            const blob = await canvasBlob(c, type, 0.92);
+            if (f === 'webp' && blob.type !== 'image/webp') throw new Error('This browser cannot save WebP pictures. Choose PNG or JPEG.');
+            files.push({ name: exportFilename(t.name, FORMAT_EXT[f]), blob });
           }
         }
-        setStatus(`${exp.format.toUpperCase()} exported.`);
       }
+      if (files.length === 1) await downloadBlob(files[0].blob, files[0].name);
+      else {
+        const { default: JSZip } = await import('jszip');
+        const zip = new JSZip();
+        const names = uniqueNames(files.map((f) => f.name));
+        files.forEach((f, i) => zip.file(names[i], f.blob));
+        await downloadBlob(await zip.generateAsync({ type: 'blob' }), exportFilename(`${design.name || 'Design'} exports`, 'zip'));
+      }
+      setStatus(`Exported ${files.length} file${files.length === 1 ? '' : 's'}${files.length > 1 ? ' in one ZIP' : ''}${notes.length ? `. ${notes.join('. ')}` : ''}.`);
       setExportOpen(false);
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Export failed.'); }
     finally { setBusy(false); }
@@ -556,26 +578,35 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         onSelect={(abId, nodeId) => { setActiveArtboardId(abId); setSelection(nodeId ? [nodeId] : []); }} />}
       {exportOpen && (
         <div className="kw-ds-export" role="dialog" aria-label="Export design" onKeyDown={(e) => { if (e.key === 'Escape') setExportOpen(false); }}>
-          <label className="kw-ds-text">Format<select value={exp.format} onChange={(e) => setExp({ ...exp, format: e.target.value as typeof exp.format })} autoFocus>
-            <option value="pdf">PDF (vector)</option><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG (vector)</option>
+          <fieldset className="kw-ks-formats"><legend>Formats</legend>
+            {(Object.keys(FORMAT_LABELS) as ExportFormat[]).map((f) => (
+              <label key={f} className="kw-ds-check"><input type="checkbox" checked={exp.formats.includes(f)} autoFocus={f === 'pdf'}
+                onChange={(e) => setExp({ ...exp, formats: e.target.checked ? [...exp.formats, f] : exp.formats.filter((x) => x !== f) })} />{FORMAT_LABELS[f]}</label>
+            ))}
+          </fieldset>
+          <label className="kw-ds-text">Export<select value={exp.scope} onChange={(e) => setExp({ ...exp, scope: e.target.value as ExportScope })}>
+            <option value="current">This artboard ({artboard.name})</option>
+            <option value="all">All {design.artboards.length} artboards</option>
+            <option value="selection" disabled={!sel.length}>The selected object{sel.length === 1 ? '' : 's'} together</option>
+            <option value="each" disabled={sel.length < 2}>Each selected object as its own file</option>
+            <option value="layers">Each layer of this artboard as its own file</option>
           </select></label>
-          <label className="kw-ds-text">Artboards<select value={exp.scope} onChange={(e) => setExp({ ...exp, scope: e.target.value as 'current' | 'all' })}>
-            <option value="current">This artboard ({artboard.name})</option><option value="all">All {design.artboards.length} artboards</option>
-          </select></label>
-          {exp.format === 'pdf' && <>
-            <label className="kw-ds-text">Text<select value={exp.text} onChange={(e) => setExp({ ...exp, text: e.target.value as 'embed' | 'outline' })}>
+          {exp.formats.includes('pdf') && <>
+            <label className="kw-ds-text">PDF text<select value={exp.text} onChange={(e) => setExp({ ...exp, text: e.target.value as 'embed' | 'outline' })}>
               <option value="embed">Embed fonts (searchable text)</option><option value="outline">Outline text (shapes, no fonts)</option>
             </select></label>
-            <label className="kw-ds-check"><input type="checkbox" checked={exp.bleed} onChange={(e) => setExp({ ...exp, bleed: e.target.checked })} />Include bleed</label>
+            {(exp.scope === 'current' || exp.scope === 'all') && <label className="kw-ds-check"><input type="checkbox" checked={exp.bleed} onChange={(e) => setExp({ ...exp, bleed: e.target.checked })} />Include bleed</label>}
           </>}
-          {(exp.format === 'png' || exp.format === 'jpeg') && <>
-            <label className="kw-ds-text">Size<select value={exp.scale} onChange={(e) => setExp({ ...exp, scale: Number(e.target.value) })}>
-              {[1, 2, 3, 4].map((s) => { const px = exportPixels(artboard, s); return <option key={s} value={s}>{s}× · {px.w} × {px.h} px</option>; })}
+          {exp.formats.some((f) => f === 'png' || f === 'jpeg' || f === 'webp') && <>
+            <label className="kw-ds-text">Size<select value={exp.width ? 'w' : String(exp.scale)} onChange={(e) => e.target.value === 'w' ? setExp({ ...exp, width: pixelSize(artboard, exp.scale).w }) : setExp({ ...exp, scale: Number(e.target.value), width: 0 })}>
+              {[1, 2, 3, 4].map((s) => { const px = pixelSize(artboard, s); return <option key={s} value={s}>{s}× · {px.w} × {px.h} px</option>; })}
+              <option value="w">Custom width…</option>
             </select></label>
-            {exp.format === 'png' && <label className="kw-ds-check"><input type="checkbox" checked={exp.transparent} onChange={(e) => setExp({ ...exp, transparent: e.target.checked })} />Transparent background</label>}
+            {exp.width > 0 && <label className="kw-ds-text">Width in pixels<input type="number" min={16} max={20000} value={exp.width} onChange={(e) => setExp({ ...exp, width: Math.max(16, Math.min(20000, Number(e.target.value) || 16)) })} /></label>}
+            {(exp.formats.includes('png') || exp.formats.includes('webp')) && (exp.scope === 'current' || exp.scope === 'all') && <label className="kw-ds-check"><input type="checkbox" checked={exp.transparent} onChange={(e) => setExp({ ...exp, transparent: e.target.checked })} />Transparent background</label>}
           </>}
-          <p className="kw-ds-hint">{exp.format === 'svg' ? 'Text is turned into shapes so it looks the same everywhere.' : exp.format === 'pdf' ? 'Shapes, paths and text stay sharp at any size. For CMYK, marks and PDF/X, use Print production.' : 'Pictures are drawn at the chosen size.'}</p>
-          <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy} onClick={() => void runExport()}>{busy ? 'Exporting…' : 'Export'}</button><button type="button" onClick={() => setExportOpen(false)}>Cancel</button></div>
+          <p className="kw-ds-hint">{exp.scope === 'selection' || exp.scope === 'each' || exp.scope === 'layers' ? 'Objects and layers are cropped to their edges, on a transparent background where the format allows. ' : ''}Several files download together as one ZIP. SVG text is turned into shapes so it looks the same everywhere; the animated SVG fades each top-level layer in, one after another.</p>
+          <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy || !exp.formats.length} onClick={() => void runExport()}>{busy ? 'Exporting…' : 'Export'}</button><button type="button" onClick={() => setExportOpen(false)}>Cancel</button></div>
           <p className="kw-ds-hint">Use {selection.length === 1 ? 'the selected object' : 'this artboard'} elsewhere:</p>
           <div className="kw-ds-row">
             <button type="button" disabled={busy || !brand} title={brand ? undefined : 'Choose a brand profile first'} onClick={() => void addToBrandKit()}>Add to Brand Kit</button>
