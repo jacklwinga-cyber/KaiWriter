@@ -237,12 +237,12 @@ describe('text boxes from .doc', () => {
     expect(opened.warnings.join(' ')).not.toMatch(/floating picture or shape was left out/);
   }, 60000);
 
-  it('keeps the text of text boxes inside grouped shapes as paragraphs', async () => {
+  it('draws the text boxes inside a group where they sit in it (as LibreOffice reads them)', async () => {
     const { boxes: b, opened } = await boxes('Bug41898.doc');
-    expect(b).toHaveLength(0);
-    const text = lexicalToPlainText(JSON.parse(opened.content) as never);
-    expect(text).toContain('すれはテキスト行です。');
-    expect(text).toContain('This is a line of text.');
+    // LibreOffice: a 552 × 324 px drawing canvas (no fill, no outline) holding two 288 × 36 px text boxes at (48, 48) and (48, 108).
+    expect(b.map((n) => [n.drawing!.text, n.width, n.height, (n as N & { offsetX: number }).offsetX, (n as N & { offsetY: number }).offsetY]))
+      .toEqual([['すれはテキスト行です。', 288, 36, 48, 48], ['This is a line of text.', 288, 36, 48, 108]]);
+    expect(opened.warnings.join(' ')).not.toMatch(/left out/);
   }, 60000);
 });
 
@@ -262,11 +262,18 @@ describe('drawn shapes and lines from .doc', () => {
     expect(opened.warnings.join(' ')).toMatch(/drawn shapes and lines/);
   }, 60000);
 
-  it('keeps a Word rectangle with its fill and outline and leaves out grouped drawings', async () => {
+  it('keeps Word rectangles and ovals, alone and in a group, with their fill, outline and places', async () => {
     const { shapes, opened } = await drawn('word', 'WithArtShapes.doc');
-    // LibreOffice: a 99ccff rectangle with a thin black outline; the second drawing is a group.
-    expect(shapes.map((n) => [n.drawing!.shape, n.drawing!.fill, n.drawing!.stroke, n.drawing!.strokeWidth, n.width])).toEqual([['rect', '#99CCFF', '#000000', 1, 241]]);
-    expect(opened.warnings.join(' ')).toMatch(/1 floating picture or shape was left out/);
+    // LibreOffice: a 99ccff rectangle with a thin black outline, then a group of a 187 × 84 px rectangle
+    // at (0, 60) and a 224 × 120 px oval at (97, 0) in the group.
+    expect(shapes.map((n) => [n.drawing!.shape, n.drawing!.fill, n.drawing!.stroke, n.drawing!.strokeWidth, n.width, n.height]))
+      .toEqual([['rect', '#99CCFF', '#000000', 1, 241, 116], ['rect', '#99CCFF', '#000000', 1, 187, 84], ['ellipse', '#99CCFF', '#000000', 1, 224, 120]]);
+    const at = (n: D) => [(n as N & { offsetX: number }).offsetX, (n as N & { offsetY: number }).offsetY];
+    const [gx, gy] = at(shapes[1]).map((v, i) => v - [0, 60][i]);
+    expect(Math.abs(at(shapes[2])[0] - gx - 97)).toBeLessThanOrEqual(1);
+    expect(at(shapes[2])[1]).toBe(gy);
+    expect(shapes.slice(1).every((n) => n.layout!.wrap === 'front')).toBe(true);
+    expect(opened.warnings.join(' ')).not.toMatch(/left out/);
   }, 60000);
 
   it('draws each line the way it runs, with its arrowheads', async () => {
@@ -278,6 +285,18 @@ describe('drawn shapes and lines from .doc', () => {
     ]);
     // Each is drawn where Word anchors it: 1417 twips (about 94 px) further right each time.
     expect(shapes.map((n) => (n as N & { offsetX?: number }).offsetX)).toEqual([0, 94, 189, 283, 378]);
+  }, 60000);
+
+  it('draws a grouped diagram with all its lines and text boxes (as LibreOffice reads it)', async () => {
+    const { shapes, opened } = await drawn('word', 'saved-by-table.doc');
+    // LibreOffice: 18 lines and 15 text boxes (one empty) in the organisation chart. Empty text boxes with
+    // no fill or outline cannot be seen, so KaiWriter leaves them out.
+    expect(shapes.filter((n) => n.drawing!.shape === 'line')).toHaveLength(18);
+    const boxes = shapes.filter((n) => n.drawing!.shape === 'textbox');
+    expect(boxes).toHaveLength(14);
+    expect(boxes.every((n) => n.drawing!.text.trim())).toBe(true);
+    expect(boxes.map((n) => n.drawing!.text.replace(/\s+/g, ' ').trim())).toContain('SADDAM AND HIS SONS');
+    expect(opened.warnings.join(' ')).not.toMatch(/shapes? (was|were) left out/);
   }, 60000);
 
   it('maps Word shape types to the same shapes LibreOffice reads', async () => {

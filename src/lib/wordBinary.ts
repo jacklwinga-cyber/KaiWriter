@@ -306,7 +306,9 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
   const out = new Map<number, { src: string; w: number; h: number } | 'unsupported'>();
   const shapes = new Map<number, FloatingShape>();
   const groups = new Map<number, number[]>();
-  const result = Object.assign(out, { shapes, groups });
+  /** Each top-level group's drawable shapes, placed in the page's coordinates. */
+  const children = new Map<number, FloatingShape[]>();
+  const result = Object.assign(out, { shapes, groups, children });
   if (lcbSpa < 30 || lcbDgg < 8) return result;
   const n = (lcbSpa - 4) / 30;
   if (!Number.isInteger(n)) return result;
@@ -315,8 +317,14 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
   const types = new Map<number, number>();
   const looks = new Map<number, { fill?: number; line?: number; filled?: boolean; lined?: boolean; lineW?: number; startArrow?: boolean; endArrow?: boolean }>();
   const flips = new Map<number, number>();
+  // Group layout: each group's own coordinate box (FSPGR), each member's box in its group (child anchor) and its group.
+  const groupBoxes = new Map<number, number[]>();
+  const childBoxes = new Map<number, number[]>();
+  const parentOf = new Map<number, number>();
   type Group = { id: number | null; members: number[] };
-  const walk = (start: number, end: number, depth: number, spid: { v: number }, group: Group | null) => {
+  type Sp = { v: number; grp?: number[]; anchor?: number[] };
+  const box4 = (at: number) => [table.i32(at), table.i32(at + 4), table.i32(at + 8), table.i32(at + 12)];
+  const walk = (start: number, end: number, depth: number, spid: Sp, group: Group | null) => {
     let o = start;
     while (o + 8 <= end && depth < 8) {
       const verInst = table.u16(o), type = table.u16(o + 2), len = table.u32(o + 4);
@@ -327,7 +335,15 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
         walk(body, body + len, depth + 1, spid, g);
         if (g.id !== null) groups.set(g.id, g.members);
         if (group) group.members.push(...(g.id !== null ? [g.id] : []), ...g.members);
-      } else if ((verInst & 0x0f) === 0x0f) walk(body, body + len, depth + 1, type === 0xf004 ? { v: 0 } : spid, group);
+        if (group?.id != null && g.id !== null) parentOf.set(g.id, group.id);
+      } else if (type === 0xf004) { // a shape's container: its group box and child anchor belong to its shape
+        const sp: Sp = { v: 0 };
+        walk(body, body + len, depth + 1, sp, group);
+        if (sp.v && sp.grp) groupBoxes.set(sp.v, sp.grp);
+        if (sp.v && sp.anchor) childBoxes.set(sp.v, sp.anchor);
+      } else if ((verInst & 0x0f) === 0x0f) walk(body, body + len, depth + 1, spid, group);
+      else if (type === 0xf009 && len >= 16) spid.grp = box4(body);
+      else if (type === 0xf00f && len >= 16) spid.anchor = box4(body);
       else if (type === 0xf007) { // FBSE: a stored picture
         const cbName = table.u8(body + 33);
         const inside = body + 36 + cbName;
@@ -341,7 +357,7 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
         spid.v = table.u32(body);
         types.set(spid.v, verInst >> 4);
         flips.set(spid.v, table.u32(body + 4));
-        if (group) { if (group.id === null) group.id = spid.v; else group.members.push(spid.v); }
+        if (group) { if (group.id === null) group.id = spid.v; else { group.members.push(spid.v); parentOf.set(spid.v, group.id); } }
       } else if (type === 0xf00b) { // FOPT: shape properties
         const count = verInst >> 4;
         const look = looks.get(spid.v) ?? {};
@@ -371,6 +387,19 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
       walk(o, Math.min(end, o + 8 + len), 0, { v: 0 }, null);
       o += 8 + len;
     }
+    // Colours are 0x00BBGGRR; a colour with the high byte set is a scheme or system colour (left as Word's default).
+    const rgb = (v: number | undefined, d: string) => (v === undefined || v >>> 24 ? d : `#${[v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`);
+    const shapeOf = (spid: number, x: number, y: number, w: number, h: number, wrap: string): FloatingShape => {
+      const look = looks.get(spid) ?? {};
+      return {
+        spid, type: types.get(spid) ?? 0, w: Math.max(8, w), h: Math.max(8, h), x, y, wrap,
+        fill: look.filled === false ? null : rgb(look.fill, '#FFFFFF'),
+        stroke: look.lined === false ? null : rgb(look.line, '#000000'),
+        strokeWidth: look.lineW ? Math.max(0.5, Math.round((look.lineW / 9525) * 2) / 2) : 1,
+        rw: w, rh: h, flipH: ((flips.get(spid) ?? 0) & 0x40) !== 0, flipV: ((flips.get(spid) ?? 0) & 0x80) !== 0,
+        startArrow: look.startArrow === true, endArrow: look.endArrow === true,
+      };
+    };
     for (let k = 0; k < n; k += 1) {
       const cp = table.u32(fcSpa + k * 4);
       const f = fcSpa + (n + 1) * 4 + k * 26;
@@ -385,18 +414,35 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
         const flags = table.u16(f + 20);
         const wr = (flags >> 5) & 0x0f;
         const wrap = wr === 1 ? 'topBottom' : wr === 3 ? (flags & 0x4000 ? 'behind' : 'front') : 'square';
-        // Colours are 0x00BBGGRR; a colour with the high byte set is a scheme or system colour (left as Word's default).
-        const rgb = (v: number | undefined, d: string) => (v === undefined || v >>> 24 ? d : `#${[v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`);
-        const look = looks.get(spid) ?? {};
-        shapes.set(cp, {
-          spid, type: types.get(spid) ?? 0, w: Math.max(8, w), h: Math.max(8, h),
-          x: Math.round(table.i32(f + 4) / 15), y: Math.round(table.i32(f + 8) / 15), wrap,
-          fill: look.filled === false ? null : rgb(look.fill, '#FFFFFF'),
-          stroke: look.lined === false ? null : rgb(look.line, '#000000'),
-          strokeWidth: look.lineW ? Math.max(0.5, Math.round((look.lineW / 9525) * 2) / 2) : 1,
-          rw: w, rh: h, flipH: ((flips.get(spid) ?? 0) & 0x40) !== 0, flipV: ((flips.get(spid) ?? 0) & 0x80) !== 0,
-          startArrow: look.startArrow === true, endArrow: look.endArrow === true,
-        });
+        const top = shapeOf(spid, Math.round(table.i32(f + 4) / 15), Math.round(table.i32(f + 8) / 15), w, h, wrap);
+        shapes.set(cp, top);
+        const members = groups.get(spid);
+        if (members && groupBoxes.has(spid)) {
+          // A member's page box: its child anchor mapped from its group's box into the group's own page box (twips).
+          const page = new Map<number, number[]>([[spid, [table.i32(f + 4), table.i32(f + 8), table.i32(f + 12), table.i32(f + 16)]]]);
+          const pageBox = (id: number, depth = 0): number[] | null => {
+            const known = page.get(id);
+            if (known) return known;
+            const parent = parentOf.get(id), a = childBoxes.get(id);
+            if (parent === undefined || !a || depth > 8) return null;
+            const P = pageBox(parent, depth + 1), G = groupBoxes.get(parent);
+            if (!P || !G || G[2] === G[0] || G[3] === G[1]) return null;
+            const sx = (P[2] - P[0]) / (G[2] - G[0]), sy = (P[3] - P[1]) / (G[3] - G[1]);
+            const b = [P[0] + (a[0] - G[0]) * sx, P[1] + (a[1] - G[1]) * sy, P[0] + (a[2] - G[0]) * sx, P[1] + (a[3] - G[1]) * sy];
+            page.set(id, b);
+            return b;
+          };
+          // Members keep their places relative to each other, so they sit in front of the text (or behind, as the group does).
+          const kidWrap = wrap === 'behind' ? 'behind' : 'front';
+          const kids: FloatingShape[] = [];
+          for (const id of members) {
+            if (groupBoxes.has(id) || pibs.has(id)) continue; // nested groups are placed through their members; pictures are left out
+            const b = pageBox(id);
+            if (!b) continue;
+            kids.push(shapeOf(id, Math.round(Math.min(b[0], b[2]) / 15), Math.round(Math.min(b[1], b[3]) / 15), Math.round(Math.abs(b[2] - b[0]) / 15), Math.round(Math.abs(b[3] - b[1]) / 15), kidWrap));
+          }
+          children.set(spid, kids);
+        }
       }
     }
   } catch { /* a damaged drawing layer: floating pictures are left out */ }
@@ -717,7 +763,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
   /** A floating text box as a drawing marker (turned into a KaiWriter drawing by the .docx drawing code). */
   const textBoxMarker = (sh: FloatingShape): string | null => {
     const box = textBoxes.get(sh.spid);
-    if (!box) return null;
+    if (!box || (!box.text.trim() && !sh.fill && !sh.stroke)) return null; // an empty, invisible box shows nothing
     const shape: ShapeKind = sh.type === 202 || sh.type === 1 ? 'textbox' : SHAPES[sh.type] ?? 'textbox';
     const drawing = normalizeDrawing({ kind: 'shape', shape, fill: sh.fill, stroke: sh.stroke, strokeWidth: sh.strokeWidth, text: box.text, textColor: '#000000', fontSize: 15, bold: box.bold, align: shape === 'textbox' ? 'left' : 'center' });
     return placedMarker(drawing, sh, sh.w, sh.h);
@@ -872,13 +918,23 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
           const sh = floating.shapes.get(cp);
           const marker = sh ? textBoxMarker(sh) : null;
           const members = sh ? (floating.groups.get(sh.spid) ?? []).filter((id) => textBoxes.get(id)?.text) : [];
+          const kids = sh ? floating.children.get(sh.spid) : undefined;
           if (pic && pic !== 'unsupported') { flushRun(); fmtKey = ''; runs.push(`<img src="${pic.src}" width="${pic.w}" height="${pic.h}" alt="">`); }
           else if (pic === 'unsupported') unsupportedPictures += 1;
           else if (marker) { addText(marker, {}); textBoxCount += 1; }
-          else if (members.length) {
-            for (const id of members) pending.push(...textBoxes.get(id)!.text.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`));
-            textBoxCount += members.length;
-            drawings += 1; // the group's other shapes are left out
+          else if (kids?.length || members.length) {
+            // A group: each member is drawn where it sits; text that cannot be drawn is kept as paragraphs.
+            let missed = false;
+            const placed = new Set<number>();
+            for (const k of kids ?? []) {
+              const drawn = textBoxMarker(k) ?? (textBoxes.get(k.spid)?.text ? null : shapeMarker(k));
+              if (drawn) { addText(drawn, {}); placed.add(k.spid); if (textBoxes.has(k.spid)) textBoxCount += 1; else shapeCount += 1; }
+              else if (!textBoxes.get(k.spid)?.text && (k.fill || k.stroke)) missed = true; // an invisible frame (a drawing canvas) is nothing lost
+            }
+            const loose = members.filter((id) => !placed.has(id));
+            for (const id of loose) pending.push(...textBoxes.get(id)!.text.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`));
+            textBoxCount += loose.length;
+            if (missed || !kids?.length) drawings += 1; // some of the group's shapes are left out
           } else {
             const drawn = sh ? shapeMarker(sh) : null;
             if (drawn) { addText(drawn, {}); shapeCount += 1; } else drawings += 1;
@@ -967,7 +1023,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
     return { wordId: String(k), author: a.author, date: a.date ?? Date.now(), text, paraId: null, parentWordId: null, done: false };
   });
 
-  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}${shapeCount ? ', drawn shapes and lines' : ''}, page size and margins${headerStories ? ', headers and footers' : ''}. Freeform shapes and grouped drawings are not imported; only the first section's page settings are used.`);
+  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}${shapeCount ? ', drawn shapes and lines' : ''}, page size and margins${headerStories ? ', headers and footers' : ''}. Freeform shapes and pictures inside grouped drawings are not imported; only the first section's page settings are used.`);
   if (unsupportedPictures) warnings.push(`${unsupportedPictures} picture${unsupportedPictures === 1 ? ' is' : 's are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures === 1 ? 'was' : 'were'} left out.`);
   if (deletions) warnings.push('Tracked changes were accepted: deleted text is left out and inserted text is kept.');
   if (drawings) warnings.push(`${drawings} floating picture${drawings === 1 ? ' or shape was' : 's or shapes were'} left out.`);
