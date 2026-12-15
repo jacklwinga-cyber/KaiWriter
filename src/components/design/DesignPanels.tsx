@@ -1,3 +1,4 @@
+import { resizeArtboards } from '../../lib/design/exportPlan';
 import { useState } from 'react';
 import { CanvasRewrite } from './CanvasRewrite';
 import { NodeOps } from './PathOpsPanel';
@@ -57,6 +58,7 @@ export function ArtboardsPanel({ api, zoomTo }: { api: EditorApi; zoomTo: (a: Ar
           </li>
         ))}
       </ul>
+      <BatchResize api={api} />
     </div>
   );
 }
@@ -164,4 +166,33 @@ function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextN
     <p className="kw-ds-hint">* Fonts marked with a star are not part of KaiWriter: PDF and image exports use Arimo in their place.</p>
     <CanvasRewrite key={n.id} n={n} api={api} />
   </>;
+}
+
+/** Batch resize: gives every chosen artboard a preset size, scaling the artwork or only the page. */
+function BatchResize({ api }: { api: EditorApi }) {
+  const [preset, setPreset] = useState('');
+  const [mode, setMode] = useState<'scale' | 'canvas'>('scale');
+  const [picked, setPicked] = useState<string[]>([]);
+  const groups = [...new Set(ARTBOARD_PRESETS.map((p) => p.group))];
+  const ids = picked.filter((id) => api.design.artboards.some((a) => a.id === id));
+  return (
+    <details className="kw-ks-section">
+      <summary>Resize several artboards</summary>
+      <fieldset className="kw-ks-formats"><legend>Artboards</legend>
+        {api.design.artboards.map((a) => <label key={a.id} className="kw-ds-check"><input type="checkbox" checked={ids.includes(a.id)} onChange={(e) => setPicked(e.target.checked ? [...ids, a.id] : ids.filter((x) => x !== a.id))} />{a.name}</label>)}
+      </fieldset>
+      <label className="kw-ds-text">New size<select value={preset} onChange={(e) => setPreset(e.target.value)}>
+        <option value="">Choose a size…</option>
+        {groups.map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
+      </select></label>
+      <label className="kw-ds-text">Artwork<select value={mode} onChange={(e) => setMode(e.target.value as 'scale' | 'canvas')}>
+        <option value="scale">Scale to fit the new size</option><option value="canvas">Keep as it is (change the page only)</option>
+      </select></label>
+      <button type="button" disabled={!ids.length || !preset} onClick={() => {
+        const p = ARTBOARD_PRESETS.find((x) => x.id === preset)!;
+        api.commit((d) => { const r = resizeArtboards(d, ids, p.w, p.h, mode); return { ...r, artboards: r.artboards.map((a) => (ids.includes(a.id) ? { ...a, unit: p.unit, bleed: p.bleed ?? a.bleed } : a)) }; });
+        api.status(`Resized ${ids.length} artboard${ids.length === 1 ? '' : 's'} to ${p.label}. Ctrl+Z undoes it.`);
+      }}>Resize {ids.length || ''} artboard{ids.length === 1 ? '' : 's'}</button>
+    </details>
+  );
 }

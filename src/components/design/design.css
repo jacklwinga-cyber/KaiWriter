@@ -222,3 +222,5 @@
 .kw-ks-versions li>span{margin-right:auto}
 .kw-ks-recovery{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:6px 0;border-radius:8px;background:#FEF3C7;color:#78350F;border:1px solid #F59E0B}
 .kw-ks-recovery span{margin-right:auto}
+.kw-ks-formats{border:1px solid var(--border-color,#ccd);border-radius:8px;padding:6px 8px;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.kw-ks-formats legend{font-size:.8rem;padding:0 4px}

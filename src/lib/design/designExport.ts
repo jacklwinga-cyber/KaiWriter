@@ -28,11 +28,11 @@ async function exportMeasure(a: Artboard): Promise<Measure> {
   return stackMeasure(stacks, base);
 }
 
-export async function artboardSvgFile(a: Artboard, outline: boolean): Promise<string> {
+export async function artboardSvgFile(a: Artboard, outline: boolean, animate?: { step: number; duration: number }): Promise<string> {
   await fontsReady(a);
   const measure = outline ? await exportMeasure(a) : canvasMeasure();
   const outlines = outline ? await outlineArtboardText(a.children, measure) : undefined;
-  return artboardSvg(a, { measure, outlines, physical: true });
+  return artboardSvg(a, { measure, outlines, physical: true, ...(animate ? { animate } : {}) });
 }
 
 /** Pixel size of an artboard export: px artboards at their pixel size × scale; print at dpi. */
