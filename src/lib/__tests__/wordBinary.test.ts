@@ -245,3 +245,44 @@ describe('text boxes from .doc', () => {
     expect(text).toContain('This is a line of text.');
   }, 60000);
 });
+
+describe('drawn shapes and lines from .doc', () => {
+  type D = N & { drawing?: { shape: string; text: string; fill: string | null; stroke: string | null; strokeWidth: number; dir?: string }; height?: number; layout?: { wrap: string } };
+  const drawn = async (dir: string, f: string) => {
+    const opened = await importDocumentFile(new NodeFile([read(dir, f)], f) as unknown as File);
+    expect(opened.content).not.toContain('KWD|');
+    return { opened, shapes: (all((JSON.parse(opened.content) as { root: N }).root) as D[]).filter((n) => n.drawing) };
+  };
+
+  it('keeps Word lines with their colour, weight and length (as LibreOffice reads them)', async () => {
+    const { shapes, opened } = await drawn('word', 'Bug47286.doc');
+    // LibreOffice: two flat green lines, 6471285 and 6377940 EMU long, 69840 EMU thick, no wrapping.
+    expect(shapes.map((n) => [n.drawing!.shape, n.drawing!.stroke, n.drawing!.strokeWidth, n.width, n.drawing!.dir ?? 'ltr', n.layout!.wrap]))
+      .toEqual([['line', '#008000', 7.5, 679, 'ltr', 'front'], ['line', '#008000', 7.5, 670, 'ltr', 'front']]);
+    expect(opened.warnings.join(' ')).toMatch(/drawn shapes and lines/);
+  }, 60000);
+
+  it('keeps a Word rectangle with its fill and outline and leaves out grouped drawings', async () => {
+    const { shapes, opened } = await drawn('word', 'WithArtShapes.doc');
+    // LibreOffice: a 99ccff rectangle with a thin black outline; the second drawing is a group.
+    expect(shapes.map((n) => [n.drawing!.shape, n.drawing!.fill, n.drawing!.stroke, n.drawing!.strokeWidth, n.width])).toEqual([['rect', '#99CCFF', '#000000', 1, 241]]);
+    expect(opened.warnings.join(' ')).toMatch(/1 floating picture or shape was left out/);
+  }, 60000);
+
+  it('draws each line the way it runs, with its arrowheads', async () => {
+    const { shapes } = await drawn('shapes', 'lines.doc');
+    // lines.docx: flat; down-right with an end arrow; flipped across with both; flipped up with an end arrow;
+    // flipped across with a start arrow only (so it points up and right). The connector is a custom shape and left out.
+    expect(shapes.map((n) => [n.drawing!.shape, n.drawing!.dir ?? 'ltr', n.drawing!.stroke])).toEqual([
+      ['line', 'ltr', '#FF0000'], ['arrow', 'tl-br', '#FF0000'], ['doubleArrow', 'tr-bl', '#FF0000'], ['arrow', 'bl-tr', '#FF0000'], ['arrow', 'bl-tr', '#FF0000'],
+    ]);
+    // Each is drawn where Word anchors it: 1417 twips (about 94 px) further right each time.
+    expect(shapes.map((n) => (n as N & { offsetX?: number }).offsetX)).toEqual([0, 94, 189, 283, 378]);
+  }, 60000);
+
+  it('maps Word shape types to the same shapes LibreOffice reads', async () => {
+    const { shapes } = await drawn('shapes', 'shapes.doc');
+    expect(shapes.map((n) => n.drawing!.shape)).toEqual(['ellipse', 'rightArrow', 'star5', 'can', 'pentagon', 'leftArrow', 'downArrow', 'upArrow', 'leftRightArrow', 'lightning', 'rect', 'flowTerminator']);
+    expect(shapes.every((n) => n.drawing!.fill === '#00FF00' && n.drawing!.stroke === '#FF0000' && n.width === 73)).toBe(true);
+  }, 60000);
+});

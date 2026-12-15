@@ -12,7 +12,7 @@
 import { CP1252 } from './rtfDocument';
 
 import { wordPageLayout, type PageLayout } from './pageLayout';
-import { normalizeDrawing, type ShapeKind } from './drawings';
+import { normalizeDrawing, type LineDir, type ShapeKind } from './drawings';
 
 /** A Word comment: its author, plain text, and the range it is tied to (marked in the HTML with
  * the same invisible markers the .docx import uses, so the editor's comment code can anchor it). */
@@ -296,7 +296,11 @@ function readBlip(s: Bytes, o: number, end: number): string | 'unsupported' | nu
  * store or, at foDelay, in the WordDocument stream.
  */
 /** A floating shape's anchor (FSPA) and look (FSP type, FOPT fill and line), for text boxes. */
-export interface FloatingShape { spid: number; type: number; w: number; h: number; x: number; y: number; wrap: string; fill: string | null; stroke: string | null; strokeWidth: number }
+export interface FloatingShape {
+  spid: number; type: number; w: number; h: number; x: number; y: number; wrap: string; fill: string | null; stroke: string | null; strokeWidth: number;
+  /** The anchor's unclamped size, the FSP flips and the line's arrowheads (for lines and arrows). */
+  rw: number; rh: number; flipH: boolean; flipV: boolean; startArrow: boolean; endArrow: boolean;
+}
 
 function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: number, fcDgg: number, lcbDgg: number) {
   const out = new Map<number, { src: string; w: number; h: number } | 'unsupported'>();
@@ -309,7 +313,8 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
   const blips: (string | 'unsupported' | null)[] = [];
   const pibs = new Map<number, number>();
   const types = new Map<number, number>();
-  const looks = new Map<number, { fill?: number; line?: number; filled?: boolean; lined?: boolean; lineW?: number }>();
+  const looks = new Map<number, { fill?: number; line?: number; filled?: boolean; lined?: boolean; lineW?: number; startArrow?: boolean; endArrow?: boolean }>();
+  const flips = new Map<number, number>();
   type Group = { id: number | null; members: number[] };
   const walk = (start: number, end: number, depth: number, spid: { v: number }, group: Group | null) => {
     let o = start;
@@ -335,6 +340,7 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
       } else if (type === 0xf00a) { // FSP: the shape's id and kind
         spid.v = table.u32(body);
         types.set(spid.v, verInst >> 4);
+        flips.set(spid.v, table.u32(body + 4));
         if (group) { if (group.id === null) group.id = spid.v; else group.members.push(spid.v); }
       } else if (type === 0xf00b) { // FOPT: shape properties
         const count = verInst >> 4;
@@ -347,6 +353,8 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
           else if (id === 0x01cb) look.lineW = v;
           else if (id === 0x01bf && (v & 0x100000)) look.filled = (v & 0x10) !== 0;
           else if (id === 0x01ff && (v & 0x80000)) look.lined = (v & 0x8) !== 0;
+          else if (id === 0x01d0) look.startArrow = v !== 0;
+          else if (id === 0x01d1) look.endArrow = v !== 0;
         }
         if (spid.v) looks.set(spid.v, look);
       }
@@ -386,6 +394,8 @@ function readFloatingPictures(doc: Bytes, table: Bytes, fcSpa: number, lcbSpa: n
           fill: look.filled === false ? null : rgb(look.fill, '#FFFFFF'),
           stroke: look.lined === false ? null : rgb(look.line, '#000000'),
           strokeWidth: look.lineW ? Math.max(0.5, Math.round((look.lineW / 9525) * 2) / 2) : 1,
+          rw: w, rh: h, flipH: ((flips.get(spid) ?? 0) & 0x40) !== 0, flipV: ((flips.get(spid) ?? 0) & 0x80) !== 0,
+          startArrow: look.startArrow === true, endArrow: look.endArrow === true,
         });
       }
     }
@@ -669,21 +679,54 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
       }
     }
   } catch { textBoxes.clear(); }
-  const SHAPES: Record<number, ShapeKind> = { 1: 'rect', 2: 'roundRect', 3: 'ellipse', 4: 'diamond', 5: 'triangle', 6: 'rightTriangle', 7: 'parallelogram', 8: 'trapezoid', 9: 'hexagon', 10: 'octagon', 56: 'pentagon', 202: 'textbox' };
+  // Word's shape types (MSOSPT) that KaiWriter can draw.
+  const SHAPES: Record<number, ShapeKind> = {
+    1: 'rect', 2: 'roundRect', 3: 'ellipse', 4: 'diamond', 5: 'triangle', 6: 'rightTriangle', 7: 'parallelogram', 8: 'trapezoid', 9: 'hexagon', 10: 'octagon',
+    11: 'cross', 12: 'star5', 13: 'rightArrow', 15: 'homePlate', 22: 'can', 55: 'chevron', 56: 'pentagon', 58: 'star8', 61: 'calloutRect', 62: 'calloutRound', 63: 'calloutOval',
+    66: 'leftArrow', 67: 'downArrow', 68: 'upArrow', 69: 'leftRightArrow', 73: 'lightning', 74: 'heart', 109: 'rect', 112: 'flowPredefined', 114: 'flowDocument',
+    116: 'flowTerminator', 118: 'flowManualInput', 128: 'flowMerge', 177: 'flowOffPage', 187: 'star4', 202: 'textbox',
+  };
+  const placedMarker = (drawing: ReturnType<typeof normalizeDrawing>, sh: FloatingShape, width: number, height: number, dx = 0, dy = 0): string | null => {
+    if (!drawing) return null;
+    const placed = { drawing, width: Math.min(width, 2000), height: Math.min(height, 3000), wrap: sh.wrap, align: 'left', offsetX: sh.x + dx, offsetY: sh.y + dy };
+    return `${COMMENT_MARK}KWD|${encodeURIComponent(JSON.stringify(placed))}${COMMENT_MARK}`;
+  };
+  /** A drawn shape with no text (a line, arrow, rectangle, star and so on) as a drawing marker. */
+  const shapeMarker = (sh: FloatingShape): string | null => {
+    if (sh.type === 20 || sh.type === 32) { // a line or straight connector
+      const shape: ShapeKind = sh.startArrow && sh.endArrow ? 'doubleArrow' : sh.startArrow || sh.endArrow ? 'arrow' : 'line';
+      // Unflipped, a line runs from the top left to the bottom right; an arrow only at the start reverses it.
+      let x1 = sh.flipH ? 1 : 0, y1 = sh.flipV ? 1 : 0, x2 = 1 - x1, y2 = 1 - y1;
+      if (sh.startArrow && !sh.endArrow) [x1, y1, x2, y2] = [x2, y2, x1, y1];
+      const flat = sh.rh < 4, upright = sh.rw < 4;
+      if (flat && upright) return null;
+      const dir: LineDir = flat ? (x1 < x2 ? 'ltr' : 'rtl') : upright ? (y1 < y2 ? 'ttb' : 'btt')
+        : x1 < x2 ? (y1 < y2 ? 'tl-br' : 'bl-tr') : (y1 < y2 ? 'tr-bl' : 'br-tl');
+      const stroke = sh.stroke ?? '#000000';
+      const drawing = normalizeDrawing({ kind: 'shape', shape, fill: null, stroke, strokeWidth: sh.strokeWidth, text: '', textColor: '#000000', fontSize: 15, bold: false, align: 'center', dir });
+      // A flat or upright line gets room for its arrowheads, centred on where Word draws it.
+      const pad = Math.max(12, sh.strokeWidth * 8);
+      const width = upright ? pad : Math.max(8, sh.rw), height = flat ? pad : Math.max(8, sh.rh);
+      return placedMarker(drawing, sh, width, height, upright ? Math.round((sh.rw - width) / 2) : 0, flat ? Math.round((sh.rh - height) / 2) : 0);
+    }
+    const shape = SHAPES[sh.type];
+    if (!shape || shape === 'textbox') return null;
+    const drawing = normalizeDrawing({ kind: 'shape', shape, fill: sh.fill, stroke: sh.stroke, strokeWidth: sh.strokeWidth, text: '', textColor: '#000000', fontSize: 15, bold: false, align: 'center' });
+    return placedMarker(drawing, sh, sh.w, sh.h);
+  };
   /** A floating text box as a drawing marker (turned into a KaiWriter drawing by the .docx drawing code). */
   const textBoxMarker = (sh: FloatingShape): string | null => {
     const box = textBoxes.get(sh.spid);
     if (!box) return null;
     const shape: ShapeKind = sh.type === 202 || sh.type === 1 ? 'textbox' : SHAPES[sh.type] ?? 'textbox';
     const drawing = normalizeDrawing({ kind: 'shape', shape, fill: sh.fill, stroke: sh.stroke, strokeWidth: sh.strokeWidth, text: box.text, textColor: '#000000', fontSize: 15, bold: box.bold, align: shape === 'textbox' ? 'left' : 'center' });
-    if (!drawing) return null;
-    const placed = { drawing, width: Math.min(sh.w, 2000), height: Math.min(sh.h, 3000), wrap: sh.wrap, align: 'left', offsetX: sh.x, offsetY: sh.y };
-    return `${COMMENT_MARK}KWD|${encodeURIComponent(JSON.stringify(placed))}${COMMENT_MARK}`;
+    return placedMarker(drawing, sh, sh.w, sh.h);
   };
 
   const warnings: string[] = [];
   let unsupportedPictures = 0;
   let textBoxCount = 0;
+  let shapeCount = 0;
   let drawings = 0;
   let deletions = 0;
 
@@ -836,7 +879,10 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
             for (const id of members) pending.push(...textBoxes.get(id)!.text.split('\n').filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`));
             textBoxCount += members.length;
             drawings += 1; // the group's other shapes are left out
-          } else drawings += 1;
+          } else {
+            const drawn = sh ? shapeMarker(sh) : null;
+            if (drawn) { addText(drawn, {}); shapeCount += 1; } else drawings += 1;
+          }
           continue;
         }
         if (code === 0x09) { addText('\t', cpx); continue; }
@@ -921,7 +967,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
     return { wordId: String(k), author: a.author, date: a.date ?? Date.now(), text, paraId: null, parentWordId: null, done: false };
   });
 
-  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}, page size and margins${headerStories ? ', headers and footers' : ''}. Drawn shapes without text are not imported; only the first section's page settings are used.`);
+  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}${shapeCount ? ', drawn shapes and lines' : ''}, page size and margins${headerStories ? ', headers and footers' : ''}. Freeform shapes and grouped drawings are not imported; only the first section's page settings are used.`);
   if (unsupportedPictures) warnings.push(`${unsupportedPictures} picture${unsupportedPictures === 1 ? ' is' : 's are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures === 1 ? 'was' : 'were'} left out.`);
   if (deletions) warnings.push('Tracked changes were accepted: deleted text is left out and inserted text is kept.');
   if (drawings) warnings.push(`${drawings} floating picture${drawings === 1 ? ' or shape was' : 's or shapes were'} left out.`);
