@@ -20,6 +20,13 @@ kit.company.name; kit.logo?.dataUrl; primaryColour(kit);
 splitAddress(kit.company.address); // { street, city, postcode }
 ```
 
+## Keeping copies in step
+
+KaiInvoice (`lib/kaibrand-kit.ts`) and KaiNotes (`app/src/lib/kaibrand-kit.ts`) keep a copy of
+this reader. Reader fingerprint (SHA-256 of `src/index.ts`): `79828910eef1ac609037f658002f227cc4dc1dbc828ed4c25d3dfd35303b2cd7`.
+A test fails when the reader changes until this fingerprint is updated; update the copies in
+the same change. See `docs/KAIHUB_INTEGRATION.md` for the versioning rules.
+
 ## Rules for readers
 
 Always pass a file through `parseBrandKit` before using it: the file comes
