@@ -13,3 +13,7 @@ reader is checked against.
 (`../docx`, `../docx/genuine-word`, `../corpus`), saved as Word 97–2003 by LibreOffice
 (`soffice --convert-to "doc:MS Word 97"`). Each must open with the same words, headings,
 tables, list items, pictures, quotes and notes as the original .docx.
+
+`headers/firstoddeven.docx` was made for these tests (different first page, odd and even
+headers, custom margins, Roman page numbers starting at 3); `firstoddeven.doc` is LibreOffice's
+.doc of it. The .doc must give the same headers, footers and page settings as the .docx.

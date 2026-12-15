@@ -129,3 +129,41 @@ describe('the .docx corpus saved as .doc by LibreOffice', () => {
     expect(b).toEqual(a);
   }, 60000);
 });
+
+describe('headers, footers and page layout from .doc', () => {
+  // Expected values are LibreOffice's reading of each file, saved as .docx and opened by KaiWriter's .docx import.
+  it.each([
+    ['SimpleHeadThreeColFoot.doc', { headerText: 'I am some simple header text here', footerText: 'Footer Left\tFooter Middle Footer Right' }],
+    ['ThreeColHeadFoot.doc', { headerText: 'First header column!\tMid header Right header!', footerText: 'Footer Left\tFooter Middle Footer Right' }],
+    ['FancyFoot.doc', { headerText: undefined, footerText: 'This is a fancy alphabet footer, with page number and everything\tPage {page}' }],
+    ['HeaderWithMacros.doc', { headerText: 'HEADER GOES HERE. 8/12/2008 Eric Roch', footerText: 'FOOTER GOES HERE.' }],
+    ['NoHeadFoot.doc', { headerText: undefined, footerText: undefined }],
+  ])('%s', async (f, expected) => {
+    const { pageLayout } = await wordBinaryToHtml(read('word', f));
+    expect({ headerText: pageLayout?.headerText, footerText: pageLayout?.footerText }).toEqual(expected);
+    expect(pageLayout).toMatchObject({ pageSize: 'Letter', orientation: 'Portrait' });
+  });
+
+  it('reads first-page, odd and even headers, margins and page numbering the same as the original .docx', async () => {
+    const docx = await importDocumentFile(new NodeFile([readFileSync(path.join(FIX, 'headers/firstoddeven.docx'))], 'a.docx') as unknown as File);
+    const doc = await importDocumentFile(new NodeFile([read('headers', 'firstoddeven.doc')], 'a.doc') as unknown as File);
+    expect(doc.pageLayout).toMatchObject({
+      pageSize: 'A4', margins: 'Custom', customMargins: { top: 1080, right: 1800, bottom: 1080, left: 1800 },
+      headerText: 'Odd page header', footerText: '\t\tPage {page}',
+      differentFirstPage: true, firstHeaderText: 'Cover header', firstFooterText: 'Confidential',
+      differentOddEven: true, evenHeaderText: '\tEven page header', evenFooterText: 'Page {page} of {pages}',
+      pageNumberStart: 3, pageNumberFormat: 'lowerRoman',
+    });
+    const keys = ['pageSize', 'orientation', 'margins', 'customMargins', 'headerText', 'footerText', 'differentFirstPage', 'firstHeaderText', 'firstFooterText', 'differentOddEven', 'evenHeaderText', 'evenFooterText', 'pageNumberStart', 'pageNumberFormat'] as const;
+    for (const k of keys) expect([k, doc.pageLayout[k]]).toEqual([k, docx.pageLayout[k]]);
+  }, 60000);
+
+  it.each(['09-headers-footers-sections.docx', '10-page-numbers.docx', 'Headers.docx', 'IllustrativeCases.docx'])('%s keeps its headers, footers and page numbering when saved as .doc', async (file) => {
+    const dir = ['docx', 'docx/genuine-word', 'corpus'].find((d) => readdirSync(path.resolve(__dirname, 'fixtures', d)).includes(file))!;
+    const docx = await importDocumentFile(new NodeFile([readFileSync(path.resolve(__dirname, 'fixtures', dir, file))], file) as unknown as File);
+    const doc = await importDocumentFile(new NodeFile([read('converted', file.replace(/x$/, ''))], file.replace(/x$/, '')) as unknown as File);
+    const pick = (l: typeof doc.pageLayout) => ({ pageSize: l.pageSize, margins: l.margins, customMargins: l.customMargins, headerText: l.headerText, footerText: l.footerText, pageNumberStart: l.pageNumberStart, pageNumberFormat: l.pageNumberFormat, differentFirstPage: l.differentFirstPage });
+    expect(pick(doc.pageLayout)).toEqual(pick(docx.pageLayout));
+    expect(doc.pageLayout.headerText || doc.pageLayout.footerText || doc.pageLayout.pageNumberStart).toBeTruthy();
+  }, 60000);
+});
