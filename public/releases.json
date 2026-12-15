@@ -1,15 +1,24 @@
 {
   "application": "KaiWriter",
-  "version": "0.2.26",
+  "version": "0.3.0",
   "channel": "personal-local",
-  "date": "2026-10-16",
+  "date": "2026-12-15",
   "nativeAutomaticUpdates": false,
   "changes": [
-    "Preserve explicit Word page breaks and page-break-before paragraphs",
-    "Import and export text insertions and deletions with review metadata",
-    "Review and accept or reject text revisions; suggest selected replacements"
+    "Print Studio keeps its settings; Logo, Business Card and Print Studio data stays in its own workspace",
+    "Crash copies of very large documents and designs are kept instead of being dropped; storage-use warning",
+    "Curved, vertical and gradient text in KaiStudio PDFs is sharp vector artwork",
+    "Security updates for the HTML sanitiser, e-mail reader, router and validation libraries"
   ],
   "history": [
+    {
+      "version": "0.2.36",
+      "change": "Word parity, KaiStudio vector design, Brand Studio and KaiBrand Kit"
+    },
+    {
+      "version": "0.2.26",
+      "change": "Word page breaks and tracked changes in import and export"
+    },
     {
       "version": "0.2.25",
       "change": "Encrypted recovery, full backup assets and improved opening"
@@ -32,8 +41,8 @@
     }
   ],
   "limitations": [
-    "Complex Word pagination and tracked changes remain limited",
-    "Spreadsheet viewing does not edit or recalculate formulas",
+    "Complex Word layouts can differ slightly from Word; the import report lists what was not kept",
+    "PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified",
     "Native signed updating requires a protected release-signing setup"
   ]
 }

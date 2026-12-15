@@ -1,4 +1,5 @@
 import { getStorageOwner, storageKey } from './idb';
+import { spillDelete, spillGet, spillPut } from './recoverySpill';
 /**
  * Emergency crash-recovery snapshots stored in localStorage.
  *
@@ -25,11 +26,37 @@ export interface RecoverySnapshot {
 }
 
 export function saveRecoverySnapshot(snapshot: RecoverySnapshot, scope = getStorageOwner()): void {
+  const key = storageKey(KEY_PREFIX + snapshot.documentId, scope);
+  const json = JSON.stringify(snapshot);
   try {
-    localStorage.setItem(storageKey(KEY_PREFIX + snapshot.documentId, scope), JSON.stringify(snapshot));
+    localStorage.setItem(key, json);
+    void spillDelete(key);
   } catch {
-    // localStorage quota exceeded — non-critical, skip silently
+    // Too large for localStorage (or it is full): keep the copy in IndexedDB instead of losing it.
+    try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+    void spillPut(key, json);
   }
+}
+
+function parseSnapshot(raw: string | null): RecoverySnapshot | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as RecoverySnapshot;
+    return v && typeof v.content === 'string' && typeof v.snapshotAt === 'number' ? v : null;
+  } catch { return null; }
+}
+
+/** The snapshot from localStorage or, for large documents, from the IndexedDB overflow store. */
+export async function loadRecoverySnapshotAsync(documentId: string, scope = getStorageOwner()): Promise<RecoverySnapshot | null> {
+  const local = loadRecoverySnapshot(documentId, scope);
+  if (local) return local;
+  return parseSnapshot(await spillGet(storageKey(KEY_PREFIX + documentId, scope)));
+}
+
+/** A recovery snapshot worth offering (see hasNewerRecovery), wherever it was kept. */
+export async function findNewerRecovery(documentId: string, lastSavedAt: number, savedContent?: string, scope = getStorageOwner()): Promise<RecoverySnapshot | null> {
+  const snap = await loadRecoverySnapshotAsync(documentId, scope);
+  return snap && isNewer(snap, lastSavedAt, savedContent) ? snap : null;
 }
 
 export function loadRecoverySnapshot(documentId: string, scope = getStorageOwner()): RecoverySnapshot | null {
@@ -44,8 +71,15 @@ export function loadRecoverySnapshot(documentId: string, scope = getStorageOwner
 
 export function clearRecoverySnapshot(documentId: string, scope = getStorageOwner(), savedContent?: string): void {
   try {
-    if (savedContent !== undefined && loadRecoverySnapshot(documentId, scope)?.content !== savedContent) return;
-    localStorage.removeItem(storageKey(KEY_PREFIX + documentId, scope));
+    const key = storageKey(KEY_PREFIX + documentId, scope);
+    const local = loadRecoverySnapshot(documentId, scope);
+    if (savedContent !== undefined && local && local.content !== savedContent) return;
+    if (local) localStorage.removeItem(key);
+    // The overflow copy is cleared only when it matches what was saved (or no check was asked for).
+    void spillGet(key).then((raw) => {
+      if (raw === null) return;
+      if (savedContent === undefined || parseSnapshot(raw)?.content === savedContent) void spillDelete(key);
+    });
   } catch {
     // ignore
   }
@@ -54,7 +88,9 @@ export function clearRecoverySnapshot(documentId: string, scope = getStorageOwne
 /** True if a recovery snapshot exists AND is newer than the last known saved time. */
 export function hasNewerRecovery(documentId: string, lastSavedAt: number, savedContent?:string): boolean {
   const snap = loadRecoverySnapshot(documentId);
-  if(!snap)return false;
+  return snap ? isNewer(snap, lastSavedAt, savedContent) : false;
+}
+function isNewer(snap: RecoverySnapshot, lastSavedAt: number, savedContent?: string): boolean {
   // Known different content is useful even when the failure occurred within two seconds of a save.
   if(savedContent!==undefined)return snap.content!==savedContent&&snap.snapshotAt>=lastSavedAt;
   // The snapshot is useful only if its content differs and it is newer

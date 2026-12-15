@@ -22,3 +22,28 @@ export function printDesignSvg(logo:string,width:number,height:number,scale:numb
  else{content=`<text x="${w/2}" y="${Math.min(h*.7,top+logoHeight+12)}" text-anchor="middle" font-size="${Math.min(9,w/20)}">${escape(heading.slice(0,60))}</text>`;body.split('\n').slice(0,5).forEach((line,i)=>content+=`<text x="${w/2}" y="${Math.min(h*.7,top+logoHeight+12)+10+i*6}" text-anchor="middle" font-size="4">${escape(line.slice(0,90))}</text>`);}
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${artwork}<g fill="#162c43" font-family="Arial">${content}</g></svg>`;
 }
+
+/** Print Studio settings kept per workspace, so they survive switching studio sections or reloading. */
+export interface PrintStudioSettings { preset: string; width: number; height: number; scale: number; heading: string; body: string; year: number; month: number }
+export function defaultPrintSettings(now = new Date()): PrintStudioSettings {
+  const p = PRINT_PRESETS.find((x) => x.id === 'front') ?? PRINT_PRESETS[0];
+  return { preset: p.id, width: 280, height: 350, scale: 80, heading: '', body: '', year: now.getFullYear(), month: now.getMonth() };
+}
+/** Reads stored settings, keeping only valid values (anything else falls back to the default). */
+export function normalizePrintSettings(raw: unknown, now = new Date()): PrintStudioSettings {
+  const d = defaultPrintSettings(now);
+  if (!raw || typeof raw !== 'object') return d;
+  const o = raw as Record<string, unknown>;
+  const num = (v: unknown, lo: number, hi: number, fb: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : fb);
+  const preset = typeof o.preset === 'string' && PRINT_PRESETS.some((p) => p.id === o.preset) ? o.preset : d.preset;
+  return {
+    preset,
+    width: typeof o.width === 'number' ? safePrintSize(o.width) : d.width,
+    height: typeof o.height === 'number' ? safePrintSize(o.height) : d.height,
+    scale: num(o.scale, 10, 90, d.scale),
+    heading: typeof o.heading === 'string' ? o.heading.slice(0, 60) : '',
+    body: typeof o.body === 'string' ? o.body.slice(0, 450) : '',
+    year: num(o.year, 1900, 2200, d.year),
+    month: num(o.month, 0, 11, d.month),
+  };
+}

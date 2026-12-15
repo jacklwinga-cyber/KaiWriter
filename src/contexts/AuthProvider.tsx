@@ -182,12 +182,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Optional service requests run after the auth callback releases its session lock.
     setTimeout(()=>{
       if(ticket!==transition.current)return;
-      void withTimeout(cloudSync().then(m=>m.fetchSubscriptionDetails(mapped.id)),10_000,'Account details are temporarily unavailable.').then(details=>{
+      // One import for both requests: concurrent imports of the same module are needless work,
+      // and Vitest serves the real module to the second of two concurrent imports of a mocked one.
+      const sync=cloudSync();
+      void withTimeout(sync.then(m=>m.fetchSubscriptionDetails(mapped.id)),10_000,'Account details are temporarily unavailable.').then(details=>{
         if(ticket!==transition.current)return;
         setSubscriptionPeriodEnd(details.currentPeriodEnd);
         setUser({...mapped,plan:details.plan,subscriptionStatus:details.status});
       }).catch(()=>{});
-      void withTimeout(cloudSync().then(m=>m.mergeCloudIntoLocal(mapped.id)),15_000,'Cloud sync is taking longer than expected.').catch(error=>{
+      void withTimeout(sync.then(m=>m.mergeCloudIntoLocal(mapped.id)),15_000,'Cloud sync is taking longer than expected.').catch(error=>{
         if(ticket===transition.current)setAuthError(`Your local workspace is available. Cloud sync needs attention: ${error instanceof Error?error.message:'connection unavailable'}`);
       });
     },0);

@@ -5,6 +5,8 @@ import { outlineArtboardText, loadFontStack, stackMeasure, type FontStack } from
 import { exportDesignPdf, type PdfOptions } from './pdfExport';
 import { UNIT_PT, nodeBounds, walk, type Artboard, type Design, type DesignNode, type ImageNode, type TextNode } from './model';
 import { svgDataUrl, loadImage } from '../brand/logoArt';
+import * as pp from './printProduction';
+import * as iccLib from './icc';
 
 /** Waits until the fonts the artboard uses are ready, so text measures correctly. */
 export async function fontsReady(a: Artboard): Promise<void> {
@@ -159,7 +161,6 @@ const hexToRgbTuple = (hex: string): [number, number, number] => [1, 3, 5].map((
 
 /** A press-ready PDF: CMYK (exact brand values), marks, bleed and optional PDF/X-1a with checks. */
 export async function printPdf(design: Design, c: PrintChoice): Promise<PrintResult> {
-  const pp = await import('./printProduction');
   const pdfx = c.standard === 'pdfx1a';
   const colour = pdfx ? 'cmyk' : c.colour;
   if (pdfx && c.conditionId === 'custom' && !c.icc) throw new Error('A printer’s own printing condition needs their ICC profile: load it under Colour management, or choose a standard condition.');
@@ -170,9 +171,8 @@ export async function printPdf(design: Design, c: PrintChoice): Promise<PrintRes
   let convert: ((rgb: [number, number, number]) => [number, number, number, number]) | undefined;
   let imageConvert: ((r: number, g: number, b: number) => [number, number, number, number]) | undefined;
   if (colour === 'cmyk' && c.icc) {
-    const icc = await import('./icc');
-    const conv = icc.iccConverter(icc.parseIcc(c.icc.bytes), c.icc.intent);
-    convert = conv.rgb; imageConvert = icc.imageTable(conv);
+    const conv = iccLib.iccConverter(iccLib.parseIcc(c.icc.bytes), c.icc.intent);
+    convert = conv.rgb; imageConvert = iccLib.imageTable(conv);
   }
   const { bytes, substitutions } = await designPdf(design, { artboardIds: c.artboardIds, text: c.text, includeBleed: c.includeBleed }, {
     colour,

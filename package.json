@@ -1,8 +1,11 @@
 {
   "name": "kaiwriter",
   "private": true,
-  "version": "0.2.36",
+  "version": "0.3.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "node scripts/ensure-dev-port.mjs && vite",
     "build": "tsc -b && vite build",
@@ -54,7 +57,7 @@
     "dictionary-en": "4.0.0",
     "dictionary-en-gb": "3.0.0",
     "docx": "^9.7.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
@@ -68,10 +71,10 @@
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
     "polygon-clipping": "^0.15.7",
-    "postal-mime": "^4.0.7",
+    "postal-mime": "^4.2.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "react-router-dom": "^7.17.0",
+    "react-router-dom": "^7.18.7",
     "tesseract.js": "6.0.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },

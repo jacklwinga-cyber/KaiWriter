@@ -14,6 +14,7 @@ import { CreativeSection } from './CreativeSection';
 import { ShareForm, UpdateReview } from './TeamShare';
 import { MAX_PACK_BYTES, packProfile, placeDesigns, readPack, updatedCopy, type BrandPack } from '../../lib/brand/brandShare';
 import './brand.css';
+import { readScoped } from '../../lib/scopedLocal';
 
 type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets' | 'ideas';
 const SECTIONS: Array<[Section, string]> = [
@@ -249,7 +250,7 @@ function LogosSection({ p, update, setStatus }: SP & { setStatus: (s: string) =>
   });
   const useDesigner = () => {
     try {
-      const saved = JSON.parse(localStorage.getItem('kaiwriter-logo-studio-v1') || 'null');
+      const saved = JSON.parse(readScoped('kaiwriter-logo-studio-v1') || 'null');
       const design = normalizeLogo(saved ?? { name: p.company.tradingName || p.name });
       update((x) => ({ ...x, logos: { ...x.logos, [role]: { ...x.logos[role], design } } }));
       setStatus('Logo Designer artwork linked. Layouts without your own file use it.');

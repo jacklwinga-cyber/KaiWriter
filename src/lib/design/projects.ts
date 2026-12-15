@@ -4,6 +4,7 @@
  */
 import { newId } from '../brand/brandProfile';
 import { getStorageOwner } from '../idb';
+import { spillDelete, spillGet, spillPut } from '../recoverySpill';
 import { deleteVersionRecords, listVersionRecords, saveVersionRecord, type VersionRecord } from '../brand/brandStore';
 import { normalizeDesign } from './designStore';
 import type { Design } from './model';
@@ -90,18 +91,23 @@ export interface RecoveryDraft { savedAt: number; design: Design }
 
 /** Keeps the latest unsaved state, so it can be recovered if the page closes before autosave finishes. */
 export function writeRecoveryDraft(d: Design, now = Date.now()): boolean {
+  const key = draftKey();
+  let json: string;
+  try { json = JSON.stringify({ savedAt: now, design: { ...d, thumb: undefined } }); } catch { return false; }
   try {
-    const json = JSON.stringify({ savedAt: now, design: { ...d, thumb: undefined } });
-    if (json.length > MAX_DRAFT) { localStorage.removeItem(draftKey()); return false; }
-    localStorage.setItem(draftKey(), json);
-    return true;
-  } catch {
-    return false;
-  }
+    if (json.length <= MAX_DRAFT) {
+      localStorage.setItem(key, json);
+      void spillDelete(key);
+      return true;
+    }
+  } catch { /* full: use the overflow store below */ }
+  // Large illustrations (or a full localStorage) keep their draft in IndexedDB instead of losing it.
+  try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+  void spillPut(key, json);
+  return true;
 }
-export function readRecoveryDraft(): RecoveryDraft | null {
+function parseDraft(raw: string | null): RecoveryDraft | null {
   try {
-    const raw = localStorage.getItem(draftKey());
     if (!raw) return null;
     const v = JSON.parse(raw) as { savedAt?: unknown; design?: unknown };
     const design = normalizeDesign(v.design);
@@ -109,6 +115,13 @@ export function readRecoveryDraft(): RecoveryDraft | null {
   } catch {
     return null;
   }
+}
+export function readRecoveryDraft(): RecoveryDraft | null {
+  try { return parseDraft(localStorage.getItem(draftKey())); } catch { return null; }
+}
+/** The draft from localStorage or, for large designs, from the IndexedDB overflow store. */
+export async function readRecoveryDraftAsync(): Promise<RecoveryDraft | null> {
+  return readRecoveryDraft() ?? parseDraft(await spillGet(draftKey()));
 }
 /** Clears the draft once a save that started at or after it has finished. */
 export function clearRecoveryDraft(savedFrom?: number): void {
@@ -119,6 +132,11 @@ export function clearRecoveryDraft(savedFrom?: number): void {
     }
     localStorage.removeItem(draftKey());
   } catch { /* storage unavailable */ }
+  const key = draftKey();
+  void spillGet(key).then((raw) => {
+    const d = parseDraft(raw);
+    if (raw !== null && (savedFrom === undefined || !d || d.savedAt <= savedFrom)) void spillDelete(key);
+  });
 }
 /**
  * A draft is worth offering when its content differs from what was saved for that design (or the

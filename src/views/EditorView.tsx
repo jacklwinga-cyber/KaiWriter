@@ -73,8 +73,7 @@ import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName 
 import editorStyles from '../components/editor/Editor.module.css';
 import {
   clearRecoverySnapshot,
-  hasNewerRecovery,
-  loadRecoverySnapshot,
+  findNewerRecovery,
 } from '../lib/recoveryStore';
 
 const editorTheme = {
@@ -738,12 +737,11 @@ function EditorDocument() {
       }
       // Check for a crash-recovery snapshot newer than the saved document
       const lastSaved = saved?.lastModified ?? 0;
-      if (hasNewerRecovery(id, lastSaved, saved?.content)) {
-        const snap = loadRecoverySnapshot(id);
-        if (snap) {
-          setRecoveryContent(snap.content);
-          setRecoveryName(snap.name);
-        }
+      // Large documents keep their crash copy in IndexedDB, so this looks in both places.
+      const snap = await findNewerRecovery(id, lastSaved, saved?.content);
+      if (snap && !cancelled) {
+        setRecoveryContent(snap.content);
+        setRecoveryName(snap.name);
       }
 
       if(!cancelled)setLoading(false);

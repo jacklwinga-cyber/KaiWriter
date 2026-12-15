@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.2.36"
+version = "0.3.0"
 description = "KaiWriter personal document workspace"
 authors = ["you"]
 license = ""

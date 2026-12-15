@@ -9,7 +9,7 @@ import { canvasPng, hasLogo, loadImage, logoToCanvas, resolveLogo, svgDataUrl, s
 import { saveDesign } from '../../lib/design/designStore';
 import { AiLogoIdeas } from './AiLogoIdeas';
 import { AiAssist } from './AiAssist';
-import { COPY_FIELDS, COPY_TONES, type CopyTone, type KitCopy } from '../../lib/brand/marketingCopy';
+import { COPY_FIELDS, COPY_TONES, requestKitCopy, type CopyTone, type KitCopy } from '../../lib/brand/marketingCopy';
 import { loadEditorPreferences } from '../../lib/editorPreferences';
 
 type Upd = (fn: (p: BrandProfile) => BrandProfile) => void;
@@ -189,7 +189,6 @@ export function CreativeSection({ p, update, onOpenDesign }: Props) {
           actionLabel={(a) => `Write wording with ${a}`}
           blocked={campaign.trim() ? '' : 'Say what the marketing kit should promote first.'}
           run={async (provider, signal) => {
-            const { requestKitCopy } = await import('../../lib/brand/marketingCopy');
             setCopy(await requestKitCopy(provider, { name, description: p.company.description, industry: p.company.industry, tagline: p.company.tagline, campaign, tone, english }, { signal }));
             return 'Wording added below. Edit it if you like, then create the marketing kit.';
           }}
