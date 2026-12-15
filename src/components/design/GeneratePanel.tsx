@@ -42,7 +42,7 @@ export function GeneratePanel({ api }: { api: EditorApi }) {
 
   return (
     <div className="kw-ds-panel-body kw-ks-generate" aria-label="Generate">
-      <h4>Generate</h4>
+      <h3>Generate</h3>
       <p className="kw-ds-hint">Draws repeating elements as editable vector objects in a new group. The same seed always gives the same result.</p>
       <label className="kw-ds-text">Draw<select value={kind} onChange={(e) => pick(e.target.value as GeneratorKind)}>
         {(Object.keys(GENERATOR_LABELS) as GeneratorKind[]).map((k) => <option key={k} value={k}>{GENERATOR_LABELS[k]}</option>)}

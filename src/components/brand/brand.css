@@ -1,7 +1,7 @@
 .kw-brand{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;max-width:1500px;align-items:start}
 .kw-brand button{padding:8px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);color:var(--text-primary);font:inherit;cursor:pointer}
 .kw-brand button:disabled{opacity:.5;cursor:default}
-.kw-brand .kw-brand-primary{background:var(--accent-primary);color:#fff;border-color:transparent;font-weight:600}
+.kw-brand .kw-brand-primary{background:var(--accent-primary);color:var(--on-accent,#fff);border-color:transparent;font-weight:600}
 .kw-brand .kw-brand-danger{color:#b42318}
 .kw-brand .kw-brand-link{border:0;background:none;padding:2px 0;color:var(--accent-primary);text-decoration:underline}
 .kw-brand .kw-brand-small{padding:3px 8px;font-size:12px}

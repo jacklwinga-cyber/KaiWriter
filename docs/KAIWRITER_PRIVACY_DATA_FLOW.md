@@ -35,6 +35,9 @@ privacy policy. It is not itself a legal policy._
 | Rewrite, after consent, signed in | **Only the selected text** (≤ 6,000 characters), style and language | Same | Nothing changes in the document until the user clicks Replace or Insert |
 | Kai Assist (template filling) | A brief and up to 4,000 characters of the document | `template-assist`, then Anthropic | **No consent step or daily limit yet.** See Known gaps |
 | Live checking | Nothing | n/a | Runs on the device |
+| KaiStudio AI composition or palette, after consent | Only the description typed into the AI tab, the artboard size and (for compositions) up to 8 brand colour codes | Anthropic or OpenAI, with the person's own API key, straight from the browser | The key stays in memory for the tab. Counted against a daily usage limit kept on the device (default 20, 0 turns AI off), at least 8 s apart |
+| KaiStudio AI image, after consent | Only the picture description, size and image model name | OpenAI (own key) | The result is labelled a raster image. Counts 4 against the daily limit |
+| KaiStudio trace, background removal, drawing, export | Nothing | n/a | Runs on the device |
 | Insert ▸ Online Picture, or pasting a web page with pictures | The picture's web address. The browser downloads it from the site directly; if the site blocks that (CORS), a signed-in user's request goes to the `fetch-image` edge function, which downloads it | The site, or `fetch-image`, then the site | The picture is copied into the document. `fetch-image` refuses private and local addresses, limits size (15 MB) and type (no SVG), and logs error codes only, never the address. Pictures that can't be copied stay linked to the web, and the user is told |
 | Sign-in | Email (one-time code) or a Google OAuth exchange | Supabase Auth (and Google) | |
 | Billing | Handled on Stripe-hosted pages | Stripe | KaiWriter stores the plan and status only |

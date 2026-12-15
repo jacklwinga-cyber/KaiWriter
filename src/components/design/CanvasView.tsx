@@ -10,6 +10,7 @@ import { freehandPoints, insertAnchor, setAnchorKind, splitPathAt, deleteAnchor 
 import { Minimap, PointToolbar, Rulers } from './CanvasOverlays';
 import { gridPt, RULER, type StudioPrefs } from './studioPrefs';
 import { ancestorsOf } from '../../lib/design/components';
+import { CULL_MIN_OBJECTS, countObjects, cullBox, nodeVisible } from '../../lib/design/cull';
 import { dragGradient, gradientHandles, type GradPart } from '../../lib/design/gradientHandles';
 
 const HANDLES: Array<[number, number]> = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
@@ -46,8 +47,20 @@ export interface CanvasViewProps {
   setIsolate?: (id: string | null) => void;
 }
 interface Iso { path: Set<string>; id: string }
+/** Viewport culling: the visible box in world points and the artboard's offset. */
+interface Cull { vis: Box; ox: number; oy: number }
 
-const NodeView = memo(function NodeView({ n, measure, lite, iso }: { n: DesignNode; measure: Measure; lite?: boolean; iso?: Iso }) {
+/** Drawn markup per object, reused while the object is unchanged (objects are replaced, never mutated, on edit). */
+const svgCache = new WeakMap<DesignNode, { lite: boolean; measure: Measure; html: string }>();
+function cachedSvg(n: DesignNode, measure: Measure, lite?: boolean): string {
+  const c = svgCache.get(n);
+  if (c && c.lite === Boolean(lite) && c.measure === measure) return c.html;
+  const html = nodeSvg(n, { measure, showHidden: true, lite });
+  svgCache.set(n, { lite: Boolean(lite), measure, html });
+  return html;
+}
+const NodeView = memo(function NodeView({ n, measure, lite, iso, cull }: { n: DesignNode; measure: Measure; lite?: boolean; iso?: Iso; cull?: Cull }) {
+  if (cull && !nodeVisible(n, cull.vis, cull.ox, cull.oy)) return null;
   if (iso && n.id !== iso.id) {
     // Isolation: groups on the way to the isolated object open up; everything else is dimmed and inert.
     if (n.type === 'group' && iso.path.has(n.id)) return <g data-node={n.id}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} iso={iso} />)}</g>;
@@ -55,9 +68,9 @@ const NodeView = memo(function NodeView({ n, measure, lite, iso }: { n: DesignNo
   }
   // Plain groups draw their children one by one (each stays clickable); clipped, masked or styled groups draw as one.
   if (n.type === 'group' && (iso || (!n.clip && !n.effects?.some((e) => e.on) && (!n.blend || n.blend === 'normal')))) {
-    return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} />)}</g>;
+    return <g data-node={n.id} opacity={n.hidden ? 0.25 : n.opacity < 1 ? n.opacity : undefined}>{n.children.map((c) => <NodeView key={c.id} n={c} measure={measure} lite={lite} cull={cull} />)}</g>;
   }
-  return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: nodeSvg(n, { measure, showHidden: true, lite }) }} />;
+  return <g data-node={n.id} dangerouslySetInnerHTML={{ __html: cachedSvg(n, measure, lite) }} />;
 });
 
 export function CanvasView({ api, view, setView, snapping, editingTextId, setEditingTextId, editingPathId, setEditingPathId, onDropData, prefs, isolateId = null, setIsolate }: CanvasViewProps) {
@@ -88,6 +101,22 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
     return path.length ? { path: new Set(path.slice(0, -1)), id: isolateId } : undefined;
   }, [isolateId, design]);
   const gridFor = useCallback((a: Artboard) => (prefs.snapGrid ? gridPt(prefs, a.unit) : 0), [prefs]);
+  // Large designs draw only what is near the visible part of the canvas.
+  const objectCount = useMemo(() => design.artboards.reduce((s, a) => s + countObjects(a.children), 0), [design]);
+  // Only when zoomed well in: at overview zoom nearly everything is on screen anyway.
+  const designArea = design.artboards.reduce((s, a) => s + a.w * a.h, 0);
+  const shownArea = (size.w / view.zoom) * (size.h / view.zoom);
+  const visBox = objectCount >= CULL_MIN_OBJECTS && shownArea < designArea * 0.25 ? cullBox(view, size) : null;
+  const visKey = visBox ? `${visBox.x}|${visBox.y}|${visBox.w}|${visBox.h}` : '';
+  // Artboard positions only, so ordinary edits keep the same cull objects (and memoised nodes).
+  const boardsKey = design.artboards.map((a) => `${a.id}:${a.x}:${a.y}`).join(',');
+  const culls = useMemo(() => {
+    const m = new Map<string, Cull>();
+    if (!visKey) return m;
+    const [x, y, w, h] = visKey.split('|').map(Number);
+    for (const part of boardsKey.split(',')) { const [id, ax, ay] = part.split(':'); m.set(id, { vis: { x, y, w, h }, ox: Number(ax), oy: Number(ay) }); }
+    return m;
+  }, [visKey, boardsKey]);
 
   const world = useCallback((e: { clientX: number; clientY: number }) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -643,7 +672,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
               {prefs.grid && <>
                 <defs><pattern id={`kw-ks-grid-${a.id}`} width={gridStep(a)} height={gridStep(a)} patternUnits="userSpaceOnUse"><path d={`M${gridStep(a)} 0H0V${gridStep(a)}`} fill="none" stroke="#64748b" strokeOpacity={0.35} strokeWidth={0.75 / z} /></pattern></defs>
               </>}
-              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} lite={prefs.liteEffects} iso={iso} />)}</g>
+              <g className="kw-ds-nodes">{a.children.map((n) => <NodeView key={n.id} n={n} measure={api.measure} lite={prefs.liteEffects} iso={iso} cull={culls.get(a.id)} />)}</g>
               {prefs.grid && <rect width={a.w} height={a.h} fill={`url(#kw-ks-grid-${a.id})`} pointerEvents="none" />}
               <rect width={a.w} height={a.h} fill="none" stroke={a.id === api.activeArtboardId ? '#2563EB' : '#9CA3AF'} strokeWidth={1 / z} pointerEvents="none" />
               {a.safe > 0 && <rect x={a.safe} y={a.safe} width={Math.max(0, a.w - 2 * a.safe)} height={Math.max(0, a.h - 2 * a.safe)} fill="none" stroke="#0EA5E9" strokeWidth={0.75 / z} strokeDasharray={`${2 / z} ${3 / z}`} pointerEvents="none" />}

@@ -46,9 +46,9 @@ export function SelectionOps({ api }: { api: EditorApi }) {
   const disabled = !nodes || nodes.length < 2;
   return (
     <div className="kw-ds-panel-body">
-      <h4>{api.selection.length} objects</h4>
+      <h3>{api.selection.length} objects</h3>
       <p className="kw-ds-hint">Drag to move them together. Use the toolbar to align, distribute or group them.</p>
-      <h4>Combine shapes</h4>
+      <h3>Combine shapes</h3>
       <div className="kw-ds-row" role="group" aria-label="Combine shapes">
         {(Object.keys(BOOLEAN_LABELS) as BooleanOp[]).map((op) => <button key={op} type="button" disabled={disabled} onClick={() => run(op)} title={BOOLEAN_LABELS[op]}>{ICON[op]} {BOOLEAN_LABELS[op]}</button>)}
       </div>

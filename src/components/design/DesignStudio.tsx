@@ -525,6 +525,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
 
   return (
     <div className={`kw-ds${focus ? ' is-focus' : ''}`} ref={root} data-studio-theme={prefs.theme === 'auto' ? undefined : prefs.theme}>
+      <h2 className="kw-sr-only">KaiStudio</h2>
       {focus && <button type="button" className="kw-ks-focus-exit" onClick={() => toggleFocus(false)} title="Leave focus mode (Esc)">Exit focus mode</button>}
       <div className="kw-ds-top" role="toolbar" aria-label="Design">
         <label className="kw-ds-text">Design
