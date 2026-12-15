@@ -12,7 +12,7 @@ import {
 import { absolutePoints, centre, nodeBounds, polygonPoints, type Artboard, type Design, type DesignNode, type ImageNode, type PathNode, type PathPoint, type ShapeNode, type TextNode } from './model';
 import { nodeOutlines } from './geometry';
 import { needsRaster, type Gradient } from './style';
-import { fontLicence, loadFontStack, outlineText, placeText, type FontStack } from './fonts';
+import { fontLicence, loadFontStack, outlineText, outlineTextNode, placeText, type FontStack } from './fonts';
 import { richPieces, type Measure } from './render';
 import { hasRuns } from './richText';
 import { hexToRgb, rgbToCmyk } from '../brand/brandProfile';
@@ -238,8 +238,9 @@ function blendState(ctx: Ctx, n: DesignNode): Op[] {
 function rasterNeeded(n: DesignNode): boolean {
   if (n.effects?.some((e) => e.on)) return true;
   if (n.type === 'group') return n.clip === 'mask';
-  if (n.type === 'text' && (n.fillPaint || n.textPath || n.vertical)) return true;
-  if (n.type !== 'text' && n.type !== 'image') {
+  // Text along a curve, vertical text and linear / radial gradient text are drawn as vector outlines.
+  if (n.type === 'text') return Boolean(n.fillPaint && !vectorGradient(n));
+  if (n.type !== 'image') {
     const p = (n as ShapeNode | PathNode).fillPaint;
     if (p && (p.kind === 'conic' || p.kind === 'field' || p.stops.some((st) => st.opacity < 1))) return true;
     if ((n as ShapeNode | PathNode).strokePaint || ((n as ShapeNode | PathNode).strokeAlign ?? 'center') !== 'center') return true;
@@ -421,7 +422,34 @@ async function stackFor(ctx: Ctx, t: TextNode): Promise<FontStack> {
   }
   return s;
 }
+/** A text gradient PDF can draw as a vector shading: linear or radial with every stop opaque. */
+function vectorGradient(t: TextNode): Gradient | null {
+  const p = t.fillPaint;
+  return p && (p.kind === 'linear' || p.kind === 'radial') && p.stops.length > 0 && p.stops.every((st) => st.opacity >= 1) ? (p as Gradient) : null;
+}
+/** Fills glyph outlines with a flat colour, or clips to them and paints the gradient over the text box. */
+function outlineFill(ctx: Ctx, d: string, grad: Gradient | null, colour: string, box: { x: number; y: number; w: number; h: number }): Op[] {
+  if (!d) return [];
+  if (grad && !ctx.o.flattenTransparency) {
+    return [...svgPathOps(ctx, d), PDFOperator.of(PDFOperatorNames.ClipNonZero), endPath(),
+      pushGraphicsState(), PDFOperator.of(PDFOperatorNames.ShadingFill, [shading(ctx, grad, box)]), popGraphicsState()];
+  }
+  return [...svgPathOps(ctx, d), ...fillColour(ctx, grad ? grad.stops[0].colour : colour), fill()];
+}
+
 async function textOps(ctx: Ctx, t: TextNode): Promise<Op[]> {
+  // Curved, vertical and gradient text: vector glyph outlines (the gradient spans the whole box, as on screen).
+  const grad = vectorGradient(t);
+  if (t.textPath || t.vertical || grad) {
+    const box = nodeBounds({ ...t, rotation: 0 });
+    if (t.textPath || t.vertical) return outlineFill(ctx, outlineTextNode(t, await stackFor(ctx, t), ctx.measure), grad, t.colour, box);
+    const ops: Op[] = [];
+    for (const piece of hasRuns(t) ? richPieces(t, ctx.measure) : [t]) {
+      // pushGraphicsState keeps each piece's clip to itself.
+      ops.push(pushGraphicsState(), ...outlineFill(ctx, outlineText(piece, await stackFor(ctx, piece), ctx.measure), piece.fillPaint ? grad : null, piece.colour, box), popGraphicsState());
+    }
+    return ops;
+  }
   // Mixed styles: each styled part is placed as its own plain piece with its own font.
   if (hasRuns(t)) {
     const ops: Op[] = [];
