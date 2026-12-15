@@ -18,6 +18,7 @@
     "preview:import": "bash scripts/import-template-preview.sh",
     "test": "vitest run",
     "test:watch": "vitest",
+    "bench:proofread": "KAI_BENCH_WRITE=1 vitest run src/lib/__tests__/proofreadBenchmark.test.ts",
     "test:coverage": "vitest run --coverage",
     "apple:release-gate": "sh apple-compliance/check-release.sh",
     "apple:release-scan": "python3 apple-compliance/release_gate.py scan --app 'KaiWriter' --repo . --manifest apple-compliance/policy.json",

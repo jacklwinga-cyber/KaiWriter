@@ -1,10 +1,9 @@
 import {checkPremium} from './languageToolPremium';
 import {advancedGrammarIssues} from './advancedGrammar';
-import {loadAdvancedPreferences,addonWords} from './advancedWriting';
-import {TYPO_CORRECTIONS,loadWritingPreferences} from './writingPreferences';
-import {offlineSpelling} from './offlineSpelling';
+import {offlineDocumentIssues} from './offlineDocument';
+import {snippet,dedupeIssues,styleIssues,localGrammarIssues,filterIssues,loadProofContext} from './offlineProofreading';
+export {styleIssues,localGrammarIssues};
 import { LOCAL_ONLY } from './deploymentMode';
-import {clarityFindings,toneFindings} from './clarityTone';
 import type { WritingIssueKind } from '../../packages/kaiproofread/src/types';
 export type { WritingIssueKind };
 
@@ -51,14 +50,6 @@ function kindFromLanguageTool(match: LanguageToolMatch): WritingIssueKind {
   return 'grammar';
 }
 
-function snippet(text: string, offset: number, length: number): string {
-  const pad = 28;
-  const start = Math.max(0, offset - pad);
-  const end = Math.min(text.length, offset + length + pad);
-  const prefix = start > 0 ? '…' : '';
-  const suffix = end < text.length ? '…' : '';
-  return `${prefix}${text.slice(start, end)}${suffix}`;
-}
 
 
 async function checkWithLanguageTool(text: string, languageCode = 'en-GB'): Promise<WritingIssue[]> {
@@ -131,48 +122,6 @@ async function checkWithAiAssist(
   }));
 }
 
-/** Offline clarity, style and tone suggestions, as set in the proofreading settings. */
-export function styleIssues(text: string, language = 'en-GB'): WritingIssue[] {
-  if (!language.startsWith('en')) return [];
-  const prefs = loadAdvancedPreferences();
-  const found = [
-    ...(prefs.clarity ? clarityFindings(text, { style: prefs.style, strict: prefs.strict, language }) : []),
-    ...toneFindings(text, prefs.tone),
-  ];
-  return found.map((f, i) => ({
-    id: `local-${f.kind}-${f.offset}-${i}`,
-    kind: f.kind,
-    message: f.message,
-    context: snippet(text, f.offset, f.length),
-    offset: f.offset,
-    length: f.length,
-    original: f.original,
-    suggestions: f.suggestions,
-    source: 'local' as const,
-  }));
-}
-
-function dedupeIssues(issues: WritingIssue[]): WritingIssue[] {
-  const seen = new Set<string>();
-  const result: WritingIssue[] = [];
-  for (const issue of issues.sort((a, b) => a.offset - b.offset || b.suggestions.length - a.suggestions.length)) {
-    const key = `${issue.offset}:${issue.length}:${issue.message.slice(0, 40)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(issue);
-  }
-  return result;
-}
-
-export function localGrammarIssues(text:string,language='en-GB'):WritingIssue[] {
- const issues:WritingIssue[]=[];
- const add=(offset:number,original:string,suggestion:string,message:string,kind:WritingIssueKind='spelling')=>issues.push({id:`offline-${offset}-${issues.length}`,offset,length:original.length,original,suggestions:[suggestion],message,kind,context:snippet(text,offset,original.length),source:'local'});
- const corrections=TYPO_CORRECTIONS;const accepted=new Set([...loadWritingPreferences().words,...addonWords(language)].map(word=>word.toLowerCase()));
- for(const match of text.matchAll(/\b[A-Za-z]+\b/g)){const word=match[0].toLowerCase();const fixed=Object.hasOwn(corrections,word)&&!accepted.has(word)?corrections[word]:null;if(fixed)add(match.index!,match[0],/^[A-Z]/.test(match[0])?fixed[0].toUpperCase()+fixed.slice(1):fixed,'Possible spelling error.');}
- for(const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi))add(match.index!,match[0],match[1],'Repeated word.','grammar');
- for(const match of text.matchAll(/([,;:!?])\1+/g))add(match.index!,match[0],match[1],'Repeated punctuation.','punctuation');
- return issues;
-}
 export async function analyzeWriting(
   text: string,
   options: {
@@ -181,21 +130,20 @@ export async function analyzeWriting(
     languageCode?: string;
     disabled?: boolean;
     online?: boolean;
+    /** Progress of a long local check, from 0 to 1. */
+    onProgress?: (fraction: number) => void;
+    /** Stops a local check that is no longer wanted. */
+    signal?: AbortSignal;
   } = {},
 ): Promise<WritingIssue[]> {
   const trimmed = text;
   if (!trimmed.trim() || options.disabled) return [];
 
   const includeSuggestions = options.includeSuggestions ?? true;
-  const prefs=loadAdvancedPreferences();
-  const acceptedWords=new Set([...loadWritingPreferences().words,...addonWords(options.languageCode??'en-GB')].map(word=>word.toLowerCase()));
-  const filterIssues=(issues:WritingIssue[])=>dedupeIssues(issues).filter(issue=>!(issue.kind==='spelling'&&acceptedWords.has(issue.original.toLowerCase()))).filter(issue=>issue.kind==='spelling'||issue.kind==='grammar'&&prefs.grammar||issue.kind==='punctuation'&&prefs.punctuation||['style','clarity'].includes(issue.kind)&&prefs.clarity||issue.kind==='tone');
-  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-GB',true)),...advancedGrammarIssues(text,options.languageCode??'en-GB'),...(includeSuggestions?styleIssues(text,options.languageCode??'en-GB'):[])]);
+  const ctx=loadProofContext(options.languageCode??'en-GB',includeSuggestions);
+  if(options.online&&LOCAL_ONLY)return filterIssues([...(await checkPremium(text,options.languageCode??'en-GB',true)),...advancedGrammarIssues(text,options.languageCode??'en-GB',ctx),...(includeSuggestions?styleIssues(text,options.languageCode??'en-GB',ctx.prefs):[])],ctx);
   if (LOCAL_ONLY || !options.online) {
-    const spelling=await offlineSpelling(text,options.languageCode??'en-GB');
-    const basic=localGrammarIssues(text,options.languageCode??'en-GB');
-    const rules=[...basic,...advancedGrammarIssues(text,options.languageCode??'en-GB').filter(i=>!basic.some(b=>i.offset<b.offset+b.length&&i.offset+i.length>b.offset))];
-    return filterIssues([...rules,...spelling.filter(match=>!rules.some(rule=>rule.offset===match.offset&&rule.kind==='spelling')).map(match=>({id:`dictionary-${match.offset}`,offset:match.offset,length:match.original.length,original:match.original,suggestions:match.suggestions,message:'Possible spelling error. Choose a replacement or add this word to your dictionary.',kind:'spelling' as const,context:snippet(text,match.offset,match.original.length),source:'local' as const})),...(includeSuggestions?styleIssues(text,options.languageCode??'en-GB'):[])]);
+    return offlineDocumentIssues(text, options.languageCode ?? 'en-GB', { includeSuggestions, onProgress: options.onProgress, signal: options.signal });
   }
   const grammarIssues = await checkWithLanguageTool(trimmed, options.languageCode ?? 'en-GB');
   const localIssues = includeSuggestions ? styleIssues(trimmed, options.languageCode ?? 'en-GB') : [];

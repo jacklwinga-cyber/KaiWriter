@@ -1,0 +1,24 @@
+{
+  "clean": {
+    "sentences": 1000,
+    "words": 18576,
+    "correctionsPer1k": 27.99,
+    "suggestionsPer1k": 7.7,
+    "sentencesWithCorrection": 0.337
+  },
+  "typos": {
+    "errors": 1248,
+    "recall": 0.549,
+    "top1": 0.192,
+    "top4": 0.233,
+    "nonwordErrors": 556,
+    "nonwordRecall": 0.933,
+    "nonwordTop1": 0.424
+  },
+  "grammar": {
+    "cases": 68,
+    "recall": 0.471,
+    "exactFix": 0.412,
+    "correctedTwinsFlagged": 0
+  }
+}

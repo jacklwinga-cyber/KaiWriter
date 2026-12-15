@@ -28,6 +28,10 @@ export { englishVariantFor, findVariantSpellings } from './englishVariants.js';
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
+export { spellingFindings, rankSuggestions, editDistance, maskNonProse, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { splitIntoChunks, type TextChunk } from './chunks.js';
+import { spellingFindings, type SpellDictionary } from './spelling.js';
+import { splitIntoChunks } from './chunks.js';
 
 export interface ProofreadOptions {
   /** BCP 47 code. The rules are English; other languages get readability only. Default en-GB. */
@@ -40,6 +44,14 @@ export interface ProofreadOptions {
   style?: string;
   /** At most this many findings (default 200). */
   limit?: number;
+  /** A dictionary for spelling. Without one, spelling covers UK/US variants only. */
+  dictionary?: SpellDictionary;
+  /** Words the person has accepted; never reported as misspelt. */
+  accepted?: Iterable<string>;
+  /** Commonness rank for ordering spelling suggestions (smaller is more common). */
+  rank?: (word: string) => number | undefined;
+  /** Spelling results kept between calls, so repeated words are looked up once. */
+  spellCache?: Map<string, string[] | null>;
 }
 
 export interface Finding {
@@ -79,6 +91,9 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     const grammar: GrammarFinding[] = englishGrammarFindings(text);
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
+    if (options.dictionary && on('spelling')) {
+      for (const f of spellingFindings(text, options.dictionary, { accepted: options.accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
+    }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {
       for (const m of findVariantSpellings(text, variant)) {
@@ -97,4 +112,29 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     readability: analyzeReadability(text),
     tone: english ? toneProfile(text, options.tone ?? 'neutral') : null,
   };
+}
+
+export interface DocumentProgress {
+  /** Chunks checked so far, and in all. */
+  done: number;
+  total: number;
+  /** The new findings from this chunk, with offsets in the whole text. */
+  findings: Finding[];
+}
+
+/**
+ * Proofread a whole document of any length, a chunk at a time. Yields after each chunk so a
+ * worker can report progress or stop early; findings carry offsets in the whole text. The
+ * dictionary's word cache is shared across chunks.
+ */
+export function* proofreadDocument(text: string, options: ProofreadOptions & { chunkSize?: number } = {}): Generator<DocumentProgress, void, void> {
+  const chunks = splitIntoChunks(text, options.chunkSize);
+  const spellCache = options.spellCache ?? new Map<string, string[] | null>();
+  let left = options.limit ?? 5000;
+  for (let i = 0; i < chunks.length; i += 1) {
+    const { start, text: part } = chunks[i];
+    const found = left > 0 ? proofread(part, { ...options, spellCache, limit: left }).findings : [];
+    left -= found.length;
+    yield { done: i + 1, total: chunks.length, findings: found.map((f) => ({ ...f, offset: f.offset + start })) };
+  }
 }
