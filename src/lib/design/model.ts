@@ -74,6 +74,8 @@ export interface TextNode extends NodeBase {
   textPath?: TextPathSpec;
   vertical?: boolean;
   autoFit?: boolean;
+  /** Mixed styles: character ranges in bold, italic, underline or another colour (see richText.ts). */
+  runs?: import('./richText').TextRun[];
 }
 /** Text along a curve: an arc (bend −100…100), round a circle (start angle in degrees) or a custom path (0–1 of the box). */
 export interface TextPathSpec { kind: 'arc' | 'circle' | 'custom'; bend: number; points?: PathPoint[]; closed?: boolean }

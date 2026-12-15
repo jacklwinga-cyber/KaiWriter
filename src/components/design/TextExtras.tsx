@@ -3,7 +3,7 @@
  * converting text to editable outlines, and importing fonts with a licence check.
  */
 import { useState } from 'react';
-import { findNode, removeNodes, updateNode, type PathNode, type TextNode } from '../../lib/design/model';
+import { findNode, removeNodes, updateNode, withGroupBounds, type DesignNode, type GroupNode, type PathNode, type TextNode } from '../../lib/design/model';
 import type { EditorApi } from './editorTypes';
 import { Num } from './StylePanels';
 
@@ -27,7 +27,31 @@ export function TextExtras({ n, set, api }: { n: TextNode; set: (p: Partial<Text
   const toOutlines = async () => {
     setBusy(true);
     try {
-      const [{ loadFontStack, outlineTextNode }, { ringsFromSvgD, pathFromRings }] = await Promise.all([import('../../lib/design/fonts'), import('../../lib/design/geometry')]);
+      const [{ loadFontStack, outlineTextNode, outlineRichText }, { ringsFromSvgD, pathFromRings }, { hasRuns }] = await Promise.all([import('../../lib/design/fonts'), import('../../lib/design/geometry'), import('../../lib/design/richText')]);
+      if (hasRuns(n)) {
+        // Mixed styles: one outline shape per colour, turned with the box so nothing moves.
+        const parts = await outlineRichText(n, api.measure);
+        const byColour = new Map<string, string[]>();
+        for (const part of parts) { const c = part.colour ?? n.colour; byColour.set(c, [...(byColour.get(c) ?? []), part.d]); }
+        const cx = n.x + n.w / 2, cy = n.y + n.h / 2, rad = (n.rotation * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+        const turn = (p: { x: number; y: number }) => ({ x: cx + (p.x - cx) * cos - (p.y - cy) * sin, y: cy + (p.x - cx) * sin + (p.y - cy) * cos });
+        const paths: PathNode[] = [];
+        let count = 0;
+        for (const [c, ds] of byColour) {
+          const rings = ringsFromSvgD(ds.join(' ')).map((r) => ({ ...r, points: r.points.map((p) => ({ ...p, ...turn(p), ...(p.in ? { in: turn(p.in) } : {}), ...(p.out ? { out: turn(p.out) } : {}) })) }));
+          count += rings.length;
+          const own = c.toUpperCase() !== n.colour.toUpperCase();
+          const node = pathFromRings(rings, { fill: c, stroke: null, strokeWidth: 0, fillPaint: own ? undefined : n.fillPaint }, `${n.name} (outlines${byColour.size > 1 ? `, ${c}` : ''})`);
+          if (node) paths.push({ ...node, fillRule: 'nonzero' });
+        }
+        if (!paths.length) { api.status('This text has nothing to outline.'); return; }
+        const done: DesignNode = paths.length === 1
+          ? { ...paths[0], id: n.id, effects: n.effects, blend: n.blend, opacity: n.opacity, label: n.label }
+          : withGroupBounds({ type: 'group', id: n.id, name: `${n.name} (outlines)`, x: n.x, y: n.y, w: n.w, h: n.h, rotation: 0, children: paths, effects: n.effects, blend: n.blend, opacity: n.opacity, label: n.label } satisfies GroupNode);
+        api.commit((dd) => updateNode(dd, n.id, () => done));
+        api.status(`Converted to ${count} editable outline${count === 1 ? '' : 's'}${paths.length > 1 ? `, grouped by colour` : ''}. Undo (Ctrl+Z) brings the live text back.`);
+        return;
+      }
       const stack = await loadFontStack(n.fontFamily, n.fontWeight, n.italic);
       const d = outlineTextNode(n, stack, api.measure);
       const rings = ringsFromSvgD(d);

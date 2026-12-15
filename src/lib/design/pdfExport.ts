@@ -13,7 +13,8 @@ import { absolutePoints, centre, nodeBounds, polygonPoints, type Artboard, type 
 import { nodeOutlines } from './geometry';
 import { needsRaster, type Gradient } from './style';
 import { fontLicence, loadFontStack, outlineText, placeText, type FontStack } from './fonts';
-import type { Measure } from './render';
+import { richPieces, type Measure } from './render';
+import { hasRuns } from './richText';
 import { hexToRgb, rgbToCmyk } from '../brand/brandProfile';
 
 export interface PdfOptions {
@@ -421,6 +422,12 @@ async function stackFor(ctx: Ctx, t: TextNode): Promise<FontStack> {
   return s;
 }
 async function textOps(ctx: Ctx, t: TextNode): Promise<Op[]> {
+  // Mixed styles: each styled part is placed as its own plain piece with its own font.
+  if (hasRuns(t)) {
+    const ops: Op[] = [];
+    for (const piece of richPieces(t, ctx.measure)) ops.push(...(await textOps(ctx, piece)));
+    return ops;
+  }
   const stack = await stackFor(ctx, t);
   // A font whose licence forbids embedding is drawn as outlines instead.
   if (ctx.o.text === 'outline' || stack.fonts.some((f) => fontLicence(f) === 'restricted')) {

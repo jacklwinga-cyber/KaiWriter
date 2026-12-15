@@ -3,7 +3,8 @@
  * the user added, used to embed text in PDFs or turn it into outlines.
  */
 import fontkit from '@pdf-lib/fontkit';
-import { layoutText, verticalLayout, type Measure } from './render';
+import { layoutText, richPieces, verticalLayout, type Measure, type OutlinePart } from './render';
+import { hasRuns } from './richText';
 import { flattenPoints } from './geometry';
 import type { PathPoint, TextNode } from './model';
 
@@ -185,17 +186,30 @@ export function commandsToPath(cmds: Cmd[], ox: number, oy: number, s: number): 
 }
 
 /** Outlines for every visible text node in an artboard (for SVG and PNG exports). */
-export async function outlineArtboardText(nodes: Array<import('./model').DesignNode>, measure: Measure): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+export async function outlineArtboardText(nodes: Array<import('./model').DesignNode>, measure: Measure): Promise<Map<string, string | OutlinePart[]>> {
+  const out = new Map<string, string | OutlinePart[]>();
   const visit = async (list: Array<import('./model').DesignNode>) => {
     for (const n of list) {
       if (n.hidden) continue;
       if (n.type === 'group') await visit(n.children);
-      else if (n.type === 'text') out.set(n.id, outlineTextNode(n, await loadFontStack(n.fontFamily, n.fontWeight, n.italic), measure));
+      else if (n.type === 'text') {
+        if (hasRuns(n)) out.set(n.id, await outlineRichText(n, measure));
+        else out.set(n.id, outlineTextNode(n, await loadFontStack(n.fontFamily, n.fontWeight, n.italic), measure));
+      }
     }
   };
   await visit(nodes);
   return out;
+}
+
+/** Outlines for a text box with mixed styles: one path per piece, keeping each part's colour. */
+export async function outlineRichText(t: TextNode, measure: Measure): Promise<OutlinePart[]> {
+  const parts: OutlinePart[] = [];
+  for (const piece of richPieces(t, measure)) {
+    const d = outlineText(piece, await loadFontStack(piece.fontFamily, piece.fontWeight, piece.italic), measure);
+    if (d) parts.push({ d, ...(piece.colour.toUpperCase() !== t.colour.toUpperCase() ? { colour: piece.colour } : {}) });
+  }
+  return parts;
 }
 
 /** Outlines for any text node: straight lines, vertical columns or text along a curve. */
