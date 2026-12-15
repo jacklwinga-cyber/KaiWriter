@@ -47,6 +47,7 @@ export async function listVersions(designId: string): Promise<DesignVersion[]> {
   return (await listVersionRecords<Design>(designId)).filter((v) => normalizeDesign(v.design));
 }
 /** Saves a snapshot of the design. Keeps the newest {@link MAX_VERSIONS}; named versions are kept before automatic ones. */
+let lastVersionAt = 0;
 export async function saveVersion(d: Design, label: string, auto = false): Promise<DesignVersion | null> {
   const copy = JSON.parse(JSON.stringify(d)) as Design;
   delete copy.thumb;
@@ -54,7 +55,9 @@ export async function saveVersion(d: Design, label: string, auto = false): Promi
     if (auto) return null;
     throw new Error('This design is too large to keep a version of. Remove or shrink some images.');
   }
-  const v: DesignVersion = { id: newId(), designId: d.id, at: Date.now(), label: label.trim().slice(0, 80) || (auto ? 'Automatic' : 'Saved version'), auto, design: copy };
+  // Strictly increasing, so two versions saved in the same millisecond still list in order.
+  lastVersionAt = Math.max(Date.now(), lastVersionAt + 1);
+  const v: DesignVersion = { id: newId(), designId: d.id, at: lastVersionAt, label: label.trim().slice(0, 80) || (auto ? 'Automatic' : 'Saved version'), auto, design: copy };
   await saveVersionRecord(v);
   const all = await listVersionRecords<Design>(d.id);
   if (all.length > MAX_VERSIONS) {

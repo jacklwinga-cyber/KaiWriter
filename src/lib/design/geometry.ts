@@ -187,7 +187,7 @@ function rdp(pts: XY[], eps: number): XY[] {
   if (max <= eps) return [a, b];
   return [...rdp(pts.slice(0, idx + 1), eps).slice(0, -1), ...rdp(pts.slice(idx), eps)];
 }
-function simplifyRing(pts: XY[], eps: number): XY[] {
+export function simplifyRing(pts: XY[], eps: number): XY[] {
   if (pts.length < 4) return pts;
   const out = rdp([...pts, pts[0]], eps);
   out.pop();
