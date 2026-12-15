@@ -32,6 +32,9 @@
 - Rich Text (.rtf): open RTF from Word, LibreOffice, TextEdit and WordPad, and export with
   File ▸ Export Rich Text (.rtf). Headings, formatting, lists, tables, links, notes, PNG and
   JPEG pictures and page breaks are kept; the compatibility corpus now checks RTF too.
+- Word 97–2003 (.doc): open older Word files directly. Text, headings, formatting, lists,
+  tables (including merged cells), links, notes, page breaks and pictures are kept.
+  Checked against files saved by Word and against LibreOffice's reading of them.
 
 ### Known limits
 - Complex Word layouts can differ slightly from Word; the import report lists what was not kept.

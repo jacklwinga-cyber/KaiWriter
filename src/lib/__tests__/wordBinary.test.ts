@@ -1,0 +1,131 @@
+/**
+ * Word 97–2003 (.doc) import, checked against files saved by Word (Apache POI test data),
+ * LibreOffice's own reading of them, and the .docx corpus saved as .doc by LibreOffice.
+ * See fixtures/doc/README.md.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { File as NodeFile } from 'node:buffer';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { importDocumentFile, htmlToEditorState } from '../importDocument';
+import { lexicalToPlainText } from '../exportPlainText';
+import { wordBinaryToHtml } from '../wordBinary';
+
+vi.mock('../convertWordFile', async () => ({ convertWordFile: (await import('./helpers/inlineWordConverter')).convertWordFileInline, prewarmWordConverter: () => {} }));
+
+interface N { type: string; text?: string; tag?: string; listType?: string; url?: string; colSpan?: number; rowSpan?: number; src?: string; width?: number; children?: N[] }
+const all = (n: N): N[] => [n, ...(n.children ?? []).flatMap(all)];
+const FIX = path.resolve(__dirname, 'fixtures/doc');
+const read = (dir: string, f: string) => new Uint8Array(readFileSync(path.join(FIX, dir, f)));
+const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html)) as { root: N }).root;
+// The same split as Python's re.split(r'[\W_]+') used for libreoffice-words.json.
+const words = (s: string) => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+const LO = JSON.parse(readFileSync(path.join(FIX, 'word/libreoffice-words.json'), 'utf8')) as Record<string, string[]>;
+// LibreOffice's text export writes list numbers as words and glues note marks onto the word before them.
+const LO_ADJUST: Record<string, (w: string[]) => string[]> = {
+  'footnote.doc': () => ['Test', 'text'],
+  'endingnote.doc': () => ['Text', 'text', 'text'],
+};
+const LIST_FILES = new Set(['simple-list.doc', 'lists-margins.doc']);
+/** LibreOffice's words with one list number per list item removed, matched against ours in order. */
+function withoutListNumbers(lo: string[], ours: string[], items: number): string[] | null {
+  const out: string[] = [];
+  let removed = 0, k = 0;
+  for (const w of lo) {
+    if (ours[k] === w) { out.push(w); k += 1; } else if (/^\d+$/.test(w) && removed < items) removed += 1; else return null;
+  }
+  return removed === items ? out : null;
+}
+
+describe('Word 97–2003 files saved by Word', () => {
+  const refused: Record<string, RegExp> = {
+    'Word6.doc': /older version of Word/,
+    'word2.doc': /older version of Word/,
+    'PasswordProtected.doc': /password-protected/,
+  };
+  const files = readdirSync(path.join(FIX, 'word')).filter((f) => f.endsWith('.doc'));
+
+  it.each(files.filter((f) => LO[f] && !refused[f] && !f.startsWith('clusterfuzz')))('%s has the same words LibreOffice reads', async (f) => {
+    const root = await open('word', f);
+    const ours = words(lexicalToPlainText({ root } as never));
+    if (LIST_FILES.has(f)) expect(withoutListNumbers(LO[f], ours, all(root).filter((n) => n.type === 'listitem').length)).toEqual(ours);
+    else expect(ours).toEqual((LO_ADJUST[f] ?? ((w) => w))(LO[f]));
+  });
+
+  it.each(Object.entries(refused))('%s is refused with a clear message', async (f, message) => {
+    await expect(wordBinaryToHtml(read('word', f))).rejects.toThrow(message);
+  });
+
+  it('refuses damaged files without crashing', async () => {
+    for (const f of files.filter((x) => x.startsWith('clusterfuzz'))) {
+      try { await wordBinaryToHtml(read('word', f)); } catch (e) { expect((e as Error).message).toMatch(/damaged|not a Word|older version/); }
+    }
+  });
+
+  it('keeps lists, tables, links, notes, pictures, formatting and page breaks', async () => {
+    const list = all(await open('word', 'simple-list.doc'));
+    expect(list.filter((n) => n.type === 'list').map((n) => n.listType)).toEqual(['number']);
+    expect(list.filter((n) => n.type === 'listitem').length).toBe(3);
+
+    const table = all(await open('word', 'simple-table.doc'));
+    expect(table.filter((n) => n.type === 'tablerow').length).toBe(2);
+    expect(table.filter((n) => n.type === 'tablecell').length).toBe(6);
+
+    // Merged cells match LibreOffice's reading: rows of 3+2, 1+1+2+1, 1+1+2+1 and 5 columns.
+    const merges = all(await open('word', 'table-merges.doc'));
+    expect(merges.filter((n) => n.type === 'tablerow').map((r) => (r.children ?? []).map((c) => c.colSpan ?? 1).join('+'))).toEqual(['3+2', '1+1+2+1', '1+1+2+1', '5']);
+
+    expect(all(await open('word', 'hyperlink.doc')).find((n) => n.type === 'link')?.url).toBe('http://testuri.org/');
+
+    const notes = all(await open('word', 'footnote.doc')).filter((n) => n.type === 'note');
+    expect(notes.map((n) => n.text)).toEqual(['TestFootnote', 'TestEndnote']);
+
+    const images = all(await open('word', 'two_images.doc')).filter((n) => n.type === 'image');
+    expect(images.map((n) => n.src?.slice(0, 22))).toEqual(['data:image/jpeg;base64', 'data:image/png;base64,']);
+    expect(images[0].width).toBe(27); // 0.71 cm, as LibreOffice shows it
+    expect(all(await open('word', 'PngPicture.doc')).filter((n) => n.type === 'image').length).toBe(1); // a floating picture
+
+    const text = all(await open('word', 'test2.doc')).filter((n) => n.type === 'text') as (N & { format: number })[];
+    expect(text.find((n) => n.text === 'bold')!.format & 1).toBe(1);
+    expect(text.find((n) => n.text === 'italic')!.format & 2).toBe(2);
+    expect(text.find((n) => n.text === 'underlined')!.format & 8).toBe(8);
+
+    const sample = all(await open('word', 'SampleDoc.doc'));
+    expect(sample.filter((n) => n.type === 'pagebreak').length).toBe(1);
+  });
+
+  it('opens a .doc file from the Open dialog with an import report', async () => {
+    const opened = await importDocumentFile(new NodeFile([read('word', 'two_images.doc')], 'Report.doc') as unknown as File);
+    expect(opened.name).toBe('Report');
+    expect(opened.warnings.join(' ')).toMatch(/Word 97–2003/);
+  });
+});
+
+interface Measure { words: string; heading: number; table: number; listitem: number; image: number; quote: number; notes: string }
+function measure(root: N): Measure {
+  const ns = all(root);
+  const c = (t: string) => ns.filter((n) => n.type === t).length;
+  return {
+    words: lexicalToPlainText({ root } as never).normalize('NFC').replace(/[\u00a0\u2007\u202f\u2011]/g, ' ').split(/[^\p{L}\p{N}£€$%]+/u).filter(Boolean).join(' '),
+    heading: c('heading'), table: c('table'), listitem: c('listitem'), image: c('image'), quote: c('quote'),
+    notes: ns.filter((n) => n.type === 'note').map((n) => n.text).join(' | '),
+  };
+}
+
+describe('the .docx corpus saved as .doc by LibreOffice', () => {
+  const ORIGINALS = ['docx', 'docx/genuine-word', 'corpus'].flatMap((d) => readdirSync(path.resolve(__dirname, 'fixtures', d)).filter((f) => f.endsWith('.docx')).map((f) => ({ dir: d, file: f })));
+  // LibreOffice drops this file's checkbox content controls when it saves .doc; its own reading of the .doc lacks them too.
+  const LIBREOFFICE_LOSS = new Set(['checkboxes.docx']);
+
+  it('covers every corpus file', () => {
+    expect(readdirSync(path.join(FIX, 'converted')).length).toBe(ORIGINALS.length);
+  });
+
+  it.each(ORIGINALS)('$file opens with the same content as the .docx', async ({ dir, file }) => {
+    const docx = await importDocumentFile(new NodeFile([readFileSync(path.resolve(__dirname, 'fixtures', dir, file))], file) as unknown as File);
+    const a = measure((JSON.parse(docx.content) as { root: N }).root);
+    const b = measure(await open('converted', file.replace(/\.docx$/, '.doc')));
+    if (LIBREOFFICE_LOSS.has(file)) { expect({ ...b, words: '' }).toEqual({ ...a, words: '' }); return; }
+    expect(b).toEqual(a);
+  }, 60000);
+});

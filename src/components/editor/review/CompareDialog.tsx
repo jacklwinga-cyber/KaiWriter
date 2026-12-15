@@ -170,7 +170,7 @@ export function CompareDialog({ documentId, documentName, getContent, pageLayout
               )}
               <option value="file">{file ? `File: ${file.name}` : 'A file on this device (Word, text, HTML)…'}</option>
             </select>
-            <input ref={fileInput} type="file" accept=".docx,.odt,.rtf,.txt,.text,.md,.markdown,.html,.htm" style={{ display: 'none' }}
+            <input ref={fileInput} type="file" accept=".docx,.doc,.odt,.rtf,.txt,.text,.md,.markdown,.html,.htm" style={{ display: 'none' }}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setFile(f); setPick(''); } }} />
 
             {mode === 'compare' && source && source.kind !== 'version' && (

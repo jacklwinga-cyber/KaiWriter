@@ -44,6 +44,7 @@
           "docx",
           "odt",
           "rtf",
+          "doc",
           "kaiwriter",
           "txt",
           "md",
@@ -57,6 +58,7 @@
           "org.openxmlformats.wordprocessingml.document",
           "org.oasis-open.opendocument.text",
           "public.rtf",
+          "com.microsoft.word.doc",
           "public.plain-text",
           "net.daringfireball.markdown",
           "public.html"

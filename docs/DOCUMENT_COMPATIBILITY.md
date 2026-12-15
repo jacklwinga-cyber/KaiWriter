@@ -10,6 +10,7 @@ what is known to be lost.
 | Format | Open | Save | Notes |
 | --- | --- | --- | --- |
 | Word (.docx) | Yes | Yes | The main exchange format. See the corpus results below. |
+| Word 97–2003 (.doc) | Yes | No | Text, headings, bold, italic, underline, strikethrough, superscript, subscript, alignment, lists, tables with merged cells, links, footnotes, endnotes, page breaks, and inline and floating PNG and JPEG pictures. Tracked changes are opened as accepted. Headers, footers, comments, text boxes and page layout are not read. Word 6, Word 95 and older, and password-protected files are refused with a message. Save as .docx to keep working in Word. |
 | PDF | Read and convert | Yes | Export keeps selectable text, links, bookmarks, equations (as text) and tables. Opening a PDF converts its text; layout is not kept. |
 | HTML (.html, .htm) | Yes | Yes | Scripts, external pictures and unsafe markup are removed on opening. |
 | Markdown (.md) | Yes | Yes | GitHub-style tables, footnotes as `[^1]`. |
@@ -30,6 +31,13 @@ Each file is opened, then saved and reopened as Word, HTML, Markdown, Rich Text 
 After each round trip the test compares: every word in order, and the number of
 headings, tables, list items, pictures and quotes, and the text of every footnote and
 endnote. Any difference not listed below fails the test.
+
+### Word 97–2003 (.doc)
+
+Checked in `wordBinary.test.ts` against two sets (see `fixtures/doc/README.md`):
+
+- **23 files saved by Word** (Apache POI's test data), including a Word 6 file, a Word for Windows 2.0 file, a password-protected file and four deliberately damaged files. Every file LibreOffice can read gives the same words in KaiWriter, apart from list numbers and note marks, which KaiWriter keeps as lists and notes. Merged table cells match LibreOffice's reading. The older-version, password-protected and damaged files are refused with a message.
+- **All 34 corpus files saved as .doc by LibreOffice.** Each opens with the same words, headings, tables, list items, pictures, quotes and notes as the original .docx. The exception is `checkboxes`, whose checkbox controls LibreOffice drops when it saves .doc.
 
 ## Known losses
 

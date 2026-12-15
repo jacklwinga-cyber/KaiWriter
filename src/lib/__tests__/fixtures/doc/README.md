@@ -1,0 +1,15 @@
+# Word 97–2003 (.doc) test files
+
+`word/` holds files saved by Microsoft Word, from the Apache POI project's test data
+(https://github.com/apache/poi, `test-data/document/`), used under the Apache License,
+Version 2.0, unchanged. They include a Word 6 file, a Word for Windows 2.0 file, a
+password-protected file and four files from POI's fuzz testing (damaged on purpose).
+
+`word/libreoffice-words.json` is the text LibreOffice 7 reads from each file it can open
+(`soffice --convert-to txt`), split into words. It is the independent reference the
+reader is checked against.
+
+`converted/` holds every Word file of the .docx compatibility corpus
+(`../docx`, `../docx/genuine-word`, `../corpus`), saved as Word 97–2003 by LibreOffice
+(`soffice --convert-to "doc:MS Word 97"`). Each must open with the same words, headings,
+tables, list items, pictures, quotes and notes as the original .docx.
