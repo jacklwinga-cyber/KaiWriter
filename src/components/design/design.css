@@ -205,3 +205,20 @@
 .kw-ds-filebtn{position:relative;display:inline-flex;align-items:center;padding:4px 10px;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;font-size:12px}
 .kw-ds-filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .kw-ds-filebtn:focus-within{outline:2px solid var(--accent-primary)}
+/* KaiStudio projects, versions and crash recovery */
+.kw-ks-dialog{position:fixed;inset:6vh 50% auto auto;transform:translateX(50%);width:min(920px,calc(100vw - 32px));max-height:86vh;overflow:auto;z-index:60;background:var(--bg-surface,#fff);color:var(--text-primary,#111);border:1px solid var(--border-default,#ccd);border-radius:12px;box-shadow:0 18px 60px rgba(0,0,0,.35);padding:16px}
+.kw-ks-dialog-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kw-ks-dialog-head h3{margin:0 auto 0 0;font-size:1.05rem}
+.kw-ks-dialog-head input[type=search]{min-width:220px;flex:1}
+.kw-ks-projects{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.kw-ks-projects li{display:flex;flex-direction:column;gap:4px;border:1px solid var(--border-default,#ccd);border-radius:10px;padding:8px}
+.kw-ks-projects li.is-current{outline:2px solid var(--accent-primary,#2dd4bf)}
+.kw-ks-projects small{color:var(--text-secondary,#555)}
+.kw-ks-thumb{display:grid;place-items:center;aspect-ratio:16/10;padding:0;overflow:hidden;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:6px}
+.kw-ks-thumb img{max-width:100%;max-height:100%;display:block}
+.kw-ks-thumb span{font-size:.8rem;color:#555;background:#fff;padding:2px 6px;border-radius:4px}
+.kw-ks-versions{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.kw-ks-versions li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border-default,#dde);padding:6px 0}
+.kw-ks-versions li>span{margin-right:auto}
+.kw-ks-recovery{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:6px 0;border-radius:8px;background:#FEF3C7;color:#78350F;border:1px solid #F59E0B}
+.kw-ks-recovery span{margin-right:auto}

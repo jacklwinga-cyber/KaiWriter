@@ -131,6 +131,9 @@ export interface Design {
   createdAt: number;
   updatedAt: number;
   artboards: Artboard[];
+  /** KaiStudio projects: an optional folder name and a small preview picture. */
+  folder?: string;
+  thumb?: string;
 }
 
 export interface ArtboardPreset { id: string; label: string; w: number; h: number; unit: Unit; bleed?: number; group: string }

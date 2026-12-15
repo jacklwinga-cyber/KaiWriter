@@ -9,6 +9,7 @@ const MAX_IMAGE = 12_000_000;
 const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 const hex = (v: unknown): string | null => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null);
+const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$|^data:image\/svg\+xml;charset=utf-8,[^<>"]*$/i;
 
 function point(v: unknown): PathPoint | null {
@@ -115,6 +116,8 @@ export function normalizeDesign(v: unknown): Design | null {
     brandId: typeof d.brandId === 'string' ? d.brandId.slice(0, 64) : null,
     createdAt: num(d.createdAt, 0, 1e14, base.createdAt), updatedAt: num(d.updatedAt, 0, 1e14, base.updatedAt),
     artboards,
+    ...(typeof d.folder === 'string' && d.folder.trim() ? { folder: d.folder.trim().slice(0, 60) } : {}),
+    ...(typeof d.thumb === 'string' && THUMB.test(d.thumb) && d.thumb.length < 300_000 ? { thumb: d.thumb } : {}),
   };
 }
 
