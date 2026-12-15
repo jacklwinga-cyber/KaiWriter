@@ -42,3 +42,24 @@ export function removeScoped(key: string, scope = getStorageOwner()): void {
     /* nothing to remove */
   }
 }
+
+/** Browser storage use for this site, with a warning level (estimates come from the browser and are approximate). */
+export interface StorageUse { used: number; quota: number; ratio: number; level: 'ok' | 'high' | 'critical' }
+export function storageUseFrom(used: number | undefined, quota: number | undefined): StorageUse | null {
+  if (!quota || quota <= 0 || used === undefined || used < 0) return null;
+  const ratio = Math.min(1, used / quota);
+  return { used, quota, ratio, level: ratio >= 0.95 ? 'critical' : ratio >= 0.8 ? 'high' : 'ok' };
+}
+export async function storageUse(): Promise<StorageUse | null> {
+  try {
+    const e = await navigator.storage?.estimate?.();
+    return e ? storageUseFrom(e.usage, e.quota) : null;
+  } catch {
+    return null;
+  }
+}
+export function formatBytes(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(n / 1e3))} kB`;
+}

@@ -8,7 +8,7 @@ import { AiStudioPanel } from './AiStudioPanel';
 import { FORMAT_EXT, FORMAT_LABELS, exportTargets, pixelSize, uniqueNames, type ExportFormat, type ExportScope } from '../../lib/design/exportPlan';
 import { ProjectsDialog, VersionsDialog } from './ProjectDialogs';
 import { designThumbnail } from './thumbnail';
-import { autoVersionDue, clearRecoveryDraft, draftNeedsRecovery, listVersions, readRecoveryDraft, restoredFrom, saveVersion, versionAsCopy, writeRecoveryDraft, type DesignVersion, type RecoveryDraft } from '../../lib/design/projects';
+import { autoVersionDue, clearRecoveryDraft, draftNeedsRecovery, listVersions, readRecoveryDraftAsync, restoredFrom, saveVersion, versionAsCopy, writeRecoveryDraft, type DesignVersion, type RecoveryDraft } from '../../lib/design/projects';
 import { rasteriseNode } from '../../lib/design/designExport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -108,7 +108,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       const templates = new Set(bs.flatMap((b) => b.templates.map((t) => t.designId ?? '')));
       const own = ds.filter((d) => !templates.has(d.id)).sort((a, b) => b.updatedAt - a.updatedAt);
       if (!request && own.length) open(own[0]);
-      const draft = readRecoveryDraft();
+      const draft = await readRecoveryDraftAsync();
+      if (!live) return;
       if (draftNeedsRecovery(draft, ds)) setRecovery(draft); else clearRecoveryDraft();
       setLoaded(true);
     })();
