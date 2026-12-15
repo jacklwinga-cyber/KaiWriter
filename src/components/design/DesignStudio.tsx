@@ -4,6 +4,10 @@
  * to SVG, PNG and vector PDF. Designs are saved on this device.
  */
 import { GeneratePanel } from './GeneratePanel';
+import { ProjectsDialog, VersionsDialog } from './ProjectDialogs';
+import { designThumbnail } from './thumbnail';
+import { autoVersionDue, clearRecoveryDraft, draftNeedsRecovery, listVersions, readRecoveryDraft, restoredFrom, saveVersion, versionAsCopy, writeRecoveryDraft, type DesignVersion, type RecoveryDraft } from '../../lib/design/projects';
+import { rasteriseNode } from '../../lib/design/designExport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ARTBOARD_PRESETS, addNodes, alignNodes, cloneNode, distributeNodes, findNode, groupNodes, makeImage, makeShape, makeText, moveNode,
@@ -64,6 +68,11 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [drawer, setDrawer] = useState<'side' | 'props' | null>(null);
   const [isolateId, setIsolateId] = useState<string | null>(null);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [recovery, setRecovery] = useState<RecoveryDraft | null>(null);
+  const thumbs = useRef(new Map<string, { at: number; url: string }>());
+  const lastVersion = useRef(new Map<string, number>());
   const clipboard = useRef<DesignNode[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -97,6 +106,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       const templates = new Set(bs.flatMap((b) => b.templates.map((t) => t.designId ?? '')));
       const own = ds.filter((d) => !templates.has(d.id)).sort((a, b) => b.updatedAt - a.updatedAt);
       if (!request && own.length) open(own[0]);
+      const draft = readRecoveryDraft();
+      if (draftNeedsRecovery(draft, ds)) setRecovery(draft); else clearRecoveryDraft();
       setLoaded(true);
     })();
     return () => { live = false; };
@@ -128,15 +139,81 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
     return () => { live = false; };
   }, [request, refreshLists, open]);
 
-  // Autosave.
+  // Autosave, with a crash-recovery draft, a preview picture and automatic versions.
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || recovery) return;
+    const changedAt = Date.now();
+    const d0 = window.setTimeout(() => writeRecoveryDraft(design, changedAt), 150);
     const t = window.setTimeout(() => {
-      void saveDesign(design).then(() => setDesigns((ds) => [{ ...design, updatedAt: Date.now() }, ...ds.filter((x) => x.id !== design.id)]))
-        .catch((e: unknown) => setStatus(e instanceof Error ? e.message : 'Could not save this design.'));
+      void (async () => {
+        const th = thumbs.current.get(design.id);
+        let thumb = th?.url ?? design.thumb;
+        if (!th || Date.now() - th.at > 20_000) {
+          const url = await designThumbnail(design);
+          if (url) { thumb = url; thumbs.current.set(design.id, { at: Date.now(), url }); }
+        }
+        await saveDesign({ ...design, ...(thumb ? { thumb } : {}) });
+        clearRecoveryDraft(changedAt);
+        setDesigns((ds) => [{ ...design, ...(thumb ? { thumb } : {}), updatedAt: Date.now() }, ...ds.filter((x) => x.id !== design.id)]);
+        if (!lastVersion.current.has(design.id)) lastVersion.current.set(design.id, (await listVersions(design.id).catch(() => []))[0]?.at ?? 0);
+        if (autoVersionDue(lastVersion.current.get(design.id) || undefined)) {
+          lastVersion.current.set(design.id, Date.now());
+          await saveVersion(design, 'Automatic', true).catch(() => null);
+        }
+      })().catch((e: unknown) => setStatus(e instanceof Error ? e.message : 'Could not save this design.'));
     }, 700);
-    return () => window.clearTimeout(t);
-  }, [design, loaded]);
+    return () => { window.clearTimeout(t); window.clearTimeout(d0); };
+  }, [design, loaded, recovery]);
+  /** The selected object (one) or the current artboard as a PNG, for the Brand Kit and documents. */
+  const artworkPng = async (): Promise<{ blob: Blob; w: number; h: number; what: string }> => {
+    const one = selection.length === 1 ? findNode(design, selection[0]) : null;
+    if (one) {
+      const { png, box } = await rasteriseNode(one.node, measure, 300);
+      const k = Math.min(300 / 72, 6000 / Math.max(box.w, box.h, 1));
+      return { blob: new Blob([png as BlobPart], { type: 'image/png' }), w: Math.round(box.w * k), h: Math.round(box.h * k), what: one.node.name };
+    }
+    const size = exportPixels(artboard, 2);
+    const c = await artboardCanvas(artboard, size, !artboard.background);
+    return { blob: await canvasBlob(c, 'image/png'), w: size.w, h: size.h, what: artboard.name };
+  };
+  const addToBrandKit = async () => {
+    if (!brand) { setStatus('Choose a brand profile for this design first (Brand, at the top).'); return; }
+    setBusy(true);
+    try {
+      const art = await artworkPng();
+      if (art.blob.size > 4_000_000) throw new Error('That artwork is too large for the Brand Kit (4 MB). Select a smaller object.');
+      const data = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(new Error('Could not read the picture.')); fr.readAsDataURL(art.blob); });
+      const fresh = (await listBrandProfiles()).find((b) => b.id === brand.id) ?? brand;
+      if (fresh.imagery.length >= 40) throw new Error(`${brand.name}’s imagery is full (40 items). Remove some in Brand profiles first.`);
+      const saved = await saveBrandProfile({ ...fresh, imagery: [...fresh.imagery, { id: newId(), name: `${art.what} (KaiStudio)`.slice(0, 120), data, width: art.w, height: art.h, tags: 'kaistudio', kind: 'graphic' }] });
+      setBrands((bs) => bs.map((b) => (b.id === saved.id ? saved : b)));
+      setStatus(`Added “${art.what}” to ${brand.name}’s Brand Kit imagery as a picture. Business cards, stationery and marketing kits can use it.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not add that to the Brand Kit.'); }
+    finally { setBusy(false); }
+  };
+  const copyPicture = async () => {
+    setBusy(true);
+    try {
+      if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('This browser cannot copy pictures. Export a PNG instead, then use Insert ▸ Picture in your document.');
+      const art = await artworkPng();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': art.blob })]);
+      setStatus(`Copied “${art.what}” as a picture. Paste it into a document with Ctrl+V.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not copy the picture.'); }
+    finally { setBusy(false); }
+  };
+  const recover = (use: boolean) => {
+    if (use && recovery) { open(recovery.design); setStatus(`Recovered your unsaved changes to “${recovery.design.name}”.`); }
+    else clearRecoveryDraft();
+    setRecovery(null);
+  };
+  const restoreVersion = async (v: DesignVersion) => {
+    try {
+      await saveVersion(design, 'Before restore');
+      commit(restoredFrom(design, v));
+      setVersionsOpen(false);
+      setStatus(`Restored the version from ${new Date(v.at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}. Ctrl+Z undoes it; the state before is kept as a version.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not restore that version.'); }
+  };
 
   // Keep selection and active artboard valid after undo, delete and so on.
   const liveSelection = useMemo(() => selection.filter((id) => findNode(design, id)), [selection, design]);
@@ -441,6 +518,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
             {[...new Set(ARTBOARD_PRESETS.map((p) => p.group))].map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
           </select>
         </label>
+        <button type="button" onClick={() => setProjectsOpen(true)}>Projects…</button>
+        <button type="button" onClick={() => setVersionsOpen(true)}>Versions…</button>
         <button type="button" onClick={duplicateDesign}>Duplicate</button>
         <button type="button" onClick={() => void removeDesign()}>Delete</button>
         <button type="button" onClick={() => importInput.current?.click()}>Open file…</button>
@@ -459,6 +538,19 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         <button type="button" className="kw-ds-primary" onClick={() => { setExportOpen((o) => !o); setPrintOpen(false); setBalanceOpen(false); }} aria-expanded={exportOpen}>Export…</button>
       </div>
 
+      {recovery && (
+        <div className="kw-ks-recovery" role="alert">
+          <span>KaiStudio found unsaved changes to “{recovery.design.name}” from {new Date(recovery.savedAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}, kept when the page closed before saving.</span>
+          <button type="button" className="kw-ds-primary" onClick={() => recover(true)}>Recover changes</button>
+          <button type="button" onClick={() => recover(false)}>Discard</button>
+        </div>
+      )}
+      {projectsOpen && <ProjectsDialog designs={listed} currentId={design.id} onClose={() => setProjectsOpen(false)}
+        onOpen={(d) => { open(d); setProjectsOpen(false); setStatus(`Opened ${d.name}.`); }}
+        onSave={async (d) => { await saveDesign(d); if (d.id === design.id) commit((x) => ({ ...x, folder: d.folder })); await refreshLists(); }}
+        onDelete={async (d) => { await deleteDesign(d.id); await refreshLists(); setStatus(`Deleted ${d.name}.`); }} />}
+      {versionsOpen && <VersionsDialog design={design} onClose={() => setVersionsOpen(false)} onRestore={(v) => void restoreVersion(v)}
+        onOpenCopy={(v) => { open(versionAsCopy(v)); setVersionsOpen(false); setStatus('Opened the version as a new design.'); }} />}
       {balanceOpen && <BalancePanel artboard={artboard} onClose={() => setBalanceOpen(false)} onSelect={(nodeId) => setSelection([nodeId])} />}
       {printOpen && <PrintPanel design={design} artboard={artboard} brand={brand} onClose={() => setPrintOpen(false)}
         onSelect={(abId, nodeId) => { setActiveArtboardId(abId); setSelection(nodeId ? [nodeId] : []); }} />}
@@ -484,6 +576,11 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
           </>}
           <p className="kw-ds-hint">{exp.format === 'svg' ? 'Text is turned into shapes so it looks the same everywhere.' : exp.format === 'pdf' ? 'Shapes, paths and text stay sharp at any size. For CMYK, marks and PDF/X, use Print production.' : 'Pictures are drawn at the chosen size.'}</p>
           <div className="kw-ds-row"><button type="button" className="kw-ds-primary" disabled={busy} onClick={() => void runExport()}>{busy ? 'Exporting…' : 'Export'}</button><button type="button" onClick={() => setExportOpen(false)}>Cancel</button></div>
+          <p className="kw-ds-hint">Use {selection.length === 1 ? 'the selected object' : 'this artboard'} elsewhere:</p>
+          <div className="kw-ds-row">
+            <button type="button" disabled={busy || !brand} title={brand ? undefined : 'Choose a brand profile first'} onClick={() => void addToBrandKit()}>Add to Brand Kit</button>
+            <button type="button" disabled={busy} onClick={() => void copyPicture()}>Copy as picture</button>
+          </div>
         </div>
       )}
 

@@ -8,10 +8,12 @@ function db(): Promise<IDBDatabase> {
   let c = connections.get(owner);
   if (c) return c;
   c = new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open(owner === 'guest' ? 'kaiwriter-brand' : `kaiwriter-brand:${owner}`, 1);
+    const r = indexedDB.open(owner === 'guest' ? 'kaiwriter-brand' : `kaiwriter-brand:${owner}`, 2);
     r.onupgradeneeded = () => {
       if (!r.result.objectStoreNames.contains('profiles')) r.result.createObjectStore('profiles', { keyPath: 'id' });
       if (!r.result.objectStoreNames.contains('designs')) r.result.createObjectStore('designs', { keyPath: 'id' });
+      // Version 2 (KaiStudio): design version history. Adding a store keeps every existing record.
+      if (!r.result.objectStoreNames.contains('versions')) r.result.createObjectStore('versions', { keyPath: 'id' }).createIndex('designId', 'designId');
     };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); connections.delete(owner); }; resolve(r.result); };
     r.onerror = () => { connections.delete(owner); reject(r.error); };
@@ -54,6 +56,19 @@ export async function saveDesignRecord<T extends { id: string }>(d: T): Promise<
 }
 export async function deleteDesignRecord(id: string): Promise<void> {
   await run('designs', 'readwrite', (s) => s.delete(id));
+}
+/** KaiStudio version history: snapshots of a design, newest first. */
+export interface VersionRecord<T> { id: string; designId: string; at: number; label: string; auto: boolean; design: T }
+export async function listVersionRecords<T>(designId: string): Promise<VersionRecord<T>[]> {
+  const rows = (await run<VersionRecord<T>[]>('versions', 'readonly', (s) => s.index('designId').getAll(designId))) ?? [];
+  return rows.sort((a, b) => b.at - a.at);
+}
+export async function saveVersionRecord<T>(v: VersionRecord<T>): Promise<void> {
+  await run('versions', 'readwrite', (s) => s.put(v));
+}
+export async function deleteVersionRecords(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  await run('versions', 'readwrite', (s) => { for (const id of ids) s.delete(id); });
 }
 /** Test helper: forget open connections after the fake database is reset. */
 export function resetBrandStoreForTests(): void { connections.clear(); }
