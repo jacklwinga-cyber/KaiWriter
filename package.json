@@ -1,8 +1,11 @@
 {
   "name": "kaiwriter",
   "private": true,
-  "version": "0.2.36",
+  "version": "0.3.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "node scripts/ensure-dev-port.mjs && vite",
     "build": "tsc -b && vite build",

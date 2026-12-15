@@ -10,7 +10,7 @@ import { LOGO_LAYOUTS, LOGO_VARIANTS, brandColour, colourCmyk, hexToRgb, luminan
 import { canvasBlob, cropCanvas, cropSvg, fromBase64, hasLogo, logoToCanvas, resolveLogo, variantPalette } from './logoArt';
 import {
   ANDROID_ADAPTIVE_XML, ANDROID_DENSITIES, HEAD_SNIPPET, ICNS_TYPES, MACOS_ICON_SIZES, androidBackgroundXml, buildIcns, buildIco, encodeOpaquePng,
-  iosAppIconContents, macosAppIconContents, macosFile, pwaManifest, validateIcons, type AssetFile, type ValidationLine,
+  iconRules, iosAppIconContents, macosAppIconContents, macosFile, pwaManifest, validateIcons, type AssetFile, type ValidationLine,
 } from './iconFormats';
 import { loadFontStack } from '../design/fonts';
 
@@ -198,7 +198,7 @@ export async function buildAssetPack(input: BrandProfile, o: PackOptions, onProg
     notes.push('Source: open the .kwbrand file in KaiWriter Brand Studio ▸ Brand profiles ▸ Import to edit this brand again.');
   }
 
-  const report = o.appIcons || o.web ? validateIcons(files, (await import('./iconFormats')).iconRules().filter((r) => (o.appIcons || !r.path.startsWith('app-icons/')) && (o.web || !r.path.startsWith('web/')))) : [];
+  const report = o.appIcons || o.web ? validateIcons(files, iconRules().filter((r) => (o.appIcons || !r.path.startsWith('app-icons/')) && (o.web || !r.path.startsWith('web/')))) : [];
   const failed = report.filter((r) => !r.ok);
   const reportText = report.length ? [`Icon checks: ${report.length - failed.length} of ${report.length} passed.`, '', ...report.map((r) => `${r.ok ? 'PASS' : 'FAIL'}  ${r.platform.padEnd(8)} ${r.path}  — ${r.message}`)].join('\n') : 'No icons were generated.';
   add('validation-report.txt', reportText + '\n');

@@ -6,4 +6,10 @@ const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'ut
 const config=JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json',import.meta.url),'utf8'));
 const cargo=readFileSync(new URL('../src-tauri/Cargo.toml',import.meta.url),'utf8').match(/^version = "([^"]+)"/m)?.[1];
 if(pkg.version!==config.version||pkg.version!==cargo)throw new Error('Web and desktop versions do not match.');
+const releases=JSON.parse(readFileSync(new URL('../public/releases.json',import.meta.url),'utf8'));
+if(releases.version!==pkg.version)throw new Error(`public/releases.json says ${releases.version}; the app is ${pkg.version}.`);
+const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'));
+if(lock.version!==pkg.version||lock.packages?.['']?.version!==pkg.version)throw new Error('package-lock.json version does not match package.json.');
+const cargoLock=readFileSync(new URL('../src-tauri/Cargo.lock',import.meta.url),'utf8').match(/name = "app"\nversion = "([^"]+)"/)?.[1];
+if(cargoLock&&cargoLock!==pkg.version)throw new Error('Cargo.lock version does not match package.json.');
 console.log(`Coordinated release ${releaseIdentity(root)}`);

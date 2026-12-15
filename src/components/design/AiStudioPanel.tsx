@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { findNode, makeImage, makeShape, updateArtboard, updateNodes, withGroupBounds, type DesignNode } from '../../lib/design/model';
-import { AI_COST, DEFAULT_IMAGE_MODEL, IMAGE_SIZES, MAX_DAILY_LIMIT, checkBudget, readBudget, recordUse, setDailyLimit, type AiTask, type ImageSize } from '../../lib/design/aiStudio';
+import { AI_COST, DEFAULT_IMAGE_MODEL, IMAGE_SIZES, MAX_DAILY_LIMIT, checkBudget, compositionFromReply, compositionMessage, readBudget, recordUse, requestComposition, requestImage, requestPalette, setDailyLimit, type AiTask, type ImageSize } from '../../lib/design/aiStudio';
 import { TRACE_DEFAULTS, removeBackground, traceToGroup } from '../../lib/design/trace';
 import { AiAssist } from '../brand/AiAssist';
 import { imagePixels, pixelsToPng } from './imagePixels';
@@ -96,7 +96,6 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         blocked={!prompt.trim() ? 'Describe the artwork first.' : ''}
         run={async (provider, signal) => {
           if (!artboard) throw new Error('Add an artboard first.');
-          const { compositionMessage, compositionFromReply, requestComposition } = await import('../../lib/design/aiStudio');
           const message = compositionMessage(prompt, artboard, brandColours);
           spend('composition'); refresh();
           const raw = await requestComposition(provider, message, { signal });
@@ -117,7 +116,6 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         actionLabel={(a) => `Suggest colours with ${a}`}
         blocked={!mood.trim() ? 'Describe the mood or subject first.' : ''}
         run={async (provider, signal) => {
-          const { requestPalette } = await import('../../lib/design/aiStudio');
           spend('palette'); refresh();
           const p = await requestPalette(provider, mood, { signal });
           setPalette(p);
@@ -140,7 +138,6 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         run={async (provider, signal) => {
           if (provider !== 'openai') throw new Error('Choose OpenAI as the service: Anthropic’s models do not make images.');
           if (!artboard) throw new Error('Add an artboard first.');
-          const { requestImage } = await import('../../lib/design/aiStudio');
           spend('image'); refresh();
           const src = await requestImage(imgPrompt, size, imgModel.trim(), { signal });
           const [w, h] = size.split('x').map(Number);
