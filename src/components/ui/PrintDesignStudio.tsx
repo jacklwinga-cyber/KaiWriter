@@ -1,8 +1,14 @@
-import {useState} from 'react';
-import {PRINT_PRESETS,printPixels,safePrintSize,printDesignSvg} from '../../lib/printDesign';
+import {useEffect,useState} from 'react';
+import {PRINT_PRESETS,printPixels,safePrintSize,printDesignSvg,normalizePrintSettings} from '../../lib/printDesign';
+import {readScoped,writeScoped} from '../../lib/scopedLocal';
+import {PRINT_DRAFT} from '../../lib/backupAssets';
+const loadSettings=()=>{try{return normalizePrintSettings(JSON.parse(readScoped(PRINT_DRAFT)??'null'));}catch{return normalizePrintSettings(null);}};
 import {downloadBlob} from '../../lib/exportPlainText';
 export function PrintDesignStudio({logo}:{logo:string}){
- const [preset,setPreset]=useState<string>('front'),[width,setWidth]=useState(280),[height,setHeight]=useState(350),[scale,setScale]=useState(80),[heading,setHeading]=useState(''),[body,setBody]=useState(''),[year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(new Date().getMonth()),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [initial]=useState(loadSettings);
+ const [preset,setPreset]=useState<string>(initial.preset),[width,setWidth]=useState(initial.width),[height,setHeight]=useState(initial.height),[scale,setScale]=useState(initial.scale),[heading,setHeading]=useState(initial.heading),[body,setBody]=useState(initial.body),[year,setYear]=useState(initial.year),[month,setMonth]=useState(initial.month),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ // Keep the chosen settings for this workspace, so leaving the section or reloading does not reset them.
+ useEffect(()=>{writeScoped(PRINT_DRAFT,JSON.stringify({preset,width,height,scale,heading,body,year,month}));},[preset,width,height,scale,heading,body,year,month]);
  const current=PRINT_PRESETS.find(p=>p.id===preset)!;const garment=preset.includes('front')||preset==='back'||preset.startsWith('chest')||preset.startsWith('shoulder');
  const svg=printDesignSvg(logo,width,height,scale,heading,body,preset==='calendar'?{year,month}:undefined);
  const save=async(format:'svg'|'png'|'pdf')=>{setBusy(true);setMessage('');try{if(format==='svg')await downloadBlob(new Blob([svg],{type:'image/svg+xml'}),`${preset}-print.svg`);else{const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const image=new Image();image.src=url;await image.decode();const canvas=document.createElement('canvas');canvas.width=printPixels(width);canvas.height=printPixels(height);const context=canvas.getContext('2d');if(!context)throw new Error('Image export unavailable.');if(format==='pdf'){context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);}context.drawImage(image,0,0,canvas.width,canvas.height);if(format==='pdf'){const {jsPDF}=await import('jspdf');const pdf=new jsPDF({unit:'mm',format:[width,height],orientation:width>height?'landscape':'portrait'});pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,width,height);await downloadBlob(pdf.output('blob'),`${preset}-print.pdf`);}else{const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Could not export PNG.')),'image/png'));await downloadBlob(blob,`${preset}-${canvas.width}x${canvas.height}px.png`);}canvas.width=canvas.height=0;}finally{URL.revokeObjectURL(url);}}setMessage('Print design prepared. Check the save confirmation for completion.');}catch(e){setMessage(e instanceof Error?e.message:'Print export failed.');}finally{setBusy(false);}};

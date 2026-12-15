@@ -1,4 +1,4 @@
-import {exportBackupAssets,prepareBackupAssets,LOGO_ARCHIVE} from './backupAssets';
+import {exportBackupAssets,prepareBackupAssets,LOGO_ARCHIVE,LOGO_DRAFT,CARD_DRAFT,PRINT_DRAFT} from './backupAssets';
 import {loadCalendar,saveCalendar,validateCalendarEvents} from './calendar';
 import {validateDocumentContent,validateDocumentBranding} from './validateDocument';
 import { getStorageOwner,openDb,storageKey } from './idb';
@@ -65,7 +65,7 @@ async function restoreBackup(file:File,scope:string):Promise<number> {
  const db=await openDb(scope);
  // Local storage and IndexedDB cannot share a transaction. Apply bounded metadata
  // first, and compensate on a failed database commit; document writes are atomic.
- const keys=[...['kaiwriter-business','kaiwriter-calendar'].map(k=>storageKey(k,scope)),LOGO_ARCHIVE,'kaiwriter-logo-studio-v1'];
+ const keys=['kaiwriter-business','kaiwriter-calendar',LOGO_ARCHIVE,LOGO_DRAFT,CARD_DRAFT,PRINT_DRAFT].map(k=>storageKey(k,scope));
  const previous=keys.map(k=>localStorage.getItem(k));
  const rollback=()=>{keys.forEach((key,i)=>{if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i]!);});};
  try {
