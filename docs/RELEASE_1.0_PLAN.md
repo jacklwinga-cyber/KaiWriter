@@ -59,6 +59,11 @@ the repository, the test run, the build or the hosting settings. Nothing is esti
   
   Each will be verified first; already-working features are kept, not rebuilt.
 
+### Stage 3 results (15 December 2026)
+- KaiStudio at 1,001, 5,003 and 10,005 objects: measurements in `docs/KAISTUDIO.md`. Everything works and reopens intact; at 10,000 objects a nudge takes about 160 ms, mostly browser painting.
+- Documents (live site, headless Chromium): a 27-page and a 106-page Word document opened in 1.5–3.0 s and 2.4 s; typing 95th percentile 24–48 ms; scrolling had no long tasks.
+- **Bug found and fixed:** Export as PDF of the 27-page document took 26–30 s while the 106-page one took 4 s. Short documents are drawn at a higher resolution, and jsPDF's default deflate level searched long runs of white pixels for about 16 s. Using jsPDF's FAST compression for the page pictures brought it to 8.5–9.5 s (the 106-page document stays at 3.5 s); the file grew 12% (6.1 MB to 6.8 MB).
+
 ### Stage 3: performance and UI polish (P1)
 - Profile with 1,000, 5,000 and 10,000 KaiStudio objects and 200-page documents against the numbers already recorded in `docs/KAISTUDIO.md` and the Stage AM report.
 - Fix what the profiles show.

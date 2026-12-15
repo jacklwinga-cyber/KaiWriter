@@ -42,6 +42,16 @@ Measured in headless Chromium (software rendering) on the build server, with the
 | Reload and reopen the 6,385-object design | about 2 s |
 | JavaScript heap | about 30–65 MB |
 
+Measured again on 15 December 2026 (1.0 Stage 3) on the live production site, in the same headless Chromium, with generated stars (`scale.mjs`, 2,000 per batch):
+
+| Objects | Generate a batch | Nudge (key to next paint, median) | Zoom step (median) | Undo (median) | JS heap | Reload and reopen |
+|---|---|---|---|---|---|---|
+| 1,001 | 161 ms | 58 ms | 83 ms | 67 ms | 35 MB | 1.8 s |
+| 5,003 | 156–232 ms | 80 ms | 137 ms | 117 ms | 28 MB | 1.8 s |
+| 10,005 | 181–268 ms | 159 ms | 235 ms | 201 ms | 54 MB | 2.2 s |
+
+All objects came back after reopening at every size, with no console errors. A CPU profile at 10,005 objects spent about 1.3 s of 2.6 s in the browser's own style, layout and paint work and about 0.4 s in React (about 36 ms per action, mostly redrawing the 2,000 stars of the moved group). The canvas already skips unchanged objects, so no code change was made for this.
+
 Devices with GPU rendering paint faster than this headless browser. The unit test `kaistudioPerf.test.ts` checks a 6,000-object design saves, reopens and exports to SVG within generous limits.
 
 ## Privacy and security
