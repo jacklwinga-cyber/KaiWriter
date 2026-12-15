@@ -38,6 +38,9 @@
   comments (author, text, date and the text they cover), text boxes, drawn shapes and lines, grouped drawings, and section breaks with each section's own page settings.
   Checked against files saved by Word and against LibreOffice's reading of them.
 
+- Ctrl+Shift+P opens the Font dialog in its Size box, as in Word. It no longer opens
+  New from Template (still in the File menu), which left the open document.
+
 ### Known limits
 - Complex Word layouts can differ slightly from Word; the import report lists what was not kept.
 - PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified.

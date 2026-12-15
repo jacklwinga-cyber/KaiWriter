@@ -29,7 +29,7 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
   const copied = useRef<CopiedFormat | null>(null);
   const tracking = useRef(trackChanges);
   useEffect(() => { tracking.current = trackChanges; }, [trackChanges]);
-  const [fontDialog, setFontDialog] = useState<{ initial: FontSettings; selection: BaseSelection | null } | null>(null);
+  const [fontDialog, setFontDialog] = useState<{ initial: FontSettings; selection: BaseSelection | null; focusSize?: boolean } | null>(null);
 
   useEffect(() => {
     const stopPainter = () => {
@@ -75,6 +75,11 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
           event.preventDefault();
           return editor.dispatchCommand(CHANGE_CASE_COMMAND, 'cycle');
         }
+        // Font size: Ctrl/⌘+Shift+P opens the Font dialog in its Size box, as in Word.
+        if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+          event.preventDefault();
+          return editor.dispatchCommand(OPEN_FONT_DIALOG_COMMAND, 'size');
+        }
         // Font dialog: Ctrl/⌘+D, as in Word.
         if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd') {
           event.preventDefault();
@@ -108,9 +113,9 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
         if (el) el.style.cursor = BRUSH_CURSOR;
         return true;
       }, COMMAND_PRIORITY_LOW),
-      editor.registerCommand(OPEN_FONT_DIALOG_COMMAND, () => {
+      editor.registerCommand(OPEN_FONT_DIALOG_COMMAND, (focus) => {
         const initial = $readFontSettings();
-        if (initial) setFontDialog({ initial, selection: $getSelection()?.clone() ?? null });
+        if (initial) setFontDialog({ initial, selection: $getSelection()?.clone() ?? null, focusSize: focus === 'size' });
         return true;
       }, COMMAND_PRIORITY_LOW),
       editor.registerCommand(KEY_ESCAPE_COMMAND, () => {
@@ -125,6 +130,7 @@ export function TextToolsPlugin({ trackChanges }: { trackChanges: boolean }) {
   return (
     <FontDialog
       initial={fontDialog.initial}
+      focusSize={fontDialog.focusSize}
       onClose={() => { setFontDialog(null); editor.focus(); }}
       onApply={(settings) => {
         editor.update(() => {

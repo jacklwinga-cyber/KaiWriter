@@ -19,6 +19,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Ctrl+U', label: 'Underline', group: 'Text' },
   { keys: 'Ctrl+Shift+>', label: 'Increase font size', group: 'Text' },
   { keys: 'Ctrl+Shift+<', label: 'Decrease font size', group: 'Text' },
+  { keys: 'Ctrl+Shift+P', label: 'Font size (Font dialog)', group: 'Text' },
   { keys: 'Ctrl+]', label: 'Increase font size by 1 point', group: 'Text' },
   { keys: 'Ctrl+[', label: 'Decrease font size by 1 point', group: 'Text' },
   { keys: 'Shift+F3', mac: 'Shift+F3', label: 'Change case (lower, UPPER, Title)', group: 'Text' },
