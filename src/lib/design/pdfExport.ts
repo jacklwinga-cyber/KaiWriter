@@ -12,7 +12,7 @@ import {
 import { absolutePoints, centre, nodeBounds, polygonPoints, type Artboard, type Design, type DesignNode, type ImageNode, type PathNode, type PathPoint, type ShapeNode, type TextNode } from './model';
 import { nodeOutlines } from './geometry';
 import { needsRaster, type Gradient } from './style';
-import { loadFontStack, outlineText, placeText, type FontStack } from './fonts';
+import { fontLicence, loadFontStack, outlineText, placeText, type FontStack } from './fonts';
 import type { Measure } from './render';
 import { hexToRgb, rgbToCmyk } from '../brand/brandProfile';
 
@@ -237,6 +237,7 @@ function blendState(ctx: Ctx, n: DesignNode): Op[] {
 function rasterNeeded(n: DesignNode): boolean {
   if (n.effects?.some((e) => e.on)) return true;
   if (n.type === 'group') return n.clip === 'mask';
+  if (n.type === 'text' && (n.fillPaint || n.textPath || n.vertical)) return true;
   if (n.type !== 'text' && n.type !== 'image') {
     const p = (n as ShapeNode | PathNode).fillPaint;
     if (p && (p.kind === 'conic' || p.kind === 'field' || p.stops.some((st) => st.opacity < 1))) return true;
@@ -421,7 +422,8 @@ async function stackFor(ctx: Ctx, t: TextNode): Promise<FontStack> {
 }
 async function textOps(ctx: Ctx, t: TextNode): Promise<Op[]> {
   const stack = await stackFor(ctx, t);
-  if (ctx.o.text === 'outline') {
+  // A font whose licence forbids embedding is drawn as outlines instead.
+  if (ctx.o.text === 'outline' || stack.fonts.some((f) => fontLicence(f) === 'restricted')) {
     const d = outlineText(t, stack, ctx.measure);
     return d ? [...svgPathOps(ctx, d), ...fillColour(ctx, t.colour), fill()] : [];
   }

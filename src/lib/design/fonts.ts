@@ -3,8 +3,9 @@
  * the user added, used to embed text in PDFs or turn it into outlines.
  */
 import fontkit from '@pdf-lib/fontkit';
-import { layoutText, type Measure } from './render';
-import type { TextNode } from './model';
+import { layoutText, verticalLayout, type Measure } from './render';
+import { flattenPoints } from './geometry';
+import type { PathPoint, TextNode } from './model';
 
 type FkFont = ReturnType<typeof fontkit.create>;
 type Loader = () => Promise<string>;
@@ -190,9 +191,109 @@ export async function outlineArtboardText(nodes: Array<import('./model').DesignN
     for (const n of list) {
       if (n.hidden) continue;
       if (n.type === 'group') await visit(n.children);
-      else if (n.type === 'text') out.set(n.id, outlineText(n, await loadFontStack(n.fontFamily, n.fontWeight, n.italic), measure));
+      else if (n.type === 'text') out.set(n.id, outlineTextNode(n, await loadFontStack(n.fontFamily, n.fontWeight, n.italic), measure));
     }
   };
   await visit(nodes);
   return out;
+}
+
+/** Outlines for any text node: straight lines, vertical columns or text along a curve. */
+export function outlineTextNode(t: TextNode, stack: FontStack, measure: Measure): string {
+  const content = t.transform === 'uppercase' ? t.text.toUpperCase() : t.text;
+  if (t.textPath) return outlineAlongPath(t, content.replace(/\s*\n\s*/g, ' '), stack);
+  if (t.vertical) {
+    const v = verticalLayout(t);
+    const parts: string[] = [];
+    v.cols.forEach((col, i) => col.forEach((ch, j) => {
+      if (!ch.trim()) return;
+      const one: TextNode = { ...t, text: ch, transform: 'none', vertical: false, underline: false, letterSpacing: 0, align: 'center', x: t.x + v.adv * i, w: v.adv,
+        y: t.y + j * v.step - (t.fontSize * t.lineHeight - t.fontSize) / 2 };
+      parts.push(outlineText(one, stack, measure));
+    }));
+    return parts.join('');
+  }
+  return outlineText(t, stack, measure);
+}
+
+/** The curve of a text-on-path node as points (artboard coordinates). */
+export function textPathPolyline(t: TextNode): Array<{ x: number; y: number }> {
+  const tp = t.textPath!;
+  if (tp.kind === 'custom' && tp.points?.length) {
+    const abs = (q: { x: number; y: number }) => ({ x: t.x + q.x * t.w, y: t.y + q.y * t.h });
+    const pts: PathPoint[] = tp.points.map((p) => ({ ...abs(p), ...(p.in ? { in: abs(p.in) } : {}), ...(p.out ? { out: abs(p.out) } : {}) }));
+    return flattenPoints(pts, tp.closed === true, 0.2);
+  }
+  if (tp.kind === 'circle') {
+    const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+    const rx = Math.max(1, t.w / 2 - t.fontSize * 0.9), ry = Math.max(1, t.h / 2 - t.fontSize * 0.9);
+    const a = ((180 + tp.bend) * Math.PI) / 180;
+    return Array.from({ length: 241 }, (_, i) => ({ x: cx + rx * Math.cos(a + (i / 240) * 2 * Math.PI), y: cy + ry * Math.sin(a + (i / 240) * 2 * Math.PI) }));
+  }
+  const sag = (Math.max(-100, Math.min(100, tp.bend)) / 100) * (t.w / 2);
+  const ye = sag >= 0 ? t.y + t.h - t.fontSize * 0.3 : t.y + t.fontSize * 0.9;
+  const P0 = { x: t.x, y: ye }, C = { x: t.x + t.w / 2, y: ye - 2 * sag }, P2 = { x: t.x + t.w, y: ye };
+  return Array.from({ length: 121 }, (_, i) => { const k = i / 120, u = 1 - k; return { x: u * u * P0.x + 2 * u * k * C.x + k * k * P2.x, y: u * u * P0.y + 2 * u * k * C.y + k * k * P2.y }; });
+}
+
+function outlineAlongPath(t: TextNode, text: string, stack: FontStack): string {
+  const line = textPathPolyline(t);
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
+  const L = cum[cum.length - 1];
+  if (L <= 0) return '';
+  const circle = t.textPath!.kind === 'circle';
+  const W = stackWidth(text, stack, t.fontSize, t.letterSpacing);
+  const [frac, anchor] = t.align === 'center' || t.align === 'justify' ? [circle ? 0.25 : 0.5, 0.5] : t.align === 'right' ? [circle ? 0.5 : 1, 1] : [0, 0];
+  const at = (s: number) => {
+    if (circle || t.textPath!.closed) s = ((s % L) + L) % L;
+    s = Math.max(0, Math.min(L, s));
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = line[i - 1], b = line[i], seg = cum[i] - cum[i - 1] || 1, k = (s - cum[i - 1]) / seg;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+  };
+  let x = frac * L - anchor * W;
+  const parts: string[] = [];
+  for (const run of fontRuns(text, stack)) {
+    const f = stack.fonts[run.font];
+    const scale = t.fontSize / f.unitsPerEm;
+    const glyphs = f.layout(run.text);
+    glyphs.glyphs.forEach((g, i) => {
+      const pos = glyphs.positions[i];
+      const adv = pos.xAdvance * scale;
+      const mid = x + adv / 2;
+      if (circle || (mid >= 0 && mid <= L)) {
+        const P = at(mid), cos = Math.cos(P.angle), sin = Math.sin(P.angle);
+        let d = '';
+        for (const c of (g.path as unknown as { commands: Cmd[] }).commands) {
+          const pt = (j: number) => { const u = c.args[j] * scale - adv / 2 + pos.xOffset * scale, v = -(c.args[j + 1] * scale) - pos.yOffset * scale; return `${r(P.x + u * cos - v * sin)} ${r(P.y + u * sin + v * cos)}`; };
+          switch (c.command) {
+            case 'moveTo': d += `M${pt(0)}`; break;
+            case 'lineTo': d += `L${pt(0)}`; break;
+            case 'quadraticCurveTo': d += `Q${pt(0)} ${pt(2)}`; break;
+            case 'bezierCurveTo': d += `C${pt(0)} ${pt(2)} ${pt(4)}`; break;
+            case 'closePath': d += 'Z'; break;
+          }
+        }
+        if (d) parts.push(d);
+      }
+      x += adv + t.letterSpacing;
+    });
+  }
+  return parts.join('');
+}
+
+export type FontLicence = 'installable' | 'editable' | 'preview' | 'restricted';
+/** What the font's maker allows (the OS/2 fsType embedding bits); a hint, not legal advice. */
+export function fontLicence(f: { 'OS/2'?: { fsType?: number } } | unknown): FontLicence {
+  const fsType = (f as { 'OS/2'?: { fsType?: number } })?.['OS/2']?.fsType ?? 0;
+  if (fsType & 0x0008) return 'editable';
+  if (fsType & 0x0004) return 'preview';
+  if (fsType & 0x0002) return 'restricted';
+  return 'installable';
+}
+/** The embedding licence of font file bytes (TTF, OTF, WOFF, WOFF2). */
+export function fontFileLicence(bytes: Uint8Array): FontLicence | null {
+  try { return fontLicence(fontkit.create(bytes as unknown as Buffer)); } catch { return null; }
 }

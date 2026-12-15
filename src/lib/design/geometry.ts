@@ -340,3 +340,50 @@ export function polygonPath(box: Box, sides: number, innerRatio?: number): PathP
   return polygonPoints(sides, innerRatio).map((p) => ({ x: box.x + p.x * box.w, y: box.y + p.y * box.h }));
 }
 export type { MultiPolygon };
+
+/**
+ * Outlines from SVG path data with absolute M, L, H, V, Q, C and Z commands (as made for
+ * outlined text), as editable rings of points.
+ */
+export function ringsFromSvgD(d: string): Array<{ points: PathPoint[]; closed: boolean }> {
+  const rings: Array<{ points: PathPoint[]; closed: boolean }> = [];
+  const tokens = d.match(/[MLHVQCZ]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [];
+  let i = 0, cmd = '';
+  let ring: PathPoint[] | null = null;
+  let cur: XY = { x: 0, y: 0 };
+  const num = () => Number(tokens[i++]);
+  const close = (closed: boolean) => {
+    if (!ring || ring.length < 2) { ring = null; return; }
+    const first = ring[0], last = ring[ring.length - 1];
+    if (closed && ring.length > 2 && Math.abs(first.x - last.x) < 1e-6 && Math.abs(first.y - last.y) < 1e-6) {
+      ring.pop();
+      if (last.in) ring[0] = { ...first, in: last.in };
+    }
+    rings.push({ points: ring, closed });
+    ring = null;
+  };
+  while (i < tokens.length) {
+    if (/^[a-z]$/i.test(tokens[i])) cmd = tokens[i++].toUpperCase();
+    switch (cmd) {
+      case 'M': close(false); cur = { x: num(), y: num() }; ring = [{ ...cur }]; cmd = 'L'; break;
+      case 'L': cur = { x: num(), y: num() }; ring?.push({ ...cur }); break;
+      case 'H': cur = { x: num(), y: cur.y }; ring?.push({ ...cur }); break;
+      case 'V': cur = { x: cur.x, y: num() }; ring?.push({ ...cur }); break;
+      case 'C': {
+        const c1 = { x: num(), y: num() }, c2 = { x: num(), y: num() }, p = { x: num(), y: num() };
+        if (ring?.length) ring[ring.length - 1] = { ...ring[ring.length - 1], out: c1 };
+        ring?.push({ ...p, in: c2 }); cur = p; break;
+      }
+      case 'Q': {
+        const q = { x: num(), y: num() }, p = { x: num(), y: num() };
+        const c1 = { x: cur.x + (2 / 3) * (q.x - cur.x), y: cur.y + (2 / 3) * (q.y - cur.y) }, c2 = { x: p.x + (2 / 3) * (q.x - p.x), y: p.y + (2 / 3) * (q.y - p.y) };
+        if (ring?.length) ring[ring.length - 1] = { ...ring[ring.length - 1], out: c1 };
+        ring?.push({ ...p, in: c2 }); cur = p; break;
+      }
+      case 'Z': close(true); i += 0; cmd = ''; break;
+      default: i++;
+    }
+  }
+  close(false);
+  return rings;
+}

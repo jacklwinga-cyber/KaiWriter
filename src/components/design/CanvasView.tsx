@@ -10,6 +10,7 @@ import { freehandPoints, insertAnchor, setAnchorKind, splitPathAt, deleteAnchor 
 import { Minimap, PointToolbar, Rulers } from './CanvasOverlays';
 import { gridPt, RULER, type StudioPrefs } from './studioPrefs';
 import { ancestorsOf } from '../../lib/design/components';
+import { dragGradient, gradientHandles, type GradPart } from '../../lib/design/gradientHandles';
 
 const HANDLES: Array<[number, number]> = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const CURSORS: Record<string, string> = { '-1,-1': 'nwse-resize', '1,1': 'nwse-resize', '1,-1': 'nesw-resize', '-1,1': 'nesw-resize', '0,-1': 'ns-resize', '0,1': 'ns-resize', '-1,0': 'ew-resize', '1,0': 'ew-resize' };
@@ -25,6 +26,7 @@ type Gesture =
   | { kind: 'pen'; index: number; artboardId: string }
   | { kind: 'pencil'; artboardId: string; points: Array<{ x: number; y: number }> }
   | { kind: 'pinch'; dist: number; mid: { x: number; y: number }; view: View }
+  | { kind: 'grad'; id: string; part: GradPart; startNode: DesignNode }
   | { kind: 'point'; id: string; index: number; part: 'anchor' | 'in' | 'out'; start: { x: number; y: number }; startNode: PathNode };
 interface Frame { x: number; y: number; w: number; h: number; rotation: number }
 
@@ -278,6 +280,13 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       const g0 = ab?.guides?.[Number(idx)];
       if (ab && g0) { startGuideDrag(ab, g0.axis, Number(idx), e.clientX, e.clientY); return; }
     }
+    // Gradient handles (on-canvas gradient editing).
+    const gp = target.closest('[data-grad]')?.getAttribute('data-grad') as GradPart | null;
+    if (gp && selected.length === 1) {
+      api.begin();
+      gesture.current = { kind: 'grad', id: selected[0].node.id, part: gp, startNode: selected[0].node };
+      return;
+    }
     // Handles of the selection.
     const handle = target.closest('[data-handle]')?.getAttribute('data-handle');
     if (handle && frame && selArtboard && tool === 'select') {
@@ -384,6 +393,16 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       setMarquee({ x: Math.min(g.start.x, p.x), y: Math.min(g.start.y, p.y), w: Math.abs(p.x - g.start.x), h: Math.abs(p.y - g.start.y) });
       return;
     }
+    if (g.kind === 'grad') {
+      const hit = findNode(design, g.id);
+      const n = g.startNode;
+      const paint = n.type !== 'group' && n.type !== 'image' ? n.fillPaint : undefined;
+      if (!hit || !paint || paint.kind === 'field') return;
+      const local = rotatePoint({ x: p.x - hit.artboard.x, y: p.y - hit.artboard.y }, centre(n), -n.rotation);
+      const next = dragGradient(paint, g.part, (local.x - n.x) / (n.w || 1), (local.y - n.y) / (n.h || 1), e.shiftKey);
+      api.commit(() => updateNode(apiStart(api), n.id, (m) => ({ ...m, fillPaint: next }) as DesignNode));
+      return;
+    }
     const a = design.artboards.find((x) => x.id === ('artboardId' in g ? g.artboardId : '')) ?? null;
     if (!a) return;
     const local = { x: p.x - a.x, y: p.y - a.y };
@@ -451,7 +470,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       let h = hy ? Math.max(1, (pl.y - anchor.y) * hy * (fromCentre ? 2 : 1)) : f.h;
       const single = g.startNodes.length === 1 ? g.startNodes[0] : null;
       const keep = e.shiftKey !== Boolean(single && single.type === 'image' && hx && hy) && hx && hy;
-      if (keep || (single?.type === 'text' && hx && hy)) { const s = Math.max(w / f.w, h / f.h); w = f.w * s; h = f.h * s; }
+      if (keep || (single?.type === 'text' && !single.autoFit && !single.textPath && hx && hy)) { const s = Math.max(w / f.w, h / f.h); w = f.w * s; h = f.h * s; }
       const cl = fromCentre ? c0 : { x: anchor.x + (hx * w) / 2, y: anchor.y + (hy * h) / 2 };
       const cw = rotatePoint({ x: hx ? cl.x : c0.x, y: hy ? cl.y : c0.y }, c0, f.rotation);
       const box = { x: cw.x - w / 2, y: cw.y - h / 2, w, h };
@@ -460,6 +479,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
         if (single && single.type !== 'group') {
           d = updateNode(d, single.id, (n) => {
             if (n.type === 'text') {
+              if (n.autoFit || n.textPath) return fitText({ ...n, ...box, w: Math.max(10, box.w), h: Math.max(4, box.h) }, api.measure);
               if (hx && hy) return fitText(resizeNode(n, box, true) as TextNode, api.measure);
               return fitText({ ...n, x: box.x, w: Math.max(10, box.w), y: n.y }, api.measure);
             }
@@ -649,12 +669,13 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
               {tool === 'select' && !editingPathId && !selected.some((h) => h.node.locked) && <>
                 <line x1={frame.x + frame.w / 2} x2={frame.x + frame.w / 2} y1={frame.y} y2={frame.y - 24 / z} stroke="#2563EB" strokeWidth={1 / z} pointerEvents="none" />
                 <circle data-handle="rotate" cx={frame.x + frame.w / 2} cy={frame.y - 24 / z} r={5 / z} fill="#fff" stroke="#2563EB" strokeWidth={1.25 / z} style={{ cursor: 'grab' }}><title>Rotate (Shift: 15° steps)</title></circle>
-                {HANDLES.filter(([hx, hy]) => !(selected.length === 1 && selected[0].node.type === 'text' && hy && !hx) && !(selected.length === 1 && selected[0].node.type === 'line' && hy)).map(([hx, hy]) => (
+                {HANDLES.filter(([hx, hy]) => !(selected.length === 1 && selected[0].node.type === 'text' && !selected[0].node.autoFit && !selected[0].node.textPath && hy && !hx) && !(selected.length === 1 && selected[0].node.type === 'line' && hy)).map(([hx, hy]) => (
                   <rect key={`${hx},${hy}`} data-handle={`${hx},${hy}`} x={frame.x + ((hx + 1) / 2) * frame.w - 4 / z} y={frame.y + ((hy + 1) / 2) * frame.h - 4 / z} width={8 / z} height={8 / z} fill="#fff" stroke="#2563EB" strokeWidth={1.25 / z} style={{ cursor: CURSORS[`${hx},${hy}`] }} />
                 ))}
               </>}
             </g>
           )}
+          {selected.length === 1 && tool === 'select' && !editingPathId && !editingTextId && !selected[0].node.locked && <GradientHandles n={selected[0].node} ax={selected[0].artboard.x} ay={selected[0].artboard.y} z={z} />}
           {editingPath && editingPath.node.type === 'path' && <PointEditor n={editingPath.node} a={editingPath.artboard} z={z} selected={pointSel} />}
           {pen && <PenPreview pen={pen} hover={hover} design={design.artboards} z={z} />}
           {pencil && (() => { const ab = design.artboards.find((x) => x.id === pencil.artboardId); return ab ? <polyline transform={`translate(${ab.x} ${ab.y})`} points={pencil.points.map((q) => `${q.x},${q.y}`).join(' ')} fill="none" stroke="#2563EB" strokeWidth={2 / z} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" /> : null; })()}
@@ -731,5 +752,24 @@ function TextEditor({ n, a, view, api, done }: { n: TextNode; a: Artboard; view:
         font: cssFont({ ...n, fontSize: n.fontSize * view.zoom }), lineHeight: n.lineHeight, letterSpacing: `${n.letterSpacing * view.zoom}px`, color: n.colour,
         textAlign: n.align === 'justify' ? 'justify' : n.align, textTransform: n.transform, transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
       }} />
+  );
+}
+
+function GradientHandles({ n, ax, ay, z }: { n: DesignNode; ax: number; ay: number; z: number }) {
+  const paint = n.type !== 'group' && n.type !== 'image' ? n.fillPaint : undefined;
+  if (!paint || paint.kind === 'field') return null;
+  const hs = gradientHandles(paint);
+  const pt = (h: { u: number; v: number }) => ({ x: n.x + h.u * n.w, y: n.y + h.v * n.h });
+  const [a, b] = hs.map(pt);
+  const c = centre(n);
+  const label: Record<GradPart, string> = { a: 'Gradient start', b: 'Gradient end', c: 'Gradient centre', r: paint.kind === 'conic' ? 'Gradient angle' : 'Gradient size' };
+  return (
+    <g transform={`translate(${ax} ${ay}) rotate(${n.rotation} ${c.x} ${c.y})`} className="kw-ks-gradh">
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#fff" strokeWidth={3 / z} pointerEvents="none" />
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#111827" strokeWidth={1 / z} strokeDasharray={`${4 / z} ${3 / z}`} pointerEvents="none" />
+      {hs.map((h, i) => { const q = pt(h); const col = paint.stops[i === 0 ? 0 : paint.stops.length - 1]?.colour ?? '#fff'; return (
+        <circle key={h.part} data-grad={h.part} cx={q.x} cy={q.y} r={6 / z} fill={h.part === 'c' ? '#fff' : col} stroke="#111827" strokeWidth={1.5 / z} style={{ cursor: 'move' }}><title>{label[h.part]} (Shift: 15° steps)</title></circle>
+      ); })}
+    </g>
   );
 }
