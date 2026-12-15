@@ -12,12 +12,17 @@
 import { CP1252 } from './rtfDocument';
 
 import { wordPageLayout, type PageLayout } from './pageLayout';
+import type { WordSection } from './docxSectionImport';
 import { normalizeDrawing, type LineDir, type ShapeKind } from './drawings';
 
 /** A Word comment: its author, plain text, and the range it is tied to (marked in the HTML with
  * the same invisible markers the .docx import uses, so the editor's comment code can anchor it). */
 export interface WordBinaryComment { wordId: string; author: string; date: number; text: string; paraId: null; parentWordId: null; done: boolean }
-export interface WordBinaryResult { html: string; warnings: string[]; pageLayout?: PageLayout; comments?: WordBinaryComment[] }
+export interface WordBinaryResult {
+  html: string; warnings: string[]; pageLayout?: PageLayout; comments?: WordBinaryComment[];
+  /** Every section's settings when the file has more than one; the text marks each break with KW-SECT:k. */
+  sections?: WordSection[];
+}
 
 const COMMENT_MARK = '\u2063';
 const commentMarker = (kind: 'cs' | 'ce', id: number) => `${COMMENT_MARK}KWR|${kind}|${id}${COMMENT_MARK}`;
@@ -509,14 +514,22 @@ export async function wordBinaryToHtml(bytes: Uint8Array): Promise<WordBinaryRes
 }
 
 /** The first section's page size, margins, numbering and title-page setting (PlcfSed then SEPX), and facing pages (DOP). */
-function sectionLayout(doc: Bytes, table: Bytes, [fcSed, lcbSed]: [number, number], [fcDop, lcbDop]: [number, number]): PageLayout {
+/** How many sections the file has (PlcfSed) and where each ends (the cp after its last character). */
+function sectionEnds(table: Bytes, [fcSed, lcbSed]: [number, number]): number[] {
+  const n = (lcbSed - 4) / 16;
+  if (!Number.isInteger(n) || n < 1 || n > 10000) return [];
+  try { return Array.from({ length: n }, (_, k) => table.u32(fcSed + (k + 1) * 4)); } catch { return []; }
+}
+
+/** One section's page settings (its SEPX holds only what differs from Word's defaults). */
+function sectionLayout(doc: Bytes, table: Bytes, [fcSed, lcbSed]: [number, number], [fcDop, lcbDop]: [number, number], index = 0): PageLayout & { newPage: boolean } {
   let width = 12240, height = 15840, left = 1800, right = 1800, top = 1440, bottom = 1440;
-  let titlePage = false, restart = false, start = 1, nfc = 0;
+  let titlePage = false, restart = false, start = 1, nfc = 0, bkc = 2, columns = 1;
   try {
     // PlcfSed: (n + 1) cps, then n 12-byte SEDs; fcSepx is at offset 2 of each.
     const n = (lcbSed - 4) / 16;
-    if (Number.isInteger(n) && n >= 1) {
-      const fcSepx = table.i32(fcSed + (n + 1) * 4 + 2);
+    if (Number.isInteger(n) && n > index) {
+      const fcSepx = table.i32(fcSed + (n + 1) * 4 + index * 12 + 2);
       if (fcSepx > 0) {
         const cb = doc.i16(fcSepx);
         if (cb > 0) {
@@ -533,6 +546,8 @@ function sectionLayout(doc: Bytes, table: Bytes, [fcSed, lcbSed]: [number, numbe
               case 0x3011: restart = b() !== 0; break;
               case 0x501c: start = u(); break;
               case 0x300e: nfc = b(); break;
+              case 0x3009: bkc = b(); break; // break kind: 0 continuous, 1 new column, 2 new page, 3 even, 4 odd page
+              case 0x500b: columns = u() + 1; break;
             }
           }
         }
@@ -543,7 +558,8 @@ function sectionLayout(doc: Bytes, table: Bytes, [fcSed, lcbSed]: [number, numbe
   width = ok(width, 31680, 12240); height = ok(height, 31680, 15840);
   const margins = { top, right, bottom, left };
   const margin = { getAttribute: (k: string) => String(margins[k.slice(2) as keyof typeof margins]), hasAttribute: () => true } as unknown as Element;
-  const layout = wordPageLayout(width, height, margin);
+  const layout: PageLayout & { newPage: boolean } = { ...wordPageLayout(width, height, margin), newPage: bkc !== 0 && bkc !== 1 };
+  if (columns >= 2 && columns <= 45) layout.columns = Math.min(3, columns);
   if (titlePage) layout.differentFirstPage = true;
   if (restart && start >= 0 && start < 32768) layout.pageNumberStart = start;
   const fmt = ({ 1: 'upperRoman', 2: 'lowerRoman', 3: 'upperLetter', 4: 'lowerLetter' } as const)[nfc as 1 | 2 | 3 | 4];
@@ -605,6 +621,9 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
   const footnotes = readNotes(table, ...fcLcb(2), ...fcLcb(3));
   const endnotes = readNotes(table, ...fcLcb(46), ...fcLcb(47));
   const floating = readFloatingPictures(doc, table, ...fcLcb(40), ...fcLcb(50));
+  // Section breaks: the break character ending each section but the last becomes a section marker.
+  const ends = sectionEnds(table, fcLcb(6));
+  const sectionAt = new Map<number, number>(ends.slice(0, -1).map((end, k) => [end - 1, k + 1]));
   const ftnStart = ccpText, ednStart = ccpText + ccpFtn + ccpHdd + ccpMcr + ccpAtn;
 
   // Comments (annotations): PlcfandRef gives each comment's mark position and author; PlcfandTxt its text;
@@ -902,7 +921,8 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
         if (notes) continue;
         if (runs.length || runText) endParagraph(findRun(papx, fc), '\r');
         closeList(); closeTable();
-        blocks.push('<div data-page-break="true"></div>');
+        const section = sectionAt.get(cp);
+        blocks.push(section !== undefined ? `<p>${COMMENT_MARK}KW-SECT:${section - 1}${COMMENT_MARK}</p>` : '<div data-page-break="true"></div>');
         afterBreak = true;
         continue;
       }
@@ -995,7 +1015,9 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
 
   // Headers and footers (PlcfHdd): six note separators, then six stories per section:
   // even header, odd header, even footer, odd footer, first-page header, first-page footer.
-  const pageLayout = sectionLayout(doc, table, fcLcb(6), fcLcb(31));
+  const layouts = (ends.length ? ends : [0]).map((_, k) => sectionLayout(doc, table, fcLcb(6), fcLcb(31), k));
+  // A story left empty in a later section is linked to the section before (undefined here).
+  const stories: (string | undefined)[][] = layouts.map(() => []);
   let headerStories = 0;
   const [fcHdd, lcbHdd] = fcLcb(11);
   if (ccpHdd > 0 && lcbHdd >= 4 * 13) {
@@ -1003,19 +1025,37 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
     const base = ccpText + ccpFtn;
     const at = (k: number) => table.u32(fcHdd + k * 4);
     const text = (k: number) => {
-      if (k + 1 >= n) return '';
+      if (k + 1 >= n) return undefined;
       const a = at(k), b = at(k + 1);
-      if (!(b > a) || a > ccpHdd || b > ccpHdd) return '';
+      if (!(b > a) || a > ccpHdd || b > ccpHdd) return undefined;
       return headerText(base + a, base + b);
     };
-    const [evenH, oddH, evenF, oddF, firstH, firstF] = [6, 7, 8, 9, 10, 11].map(text);
-    if (oddH) pageLayout.headerText = oddH;
-    if (oddF) pageLayout.footerText = oddF;
-    if (pageLayout.differentFirstPage) { pageLayout.firstHeaderText = firstH; pageLayout.firstFooterText = firstF; }
-    if (pageLayout.differentOddEven) { pageLayout.evenHeaderText = evenH; pageLayout.evenFooterText = evenF; }
-    headerStories = [oddH, oddF, evenH, evenF, firstH, firstF].filter(Boolean).length;
+    layouts.forEach((_, s) => { stories[s] = [6, 7, 8, 9, 10, 11].map((j) => text(s * 6 + j)); });
+    headerStories = stories.flat().filter(Boolean).length;
   }
-  if (!pageLayout.differentOddEven) { delete pageLayout.evenHeaderText; delete pageLayout.evenFooterText; }
+  const differentOddEven = Boolean(layouts[0].differentOddEven);
+  /** A section's settings with its own headers and footers (even ones only when the document uses them). */
+  const withHeaders = (s: number, linked: boolean) => {
+    const { newPage: _newPage, ...layout } = layouts[s];
+    void _newPage;
+    const [evenH, oddH, evenF, oddF, firstH, firstF] = stories[s];
+    const pick = (v: string | undefined) => (linked ? v : v ?? '');
+    const set = (key: 'headerText' | 'footerText' | 'evenHeaderText' | 'evenFooterText', v: string | undefined) => { const x = pick(v); if (x !== undefined && (x || linked)) layout[key] = x; };
+    set('headerText', oddH); set('footerText', oddF);
+    if (layout.differentFirstPage) { layout.firstHeaderText = firstH ?? ''; layout.firstFooterText = firstF ?? ''; }
+    if (differentOddEven) { set('evenHeaderText', evenH); set('evenFooterText', evenF); }
+    if (!differentOddEven) { delete layout.evenHeaderText; delete layout.evenFooterText; }
+    return layout;
+  };
+  const pageLayout = withHeaders(0, false);
+  const sections: WordSection[] = layouts.length > 1 ? layouts.map((l, s) => {
+    const own = s === 0 ? pageLayout : withHeaders(s, true);
+    const settings: WordSection['settings'] = { pageSize: own.pageSize, orientation: own.orientation === 'Landscape' ? 'Landscape' : 'Portrait', margins: own.margins, columns: own.columns ?? 1 };
+    for (const key of ['customMargins', 'headerText', 'footerText', 'evenHeaderText', 'evenFooterText', 'pageNumberStart', 'differentFirstPage', 'firstHeaderText', 'firstFooterText', 'pageNumberFormat'] as const) {
+      if (own[key] !== undefined) (settings as Record<string, unknown>)[key] = own[key];
+    }
+    return { start: l.newPage ? 'nextPage' : 'continuous', settings };
+  }) : [];
 
   // Comment text: plain paragraphs, without the comment mark character.
   const comments: WordBinaryComment[] = annotations.map((a, k) => {
@@ -1023,9 +1063,9 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
     return { wordId: String(k), author: a.author, date: a.date ?? Date.now(), text, paraId: null, parentWordId: null, done: false };
   });
 
-  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}${shapeCount ? ', drawn shapes and lines' : ''}, page size and margins${headerStories ? ', headers and footers' : ''}. Freeform shapes and pictures inside grouped drawings are not imported; only the first section's page settings are used.`);
+  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures${textBoxCount ? ', text boxes' : ''}${shapeCount ? ', drawn shapes and lines' : ''}, page size and margins${sections.length ? ` (${sections.length} sections)` : ''}${headerStories ? ', headers and footers' : ''}. Freeform shapes and pictures inside grouped drawings are not imported.`);
   if (unsupportedPictures) warnings.push(`${unsupportedPictures} picture${unsupportedPictures === 1 ? ' is' : 's are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures === 1 ? 'was' : 'were'} left out.`);
   if (deletions) warnings.push('Tracked changes were accepted: deleted text is left out and inserted text is kept.');
   if (drawings) warnings.push(`${drawings} floating picture${drawings === 1 ? ' or shape was' : 's or shapes were'} left out.`);
-  return { html, warnings, pageLayout, ...(comments.length ? { comments } : {}) };
+  return { html, warnings, pageLayout, ...(comments.length ? { comments } : {}), ...(sections.length ? { sections } : {}) };
 }

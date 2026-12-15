@@ -146,8 +146,9 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
  } else if(ext==='doc') {
   const {wordBinaryToHtml}=await import('./wordBinary');
-  const {html,warnings:docWarnings,pageLayout:docLayout,comments:docComments}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
+  const {html,warnings:docWarnings,pageLayout:docLayout,comments:docComments,sections:docSections}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
   content=htmlToEditorState(html);
+  if(docSections?.length&&content.includes('KW-SECT:')){const {applySectionMarkers,sectionBreaks}=await import('./docxSectionImport');content=applySectionMarkers(content,sectionBreaks(docSections));}
   if(docComments?.length){const r=applyCommentMarkers(content,docComments);content=r.content;comments=r.comments;warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);}
   if(content.includes('KWD|')){content=applyDrawingMarkers(content);try{const {drawImportedDrawings}=await import('./docxDrawingImport');const {drawingPng}=await import('./rasterize');content=await drawImportedDrawings(content,drawingPng);}catch{/* placeholders stay until the editor draws them */}}
   if(docLayout)pageLayout={...pageLayout,...docLayout};

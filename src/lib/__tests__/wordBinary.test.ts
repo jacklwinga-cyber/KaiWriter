@@ -18,7 +18,7 @@ const all = (n: N): N[] => [n, ...(n.children ?? []).flatMap(all)];
 const FIX = path.resolve(__dirname, 'fixtures/doc');
 const read = (dir: string, f: string) => new Uint8Array(readFileSync(path.join(FIX, dir, f)));
 // Comment and drawing markers are turned into comment marks and drawings by importDocumentFile; these checks read the HTML directly.
-const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html.replace(/\u2063KW[RD]\|[^\u2063]*\u2063/g, ''))) as { root: N }).root;
+const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html.replace(/\u2063KW(?:[RD]\||-SECT:)[^\u2063]*\u2063/g, ''))) as { root: N }).root;
 // The same split as Python's re.split(r'[\W_]+') used for libreoffice-words.json.
 const words = (s: string) => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
 const LO = JSON.parse(readFileSync(path.join(FIX, 'word/libreoffice-words.json'), 'utf8')) as Record<string, string[]>;
@@ -129,6 +129,30 @@ describe('the .docx corpus saved as .doc by LibreOffice', () => {
     const b = measure(await open('converted', file.replace(/\.docx$/, '.doc')));
     if (LIBREOFFICE_LOSS.has(file)) { expect({ ...b, words: '' }).toEqual({ ...a, words: '' }); return; }
     expect(b).toEqual(a);
+  }, 60000);
+});
+
+describe('sections from .doc', () => {
+  type S = N & { start?: string; settings?: Record<string, unknown> };
+  const breaks = (content: string) => (all((JSON.parse(content) as { root: N }).root) as S[]).filter((n) => n.type === 'sectionbreak')
+    .map((n) => ({ start: n.start, ...Object.fromEntries(['pageSize', 'orientation', 'margins', 'columns', 'headerText', 'footerText'].filter((k) => n.settings?.[k] !== undefined).map((k) => [k, n.settings![k]])) }));
+  it('reads a Word file whose second section is continuous with three columns (as LibreOffice reads it)', async () => {
+    const opened = await importDocumentFile(new NodeFile([read('word', 'Bug53453Section.doc')], 'a.doc') as unknown as File);
+    expect(breaks(opened.content)).toEqual([{ start: 'continuous', columns: 3 }]);
+    expect(opened.pageLayout).toMatchObject({ pageSize: 'A4', orientation: 'Portrait' });
+    expect(opened.warnings.join(' ')).toMatch(/2 sections/);
+  }, 60000);
+
+  it.each(['09-headers-footers-sections.docx', '15-columns.docx', '16-section-breaks.docx', '07-newsletter-columns.docx', '08-report-picture-landscape.docx', 'Headers.docx'])('%s keeps the same section breaks and their settings as the .docx', async (file) => {
+    const dir = ['docx', 'docx/genuine-word', 'corpus'].find((d) => readdirSync(path.resolve(__dirname, 'fixtures', d)).includes(file))!;
+    const docx = await importDocumentFile(new NodeFile([readFileSync(path.resolve(__dirname, 'fixtures', dir, file))], file) as unknown as File);
+    const doc = await importDocumentFile(new NodeFile([read('converted', file.replace(/\.docx$/, '.doc'))], 'a.doc') as unknown as File);
+    expect(doc.content).not.toContain('KW-SECT:');
+    expect(breaks(doc.content).length).toBeGreaterThan(0);
+    // LibreOffice saves 16-section-breaks' continuous break as a new page (its own reading of the .doc says nextPage too).
+    const expected = breaks(docx.content).map((x) => (file === '16-section-breaks.docx' && x.start === 'continuous' ? { ...x, start: 'nextPage' } : x));
+    expect(breaks(doc.content)).toEqual(expected);
+    for (const k of ['pageSize', 'orientation', 'margins', 'columns'] as const) expect([k, doc.pageLayout[k] ?? 1]).toEqual([k, docx.pageLayout[k] ?? 1]);
   }, 60000);
 });
 
