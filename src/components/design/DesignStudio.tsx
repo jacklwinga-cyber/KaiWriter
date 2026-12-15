@@ -4,6 +4,7 @@
  * to SVG, PNG and vector PDF. Designs are saved on this device.
  */
 import { GeneratePanel } from './GeneratePanel';
+import { AiStudioPanel } from './AiStudioPanel';
 import { FORMAT_EXT, FORMAT_LABELS, exportTargets, pixelSize, uniqueNames, type ExportFormat, type ExportScope } from '../../lib/design/exportPlan';
 import { ProjectsDialog, VersionsDialog } from './ProjectDialogs';
 import { designThumbnail } from './thumbnail';
@@ -61,7 +62,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
   const [status, setStatus] = useState('');
-  const [side, setSide] = useState<'library' | 'layers' | 'artboards'>('library');
+  const [side, setSide] = useState<'library' | 'layers' | 'artboards' | 'ai'>('library');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [prefs, updatePrefs] = usePrefs();
@@ -663,12 +664,13 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
       <div className={`kw-ds-main${drawer ? ` drawer-${drawer}` : ''}${prefs.railCollapsed ? ' rail-collapsed' : ''}`}>
         <aside className="kw-ds-side" aria-label="Library, layers and artboards">
           <div className="kw-ds-tabs" role="tablist">
-            {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards']] as const).map(([id, label]) =>
+            {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards'], ['ai', 'AI']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
           {side === 'library' && <><LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} /><ComponentsList api={api} /><GeneratePanel api={api} /></>}
           {side === 'layers' && <LayersPanel api={api} isolateId={isoNode ? isolateId : null} setIsolate={setIsolateId} />}
           {side === 'artboards' && <ArtboardsPanel api={api} zoomTo={zoomTo} />}
+          {side === 'ai' && <AiStudioPanel api={api} />}
         </aside>
         <nav className="kw-ks-rail" aria-label="Drawing tools">
           <div role="radiogroup" aria-label="Tools">
