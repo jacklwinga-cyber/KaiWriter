@@ -100,6 +100,18 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
       setStatus('Team file saved. Send it to your team; they open it with “Import profile…”.');
     } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not save the team file.'); }
   };
+  /** Saves the brand as a KaiBrand Kit file for KaiInvoice and other KaiHub apps. */
+  const exportKit = async () => {
+    if (!active) return;
+    try {
+      await flush();
+      setStatus('Preparing the KaiBrand Kit file…');
+      const { buildKaiBrandFile } = await import('../../lib/brand/kaibrandExport');
+      const { text, notes } = await buildKaiBrandFile(active);
+      await downloadBlob(new Blob([text], { type: 'application/json' }), exportFilename(active.name || 'Brand', 'kaibrand.json'));
+      setStatus(['KaiBrand Kit saved. In KaiInvoice, open Settings ▸ Business Profile & Logo and choose “Import KaiBrand Kit…” to use the same details and logo.', ...notes].join(' '));
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not save the KaiBrand Kit file.'); }
+  };
   /** Saves an opened team file, either over your copy of the same profile or as a separate one. */
   const applyPack = async (pack: BrandPack, mode: 'update' | 'new') => {
     try {
@@ -157,6 +169,7 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
               {onOpenDesign && <button type="button" className="kw-brand-primary" onClick={() => { void flush(); onOpenDesign(active.id); }}>Design with this brand</button>}
               <button type="button" onClick={() => void create(active)}>Duplicate</button>
               <button type="button" aria-expanded={sharing} onClick={() => setSharing((v) => !v)}>Share with team…</button>
+              <button type="button" title="Saves a KaiBrand Kit file (company details, colours, fonts and logo) for KaiInvoice and other KaiHub apps" onClick={() => void exportKit()}>Use in KaiHub apps</button>
               <button type="button" className="kw-brand-danger" onClick={() => void remove()}>Delete</button>
             </div>
           </header>
