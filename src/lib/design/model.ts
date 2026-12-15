@@ -5,6 +5,7 @@
  */
 import { newId } from '../brand/brandProfile';
 import type { BlendMode, Effect, LabelColour, Paint, StrokeAlign, StrokeCap, StrokeJoin } from './style';
+import { scaleRunSizes } from './richText';
 
 export const PT_PER_MM = 72 / 25.4;
 export const PT_PER_IN = 72;
@@ -312,7 +313,7 @@ export function resizeNode(n: DesignNode, to: Box, scaleText = false): DesignNod
     });
   }
   const out = { ...n, x: to.x, y: to.y, w: Math.max(0.5, to.w), h: Math.max(0.5, to.h) } as DesignNode;
-  if (scaleText && out.type === 'text') { const k = Math.sqrt(Math.abs(sx * sy)); return { ...out, fontSize: Math.max(1, out.fontSize * k), letterSpacing: out.letterSpacing * k }; }
+  if (scaleText && out.type === 'text') { const k = Math.sqrt(Math.abs(sx * sy)); return { ...out, fontSize: Math.max(1, out.fontSize * k), letterSpacing: out.letterSpacing * k, ...(out.runs ? { runs: scaleRunSizes(out.runs, k) } : {}) }; }
   if ((out.type === 'rect' || out.type === 'ellipse' || out.type === 'polygon' || out.type === 'star' || out.type === 'line' || out.type === 'path') && scaleText) {
     const k = Math.sqrt(Math.abs(sx * sy));
     return { ...out, strokeWidth: out.strokeWidth * k, ...(out.type === 'rect' && out.radius ? { radius: out.radius * k } : {}) } as DesignNode;

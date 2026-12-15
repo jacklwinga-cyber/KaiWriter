@@ -41,7 +41,7 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
     for (const s of rich) {
       const lo = Math.max(a, s.a), hi = Math.min(b, s.b);
       if (hi <= lo) continue;
-      w += measure(content.slice(lo, hi), cssFont({ ...t, fontWeight: s.style.weight, italic: s.style.italic }), t.letterSpacing);
+      w += measure(content.slice(lo, hi), segFont(t, s), t.letterSpacing);
       parts++;
     }
     return w + Math.max(0, parts - 1) * t.letterSpacing;
@@ -74,17 +74,25 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
     p0 += para.length + 1;
   }
   const lineAdvance = t.fontSize * t.lineHeight;
-  const first = (lineAdvance - t.fontSize) / 2 + t.fontSize * ASCENT;
-  return {
-    lineAdvance,
-    height: Math.max(lineAdvance, lines.length * lineAdvance),
-    lines: lines.map((l, i) => ({
-      ...l,
-      baseline: t.y + first + i * lineAdvance,
-      x: t.align === 'center' ? t.x + (width - l.width) / 2 : t.align === 'right' ? t.x + width - l.width : t.x,
-    })),
+  // Each line is as tall as its largest text (mixed sizes); a line of one size matches the box's own.
+  const sizeOf = (l: { start: number; end: number }): number => {
+    if (!rich) return t.fontSize;
+    let max = 0;
+    for (const sg of rich) if (sg.b > l.start && sg.a < Math.max(l.end, l.start + 1)) max = Math.max(max, sg.style.size);
+    return max || (rich.find((sg) => sg.a <= l.start && sg.b > l.start) ?? rich.find((sg) => sg.b === l.start))?.style.size || t.fontSize;
   };
+  let top = 0;
+  const placed = lines.map((l) => {
+    const size = sizeOf(l), adv = size * t.lineHeight;
+    const baseline = t.y + top + (adv - size) / 2 + size * ASCENT;
+    top += adv;
+    return { ...l, baseline, x: t.align === 'center' ? t.x + (width - l.width) / 2 : t.align === 'right' ? t.x + width - l.width : t.x };
+  });
+  return { lineAdvance, height: Math.max(lines.length ? 0 : lineAdvance, top), lines: placed };
 }
+/** The CSS font of one styled stretch of a text box. */
+export const segFont = (t: Pick<TextNode, 'fontFamily' | 'fontSize' | 'fontWeight' | 'italic'>, s: { style: Pick<Segment['style'], 'family' | 'size' | 'weight' | 'italic'> }) =>
+  cssFont({ fontFamily: s.style.family ?? t.fontFamily, fontSize: s.style.size ?? t.fontSize, fontWeight: s.style.weight, italic: s.style.italic });
 /** Distance from the top of a line box to its baseline. */
 export const firstBaseline = (t: Pick<TextNode, 'fontSize' | 'lineHeight'>) => (t.fontSize * t.lineHeight - t.fontSize) / 2 + t.fontSize * ASCENT;
 
@@ -98,17 +106,17 @@ export function richPieces(t: TextNode, measure: Measure): TextNode[] {
   const content = shownText(t);
   const lay = layoutText(t, measure);
   const out: TextNode[] = [];
-  const font = (s: Segment) => cssFont({ ...t, fontWeight: s.style.weight, italic: s.style.italic });
   for (const l of lay.lines) {
     let x = l.x;
     for (const s of segs) {
       const lo = Math.max(l.start, s.a), hi = Math.min(l.end, s.b);
       if (hi <= lo) continue;
       const text = content.slice(lo, hi);
-      const w = measure(text, font(s), t.letterSpacing);
+      const w = measure(text, segFont(t, s), t.letterSpacing);
+      const piece = { fontFamily: s.style.family, fontSize: s.style.size, lineHeight: t.lineHeight };
       out.push({
         ...t, id: `${t.id}:${lo}`, runs: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
-        x, y: l.baseline - firstBaseline(t), w: w + t.fontSize, align: 'left',
+        x, y: l.baseline - firstBaseline(piece), w: w + piece.fontSize, align: 'left', fontFamily: piece.fontFamily, fontSize: piece.fontSize,
         fontWeight: s.style.weight, italic: s.style.italic, underline: s.style.underline, colour: s.style.colour,
         ...(s.own.colour ? { fillPaint: undefined } : {}),
       });
@@ -294,7 +302,7 @@ function styledSpans(content: string, start: number, end: number, segs: Segment[
     if (hi <= lo) continue;
     const text = esc(content.slice(lo, hi));
     const o = s.own;
-    const attrs = `${o.weight !== undefined ? ` font-weight="${o.weight}"` : ''}${o.italic !== undefined ? ` font-style="${o.italic ? 'italic' : 'normal'}"` : ''}${o.underline !== undefined ? ` text-decoration="${o.underline ? 'underline' : 'none'}"` : ''}${o.colour ? ` fill="${colour(o.colour)}"` : ''}`;
+    const attrs = `${o.family !== undefined ? ` font-family="${esc(fontStack(o.family))}"` : ''}${o.size !== undefined ? ` font-size="${n2(o.size)}"` : ''}${o.weight !== undefined ? ` font-weight="${o.weight}"` : ''}${o.italic !== undefined ? ` font-style="${o.italic ? 'italic' : 'normal'}"` : ''}${o.underline !== undefined ? ` text-decoration="${o.underline ? 'underline' : 'none'}"` : ''}${o.colour ? ` fill="${colour(o.colour)}"` : ''}`;
     out += attrs ? `<tspan${attrs}>${text}</tspan>` : text;
   }
   return out;

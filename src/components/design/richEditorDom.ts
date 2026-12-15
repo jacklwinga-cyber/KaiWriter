@@ -4,15 +4,16 @@
  * (a line break counts as one character, "\n"), so styles can be kept in TextNode runs.
  */
 import { segments } from '../../lib/design/richText';
+import { fontStack } from '../../lib/design/render';
 import type { TextNode } from '../../lib/design/model';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** HTML for the editor: one span per styled part, <br> for line breaks, and an end marker. */
-export function editorHtml(t: Pick<TextNode, 'text' | 'runs' | 'fontWeight' | 'italic' | 'underline' | 'colour'>, styled: boolean): string {
-  const parts = styled ? segments(t) : [{ a: 0, b: t.text.length, style: { weight: t.fontWeight, italic: t.italic, underline: t.underline, colour: t.colour } }];
+export function editorHtml(t: Pick<TextNode, 'text' | 'runs' | 'fontFamily' | 'fontSize' | 'fontWeight' | 'italic' | 'underline' | 'colour'>, styled: boolean, zoom = 1): string {
+  const parts = styled ? segments(t) : [{ a: 0, b: t.text.length, style: { family: t.fontFamily, size: t.fontSize, weight: t.fontWeight, italic: t.italic, underline: t.underline, colour: t.colour } }];
   const html = parts.map((s) => {
-    const css = `font-weight:${s.style.weight};font-style:${s.style.italic ? 'italic' : 'normal'};text-decoration:${s.style.underline ? 'underline' : 'none'};color:${s.style.colour}`;
+    const css = `font-family:${fontStack(s.style.family).replace(/"/g, "'")};font-size:${Math.round(s.style.size * zoom * 100) / 100}px;font-weight:${s.style.weight};font-style:${s.style.italic ? 'italic' : 'normal'};text-decoration:${s.style.underline ? 'underline' : 'none'};color:${s.style.colour}`;
     return `<span style="${css}">${t.text.slice(s.a, s.b).split('\n').map(esc).join('<br>')}</span>`;
   }).join('');
   // A <br> marked as the end keeps a final empty line visible and is never counted as text.

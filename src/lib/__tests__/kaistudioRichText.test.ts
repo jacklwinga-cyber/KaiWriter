@@ -5,7 +5,9 @@ import { PDFDocument } from 'pdf-lib';
 import { makeText, newDesign, addNodes, type TextNode } from '../design/model';
 import { layoutText, nodeSvg, richPieces, type Measure } from '../design/render';
 import { normalizeDesign } from '../design/designStore';
-import { clearRange, colourRange, hasRuns, normaliseRuns, rangeState, remapRuns, segments, toggleStyle } from '../design/richText';
+import { clearRange, colourRange, fontRange, hasRuns, normaliseRuns, rangeState, remapRuns, scaleRunSizes, segments, toggleStyle } from '../design/richText';
+import { fitText } from '../../components/design/fitText';
+import { resizeNode } from '../design/model';
 import { exportDesignPdf } from '../design/pdfExport';
 import { loadFontStack, outlineArtboardText, setFontByteReader, setLocalFontReader, stackMeasure } from '../design/fonts';
 import { editorHtml, selectionOffsets, setSelectionOffsets, textOf } from '../../components/design/richEditorDom';
@@ -124,4 +126,44 @@ describe('KaiStudio rich text', () => {
     expect(el.querySelector('img')).toBeNull();
     el.remove();
   });
+
+  it('mixes fonts and sizes: lines grow to their largest text, and every output keeps them', async () => {
+    const t = text('Big small\nsecond line', { w: 400, lineHeight: 1.25 });
+    const big = { ...t, runs: fontRange(t, 0, 3, { size: 40, family: 'Tinos' }) };
+    expect(big.runs).toEqual([{ start: 0, end: 3, family: 'Tinos', size: 40 }]);
+    expect(rangeState(big, 0, 3)).toMatchObject({ family: 'Tinos', size: 40 });
+    expect(rangeState(big, 0, 9)).toMatchObject({ family: null, size: null });
+    // Back to the box's own font and size: no runs left.
+    expect(fontRange(big, 0, 3, { size: null, family: null })).toBeUndefined();
+    const lay = layoutText(big, measure), plain = layoutText(t, measure);
+    // First line is 40 pt tall text, the second keeps the box's 20 pt.
+    expect(lay.lines[0].baseline - t.y).toBeCloseTo((40 * 1.25 - 40) / 2 + 40 * 0.8, 3);
+    expect(lay.lines[1].baseline - lay.lines[0].baseline).toBeCloseTo(40 * 1.25 - (40 * 1.25 - 40) / 2 - 40 * 0.8 + (20 * 1.25 - 20) / 2 + 20 * 0.8, 3);
+    expect(lay.height).toBeCloseTo(40 * 1.25 + 20 * 1.25, 3);
+    expect(plain.height).toBeCloseTo(2 * 20 * 1.25, 3);
+    const svg = nodeSvg(big, { measure });
+    expect(svg).toContain('font-size="40"');
+    expect(svg).toContain('font-family="&quot;Tinos&quot;, serif"');
+    const pieces = richPieces(big, measure);
+    expect(pieces[0]).toMatchObject({ text: 'Big', fontSize: 40, fontFamily: 'Tinos' });
+    // Each piece's own first baseline lands on the shared line baseline.
+    const p1 = pieces[1];
+    expect(layoutText(p1, measure).lines[0].baseline).toBeCloseTo(lay.lines[0].baseline, 3);
+    // A family name cannot break out of the font attribute.
+    expect(normaliseRuns(t, [{ start: 0, end: 2, family: 'Evil"><script>', size: 99999 }])).toEqual([{ start: 0, end: 2, family: 'Evilscript', size: 1000 }]);
+    // Box scaling, the size box and auto-fit keep mixed sizes in proportion.
+    expect((resizeNode(big, { x: big.x, y: big.y, w: big.w * 2, h: big.h * 2 }, true) as TextNode).runs![0].size).toBeCloseTo(80, 1);
+    expect(scaleRunSizes(big.runs, 0.5)![0].size).toBe(20);
+    const fitted = fitText({ ...big, autoFit: true, h: 60 }, measure);
+    expect((fitted.runs?.[0]?.size ?? 0) / fitted.fontSize).toBeCloseTo(2, 1);
+    expect(layoutText(fitted, measure).height).toBeLessThanOrEqual(60.01);
+    // PDF: two families are embedded.
+    let d = newDesign('Fonts');
+    d = addNodes(d, d.artboards[0].id, [{ ...makeText('Serif and sans', box(20, 20, 300, 60), { fontFamily: 'Arial', fontSize: 18 }), runs: [{ start: 0, end: 5, family: 'Tinos', size: 30 }] }]);
+    const arial = await loadFontStack('Arial', 400, false), tinos = await loadFontStack('Tinos', 400, false);
+    const m = stackMeasure(new Map([['400 18px "Arial", sans-serif', arial], ['400 30px "Tinos", serif', tinos]]), measure);
+    const raw = Buffer.from(await exportDesignPdf(d, [d.artboards[0].id], { colour: 'rgb', text: 'embed', includeBleed: false }, m)).toString('latin1');
+    expect(raw).toMatch(/Tinos/);
+    expect(raw).toMatch(/Arimo/);
+  }, 30_000);
 });
