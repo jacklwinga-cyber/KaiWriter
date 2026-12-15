@@ -53,7 +53,7 @@ Devices with GPU rendering paint faster than this headless browser. The unit tes
 ## Known limits
 
 - Rich text mixes font, size, bold, italic, underline and colour; letter spacing, line spacing and alignment apply to the whole text box. Text on a path and vertical text use one style (their mixed styles are kept and come back when the text is straightened). An AI rewrite of a text box replaces its mixed styles (Ctrl+Z brings them back).
-- In PDF export, gradient text, text on a path and vertical text are drawn as images; everything else stays vector.
+- In PDF export, text on a path, vertical text and linear or radial gradient text are vector glyph outlines (sharp at any size, but not selectable or searchable). Text with conic, colour-spot or see-through gradients, effects or masks is drawn as a 300 ppi image; everything else stays vector with embedded fonts.
 - The colour field is a soft-spot blend, not a true mesh gradient.
 - The eyedropper works only in browsers with the EyeDropper API (Chrome and Edge).
 - AI uses the person's own key from the browser. Server-held keys would need a server-side service and its running costs, which have not been approved.
