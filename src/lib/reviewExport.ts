@@ -5,7 +5,7 @@ import { downloadBlob, exportFilename } from './exportPlainText';
 import { listComments } from './commentStore';
 const escape=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export async function exportReviewCopy(editor:LexicalEditor,title:string,documentId:string) {
- let html='';editor.getEditorState().read(()=>{html=$generateHtmlFromNodes(editor);});
+ let html='';editor.read(()=>{html=$generateHtmlFromNodes(editor);});
  const clean=DOMPurify.sanitize(html,{FORBID_TAGS:['script','iframe','object','embed','form','svg','math'],FORBID_ATTR:['srcset']});
  const dom=new DOMParser().parseFromString(clean,'text/html');
  for(const img of dom.querySelectorAll('img'))if(!/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(img.getAttribute('src')??''))img.replaceWith(dom.createTextNode('[External image omitted]'));

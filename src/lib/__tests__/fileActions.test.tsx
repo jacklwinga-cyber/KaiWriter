@@ -21,4 +21,14 @@ describe('file action routing',()=>{
   expect(handler.mock.calls.map(c=>c[0])).toEqual(['save','saveas']);
   await act(async()=>root.unmount());
  });
+ it('leaves Ctrl+Shift+N (Normal style) and Ctrl+Shift+O to the editor',async()=>{
+  const host=document.createElement('div');const root=createRoot(host);const handler=vi.fn();
+  await act(async()=>root.render(<Harness handler={handler}/>));
+  const shiftN=new KeyboardEvent('keydown',{key:'N',ctrlKey:true,shiftKey:true,cancelable:true});
+  await act(async()=>{window.dispatchEvent(shiftN);window.dispatchEvent(new KeyboardEvent('keydown',{key:'O',ctrlKey:true,shiftKey:true,cancelable:true}));});
+  expect(handler).not.toHaveBeenCalled();expect(shiftN.defaultPrevented).toBe(false);
+  await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true})));
+  expect(handler.mock.calls.map(c=>c[0])).toEqual(['new']);
+  await act(async()=>root.unmount());
+ });
 });

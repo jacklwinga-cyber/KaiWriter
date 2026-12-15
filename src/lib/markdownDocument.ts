@@ -48,7 +48,8 @@ import { $createParagraphNode, $createTextNode, $getRoot, $isElementNode, $isPar
 import { EDITOR_NODES } from '../components/editor/nodes/editorNodes';
 import { $createImageNode, $isImageNode, ImageNode } from '../components/editor/nodes/ImageNode';
 import { withNotesHtml } from '../components/editor/references/notesHtml';
-import { $createNoteNode } from '../components/editor/references/ReferenceNodes';
+import { $createNoteNode, $createTocNode, $isTocNode, TocNode } from '../components/editor/references/ReferenceNodes';
+import { normalizeTocEntries } from './references';
 
 const HR: ElementTransformer = {
   dependencies: [HorizontalRuleNode],
@@ -124,8 +125,38 @@ const TABLE: MultilineElementTransformer = {
   type: 'multiline-element',
 };
 
+/**
+ * A table of contents: its settings and entries in an HTML comment (Markdown viewers hide it),
+ * then the entries as a readable list that is skipped when the file is opened again.
+ */
+const TOC_START = /^<!-- kw:toc (\{.*\}) -->\s*$/;
+const TOC_END = /^<!-- \/kw:toc -->\s*$/;
+const TOC: MultilineElementTransformer = {
+  dependencies: [TocNode],
+  export: (node) => {
+    if (!$isTocNode(node)) return null;
+    const entries = node.getEntries();
+    const data = JSON.stringify({ levels: node.getLevels(), entries }).replace(/--/g, '-\\u002d');
+    const list = entries.map((e) => `${'  '.repeat(Math.max(0, e.level - 1))}- ${e.text}${e.page ? ` (${e.page})` : ''}`);
+    return [`<!-- kw:toc ${data} -->`, ...list, '<!-- /kw:toc -->'].join('\n');
+  },
+  regExpStart: TOC_START,
+  handleImportAfterStartMatch: ({ lines, rootNode, startLineIndex }) => {
+    const m = TOC_START.exec(lines[startLineIndex]);
+    let data: { levels?: unknown; entries?: unknown };
+    try { data = JSON.parse(m?.[1] ?? ''); } catch { return null; }
+    let end = startLineIndex + 1;
+    while (end < lines.length && !TOC_END.test(lines[end])) end += 1;
+    if (end >= lines.length) return null;
+    rootNode.append($createTocNode(Math.min(6, Math.max(1, Number(data.levels) || 3)), normalizeTocEntries(data.entries)));
+    return [true, end];
+  },
+  replace: () => false,
+  type: 'multiline-element',
+};
+
 export const MARKDOWN_TRANSFORMERS: Transformer[] = [
-  TABLE, HR, HEADING, QUOTE, UNORDERED_LIST, ORDERED_LIST, CHECK_LIST, ...TEXT_TRANSFORMERS,
+  TOC, TABLE, HR, HEADING, QUOTE, UNORDERED_LIST, ORDERED_LIST, CHECK_LIST, ...TEXT_TRANSFORMERS,
 ];
 
 

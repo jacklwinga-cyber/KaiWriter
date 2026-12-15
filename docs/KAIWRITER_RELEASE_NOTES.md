@@ -19,6 +19,15 @@
 - A 34-document compatibility corpus checks Word, HTML, Markdown and text round trips on every
   build (see DOCUMENT_COMPATIBILITY.md).
 
+### Fixed after the 0.3.0 review
+- A table of contents reopens as a table of contents from HTML and Markdown.
+- Ctrl+Shift+N applies the Normal style again instead of opening a new document.
+- Save review copy works (it failed with an editor error).
+- The mail-merge preview shows formatting instead of falling back to plain text.
+- Navigation, Comments and Styles open when Focus mode is on (Focus mode ends).
+- Settings, Account, Pro, Version History and Branding windows close with Escape and are
+  announced to screen readers as dialogs.
+
 ### Known limits
 - Complex Word layouts can differ slightly from Word; the import report lists what was not kept.
 - PDF/X and CMYK output pass KaiWriter's own checks but are not independently certified.
