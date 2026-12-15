@@ -9,6 +9,7 @@ import { headingAnchorState } from '../components/editor/links/linkUtils';
 import { blockStyleState, documentStylesState } from '../components/editor/styles/styleState';
 import type { SavedStyles } from './documentStyles';
 import { finishDocx, markDocxHtml, prepareDocx, type ImportedComment } from './docxFidelity';
+import { applyCommentMarkers } from './docxCommentImport';
 export { freshCommentIds } from './docxFidelity';
 const IMG_SPACER='\uFEFF';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
@@ -144,8 +145,9 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
  } else if(ext==='doc') {
   const {wordBinaryToHtml}=await import('./wordBinary');
-  const {html,warnings:docWarnings,pageLayout:docLayout}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
+  const {html,warnings:docWarnings,pageLayout:docLayout,comments:docComments}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
   content=htmlToEditorState(html);
+  if(docComments?.length){const r=applyCommentMarkers(content,docComments);content=r.content;comments=r.comments;warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);}
   if(docLayout)pageLayout={...pageLayout,...docLayout};
   warnings.push(...docWarnings);
  } else if(ext==='rtf') {
