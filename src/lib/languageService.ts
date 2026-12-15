@@ -37,13 +37,37 @@ export function dictionaryFor(variant: Variant): Promise<SpellDictionary> {
   return found;
 }
 
+let ranks: Promise<(word: string) => number | undefined> | null = null;
+
+/**
+ * How common a word is (KaiLexicon, from SCOWL levels; smaller is more common), loaded once.
+ * It orders spelling suggestions that are equally close, so "recieve" offers "receive" before
+ * rarer look-alikes. Words outside the list are simply unranked.
+ */
+export function commonnessRank(): Promise<(word: string) => number | undefined> {
+  if (!ranks) {
+    ranks = import('../vendor/lexicon/rank-en.txt?raw').then(({ default: text }) => {
+      const map = new Map<string, number>();
+      for (const line of text.split('\n')) {
+        const tab = line.indexOf('\t');
+        if (tab < 0) continue;
+        const level = Number(line.slice(0, tab));
+        for (const word of line.slice(tab + 1).split(' ')) if (word && !map.has(word)) map.set(word, level);
+      }
+      return (word: string) => map.get(word);
+    });
+    ranks.catch(() => { ranks = null; });
+  }
+  return ranks;
+}
+
 const cancelled = new Set<number>();
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Spelling only, as the older one-shot worker did (live checking in text fields). */
 async function spell(text: string, language: string, words: string[]): Promise<SpellingMatch[]> {
-  const dictionary = await dictionaryFor(variantOf(language));
-  return spellingFindings(text, dictionary, { accepted: words, limit: 500 })
+  const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(language)), commonnessRank()]);
+  return spellingFindings(text, dictionary, { accepted: words, limit: 500, rank })
     .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
 }
 
@@ -59,14 +83,14 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
     const { text, ctx } = req;
     const english = ctx.language.startsWith('en');
     if (!english) throw new Error('The offline spelling dictionary currently supports English. Choose British or American English to use it.');
-    const dictionary = await dictionaryFor(variantOf(ctx.language));
+    const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(ctx.language)), commonnessRank()]);
     const cache = new Map<string, string[] | null>();
     const chunks = splitIntoChunks(text, req.chunkSize ?? 8000);
     let total = 0;
     for (let i = 0; i < chunks.length; i += 1) {
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
-      const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000 })
+      const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
       const issues = total >= 5000 ? [] : offlineIssues(part, ctx, spelling).slice(0, 5000 - total).map((issue) => ({
         ...issue, id: `${issue.id}@${start}`, offset: issue.offset + start, context: snippet(text, issue.offset + start, issue.length),

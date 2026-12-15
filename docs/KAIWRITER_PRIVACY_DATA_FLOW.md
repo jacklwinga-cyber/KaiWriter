@@ -19,6 +19,10 @@ Use it to write or check the public privacy policy. It is not itself a legal pol
 - **No analytics or tracking scripts** are loaded. Vercel Web Analytics and Speed Insights are
   registered on the project but their scripts are not in the app, so they collect nothing.
 
+- **Word data is downloaded from KaiWriter's own site.** The thesaurus and subject word packs
+  (KaiLexicon) are plain files fetched from kaiwriter.kainoter.com when first used; no word or
+  document text is sent anywhere to look a word up.
+
 ## Data stored on the device
 
 | Data | Where | Notes |

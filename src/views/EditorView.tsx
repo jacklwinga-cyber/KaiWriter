@@ -113,6 +113,7 @@ import { usePageGuides } from '../lib/usePageGuides';
 import { TrackChangesPlugin } from '../components/editor/plugins/TrackChangesPlugin';
 import { CommentsPlugin } from '../components/editor/comments/CommentsPlugin';
 import { AccessibilityPlugin } from '../components/editor/review/AccessibilityPlugin';
+import { ThesaurusPlugin } from '../components/editor/thesaurus/ThesaurusPlugin';
 import { CompareDialog } from '../components/editor/review/CompareDialog';
 import { setMailMergeDocument } from '../lib/mailMergeStore';
 import { setTrackingDocument, useTrackChangesOn } from '../components/editor/review/trackingState';
@@ -641,6 +642,7 @@ function EditorLayout({
       <TrackChangesPlugin enabled={trackingOn} author={reviewAuthor} />
       <CommentsPlugin documentId={documentId} author={reviewAuthor} userId={isCloudAccount ? user?.id : null} />
       <AccessibilityPlugin pageColor={layoutOptions.pageColor} />
+      <ThesaurusPlugin />
       {compareOpen && <CompareDialog documentId={documentId} documentName={documentName} getContent={() => JSON.stringify(editor.getEditorState().toJSON())}
         pageLayout={{...layoutOptions,pageSize,orientation,margins}} author={reviewAuthor} onClose={() => setCompareOpen(false)} />}
       <KeyboardShortcutsPlugin />

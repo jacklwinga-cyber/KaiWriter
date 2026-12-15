@@ -34,6 +34,7 @@ import { CHANGE_CASE_COMMAND } from '../textTools/formatPainter';
 import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { $createDesignedTable } from '../table/tableActions';
 import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
+import { openThesaurus } from '../thesaurus/thesaurusPane';
 import { CHECK_DOCUMENT_EVENT } from '../../../lib/documentCompatibility';
 import { $setLineSpacing, $toggleAlignment } from './paragraphShortcuts';
 import { OPEN_PRINT_EVENT } from '../print/printEvent';
@@ -99,6 +100,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Undo', run: cmd(UNDO_COMMAND) },
     { label: 'Redo', run: cmd(REDO_COMMAND) },
     { label: 'Check accessibility', keywords: 'alt text screen reader a11y', run: () => setAccessibilityPaneOpen(true) },
+    { label: 'Thesaurus', keywords: 'synonym synonyms antonym similar word meaning alternative', run: openThesaurus },
     { label: 'Check before sending', keywords: 'compatibility checker formats placeholders export markdown html plain text', run: () => window.dispatchEvent(new Event(CHECK_DOCUMENT_EVENT)) },
     { label: 'Keyboard shortcuts', keywords: 'keys hotkeys help', run: () => setShortcutsDialogOpen(true) },
     { label: 'Print', keywords: 'printer preview page range paper', run: () => { window.dispatchEvent(new CustomEvent(OPEN_PRINT_EVENT, { detail: 'print' })); } },

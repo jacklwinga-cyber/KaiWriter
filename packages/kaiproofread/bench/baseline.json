@@ -9,11 +9,11 @@
   "typos": {
     "errors": 1248,
     "recall": 0.549,
-    "top1": 0.192,
-    "top4": 0.233,
+    "top1": 0.199,
+    "top4": 0.239,
     "nonwordErrors": 556,
     "nonwordRecall": 0.933,
-    "nonwordTop1": 0.424
+    "nonwordTop1": 0.439
   },
   "grammar": {
     "cases": 68,

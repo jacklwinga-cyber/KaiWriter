@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   SpellCheck, Lightbulb, BookOpenCheck, Sparkles, FileDiff, Check, X, CheckCheck, XCircle, ChevronLeft, ChevronRight,
-  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2, Hash, PenLine,
+  MessageSquarePlus, MessagesSquare, GitCompare, Accessibility, ClipboardCheck, Eye, Wand2, Hash, PenLine, BookA,
 } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { Dropdown } from './RibbonDropdown';
@@ -16,6 +16,7 @@ import { setAccessibilityPaneOpen } from '../review/accessibilityPane';
 import { MARKUP_VIEWS, setMarkupView, useMarkupView } from '../review/markupView';
 import { setTrackChanges, useTrackChangesOn } from '../review/trackingState';
 import { openAutoCorrectOptions } from '../autoformat/autoCorrectEvent';
+import { openThesaurus } from '../thesaurus/thesaurusPane';
 
 interface ReviewRibbonProps {
   onProofread?: () => void;
@@ -63,6 +64,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
         <div className={styles.ribbonColumn} style={column}>
           <Small icon={<Lightbulb {...smallIcon} />} label="Writing Suggestions" onClick={onWritingSuggestions} />
           <Small icon={<BookOpenCheck {...smallIcon} />} label="Dictionary & alternatives" onClick={onProofread} />
+          <Small icon={<BookA {...smallIcon} />} label="Thesaurus" title="Words with a similar meaning (Shift+F7)" onClick={openThesaurus} />
           <Small icon={<Sparkles {...smallIcon} />} label="Kai Assist" onClick={onKaiAssist} />
         </div>
         <button type="button" className={styles.largeToolBtn} style={large} onClick={openRewrite} title="Rewrite the selected text with AI">

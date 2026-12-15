@@ -1,0 +1,166 @@
+{
+  "format": "kailexicon-manifest",
+  "version": "1.0.0",
+  "built": "2026-12-15",
+  "sources": {
+    "scowl": {
+      "what": "SCOWL / ESDB (en-wl/wordlist)",
+      "licence": "MIT-like, notice in public/licenses/SCOWL.txt",
+      "inputSha256": "a5fe3f11682a6ab9d31f2ea2a185833b1a01be7af83409c671bd0756a870f6c7",
+      "maxLevel": 60
+    },
+    "wordnet": {
+      "what": "Princeton WordNet 3.1 (npm wordnet-db 3.1.14)",
+      "licence": "WordNet licence, notice in public/licenses/WordNet.txt"
+    }
+  },
+  "counts": {
+    "rankedWords": 84210,
+    "thesaurusEntries": 74958,
+    "packs": {
+      "legal": 76,
+      "medical": 406,
+      "finance": 26,
+      "technology": 31,
+      "academic": 781
+    }
+  },
+  "outputs": {
+    "src/vendor/lexicon/rank-en.txt": {
+      "bytes": 785723,
+      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
+    },
+    "public/lexicon/thesaurus/a.json": {
+      "bytes": 849266,
+      "sha256": "aa5f11a3a6a2af2ccab4aa11f17f6f115e39bcaa2eb625ecf0c38ece300349df"
+    },
+    "public/lexicon/thesaurus/b.json": {
+      "bytes": 677812,
+      "sha256": "bb88b309312a48c4703baf62fc2fbe531209453641855b03e8637a9b4e2180e7"
+    },
+    "public/lexicon/thesaurus/c.json": {
+      "bytes": 1217427,
+      "sha256": "e9f7f5715b4b3047074e9fc17d68bb6e004012d31607eff9911108352743f84b"
+    },
+    "public/lexicon/thesaurus/d.json": {
+      "bytes": 694547,
+      "sha256": "401840ef32b946f1ab815ffda360d4ea5e7b5d0b31685022bd1cb3e5431b4de0"
+    },
+    "public/lexicon/thesaurus/e.json": {
+      "bytes": 480382,
+      "sha256": "a11282822442fceaadf3a05bd600121b103d989283bbbfc5d88996abfabc4f70"
+    },
+    "public/lexicon/thesaurus/f.json": {
+      "bytes": 479723,
+      "sha256": "53f9b8b77cc72f4c2c6a4079ba55b9042b346f048f94298c88a6da6448d985d2"
+    },
+    "public/lexicon/thesaurus/g.json": {
+      "bytes": 389902,
+      "sha256": "7234b6c6827af9099e06386c74bb90f6196925097dc039a2b5b3ba7a00fd829d"
+    },
+    "public/lexicon/thesaurus/h.json": {
+      "bytes": 481901,
+      "sha256": "96b7954c63808b7784f3d794032bfcbc88d66660995b78e2a01d5e326df2a3e8"
+    },
+    "public/lexicon/thesaurus/i.json": {
+      "bytes": 466462,
+      "sha256": "64fdd8fc5e702d4481106d41936ad787fc8138e054c69996901b3a38eaec7107"
+    },
+    "public/lexicon/thesaurus/j.json": {
+      "bytes": 109022,
+      "sha256": "c1e4bb8d00a26e1628630e555e7eb3b5bea64ce5486f1b01acfc408d9cda709b"
+    },
+    "public/lexicon/thesaurus/k.json": {
+      "bytes": 139052,
+      "sha256": "50947cff6bc923467c2787aa62f98b6c7c246d1a72bcfe93b21d89f5b5047511"
+    },
+    "public/lexicon/thesaurus/l.json": {
+      "bytes": 417155,
+      "sha256": "074301eb40406fc4b4cc2c7108830af63e749baad9e2d2895e1e7655839cdfe4"
+    },
+    "public/lexicon/thesaurus/m.json": {
+      "bytes": 686375,
+      "sha256": "70e7acc6a8044d8548084d9cfb8999f3d3f4e0d977dc50972466924d353b1912"
+    },
+    "public/lexicon/thesaurus/n.json": {
+      "bytes": 285064,
+      "sha256": "bb8467856a3a4f58b15c45d153f0786ab4c2cd66d661495b1a6ba2194577133b"
+    },
+    "public/lexicon/thesaurus/o.json": {
+      "bytes": 285309,
+      "sha256": "3bc07e4b8ce61345be66f7176e9ffe99c681e9f5c767dca895267d71b8b4fc90"
+    },
+    "public/lexicon/thesaurus/p.json": {
+      "bytes": 998905,
+      "sha256": "34c5279ea8bdf48f920989ac9c1b54517c70bf69c5a315d9baf3408f42e67ee4"
+    },
+    "public/lexicon/thesaurus/q.json": {
+      "bytes": 58701,
+      "sha256": "b69ee0c606b224d474c1e3c9406631ebd7ddf7a181b2536e12e62a9d13a42e76"
+    },
+    "public/lexicon/thesaurus/r.json": {
+      "bytes": 580510,
+      "sha256": "03eeb091218d062b8f3792fb1bbb1acca542266195fa5385d980c6f4aacef3ed"
+    },
+    "public/lexicon/thesaurus/s.json": {
+      "bytes": 1351513,
+      "sha256": "361bb49acd4fb496e7cd974046a41120980338bd76350914b4b847ccd7914904"
+    },
+    "public/lexicon/thesaurus/t.json": {
+      "bytes": 632008,
+      "sha256": "a78889c421ba54a023f05e01b3b3a3655cea0a81b37837f5ed9adbd8db86032f"
+    },
+    "public/lexicon/thesaurus/u.json": {
+      "bytes": 347854,
+      "sha256": "2133e2b760147127f8d8d37867d94fa4010841d7d7f8f3bcff035d56f3302f49"
+    },
+    "public/lexicon/thesaurus/v.json": {
+      "bytes": 197732,
+      "sha256": "e14537d56d35f1b6ee0b9b4d2f0e3c133e440ec7d8ae746e37df4421c202cf1b"
+    },
+    "public/lexicon/thesaurus/w.json": {
+      "bytes": 269011,
+      "sha256": "244f5abff8c21b999fa399f936f94ddbdd8db62e4e4a804c9acdb15aff4867fc"
+    },
+    "public/lexicon/thesaurus/x.json": {
+      "bytes": 17592,
+      "sha256": "bc33db7da7c3c281c7b0630c5933fb702068efc345310838c75a7607628c089d"
+    },
+    "public/lexicon/thesaurus/y.json": {
+      "bytes": 37080,
+      "sha256": "1e70138c3e698fab9b5e011212a0051e143d79402f2947641956462f3e183761"
+    },
+    "public/lexicon/thesaurus/z.json": {
+      "bytes": 36966,
+      "sha256": "8f143db5058db7f77df668720902a20d848b9019a76f999f9fe50383e0fc484f"
+    },
+    "public/lexicon/packs/legal.json": {
+      "bytes": 1123,
+      "sha256": "d147e0524d84b04be377b8da4048949338ce3fa2b18f8b9ed5becf11288623a4"
+    },
+    "public/lexicon/packs/medical.json": {
+      "bytes": 5641,
+      "sha256": "0c7d1540c68f9abb5d20f791cb00d674dea7eec876c7a4485fa65f5647226450"
+    },
+    "public/lexicon/packs/finance.json": {
+      "bytes": 519,
+      "sha256": "2c7620b48995224584fe2c61466955b066531ba965ad36cd659b75e1d861b663"
+    },
+    "public/lexicon/packs/technology.json": {
+      "bytes": 526,
+      "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
+    },
+    "public/lexicon/packs/academic.json": {
+      "bytes": 10779,
+      "sha256": "c41a130e3479170b2f8b67f2bf0e40aded2b8be1caf50ad39ad42fc5b17531f2"
+    },
+    "public/licenses/WordNet.txt": {
+      "bytes": 1738,
+      "sha256": "70ba01d9f2d6d610193fda70b26b9162d5785eb25bb0ec5639b8e759f9b55d8e"
+    },
+    "public/licenses/SCOWL.txt": {
+      "bytes": 1568,
+      "sha256": "8941d68703884923bb91c2b9255d2c0de42f78828c442299743d735e95c2783e"
+    }
+  }
+}

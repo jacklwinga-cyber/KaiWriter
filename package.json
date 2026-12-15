@@ -26,7 +26,8 @@
     "native:update-check": "node scripts/check-native-updater.mjs",
     "release:rollback": "node scripts/rollback-release.mjs",
     "release:check": "node scripts/check-release-parity.mjs && vitest run src/lib/__tests__/documentFidelity.test.ts src/lib/__tests__/signatureExportLayout.test.ts src/lib/__tests__/nativeSave.test.ts src/lib/__tests__/writingTools.test.ts src/lib/__tests__/directDocumentShare.test.tsx src/lib/__tests__/pwa.test.ts",
-    "native:release": "node scripts/build-signed-native.mjs"
+    "native:release": "node scripts/build-signed-native.mjs",
+    "lexicon:build": "node scripts/lexicon/build-lexicon.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

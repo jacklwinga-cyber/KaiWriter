@@ -38,8 +38,8 @@ Words the dictionary does not know (mostly names and foreign words): de (6), tum
 | --- | --- | --- |
 | Errors | 1248 | 556 |
 | Found (recall) | 54.9% | 93.3% |
-| First suggestion is the correction | 19.2% | 42.4% |
-| Correction among the first four suggestions | 23.3% | |
+| First suggestion is the correction | 19.9% | 43.9% |
+| Correction among the first four suggestions | 23.9% | |
 
 The rest of the typos are real words used wrongly (*inks* for *links*, *contradict* for
 *contradicts*), which a dictionary cannot catch.
@@ -62,9 +62,9 @@ Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), Node v22.23.5.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 97 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 219 ms (113,499 words a second) |
-| Checking one 360-word passage | 6.5 ms |
+| Building the dictionary (once per worker) | 88 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 247 ms (100,802 words a second) |
+| Checking one 360-word passage | 6.9 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.
