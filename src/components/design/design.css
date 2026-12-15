@@ -29,7 +29,7 @@
 .kw-ds-tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0}
 .kw-ds-tabs button[aria-selected=true]{border-bottom-color:var(--accent-primary);font-weight:700}
 .kw-ds-panel-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-.kw-ds-panel-body h4{margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)}
+.kw-ds-panel-body h4,.kw-ds-panel-body h3{margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)}
 .kw-ds-hint{margin:0;font-size:12px;color:var(--text-secondary)}
 .kw-ds-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .kw-ds-grid,.kw-ds-grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -234,3 +234,4 @@
 .kw-ks-badge{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:#DCFCE7;color:#14532D}
 .kw-ks-ai-palette{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .kw-ks-ai-palette button:not(.kw-ks-ai-addrow){width:28px;height:28px;border-radius:6px;border:1px solid rgba(0,0,0,.2);cursor:pointer}
+.kw-ds-side h3:not(.kw-ks-ai h3){font-size:1em;margin:1.2em 0 .5em}

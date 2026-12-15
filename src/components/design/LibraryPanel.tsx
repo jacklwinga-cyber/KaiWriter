@@ -32,9 +32,9 @@ export function LibraryPanel({ api, onAdd, onFiles }: { api: EditorApi; onAdd: (
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="kw-ds-panel-body kw-ds-library">
-      <h4>Shapes</h4>
+      <h3>Shapes</h3>
       <div className="kw-ds-lib-grid">{SHAPES.map(([item, label, icon]) => <Draggable key={label} item={item} label={label} onAdd={onAdd}><span aria-hidden>{icon}</span></Draggable>)}</div>
-      <h4>Text</h4>
+      <h3>Text</h3>
       <div className="kw-ds-lib-list">
         {(['heading', 'body', 'accent'] as const).map((s) => {
           const f = b?.typography[s];
@@ -43,17 +43,17 @@ export function LibraryPanel({ api, onAdd, onFiles }: { api: EditorApi; onAdd: (
           </Draggable>;
         })}
       </div>
-      <h4>Images</h4>
+      <h3>Images</h3>
       <button type="button" onClick={() => input.current?.click()}>Upload image or SVG…</button>
       <input hidden multiple ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={(e) => { if (e.target.files) onFiles([...e.target.files]); e.target.value = ''; }} />
       <p className="kw-ds-hint">You can also drop files from your computer onto the canvas.</p>
       {b ? <>
-        <h4>{b.name} colours</h4>
+        <h3>{b.name} colours</h3>
         <div className="kw-ds-swatches kw-ds-lib-swatches">{b.colours.map((c) => <Draggable key={c.id} item={{ kind: 'colour', hex: c.hex }} label={`${c.name} ${c.hex}`} onAdd={onAdd} className="kw-ds-swatch"><span style={{ background: c.hex }} /></Draggable>)}</div>
         <p className="kw-ds-hint">Click a colour to apply it to the selection, or drag it onto an object.</p>
         {(['primary', 'secondary'] as const).filter((r) => hasLogo(b, r)).map((role) => (
           <div key={role}>
-            <h4>{role === 'primary' ? 'Primary logo' : 'Secondary logo'}</h4>
+            <h3>{role === 'primary' ? 'Primary logo' : 'Secondary logo'}</h3>
             {role === 'primary' && <label className="kw-ds-text">Version<select value={variant} onChange={(e) => setVariant(e.target.value as LogoVariant)}>{LOGO_VARIANTS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>}
             <div className="kw-ds-lib-logos">
               {LOGO_LAYOUTS.map((l) => {
@@ -66,7 +66,7 @@ export function LibraryPanel({ api, onAdd, onFiles }: { api: EditorApi; onAdd: (
           </div>
         ))}
         {b.imagery.length > 0 && <>
-          <h4>Brand imagery</h4>
+          <h3>Brand imagery</h3>
           <div className="kw-ds-lib-images">{b.imagery.map((img) => <Draggable key={img.id} item={{ kind: 'image', id: img.id }} label={img.name} onAdd={onAdd} className="kw-ds-lib-image"><img src={img.data} alt="" draggable={false} /></Draggable>)}</div>
         </>}
       </> : <p className="kw-ds-hint">Choose a brand profile above to use its logos, colours, fonts and images here.</p>}

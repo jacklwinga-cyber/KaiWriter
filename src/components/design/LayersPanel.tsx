@@ -167,7 +167,7 @@ export function ComponentsList({ api }: { api: EditorApi }) {
   const a = api.design.artboards.find((x) => x.id === api.activeArtboardId) ?? api.design.artboards[0];
   return (
     <div className="kw-ds-panel-body kw-ks-components">
-      <h4>Components</h4>
+      <h3>Components</h3>
       {!list.length && <p className="kw-ds-hint">Group objects, then choose Layers ▸ ⋯ ▸ Make component to reuse them. Copies stay linked to the original.</p>}
       <ul className="kw-ds-lib-list">
         {list.map((c) => (
