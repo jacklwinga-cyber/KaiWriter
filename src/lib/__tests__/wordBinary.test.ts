@@ -17,7 +17,8 @@ interface N { type: string; text?: string; tag?: string; listType?: string; url?
 const all = (n: N): N[] => [n, ...(n.children ?? []).flatMap(all)];
 const FIX = path.resolve(__dirname, 'fixtures/doc');
 const read = (dir: string, f: string) => new Uint8Array(readFileSync(path.join(FIX, dir, f)));
-const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html)) as { root: N }).root;
+// Comment markers are turned into comment marks by importDocumentFile; these checks read the HTML directly.
+const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html.replace(/\u2063KWR\|c[se]\|\d+\u2063/g, ''))) as { root: N }).root;
 // The same split as Python's re.split(r'[\W_]+') used for libreoffice-words.json.
 const words = (s: string) => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
 const LO = JSON.parse(readFileSync(path.join(FIX, 'word/libreoffice-words.json'), 'utf8')) as Record<string, string[]>;
@@ -25,6 +26,7 @@ const LO = JSON.parse(readFileSync(path.join(FIX, 'word/libreoffice-words.json')
 const LO_ADJUST: Record<string, (w: string[]) => string[]> = {
   'footnote.doc': () => ['Test', 'text'],
   'endingnote.doc': () => ['Text', 'text', 'text'],
+  'test-fields.doc': (w) => w.map((x) => (x === 'endnotei' ? 'endnote' : x === 'footnote1' ? 'footnote' : x)),
 };
 const LIST_FILES = new Set(['simple-list.doc', 'lists-margins.doc']);
 /** LibreOffice's words with one list number per list item removed, matched against ours in order. */
@@ -166,4 +168,33 @@ describe('headers, footers and page layout from .doc', () => {
     expect(pick(doc.pageLayout)).toEqual(pick(docx.pageLayout));
     expect(doc.pageLayout.headerText || doc.pageLayout.footerText || doc.pageLayout.pageNumberStart).toBeTruthy();
   }, 60000);
+});
+
+describe('comments from .doc', () => {
+  // Expected values are LibreOffice's reading of each file (saved as .docx: author, text, and whether the comment covers text).
+  it.each([
+    ['word', 'footnote.doc', [{ authorName: 'Maxim Valyanskiy', body: 'TestComment', quote: undefined }]],
+    ['word', 'test-fields.doc', [{ authorName: 'Fridrich Strba', body: 'Field in comment: 19/11/2010', quote: 'here' }]],
+    ['word', 'MarkAuthorsTable.doc', [
+      { authorName: 'Ryan Lauck', body: 'Test comment', quote: undefined },
+      { authorName: 'Unknown', body: 'Who are the Project Managers?', quote: undefined },
+      { authorName: 'Unknown', body: 'What Diagram', quote: undefined },
+    ]],
+    // LibreOffice keeps only the first comment of the thread when it saves .doc; the reply is its loss.
+    ['converted', '13-comments.doc', [{ authorName: 'Ana Reviewer', body: 'Is this figure right?', quote: '40 percent' }]],
+  ])('%s/%s', async (dir, f, expected) => {
+    const opened = await importDocumentFile(new NodeFile([read(dir, f)], f) as unknown as File);
+    expect((opened.comments ?? []).map((c) => ({ authorName: c.authorName, body: c.body, quote: c.quote }))).toEqual(expected);
+    expect(opened.content).not.toContain('KWR|');
+    expect(opened.warnings).toContain(`Imported ${expected.length} comment${expected.length === 1 ? '' : 's'} from Word.`);
+    const marks = all((JSON.parse(opened.content) as { root: N }).root).filter((n) => n.type === 'mark');
+    expect(marks.length > 0).toBe(expected.some((c) => c.quote));
+  });
+
+  it('ties a ranged comment to exactly its text', async () => {
+    const opened = await importDocumentFile(new NodeFile([read('converted', '13-comments.doc')], 'a.doc') as unknown as File);
+    const docx = await importDocumentFile(new NodeFile([readFileSync(path.resolve(__dirname, 'fixtures/docx/13-comments.docx'))], 'a.docx') as unknown as File);
+    const marked = (content: string) => all((JSON.parse(content) as { root: N }).root).filter((n) => n.type === 'mark').map((m) => all(m).map((n) => n.text ?? '').join(''));
+    expect(marked(opened.content)).toEqual(marked(docx.content));
+  });
 });

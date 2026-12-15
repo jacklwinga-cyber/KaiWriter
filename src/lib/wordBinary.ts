@@ -13,7 +13,13 @@ import { CP1252 } from './rtfDocument';
 
 import { wordPageLayout, type PageLayout } from './pageLayout';
 
-export interface WordBinaryResult { html: string; warnings: string[]; pageLayout?: PageLayout }
+/** A Word comment: its author, plain text, and the range it is tied to (marked in the HTML with
+ * the same invisible markers the .docx import uses, so the editor's comment code can anchor it). */
+export interface WordBinaryComment { wordId: string; author: string; date: number; text: string; paraId: null; parentWordId: null; done: boolean }
+export interface WordBinaryResult { html: string; warnings: string[]; pageLayout?: PageLayout; comments?: WordBinaryComment[] }
+
+const COMMENT_MARK = '\u2063';
+const commentMarker = (kind: 'cs' | 'ce', id: number) => `${COMMENT_MARK}KWR|${kind}|${id}${COMMENT_MARK}`;
 
 class DocError extends Error {}
 const OLD_WORD = 'This document was saved by an older version of Word (Word 95 or earlier), which KaiWriter cannot open. Open it in Word or LibreOffice and save it as .docx.';
@@ -503,6 +509,61 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
   const floating = readFloatingPictures(doc, table, ...fcLcb(40), ...fcLcb(50));
   const ftnStart = ccpText, ednStart = ccpText + ccpFtn + ccpHdd + ccpMcr + ccpAtn;
 
+  // Comments (annotations): PlcfandRef gives each comment's mark position and author; PlcfandTxt its text;
+  // a ranged comment names a bookmark (SttbfAtnBkmk, PlcfAtnBkf, PlcfAtnBkl) holding the commented text.
+  const annotations: { ref: number; start: number; end: number; author: string; from: number; to: number }[] = [];
+  try {
+    const [fcRef, lcbRef] = fcLcb(4);
+    const n = (lcbRef - 4) / 34;
+    if (ccpAtn > 0 && Number.isInteger(n) && n > 0 && n < 100_000) {
+      const owners: string[] = [];
+      const [fcOwn, lcbOwn] = fcLcb(36);
+      for (let o = fcOwn; o + 2 <= fcOwn + lcbOwn && owners.length < 10_000;) {
+        const cch = table.u16(o);
+        owners.push(String.fromCharCode(...Array.from({ length: cch }, (_, k) => table.u16(o + 2 + k * 2))));
+        o += 2 + cch * 2;
+      }
+      // Bookmark tags -> [start, end] cps.
+      const ranges = new Map<number, [number, number]>();
+      const [fcSttb, lcbSttb] = fcLcb(37), [fcBkf, lcbBkf] = fcLcb(42), [fcBkl, lcbBkl] = fcLcb(43);
+      if (lcbSttb >= 6 && lcbBkf >= 4 && lcbBkl >= 4 && table.u16(fcSttb) === 0xffff) {
+        const count = table.u16(fcSttb + 2), cbExtra = table.u16(fcSttb + 4);
+        const m = (lcbBkf - 4) / 8, ml = lcbBkl / 4 - 1;
+        let o = fcSttb + 6;
+        for (let k = 0; k < count && k < m && cbExtra >= 6; k += 1) {
+          const cch = table.u16(o);
+          const tag = table.i32(o + 2 + cch * 2 + 2);
+          o += 2 + cch * 2 + cbExtra;
+          const start = table.u32(fcBkf + k * 4);
+          const ibkl = table.u16(fcBkf + (m + 1) * 4 + k * 4);
+          if (ibkl < ml) ranges.set(tag, [start, table.u32(fcBkl + ibkl * 4)]);
+        }
+      }
+      const [fcTxt, lcbTxt] = fcLcb(5);
+      const txtCount = lcbTxt / 4;
+      const atnStart = ccpText + ccpFtn + ccpHdd + ccpMcr;
+      for (let k = 0; k < n; k += 1) {
+        const ref = table.u32(fcRef + k * 4);
+        const atrd = fcRef + (n + 1) * 4 + k * 30;
+        const owner = owners[table.i16(atrd + 20)];
+        const initials = String.fromCharCode(...Array.from({ length: Math.min(9, table.u16(atrd)) }, (_, j) => table.u16(atrd + 2 + j * 2)));
+        const range = ranges.get(table.i32(atrd + 26));
+        const [start, end] = range && range[0] <= range[1] && range[1] <= ref + 1 ? range : [ref, ref];
+        if (k + 1 >= txtCount || ref > ccpText) continue;
+        const from = atnStart + table.u32(fcTxt + k * 4), to = atnStart + table.u32(fcTxt + (k + 1) * 4);
+        annotations.push({ ref, start, end, author: owner?.trim() || initials.trim() || 'Unknown', from, to });
+      }
+    }
+  } catch { annotations.length = 0; }
+  // At one position: ranges that end, then comments with no range (start and end together), then ranges that start.
+  const markAt = new Map<number, { ends: string; points: string; starts: string }>();
+  const slot = (cp: number) => { let m = markAt.get(cp); if (!m) markAt.set(cp, (m = { ends: '', points: '', starts: '' })); return m; };
+  annotations.forEach((a, k) => {
+    if (a.start === a.end) slot(a.start).points += commentMarker('cs', k) + commentMarker('ce', k);
+    else { slot(a.start).starts += commentMarker('cs', k); slot(a.end).ends += commentMarker('ce', k); }
+  });
+  const commentMarks = new Map([...markAt].map(([cp, m]) => [cp, m.ends + m.points + m.starts]));
+
   // Characters, by cp.
   const total = ccpText + ccpFtn + ccpHdd + ccpMcr + ccpAtn + ccp(8) + 64;
   const chars: string[] = [];
@@ -613,6 +674,8 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
       const fc = fcs[cp];
       const cpx = findRun(chpx, fc) ?? {};
       const code = ch.charCodeAt(0);
+      const marks = notes ? undefined : commentMarks.get(cp);
+      if (marks) addText(marks, {});
       // Fields: begin, separator, end. Instructions are hidden; the result is shown.
       if (code === 0x13) { flushRun(); fields.push({ inst: '', result: false, href: null, start: cp }); continue; }
       if (code === 0x14 && fields.length) {
@@ -737,9 +800,29 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
   }
   if (!pageLayout.differentOddEven) { delete pageLayout.evenHeaderText; delete pageLayout.evenFooterText; }
 
-  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures, page size and margins${headerStories ? ', headers and footers' : ''}. Comments, text boxes and drawn shapes are not imported; only the first section's page settings are used.`);
+  // Comment text: plain paragraphs, without the comment mark character.
+  const comments: WordBinaryComment[] = annotations.map((a, k) => {
+    let text = '';
+    const fields: boolean[] = []; // per open field: true once its result starts
+    for (let cp = a.from; cp < a.to; cp += 1) {
+      const ch = chars[cp];
+      if (ch === undefined) continue;
+      const code = ch.charCodeAt(0);
+      if (code === 0x13) { fields.push(false); continue; }
+      if (code === 0x14 && fields.length) { fields[fields.length - 1] = true; continue; }
+      if (code === 0x15 && fields.length) { fields.pop(); continue; }
+      if (fields.includes(false)) continue; // field instructions are hidden
+      const cpx = findRun(chpx, fcs[cp]) ?? {};
+      if (code === 0x0d || code === 0x0b) text += '\n';
+      else if (code === 0x09) text += '\t';
+      else if (code >= 0x20 && !cpx.spec && !cpx.del && !cpx.vanish) text += ch;
+    }
+    return { wordId: String(k), author: a.author, date: Date.now(), text: text.trim(), paraId: null, parentWordId: null, done: false };
+  });
+
+  warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures, page size and margins${headerStories ? ', headers and footers' : ''}. Text boxes and drawn shapes are not imported; only the first section's page settings are used.`);
   if (unsupportedPictures) warnings.push(`${unsupportedPictures} picture${unsupportedPictures === 1 ? ' is' : 's are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures === 1 ? 'was' : 'were'} left out.`);
   if (deletions) warnings.push('Tracked changes were accepted: deleted text is left out and inserted text is kept.');
   if (drawings) warnings.push(`${drawings} floating picture${drawings === 1 ? ' or shape was' : 's or shapes were'} left out.`);
-  return { html, warnings, pageLayout };
+  return { html, warnings, pageLayout, ...(comments.length ? { comments } : {}) };
 }
