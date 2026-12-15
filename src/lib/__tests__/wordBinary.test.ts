@@ -17,8 +17,8 @@ interface N { type: string; text?: string; tag?: string; listType?: string; url?
 const all = (n: N): N[] => [n, ...(n.children ?? []).flatMap(all)];
 const FIX = path.resolve(__dirname, 'fixtures/doc');
 const read = (dir: string, f: string) => new Uint8Array(readFileSync(path.join(FIX, dir, f)));
-// Comment markers are turned into comment marks by importDocumentFile; these checks read the HTML directly.
-const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html.replace(/\u2063KWR\|c[se]\|\d+\u2063/g, ''))) as { root: N }).root;
+// Comment and drawing markers are turned into comment marks and drawings by importDocumentFile; these checks read the HTML directly.
+const open = async (dir: string, f: string) => (JSON.parse(htmlToEditorState((await wordBinaryToHtml(read(dir, f))).html.replace(/\u2063KW[RD]\|[^\u2063]*\u2063/g, ''))) as { root: N }).root;
 // The same split as Python's re.split(r'[\W_]+') used for libreoffice-words.json.
 const words = (s: string) => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
 const LO = JSON.parse(readFileSync(path.join(FIX, 'word/libreoffice-words.json'), 'utf8')) as Record<string, string[]>;
@@ -209,4 +209,39 @@ describe('comments from .doc', () => {
     const marked = (content: string) => all((JSON.parse(content) as { root: N }).root).filter((n) => n.type === 'mark').map((m) => all(m).map((n) => n.text ?? '').join(''));
     expect(marked(opened.content)).toEqual(marked(docx.content));
   });
+});
+
+describe('text boxes from .doc', () => {
+  type D = N & { drawing?: { shape: string; text: string; fill: string | null; stroke: string | null }; height?: number; layout?: { wrap: string; offsetX: number; offsetY: number } };
+  const boxes = async (f: string) => {
+    const opened = await importDocumentFile(new NodeFile([read('word', f)], f) as unknown as File);
+    expect(opened.content).not.toContain('KWD|');
+    return { opened, boxes: (all((JSON.parse(opened.content) as { root: N }).root) as D[]).filter((n) => n.drawing) };
+  };
+
+  it('keeps text boxes as editable text boxes with their text, size, wrapping and outline (as LibreOffice reads them)', async () => {
+    const { boxes: b } = await boxes('Bug46817.doc');
+    expect(b).toHaveLength(2);
+    // LibreOffice's text for the first box (its .docx): a two-column table, one row per line here.
+    const lo = ['Nazwa', 'Nazwisko osoby upoważnionej do kontaktów', 'Gmina Cekcyn', 'Elżbieta Czubak, Teresa Jaśtak', 'Adres', 'Kod pocztowy', 'ul. Szkolna 2', '89-511', 'Miejscowość', 'Województwo', 'Cekcyn', 'kujawsko-pomorskie', 'Telefon', 'Faks', '052 3347550', '052 3364087', 'Poczta elektroniczna (e-mail)', 'Adres internetowy (URL)', 'inwestycje.cekcyn@las.pl', 'www.cekcyn.las.pl'];
+    expect(b[0].drawing!.text).toBe(lo.map((c, i) => (i % 2 ? `${c}\n` : `${c}\t`)).join('').trim());
+    expect(b[1].drawing!.text).toContain('Przedsiębiorstwo Robót Melioracyjnych i Ochrony Środowiska „EKOMEL” Sp. z o.o.');
+    expect(b.map((n) => [n.drawing!.shape, n.width, n.drawing!.fill, n.drawing!.stroke, n.layout!.wrap])).toEqual([['textbox', 605, '#FFFFFF', null, 'front'], ['textbox', 605, '#FFFFFF', null, 'front']]);
+  }, 60000);
+
+  it('places a text box where Word anchors it', async () => {
+    const { boxes: b, opened } = await boxes('test-fields.doc');
+    // LibreOffice: 241 × 34 px, in front of the text, 187 px from the column; field results are kept as Word saved them.
+    expect(b.map((n) => [n.drawing!.text, n.width, n.height, n.layout!.wrap, n.layout!.offsetX, n.drawing!.stroke])).toEqual([['Field in text box: 2', 240, 33, 'front', 187, '#000000']]);
+    expect(opened.warnings.join(' ')).toMatch(/text boxes/);
+    expect(opened.warnings.join(' ')).not.toMatch(/floating picture or shape was left out/);
+  }, 60000);
+
+  it('keeps the text of text boxes inside grouped shapes as paragraphs', async () => {
+    const { boxes: b, opened } = await boxes('Bug41898.doc');
+    expect(b).toHaveLength(0);
+    const text = lexicalToPlainText(JSON.parse(opened.content) as never);
+    expect(text).toContain('すれはテキスト行です。');
+    expect(text).toContain('This is a line of text.');
+  }, 60000);
 });

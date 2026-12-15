@@ -35,7 +35,7 @@
 - Word 97–2003 (.doc): open older Word files directly. Text, headings, formatting, lists,
   tables (including merged cells), links, notes, page breaks and pictures are kept, as are
   page size, margins, headers and footers (first-page and odd/even too), page numbering
-  and comments (author, text, date and the text they cover).
+  comments (author, text, date and the text they cover) and text boxes.
   Checked against files saved by Word and against LibreOffice's reading of them.
 
 ### Known limits

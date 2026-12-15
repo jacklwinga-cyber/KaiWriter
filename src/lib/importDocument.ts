@@ -10,6 +10,7 @@ import { blockStyleState, documentStylesState } from '../components/editor/style
 import type { SavedStyles } from './documentStyles';
 import { finishDocx, markDocxHtml, prepareDocx, type ImportedComment } from './docxFidelity';
 import { applyCommentMarkers } from './docxCommentImport';
+import { applyDrawingMarkers } from './docxDrawingImport';
 export { freshCommentIds } from './docxFidelity';
 const IMG_SPACER='\uFEFF';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
@@ -148,6 +149,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const {html,warnings:docWarnings,pageLayout:docLayout,comments:docComments}=await wordBinaryToHtml(new Uint8Array(await file.arrayBuffer()));
   content=htmlToEditorState(html);
   if(docComments?.length){const r=applyCommentMarkers(content,docComments);content=r.content;comments=r.comments;warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);}
+  if(content.includes('KWD|')){content=applyDrawingMarkers(content);try{const {drawImportedDrawings}=await import('./docxDrawingImport');const {drawingPng}=await import('./rasterize');content=await drawImportedDrawings(content,drawingPng);}catch{/* placeholders stay until the editor draws them */}}
   if(docLayout)pageLayout={...pageLayout,...docLayout};
   warnings.push(...docWarnings);
  } else if(ext==='rtf') {
