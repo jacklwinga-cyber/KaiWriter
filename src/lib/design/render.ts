@@ -1,7 +1,9 @@
 /** Draws designs as SVG — the same markup on screen and in exported files. */
 import { centre, pathData, polygonPoints, type Artboard, type DesignNode, type PathNode, type ShapeNode, type TextNode, UNIT_PT } from './model';
 import { filterDefs, paintDefs } from './style';
+import { hasRuns, segments, type Segment } from './richText';
 
+export interface OutlinePart { d: string; colour?: string }
 export type Measure = (text: string, font: string, letterSpacing: number) => number;
 export const ASCENT = 0.8;
 
@@ -19,36 +21,57 @@ export function fontStack(family: string): string {
   return `"${safe}", ${mono ? 'monospace' : serif ? 'serif' : 'sans-serif'}`;
 }
 
-export interface TextLine { text: string; width: number; baseline: number; x: number; last: boolean }
+export interface TextLine { text: string; width: number; baseline: number; x: number; last: boolean; start: number; end: number }
 export interface TextLayout { lines: TextLine[]; height: number; lineAdvance: number }
+
+/** The text as drawn (capitals applied). */
+export const shownText = (t: Pick<TextNode, 'text' | 'transform'>) => (t.transform === 'uppercase' ? t.text.toUpperCase() : t.text);
 
 /** Breaks a text node into lines that fit its width and works out where each line sits. */
 export function layoutText(t: TextNode, measure: Measure): TextLayout {
-  const font = cssFont(t);
-  const content = t.transform === 'uppercase' ? t.text.toUpperCase() : t.text;
+  const content = shownText(t);
   const width = Math.max(1, t.w);
-  const lines: Array<{ text: string; width: number; last: boolean }> = [];
-  const m = (s: string) => measure(s, font, t.letterSpacing);
-  for (const para of content.split('\n')) {
-    const words = para.split(/(\s+)/).filter((w) => w.length);
-    let line = '';
-    const push = (s: string, last: boolean) => { const trimmed = s.replace(/\s+$/, ''); lines.push({ text: trimmed, width: m(trimmed), last }); };
-    if (!words.length) { lines.push({ text: '', width: 0, last: true }); continue; }
-    for (const word of words) {
-      const trial = line + word;
-      if (!line || m(trial.replace(/\s+$/, '')) <= width + 0.01) { line = trial; continue; }
-      if (/^\s+$/.test(word)) { line = trial; continue; }
-      push(line, false);
-      line = word;
-      // A single word longer than the line is broken by character.
-      while (m(line) > width && line.length > 1) {
-        let cut = line.length - 1;
-        while (cut > 1 && m(line.slice(0, cut)) > width) cut--;
-        push(line.slice(0, cut), false);
-        line = line.slice(cut);
-      }
+  const rich = hasRuns(t) ? segments(t) : null;
+  const baseFont = cssFont(t);
+  // Width of content[a, b), measuring each styled stretch in its own font.
+  const mr = (a: number, b: number): number => {
+    if (b <= a) return 0;
+    if (!rich) return measure(content.slice(a, b), baseFont, t.letterSpacing);
+    let w = 0, parts = 0;
+    for (const s of rich) {
+      const lo = Math.max(a, s.a), hi = Math.min(b, s.b);
+      if (hi <= lo) continue;
+      w += measure(content.slice(lo, hi), cssFont({ ...t, fontWeight: s.style.weight, italic: s.style.italic }), t.letterSpacing);
+      parts++;
     }
-    push(line, true);
+    return w + Math.max(0, parts - 1) * t.letterSpacing;
+  };
+  const lines: Array<{ text: string; width: number; last: boolean; start: number; end: number }> = [];
+  const trimEnd = (a: number, b: number) => { while (b > a && /\s/.test(content[b - 1])) b--; return b; };
+  const push = (a: number, b: number, last: boolean) => { const e = trimEnd(a, b); lines.push({ text: content.slice(a, e), width: mr(a, e), last, start: a, end: e }); };
+  let p0 = 0;
+  for (const para of content.split('\n')) {
+    const words: Array<[number, number]> = [];
+    for (const m of para.matchAll(/\s+|\S+/g)) words.push([p0 + m.index!, p0 + m.index! + m[0].length]);
+    if (!words.length) lines.push({ text: '', width: 0, last: true, start: p0, end: p0 });
+    else {
+      let a = words[0][0], b = a;
+      for (const [wa, wb] of words) {
+        if (b === a || mr(a, trimEnd(a, wb)) <= width + 0.01) { b = wb; continue; }
+        if (/^\s+$/.test(content.slice(wa, wb))) { b = wb; continue; }
+        push(a, b, false);
+        a = wa; b = wb;
+        // A single word longer than the line is broken by character.
+        while (mr(a, b) > width && b - a > 1) {
+          let cut = b - 1;
+          while (cut > a + 1 && mr(a, cut) > width) cut--;
+          push(a, cut, false);
+          a = cut;
+        }
+      }
+      push(a, b, true);
+    }
+    p0 += para.length + 1;
   }
   const lineAdvance = t.fontSize * t.lineHeight;
   const first = (lineAdvance - t.fontSize) / 2 + t.fontSize * ASCENT;
@@ -61,6 +84,38 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
       x: t.align === 'center' ? t.x + (width - l.width) / 2 : t.align === 'right' ? t.x + width - l.width : t.x,
     })),
   };
+}
+/** Distance from the top of a line box to its baseline. */
+export const firstBaseline = (t: Pick<TextNode, 'fontSize' | 'lineHeight'>) => (t.fontSize * t.lineHeight - t.fontSize) / 2 + t.fontSize * ASCENT;
+
+/**
+ * A text box with mixed styles as plain one-style pieces, each placed where the layout puts it
+ * (for PDF text and outlines, which draw one font at a time).
+ */
+export function richPieces(t: TextNode, measure: Measure): TextNode[] {
+  if (!hasRuns(t)) return [t];
+  const segs = segments(t);
+  const content = shownText(t);
+  const lay = layoutText(t, measure);
+  const out: TextNode[] = [];
+  const font = (s: Segment) => cssFont({ ...t, fontWeight: s.style.weight, italic: s.style.italic });
+  for (const l of lay.lines) {
+    let x = l.x;
+    for (const s of segs) {
+      const lo = Math.max(l.start, s.a), hi = Math.min(l.end, s.b);
+      if (hi <= lo) continue;
+      const text = content.slice(lo, hi);
+      const w = measure(text, font(s), t.letterSpacing);
+      out.push({
+        ...t, id: `${t.id}:${lo}`, runs: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
+        x, y: l.baseline - firstBaseline(t), w: w + t.fontSize, align: 'left',
+        fontWeight: s.style.weight, italic: s.style.italic, underline: s.style.underline, colour: s.style.colour,
+        ...(s.own.colour ? { fillPaint: undefined } : {}),
+      });
+      x += w + t.letterSpacing;
+    }
+  }
+  return out;
 }
 
 /** Width measurement with a canvas (browser). */
@@ -84,7 +139,8 @@ export function canvasMeasure(): Measure {
 export interface RenderOptions {
   measure: Measure;
   /** Outlined text paths by node id (for exports that must not depend on installed fonts). */
-  outlines?: Map<string, string>;
+  /** Text drawn as outlines: one path, or (mixed styles) one path per coloured part. */
+  outlines?: Map<string, string | OutlinePart[]>;
   /** Show hidden nodes faintly (never in exports). */
   showHidden?: boolean;
   /** Prefix for gradient, filter and clip ids, when one page shows the same node twice (thumbnails). */
@@ -201,7 +257,8 @@ function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]
       let fill = colour(n.colour);
       if (n.fillPaint) { const p = paintDefs(`${pre}-f`, n.fillPaint, n); defs.push(p.defs); fill = p.ref; }
       const outline = o.outlines?.get(n.id);
-      if (outline !== undefined) return `<path d="${outline}" fill="${fill}"/>`;
+      if (typeof outline === 'string') return `<path d="${outline}" fill="${fill}"/>`;
+      if (outline) return outline.map((part) => `<path d="${part.d}" fill="${part.colour ? colour(part.colour) : fill}"/>`).join('');
       const deco = n.underline ? ' text-decoration="underline"' : '';
       const ls = n.letterSpacing ? ` letter-spacing="${n2(n.letterSpacing)}"` : '';
       const head = `<text font-family="${esc(fontStack(n.fontFamily))}" font-size="${n2(n.fontSize)}" font-weight="${n.fontWeight}"${n.italic ? ' font-style="italic"' : ''} fill="${fill}"${ls}${deco} xml:space="preserve"`;
@@ -218,13 +275,29 @@ function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]
         return `${head.replace(ls, '')} text-anchor="middle">${spans}</text>`;
       }
       const lay = layoutText(n, o.measure);
+      const segs = hasRuns(n) ? segments(n) : null;
       const spans = lay.lines.map((l) => {
         const justify = n.align === 'justify' && !l.last && /\s/.test(l.text) ? ` textLength="${n2(n.w)}" lengthAdjust="spacing"` : '';
-        return `<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${esc(l.text) || ' '}</tspan>`;
+        const inner = segs ? styledSpans(content, l.start, l.end, segs) : esc(l.text);
+        return `<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${inner || ' '}</tspan>`;
       }).join('');
       return `${head}>${spans}</text>`;
     }
   }
+}
+
+/** One line of mixed-style text as nested tspans (only the parts that differ carry attributes). */
+function styledSpans(content: string, start: number, end: number, segs: Segment[]): string {
+  let out = '';
+  for (const s of segs) {
+    const lo = Math.max(start, s.a), hi = Math.min(end, s.b);
+    if (hi <= lo) continue;
+    const text = esc(content.slice(lo, hi));
+    const o = s.own;
+    const attrs = `${o.weight !== undefined ? ` font-weight="${o.weight}"` : ''}${o.italic !== undefined ? ` font-style="${o.italic ? 'italic' : 'normal'}"` : ''}${o.underline !== undefined ? ` text-decoration="${o.underline ? 'underline' : 'none'}"` : ''}${o.colour ? ` fill="${colour(o.colour)}"` : ''}`;
+    out += attrs ? `<tspan${attrs}>${text}</tspan>` : text;
+  }
+  return out;
 }
 
 /** The curve a text-on-path node follows, in artboard coordinates. */

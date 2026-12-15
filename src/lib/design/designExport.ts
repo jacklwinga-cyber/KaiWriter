@@ -20,10 +20,15 @@ async function exportMeasure(a: Artboard): Promise<Measure> {
   const stacks = new Map<string, FontStack>();
   const texts: TextNode[] = [];
   walk(a.children, (n) => { if (n.type === 'text') texts.push(n); });
+  const { cssFont } = await import('./render');
+  const { hasRuns, segments } = await import('./richText');
   for (const t of texts) {
-    const key = `${t.italic ? 'italic ' : ''}${t.fontWeight} ${t.fontSize}px`;
-    const font = `${key} ${(await import('./render')).fontStack(t.fontFamily)}`;
-    if (!stacks.has(font)) stacks.set(font, await loadFontStack(t.fontFamily, t.fontWeight, t.italic));
+    // Each style a text box uses (its own and its mixed-style parts) needs its own font file.
+    const styles = [{ weight: t.fontWeight, italic: t.italic }, ...(hasRuns(t) ? segments(t).map((s) => s.style) : [])];
+    for (const st of styles) {
+      const font = cssFont({ ...t, fontWeight: st.weight, italic: st.italic });
+      if (!stacks.has(font)) stacks.set(font, await loadFontStack(t.fontFamily, st.weight, st.italic));
+    }
   }
   return stackMeasure(stacks, base);
 }

@@ -8,6 +8,7 @@ import {
 } from '../../lib/design/model';
 import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
 import { fitText } from './fitText';
+import { remapRuns } from '../../lib/design/richText';
 import { ColourField, EffectsPanel, Num, PaintEditor, StrokeOptions } from './StylePanels';
 import { TextExtras } from './TextExtras';
 import { useLocalFontFamilies } from './useLocalFonts';
@@ -142,7 +143,7 @@ function moveByTo(m: DesignNode, x: number, y: number): DesignNode {
 function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextNode>) => void; fonts: string[]; api: EditorApi }) {
   const styles = api.brand ? (['heading', 'body', 'accent'] as const).map((k) => ({ k, f: api.brand!.typography[k] })) : [];
   return <>
-    <label className="kw-ds-text">Text<textarea rows={3} value={n.text} onChange={(e) => set({ text: e.target.value, name: e.target.value.split('\n')[0].slice(0, 30) || 'Text' })} /></label>
+    <label className="kw-ds-text">Text<textarea rows={3} value={n.text} onChange={(e) => set({ text: e.target.value, runs: remapRuns(n.text, e.target.value, n.runs, n), name: e.target.value.split('\n')[0].slice(0, 30) || 'Text' })} /></label>
     {styles.length > 0 && <div className="kw-ds-row" role="group" aria-label="Brand text styles">{styles.map(({ k, f }) => (
       <button key={k} type="button" className="kw-ds-mini" onClick={() => set({ fontFamily: f.family, fontWeight: f.weight, italic: f.style === 'italic', fontSize: f.sizePt, lineHeight: f.lineHeight, letterSpacing: f.letterSpacing, transform: f.transform })}>{k[0].toUpperCase() + k.slice(1)}</button>))}</div>}
     <label className="kw-ds-text">Font<select value={n.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })}>{fonts.map((f) => <option key={f} value={f}>{f.replace(/^KaiWriter /, '')}{PDF_SAFE.test(f) || f.startsWith('KaiWriter ') ? '' : ' *'}</option>)}</select></label>

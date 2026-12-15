@@ -1,10 +1,11 @@
 import { fitText } from './fitText';
+import { RichTextEditor } from './RichTextEditor';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import {
   absolutePoints, centre, findNode, makeShape, makeText, moveNode, nodeBounds, normaliseAngle, pathFromAbsolute, resizeNode, rotateNode, rotatePoint,
   snapBox, unionBounds, updateNode, removeNodes, addNodes, UNIT_PT, type Artboard, type Box, type DesignNode, type Guide, type PathNode, type TextNode,
 } from '../../lib/design/model';
-import { layoutText, nodeSvg, cssFont, type Measure } from '../../lib/design/render';
+import { nodeSvg, type Measure } from '../../lib/design/render';
 import type { EditorApi, PenState, View } from './editorTypes';
 import { freehandPoints, insertAnchor, setAnchorKind, splitPathAt, deleteAnchor } from '../../lib/design/geometry';
 import { Minimap, PointToolbar, Rulers } from './CanvasOverlays';
@@ -718,7 +719,7 @@ export function CanvasView({ api, view, setView, snapping, editingTextId, setEdi
       {iso && setIsolate && <div className="kw-ks-isobar" role="status">Inside {findNode(design, iso.id)?.node.name ?? 'group'} <button type="button" onClick={() => { setIsolate(null); api.select([iso.id]); }}>Exit</button></div>}
       {prefs.minimap && <Minimap artboards={design.artboards} view={view} size={size} setView={setView} />}
       {editingPath && editingPath.node.type === 'path' && <PointToolbar n={editingPath.node} index={pointSel} onAction={pointAction} />}
-      {editingText && editingText.node.type === 'text' && <TextEditor key={editingText.node.id} n={editingText.node} a={editingText.artboard} view={view} api={api} done={() => setEditingTextId(null)} />}
+      {editingText && editingText.node.type === 'text' && <RichTextEditor key={editingText.node.id} n={editingText.node} a={editingText.artboard} view={view} api={api} done={() => setEditingTextId(null)} />}
     </div>
   );
 }
@@ -759,28 +760,6 @@ function PenPreview({ pen, hover, design, z }: { pen: PenState; hover: { x: numb
       {hover && last && <line x1={last.x} y1={last.y} x2={hover.x - a.x} y2={hover.y - a.y} stroke="#2563EB" strokeDasharray={`${4 / z}`} strokeWidth={1 / z} />}
       {pts.map((p, i) => <rect key={i} x={p.x - 3 / z} y={p.y - 3 / z} width={6 / z} height={6 / z} fill={i === 0 ? '#2563EB' : '#fff'} stroke="#2563EB" strokeWidth={1 / z} />)}
     </g>
-  );
-}
-
-function TextEditor({ n, a, view, api, done }: { n: TextNode; a: Artboard; view: View; api: EditorApi; done: () => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [value, setValue] = useState(n.text);
-  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
-  const finish = () => {
-    if (!value.trim()) api.commit((d) => removeNodes(d, [n.id]));
-    else api.commit((d) => updateNode(d, n.id, (m) => fitText({ ...(m as TextNode), text: value, name: value.split('\n')[0].slice(0, 30) }, api.measure)));
-    done();
-  };
-  const lines = Math.max(1, layoutText({ ...n, text: value || ' ' }, api.measure).lines.length);
-  return (
-    <textarea ref={ref} className="kw-ds-text-editor" aria-label="Edit text" value={value} spellCheck
-      onChange={(e) => setValue(e.target.value)} onBlur={finish}
-      onKeyDown={(e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); finish(); } e.stopPropagation(); }}
-      style={{
-        left: (a.x + n.x) * view.zoom + view.x, top: (a.y + n.y) * view.zoom + view.y, width: n.w * view.zoom, height: lines * n.fontSize * n.lineHeight * view.zoom + 4,
-        font: cssFont({ ...n, fontSize: n.fontSize * view.zoom }), lineHeight: n.lineHeight, letterSpacing: `${n.letterSpacing * view.zoom}px`, color: n.colour,
-        textAlign: n.align === 'justify' ? 'justify' : n.align, textTransform: n.transform, transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
-      }} />
   );
 }
 

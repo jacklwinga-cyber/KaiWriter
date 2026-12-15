@@ -24,7 +24,7 @@ export function CanvasRewrite({ n, api }: { n: TextNode; api: EditorApi }) {
   const stale = result !== null && result.from !== n.text;
   const replace = () => {
     if (!result || stale) return;
-    api.commit((d) => updateNode(d, n.id, (m) => (m.type === 'text' ? fitText({ ...m, text: result.text, name: result.text.split('\n')[0].slice(0, 30) || 'Text' }, api.measure) : m)));
+    api.commit((d) => updateNode(d, n.id, (m) => (m.type === 'text' ? fitText({ ...m, text: result.text, runs: undefined, name: result.text.split('\n')[0].slice(0, 30) || 'Text' }, api.measure) : m)));
     setResult(null);
   };
   return (
