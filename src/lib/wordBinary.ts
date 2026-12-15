@@ -511,7 +511,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
 
   // Comments (annotations): PlcfandRef gives each comment's mark position and author; PlcfandTxt its text;
   // a ranged comment names a bookmark (SttbfAtnBkmk, PlcfAtnBkf, PlcfAtnBkl) holding the commented text.
-  const annotations: { ref: number; start: number; end: number; author: string; from: number; to: number }[] = [];
+  const annotations: { ref: number; start: number; end: number; author: string; from: number; to: number; date: number | null }[] = [];
   try {
     const [fcRef, lcbRef] = fcLcb(4);
     const n = (lcbRef - 4) / 34;
@@ -542,6 +542,15 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
       const [fcTxt, lcbTxt] = fcLcb(5);
       const txtCount = lcbTxt / 4;
       const atnStart = ccpText + ccpFtn + ccpHdd + ccpMcr;
+      // Word 2002 and later: each comment's date (AtrdExtra, 18-byte ATRDPost10 entries starting with a DTTM).
+      const [fcExtra, lcbExtra] = fcLcb(112);
+      const dateOf = (k: number): number | null => {
+        if ((k + 1) * 18 > lcbExtra) return null;
+        const v = table.u32(fcExtra + k * 18);
+        const min = v & 0x3f, hour = (v >> 6) & 0x1f, day = (v >> 11) & 0x1f, month = (v >> 16) & 0xf, year = ((v >>> 20) & 0x1ff) + 1900;
+        if (!day || !month || month > 12 || min > 59 || hour > 23) return null; // zero: no date
+        return Date.UTC(year, month - 1, day, hour, min);
+      };
       for (let k = 0; k < n; k += 1) {
         const ref = table.u32(fcRef + k * 4);
         const atrd = fcRef + (n + 1) * 4 + k * 30;
@@ -551,7 +560,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
         const [start, end] = range && range[0] <= range[1] && range[1] <= ref + 1 ? range : [ref, ref];
         if (k + 1 >= txtCount || ref > ccpText) continue;
         const from = atnStart + table.u32(fcTxt + k * 4), to = atnStart + table.u32(fcTxt + (k + 1) * 4);
-        annotations.push({ ref, start, end, author: owner?.trim() || initials.trim() || 'Unknown', from, to });
+        annotations.push({ ref, start, end, author: owner?.trim() || initials.trim() || 'Unknown', from, to, date: dateOf(k) });
       }
     }
   } catch { annotations.length = 0; }
@@ -817,7 +826,7 @@ function readDocument(stream: (name: string) => Bytes | null): WordBinaryResult 
       else if (code === 0x09) text += '\t';
       else if (code >= 0x20 && !cpx.spec && !cpx.del && !cpx.vanish) text += ch;
     }
-    return { wordId: String(k), author: a.author, date: Date.now(), text: text.trim(), paraId: null, parentWordId: null, done: false };
+    return { wordId: String(k), author: a.author, date: a.date ?? Date.now(), text: text.trim(), paraId: null, parentWordId: null, done: false };
   });
 
   warnings.push(`Imported Word 97–2003 text, headings, formatting, lists, tables, links, footnotes, endnotes, PNG or JPEG pictures, page size and margins${headerStories ? ', headers and footers' : ''}. Text boxes and drawn shapes are not imported; only the first section's page settings are used.`);
