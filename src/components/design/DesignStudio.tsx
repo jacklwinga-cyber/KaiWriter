@@ -3,6 +3,7 @@
  * align and layer, with snapping, undo, zoom, vector paths and typography — and exports
  * to SVG, PNG and vector PDF. Designs are saved on this device.
  */
+import { GeneratePanel } from './GeneratePanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ARTBOARD_PRESETS, addNodes, alignNodes, cloneNode, distributeNodes, findNode, groupNodes, makeImage, makeShape, makeText, moveNode,
@@ -344,6 +345,13 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   // ---- Designs ----
   const rename = (name: string) => commit((d) => ({ ...d, name: name.slice(0, 120) }));
   const newOne = (presetId: string) => {
+    if (presetId === 'demo:crimson') {
+      void import('../../lib/design/demoCrimsonHorizon').then(({ demoCrimsonHorizon }) => {
+        open(demoCrimsonHorizon());
+        setStatus('Opened “Beyond the Crimson Horizon” as a new design. Every object is editable; see the Layers tab.');
+      });
+      return;
+    }
     const p = ARTBOARD_PRESETS.find((x) => x.id === presetId) ?? ARTBOARD_PRESETS[0];
     open(newDesign(`${p.label}${brand ? ` · ${brand.name}` : ''}`, design.brandId, p));
     setStatus(`New ${p.label} design.`);
@@ -429,6 +437,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         <label className="kw-ds-text">New
           <select value="" onChange={(e) => e.target.value && newOne(e.target.value)} aria-label="New design">
             <option value="">New design…</option>
+            <optgroup label="Examples"><option value="demo:crimson">Beyond the Crimson Horizon (illustration)</option></optgroup>
             {[...new Set(ARTBOARD_PRESETS.map((p) => p.group))].map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
           </select>
         </label>
@@ -529,7 +538,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
             {([['library', 'Add'], ['layers', 'Layers'], ['artboards', 'Artboards']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
-          {side === 'library' && <><LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} /><ComponentsList api={api} /></>}
+          {side === 'library' && <><LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} /><ComponentsList api={api} /><GeneratePanel api={api} /></>}
           {side === 'layers' && <LayersPanel api={api} isolateId={isoNode ? isolateId : null} setIsolate={setIsolateId} />}
           {side === 'artboards' && <ArtboardsPanel api={api} zoomTo={zoomTo} />}
         </aside>

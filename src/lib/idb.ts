@@ -107,7 +107,8 @@ export function openDb(scope = owner): Promise<IDBDatabase> {
 export async function resetDatabaseForTests(): Promise<void> {
   const scopes = new Set(['guest', ...connections.keys()]);
   for (const scope of scopes) {
-    const db = await connections.get(scope)?.catch(() => null);
+    // A connection still opening (left by a test that ended mid-way) must not hold up the reset.
+    const db = await Promise.race([connections.get(scope)?.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1000))]);
     db?.close();
     await new Promise<void>((resolve, reject) => {
       const req = indexedDB.deleteDatabase(scope === 'guest' ? DB_NAME : `${DB_NAME}:${scope}`);

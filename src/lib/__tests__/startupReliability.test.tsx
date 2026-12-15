@@ -6,7 +6,9 @@ import {withTimeout} from '../withTimeout';
 const mocks=vi.hoisted(()=>({session:vi.fn(),details:vi.fn(),merge:vi.fn(),flush:vi.fn(async()=>{})}));
 vi.mock('../supabase',()=>({isSupabaseConfigured:()=>true,getSupabase:()=>({auth:{getSession:mocks.session,onAuthStateChange:()=>({data:{subscription:{unsubscribe:()=>{}}}})}})}));
 vi.mock('../cloudSync',()=>({fetchSubscriptionDetails:mocks.details,mergeCloudIntoLocal:mocks.merge,flushSyncQueue:mocks.flush}));
-beforeEach(()=>{vi.useFakeTimers();localStorage.clear();sessionStorage.clear();mocks.session.mockReset();mocks.details.mockImplementation(()=>new Promise(()=>{}));mocks.merge.mockImplementation(()=>new Promise(()=>{}));});
+// Fake only the timers under test: the in-memory database finishes its work with setImmediate,
+// and faking that left a database open half-way, so the next test's reset waited forever.
+beforeEach(()=>{vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','Date']});localStorage.clear();sessionStorage.clear();mocks.session.mockReset();mocks.details.mockImplementation(()=>new Promise(()=>{}));mocks.merge.mockImplementation(()=>new Promise(()=>{}));});
 afterEach(()=>{cleanup();vi.clearAllTimers();vi.useRealTimers();});
 describe('workspace availability during cloud failures',()=>{
  it('opens the local workspace even when account details and cloud sync never answer',async()=>{
