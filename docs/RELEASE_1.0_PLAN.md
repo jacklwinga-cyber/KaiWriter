@@ -68,6 +68,11 @@ the repository, the test run, the build or the hosting settings. Nothing is esti
 - Profile with 1,000, 5,000 and 10,000 KaiStudio objects and 200-page documents against the numbers already recorded in `docs/KAISTUDIO.md` and the Stage AM report.
 - Fix what the profiles show.
 
+### Stage 4 results (15 December 2026)
+- `docs/KAIHUB_INTEGRATION.md`: the KaiBrand Kit and KaiProofread contracts, versioning rules, privacy rules and what is verified.
+- Contract tests: `packages/kaibrand-kit/test/contract.test.ts` (fingerprint of the reader that other apps copy, unknown fields ignored, newer versions refused, README field list) and `packages/kaiproofread/test/contract.test.ts` (one version everywhere, result shape pinned, no network).
+- The KaiInvoice and KaiNotes copies of the kit reader were compared with the source: identical.
+
 ### Stage 4: KaiBrand and KaiHub (P2)
 - KaiBrand Kit v1 already round-trips into KaiInvoice (merged) and KaiNotes (merged).
 - Next: an integration contract document and versioning rules for the KaiProofread package.
