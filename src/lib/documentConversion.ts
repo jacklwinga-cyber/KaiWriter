@@ -9,7 +9,7 @@ import {sanitizeDocumentHtml} from './sanitizeDocumentHtml';
 const docx=()=>import('./exportDocx');
 export type ConversionFormat='docx'|'pdf'|'txt'|'html';
 export type PdfWordMode='editable'|'appearance'|'ocr';
-export const CONVERSION_ACCEPT='.pdf,.docx,.odt,.kaiwriter,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp';
+export const CONVERSION_ACCEPT='.pdf,.docx,.odt,.rtf,.kaiwriter,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp';
 export function conversionFormats(name:string):ConversionFormat[]{const extension=name.split('.').pop()?.toLowerCase();return extension==='pdf'?['docx','txt']:['pdf','docx','txt','html'];}
 export async function pdfToWordState(file:File,mode:PdfWordMode,signal?:AbortSignal,progress?:(message:string)=>void){
  const runtime=await loadPdfRuntime();const task=runtime.getDocument({data:new Uint8Array(await file.arrayBuffer()),useSystemFonts:true});

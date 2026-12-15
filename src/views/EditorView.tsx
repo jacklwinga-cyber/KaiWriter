@@ -525,7 +525,7 @@ function EditorLayout({
         onExportReview={()=>{void import('../lib/reviewExport').then(m=>m.exportReviewCopy(editor,documentName,documentId)).catch(e=>setActionMessage(String(e)));}}
         onCheckDocument={runChecks}
         onExportDocx={() => void handleExportDocx()}
-        onExportFormat={format=>{void import('../lib/exportDocument').then(m=>m.exportDocument(editor,documentName,format)).then(saved=>setActionMessage(saved?(format==='md'?'Markdown exported. Tables, images and page layout may be simplified; keep a DOCX or KaiWriter copy.':'HTML exported with embedded images. Review its appearance before sharing.'):'Export cancelled.')).catch(e=>setActionMessage(e instanceof Error?e.message:'Export failed.'));}}
+        onExportFormat={format=>{void import('../lib/exportDocument').then(m=>m.exportDocument(editor,documentName,format)).then(saved=>setActionMessage(saved?(format==='rtf'?'Rich Text exported. Fonts, colours, page layout and comments are not included; keep a DOCX or KaiWriter copy.':format==='md'?'Markdown exported. Tables, images and page layout may be simplified; keep a DOCX or KaiWriter copy.':'HTML exported with embedded images. Review its appearance before sharing.'):'Export cancelled.')).catch(e=>setActionMessage(e instanceof Error?e.message:'Export failed.'));}}
         onExportTxt={handleExportTxt}
         onExportPdf={handleExportPdf}
         onRequestUpgrade={() => setIsUpgradeOpen(true)}

@@ -16,7 +16,7 @@ what is known to be lost.
 | Plain text (.txt) | Yes | Yes | Words and paragraphs only. |
 | OpenDocument (.odt) | Yes | No | Text, headings, lists, tables and embedded pictures. Not part of the round-trip corpus, because KaiWriter cannot save .odt. |
 | KaiWriter (.kaiwriter) | Yes | Yes | Complete: everything in the document. |
-| RTF | No | No | Not supported. Save as .docx from the other application. |
+| Rich Text (.rtf) | Yes | Yes | Paragraphs, headings (Word's heading styles), bold, italic, underline, strikethrough, superscript, subscript, alignment, lists, tables, links, footnotes and endnotes, PNG and JPEG pictures, page breaks, quotes and a table of contents (as Word's TOC field). Opens RTF from KaiWriter, Word, LibreOffice, TextEdit and WordPad. |
 
 ## The test corpus
 
@@ -26,7 +26,7 @@ what is known to be lost.
 - **5 files saved by Microsoft Word** (`fixtures/docx/genuine-word`), from the Apache POI project's test data.
 - **11 realistic business documents** (`fixtures/corpus`, made by `scripts/generate-corpus.py` with python-docx): a business letter, an invoice with a totals table, a CV with bullet lists, meeting minutes with numbered actions, an academic essay with a quote and references, a policy with two-level numbering, a two-column newsletter, a report with a picture, caption and a landscape appendix, a contract with numbered clauses and a signature table, multilingual text (French, German, Polish, Czech, Greek, Russian, Japanese, Arabic, symbols), and a 20-page handbook with 48 headings.
 
-Each file is opened, then saved and reopened as Word, HTML, Markdown and plain text.
+Each file is opened, then saved and reopened as Word, HTML, Markdown, Rich Text and plain text.
 After each round trip the test compares: every word in order, and the number of
 headings, tables, list items, pictures and quotes, and the text of every footnote and
 endnote. Any difference not listed below fails the test.
@@ -42,6 +42,7 @@ that Update Table refreshes.
 | Plain text | Everything except the words and paragraph breaks: headings, lists, tables, pictures, notes, formatting. |
 | Markdown | Page layout, colours, fonts, alignment, comments, merged table cells (split so columns line up), picture sizes and positions. Tracked changes are saved as if accepted. |
 | HTML | Page layout, headers and footers, comments. Tracked changes are saved as if accepted. |
+| Rich Text | Fonts, colours, highlighting, page layout, headers and footers, comments, merged table cells, picture positions, and pictures other than PNG and JPEG (EMF and WMF pictures in RTF from other programs are left out, and the import report counts them). Tracked changes are saved as if accepted. |
 | Word | Features KaiWriter has no equivalent for, such as SmartArt editing, macros and embedded fonts, are listed in the import report shown after opening a Word file. |
 
 The test checks structure and text. It does not compare how pages look, such as

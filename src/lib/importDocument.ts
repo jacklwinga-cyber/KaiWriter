@@ -142,12 +142,20 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   const {importOpenDocument}=await import('./openDocument');
   content=htmlToEditorState(await importOpenDocument(await file.arrayBuffer()));
   warnings.push('Imported OpenDocument text, headings, lists, tables and embedded images. Review styles, page layout, comments and fields against your original.');
+ } else if(ext==='rtf') {
+  const {rtfToHtml}=await import('./rtfDocument');
+  // RTF is 7-bit text; read it byte for byte so \'hh escapes and any stray 8-bit bytes survive.
+  const bytes=new Uint8Array(await file.arrayBuffer());let raw='';for(let k=0;k<bytes.length;k+=0x8000)raw+=String.fromCharCode(...bytes.subarray(k,k+0x8000));
+  const {html,unsupportedPictures}=rtfToHtml(raw);
+  content=htmlToEditorState(html);
+  warnings.push('Imported Rich Text paragraphs, headings, formatting, lists, tables, links, footnotes and PNG or JPEG pictures. Fonts, colours, page layout and comments are not imported.');
+  if(unsupportedPictures)warnings.push(`${unsupportedPictures} picture${unsupportedPictures===1?' is':'s are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures===1?'was':'were'} left out.`);
  } else if(ext==='txt') content=b.buildEditorState(...(await readDocumentText(file)).split(/\r\n?|\n/).map(t=>b.paragraph(b.text(t))));
  else if(ext==='md'||ext==='markdown') {
   const {markdownToEditorState}=await import('./markdownDocument');
   content=markdownToEditorState(await readDocumentText(file));
  } else if(ext==='html'||ext==='htm') {content=htmlToEditorState(await readDocumentText(file));warnings.push('External images and unsafe HTML were removed.');}
- else throw new Error('Choose a DOCX, ODT, KaiWriter, TXT, Markdown or HTML document. PDF, RTF and legacy .doc files need conversion to DOCX first. Legacy .doc files need to be saved as .docx first.');
+ else throw new Error('Choose a DOCX, ODT, RTF, KaiWriter, TXT, Markdown or HTML document. Legacy .doc files need to be saved as .docx or .rtf first.');
  validateDocumentContent(content);
  return {content,name:file.name.replace(/\.[^.]+$/,''),warnings,pageLayout,...(comments?.length?{comments}:{})};
 }
@@ -156,7 +164,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
 export async function importDocumentFile(file:File,signal?:AbortSignal,onProgress?:(message:string)=>void):Promise<ImportedDocument>{
  if(signal?.aborted)throw new Error('Opening cancelled.');
  if(file.size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
- if(!/\.(docx|odt)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
+ if(!/\.(docx|odt|rtf)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
  const {importCacheKey,cachedImport,cacheImport}=await import('./importCache');
  onProgress?.('Reading and identifying this document…');const bytes=await file.arrayBuffer();const key=await importCacheKey(bytes,file.name);const cached=await cachedImport(key);
  if(signal?.aborted)throw new Error('Opening cancelled.');
