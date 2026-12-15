@@ -17,3 +17,9 @@ tables, list items, pictures, quotes and notes as the original .docx.
 `headers/firstoddeven.docx` was made for these tests (different first page, odd and even
 headers, custom margins, Roman page numbers starting at 3); `firstoddeven.doc` is LibreOffice's
 .doc of it. The .doc must give the same headers, footers and page settings as the .docx.
+
+`shapes/lines.docx` was made for these tests (a flat line and four diagonal lines with flips
+and arrowheads); `lines.doc` is LibreOffice's .doc of it. `shapes/shapes.doc` is LibreOffice's
+.doc of twelve rectangles, with each shape's type number then set to a different Word shape
+(oval, right arrow, star, can, pentagon, left, down, up and left-right arrows, lightning
+bolt, flowchart process and terminator); LibreOffice reads those numbers as the same shapes.

@@ -20,6 +20,9 @@ export type ShapeKind =
   | 'calloutRect' | 'calloutRound' | 'calloutOval';
 export type ChartKind = 'column' | 'bar' | 'line' | 'pie';
 export type TextAlign = 'left' | 'center' | 'right';
+/** Which way a line or arrow runs across its box: start to end, the arrowhead at the end. */
+export type LineDir = 'ltr' | 'rtl' | 'ttb' | 'btt' | 'tl-br' | 'br-tl' | 'bl-tr' | 'tr-bl';
+const LINE_DIRS: LineDir[] = ['ltr', 'rtl', 'ttb', 'btt', 'tl-br', 'br-tl', 'bl-tr', 'tr-bl'];
 
 export interface ShapeDrawing {
   kind: 'shape';
@@ -36,6 +39,8 @@ export interface ShapeDrawing {
   align: TextAlign;
   /** A soft shadow under the shape (or WordArt text). */
   shadow?: boolean;
+  /** Lines and arrows only: the direction across the box (left to right when absent). */
+  dir?: LineDir;
 }
 
 export interface ChartSeries { name: string; values: number[] }
@@ -194,6 +199,7 @@ export function normalizeDrawing(v: unknown): Drawing | null {
       bold: d.bold === true,
       align: d.align === 'left' || d.align === 'right' || d.align === 'center' ? d.align : base.align,
       ...(d.shadow === true ? { shadow: true } : {}),
+      ...(isLineShape(shape) && LINE_DIRS.includes(d.dir as LineDir) && d.dir !== 'ltr' ? { dir: d.dir as LineDir } : {}),
     };
   }
   if (d.kind === 'smartart') return normalizeSmartArt(d);
@@ -246,6 +252,21 @@ function shapeBody(d: ShapeDrawing, w: number, h: number, measure: Measure): str
   return d.shadow ? `${SHADOW}<g filter="url(#kw-shadow)">${body}</g>` : body;
 }
 
+/** A line's start and end points in its box, inset by half the line width. */
+function linePoints(dir: LineDir, w: number, h: number, i: number): [number, number, number, number] {
+  const L = i, R = w - i, T = i, B = h - i, X = w / 2, Y = h / 2;
+  switch (dir) {
+    case 'rtl': return [R, Y, L, Y];
+    case 'ttb': return [X, T, X, B];
+    case 'btt': return [X, B, X, T];
+    case 'tl-br': return [L, T, R, B];
+    case 'br-tl': return [R, B, L, T];
+    case 'bl-tr': return [L, B, R, T];
+    case 'tr-bl': return [R, T, L, B];
+    default: return [L, Y, R, Y];
+  }
+}
+
 function shapeOutline(d: ShapeDrawing, w: number, h: number, measure: Measure): string {
   const sw = d.stroke ? d.strokeWidth : 0;
   const i = sw / 2;
@@ -260,14 +281,17 @@ function shapeOutline(d: ShapeDrawing, w: number, h: number, measure: Measure): 
     case 'line':
     case 'arrow':
     case 'doubleArrow': {
-      const y = h / 2;
       const head = Math.max(6, sw * 4);
       const color = d.stroke ?? '#000000';
-      const end = d.shape === 'line' ? w - i : w - i - head;
-      const start = d.shape === 'doubleArrow' ? i + head : i;
-      const right = d.shape !== 'line' ? `<polygon points="${w - i},${y} ${w - i - head},${y - head / 2} ${w - i - head},${y + head / 2}" fill="${color}"/>` : '';
-      const left = d.shape === 'doubleArrow' ? `<polygon points="${i},${y} ${i + head},${y - head / 2} ${i + head},${y + head / 2}" fill="${color}"/>` : '';
-      return `<line x1="${start}" y1="${y}" x2="${end}" y2="${y}" stroke="${color}" stroke-width="${Math.max(sw, 0.5)}"/>${right}${left}`;
+      const [x1, y1, x2, y2] = linePoints(d.dir ?? 'ltr', w, h, i);
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+      const n = (v: number) => Math.round(v * 100) / 100;
+      const tip = (x: number, y: number, dx: number, dy: number) => `<polygon points="${n(x)},${n(y)} ${n(x - dx * head - dy * head / 2)},${n(y - dy * head + dx * head / 2)} ${n(x - dx * head + dy * head / 2)},${n(y - dy * head - dx * head / 2)}" fill="${color}"/>`;
+      const endCut = d.shape === 'line' ? 0 : head, startCut = d.shape === 'doubleArrow' ? head : 0;
+      const right = d.shape !== 'line' ? tip(x2, y2, ux, uy) : '';
+      const left = d.shape === 'doubleArrow' ? tip(x1, y1, -ux, -uy) : '';
+      return `<line x1="${n(x1 + ux * startCut)}" y1="${n(y1 + uy * startCut)}" x2="${n(x2 - ux * endCut)}" y2="${n(y2 - uy * endCut)}" stroke="${color}" stroke-width="${Math.max(sw, 0.5)}"/>${right}${left}`;
     }
     case 'wordart':
       return wordArtText(d, w, h, measure);

@@ -214,6 +214,8 @@ function imageNode(p: Placed): JsonNode | null {
   return {
     type: 'image', version: 1, altText: drawingAltText(drawing), src: DRAWING_PLACEHOLDER, width, height, maxWidth: 2000,
     layout: { wrap, align, offsetX: Number(p.offsetX) || 0, offsetY: Number(p.offsetY) || 0 },
+    // In front of or behind the text, a drawing is drawn where Word anchors it (the editor's position offset).
+    ...(wrap === 'front' || wrap === 'behind' ? { offsetX: Math.round(Number(p.offsetX)) || 0, offsetY: Math.round(Number(p.offsetY)) || 0 } : {}),
     alignment: wrap === 'square' ? (align === 'right' ? 'right' : 'left') : wrap === 'topBottom' ? align : 'inline',
     drawing,
   };
