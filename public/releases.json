@@ -7,6 +7,9 @@
   "changes": [
     "Print Studio keeps its settings; Logo, Business Card and Print Studio data stays in its own workspace",
     "Crash copies of very large documents and designs are kept instead of being dropped; storage-use warning",
+    "Word list styles, quotes and footnotes are kept in more formats",
+    "PDF export of short, picture-heavy documents is about three times faster",
+    "Justified mixed-style text in KaiStudio PDFs",
     "Curved, vertical and gradient text in KaiStudio PDFs is sharp vector artwork",
     "Security updates for the HTML sanitiser, e-mail reader, router and validation libraries"
   ],
