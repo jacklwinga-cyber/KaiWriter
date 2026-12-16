@@ -3,6 +3,8 @@
  * align and layer, with snapping, undo, zoom, vector paths and typography — and exports
  * to SVG, PNG and vector PDF. Designs are saved on this device.
  */
+import { CalendarDialog, type CalendarChoice } from './CalendarDialog';
+import { PLANNER_KINDS, themeFromBrand } from '../../lib/design/calendars';
 import { GeneratePanel } from './GeneratePanel';
 import { AiStudioPanel } from './AiStudioPanel';
 import { FORMAT_EXT, FORMAT_LABELS, exportTargets, pixelSize, uniqueNames, type ExportFormat, type ExportScope } from '../../lib/design/exportPlan';
@@ -72,6 +74,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   const [isolateId, setIsolateId] = useState<string | null>(null);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState<CalendarChoice | null>(null);
   const [recovery, setRecovery] = useState<RecoveryDraft | null>(null);
   const thumbs = useRef(new Map<string, { at: number; url: string }>());
   const lastVersion = useRef(new Map<string, number>());
@@ -425,6 +428,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
   // ---- Designs ----
   const rename = (name: string) => commit((d) => ({ ...d, name: name.slice(0, 120) }));
   const newOne = (presetId: string) => {
+    if (presetId.startsWith('cal:')) { setCalendarOpen(presetId.slice(4) as CalendarChoice); return; }
     if (presetId === 'demo:crimson') {
       void import('../../lib/design/demoCrimsonHorizon').then(({ demoCrimsonHorizon }) => {
         open(demoCrimsonHorizon());
@@ -540,6 +544,10 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
           <select value="" onChange={(e) => e.target.value && newOne(e.target.value)} aria-label="New design">
             <option value="">New design…</option>
             <optgroup label="Examples"><option value="demo:crimson">Beyond the Crimson Horizon (illustration)</option></optgroup>
+            <optgroup label="Calendars and planners">
+              <option value="cal:calendar">Calendar, a month per page…</option><option value="cal:year">Year on one page…</option>
+              {PLANNER_KINDS.map(([k, l]) => <option key={k} value={`cal:${k}`}>{l}…</option>)}
+            </optgroup>
             {[...new Set(ARTBOARD_PRESETS.map((p) => p.group))].map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
           </select>
         </label>
@@ -574,6 +582,8 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         onOpen={(d) => { open(d); setProjectsOpen(false); setStatus(`Opened ${d.name}.`); }}
         onSave={async (d) => { await saveDesign(d); if (d.id === design.id) commit((x) => ({ ...x, folder: d.folder })); await refreshLists(); }}
         onDelete={async (d) => { await deleteDesign(d.id); await refreshLists(); setStatus(`Deleted ${d.name}.`); }} />}
+      {calendarOpen && <CalendarDialog initial={calendarOpen} theme={themeFromBrand(brand)} brandName={brand?.name ?? null} onClose={() => setCalendarOpen(null)}
+        onCreate={(d, summary) => { open({ ...d, brandId: design.brandId }); setCalendarOpen(null); setStatus(`${summary} Every date and box can be edited; Export makes a print-ready PDF.`); }} />}
       {versionsOpen && <VersionsDialog design={design} onClose={() => setVersionsOpen(false)} onRestore={(v) => void restoreVersion(v)}
         onOpenCopy={(v) => { open(versionAsCopy(v)); setVersionsOpen(false); setStatus('Opened the version as a new design.'); }} />}
       {balanceOpen && <BalancePanel artboard={artboard} onClose={() => setBalanceOpen(false)} onSelect={(nodeId) => setSelection([nodeId])} />}

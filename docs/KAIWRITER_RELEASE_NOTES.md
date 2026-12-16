@@ -52,6 +52,15 @@
   business, technology, and academic and science words the spelling dictionary does not know.
   Each is a dictionary add-on you can switch off, export or remove.
 
+### Calendars and planners (KaiStudio)
+- **New design ▸ Calendars and planners** makes a calendar (a month per page, 1–24 months, with
+  an optional photo space and ISO week numbers) or a year on one page, and weekly, daily,
+  monthly, to-do, habit and meal planners with as many pages as you need.
+- Weeks start on Monday or Sunday; UK bank holidays for England and Wales, Scotland or Northern
+  Ireland are marked, with substitute days. A4, A5, A3 and US Letter, portrait or landscape.
+- With a brand chosen, it uses the brand's colours and fonts. Every date, box and line is an
+  ordinary object you can edit, and Export makes a print-ready PDF.
+
 ### Sentence-level grammar (KaiProofread 1.2)
 - **Grammar now reads whole sentences**, tagging each word (pronoun, verb form, determiner …) so
   it can fix mistakes a word list cannot: “I seen” → “saw”, “has wrote” → “written”, “Did you
