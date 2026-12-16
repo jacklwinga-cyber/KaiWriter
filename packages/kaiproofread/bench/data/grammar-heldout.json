@@ -1,0 +1,621 @@
+{
+ "about": "Held-out grammar cases written after the L4 rules, never used to tune them. Each wrong sentence has its corrected twin; controls are correct sentences that look like the patterns. Written for KaiProofread; CC0.",
+ "cases": [
+  {
+   "category": "agreement",
+   "wrong": "My colleagues was very helpful.",
+   "right": "My colleagues were very helpful.",
+   "original": "was",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "The figures is higher this year.",
+   "right": "The figures are higher this year.",
+   "original": "is",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "She have two sisters.",
+   "right": "She has two sisters.",
+   "original": "have",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "He don't know the answer.",
+   "right": "He doesn't know the answer.",
+   "original": "don't",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "There is several options available.",
+   "right": "There are several options available.",
+   "original": "is",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "One of the windows are broken.",
+   "right": "One of the windows is broken.",
+   "original": "are",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "Either of them have the key.",
+   "right": "Either of them has the key.",
+   "original": "have",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "She work in a hospital.",
+   "right": "She works in a hospital.",
+   "original": "work",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "He play football on Sundays.",
+   "right": "He plays football on Sundays.",
+   "original": "play",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "We was in the garden.",
+   "right": "We were in the garden.",
+   "original": "was",
+   "correction": ""
+  },
+  {
+   "category": "its-its",
+   "wrong": "The council published it's budget.",
+   "right": "The council published its budget.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "its-its",
+   "wrong": "The bird hurt it's wing.",
+   "right": "The bird hurt its wing.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "its-its",
+   "wrong": "Its been a long week.",
+   "right": "It's been a long week.",
+   "original": "Its",
+   "correction": ""
+  },
+  {
+   "category": "your-youre",
+   "wrong": "Your not allowed to park here.",
+   "right": "You're not allowed to park here.",
+   "original": "Your",
+   "correction": ""
+  },
+  {
+   "category": "your-youre",
+   "wrong": "I hope your feeling better.",
+   "right": "I hope you're feeling better.",
+   "original": "your",
+   "correction": ""
+  },
+  {
+   "category": "your-youre",
+   "wrong": "Your so kind to help.",
+   "right": "You're so kind to help.",
+   "original": "Your",
+   "correction": ""
+  },
+  {
+   "category": "their-there",
+   "wrong": "Their not coming tonight.",
+   "right": "They're not coming tonight.",
+   "original": "Their",
+   "correction": ""
+  },
+  {
+   "category": "their-there",
+   "wrong": "Put the boxes in their.",
+   "right": "Put the boxes in there.",
+   "original": "their",
+   "correction": ""
+  },
+  {
+   "category": "their-there",
+   "wrong": "They're car broke down.",
+   "right": "Their car broke down.",
+   "original": "They're",
+   "correction": ""
+  },
+  {
+   "category": "than-then",
+   "wrong": "This route is shorter then the other one.",
+   "right": "This route is shorter than the other one.",
+   "original": "then",
+   "correction": ""
+  },
+  {
+   "category": "than-then",
+   "wrong": "It costs more then we expected.",
+   "right": "It costs more than we expected.",
+   "original": "then",
+   "correction": ""
+  },
+  {
+   "category": "than-then",
+   "wrong": "He is older then me.",
+   "right": "He is older than me.",
+   "original": "then",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "Whose ready to start?",
+   "right": "Who's ready to start?",
+   "original": "Whose",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "The cat jumped off of the sofa.",
+   "right": "The cat jumped off the sofa.",
+   "original": "off of",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "I check my email everyday.",
+   "right": "I check my email every day.",
+   "original": "everyday",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "Can you advice us on this?",
+   "right": "Can you advise us on this?",
+   "original": "advice",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "The principle source of income is rent.",
+   "right": "The principal source of income is rent.",
+   "original": "principle",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "Don't loose the receipt.",
+   "right": "Don't lose the receipt.",
+   "original": "loose",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "There are less cars on Sundays.",
+   "right": "There are fewer cars on Sundays.",
+   "original": "less",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "They seen the accident.",
+   "right": "They saw the accident.",
+   "original": "seen",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "We have went there before.",
+   "right": "We have gone there before.",
+   "original": "went",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "She has drank all the milk.",
+   "right": "She has drunk all the milk.",
+   "original": "drank",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "He has broke the window.",
+   "right": "He has broken the window.",
+   "original": "broke",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "You should goes now.",
+   "right": "You should go now.",
+   "original": "goes",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "They did came late.",
+   "right": "They did come late.",
+   "original": "came",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "I am agree with this plan.",
+   "right": "I agree with this plan.",
+   "original": "am agree",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "This box is more heavier than that one.",
+   "right": "This box is heavier than that one.",
+   "original": "more heavier",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "Ours is the most cheapest offer.",
+   "right": "Ours is the cheapest offer.",
+   "original": "most cheapest",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "Her work is more better now.",
+   "right": "Her work is better now.",
+   "original": "more better",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Me and her are friends.",
+   "right": "She and I are friends.",
+   "original": "Me and her",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "This is for you and I.",
+   "right": "This is for you and me.",
+   "original": "I",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Me and them met at noon.",
+   "right": "They and I met at noon.",
+   "original": "Me and them",
+   "correction": ""
+  },
+  {
+   "category": "noun-form",
+   "wrong": "We need more equipments.",
+   "right": "We need more equipment.",
+   "original": "equipments",
+   "correction": ""
+  },
+  {
+   "category": "noun-form",
+   "wrong": "Thanks for the advices.",
+   "right": "Thanks for the advice.",
+   "original": "advices",
+   "correction": ""
+  },
+  {
+   "category": "noun-form",
+   "wrong": "He is the men we met.",
+   "right": "He is the man we met.",
+   "original": "men",
+   "correction": ""
+  },
+  {
+   "category": "word-choice",
+   "wrong": "Can you borrow him your car?",
+   "right": "Can you lend him your car?",
+   "original": "borrow",
+   "correction": ""
+  },
+  {
+   "category": "word-choice",
+   "wrong": "They discussed about prices.",
+   "right": "They discussed prices.",
+   "original": "discussed about",
+   "correction": ""
+  },
+  {
+   "category": "word-choice",
+   "wrong": "She recommended me to apply.",
+   "right": "She recommended that I apply.",
+   "original": "recommended me to",
+   "correction": ""
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "Lets start the meeting.",
+   "right": "Let's start the meeting.",
+   "original": "Lets",
+   "correction": ""
+  },
+  {
+   "category": "conditional",
+   "wrong": "If we would have left earlier, we would have caught it.",
+   "right": "If we had left earlier, we would have caught it.",
+   "original": "would have left",
+   "correction": ""
+  },
+  {
+   "category": "spacing",
+   "wrong": "We finished early.then we went home.",
+   "right": "We finished early. Then we went home.",
+   "original": "early.then",
+   "correction": ""
+  },
+  {
+   "category": "comma-splice",
+   "wrong": "The office is closed, it will open on Monday.",
+   "right": "The office is closed; it will open on Monday.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "modal-of",
+   "wrong": "They might of forgotten.",
+   "right": "They might have forgotten.",
+   "original": "of",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "We waited for a hour.",
+   "right": "We waited for an hour.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "It was an unique chance.",
+   "right": "It was a unique chance.",
+   "original": "an",
+   "correction": ""
+  },
+  {
+   "category": "misheard",
+   "wrong": "It is a doggy-dog world.",
+   "right": "It is a dog-eat-dog world.",
+   "original": "doggy-dog",
+   "correction": ""
+  },
+  {
+   "category": "repeated",
+   "wrong": "Please send it to to the team.",
+   "right": "Please send it to the team.",
+   "original": "to to",
+   "correction": ""
+  },
+  {
+   "category": "capitals",
+   "wrong": "yesterday i called them.",
+   "right": "Yesterday I called them.",
+   "original": "i",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The data is clear.",
+   "right": "The data is clear.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Its colour has faded over the years.",
+   "right": "Its colour has faded over the years.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "It's the best plan we have.",
+   "right": "It's the best plan we have.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Your right hand is cold.",
+   "right": "Your right hand is cold.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Their going rate is too high.",
+   "right": "Their going rate is too high.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "There is one reason only.",
+   "right": "There is one reason only.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "She insisted that he go home.",
+   "right": "She insisted that he go home.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Let it go.",
+   "right": "Let it go.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Did he go to school?",
+   "right": "Did he go to school?",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "He saw the film; she had seen it already.",
+   "right": "He saw the film; she had seen it already.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The news is good.",
+   "right": "The news is good.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "If it rains, it is cancelled.",
+   "right": "If it rains, it is cancelled.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "When the shop closes, it is quiet.",
+   "right": "When the shop closes, it is quiet.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We were better then than we are now.",
+   "right": "We were better then than we are now.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The everyday tasks take time.",
+   "right": "The everyday tasks take time.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I need your advice on this.",
+   "right": "I need your advice on this.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The principle of fairness matters.",
+   "right": "The principle of fairness matters.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Whose bag is this?",
+   "right": "Whose bag is this?",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Lets and hindrances were recorded in the lease.",
+   "right": "Lets and hindrances were recorded in the lease.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Indigenous peoples have their own laws.",
+   "right": "Indigenous peoples have their own laws.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Each of them has a key.",
+   "right": "Each of them has a key.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Me and my shadow is a song title.",
+   "right": "Me and my shadow is a song title.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "He did go to school.",
+   "right": "He did go to school.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "They have written three reports.",
+   "right": "They have written three reports.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Between you and me, it failed.",
+   "right": "Between you and me, it failed.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The results show a clear trend.",
+   "right": "The results show a clear trend.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "She is the woman in charge.",
+   "right": "She is the woman in charge.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Who's ready?",
+   "right": "Who's ready?",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I lend books to my friends.",
+   "right": "I lend books to my friends.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Having seen the film, I left.",
+   "right": "Having seen the film, I left.",
+   "original": "",
+   "correction": ""
+  }
+ ]
+}

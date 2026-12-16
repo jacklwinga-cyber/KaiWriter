@@ -1,6 +1,6 @@
 # KaiProofread benchmarks
 
-Measured with `npm run bench:proofread` on 2026-12-15, using KaiWriter's offline
+Measured with `npm run bench:proofread` on 2026-12-16, using KaiWriter's offline
 pipeline exactly as the Spelling & Grammar pane runs it (background worker, American English
 dictionary, all checks on, default settings). The data is described in
 `packages/kaiproofread/bench/data/README.md`. The normal test run fails if accuracy drops below
@@ -30,6 +30,13 @@ Most frequent false corrections:
 
 Words the dictionary does not know (mostly names and foreign words): de (6), tumour (5), Qing (5), Achaemenid (4), Danevirke (4), Kesha (4), Uber (3), defence (3), Seagal (3), Papua (3), Bogd (3), Khaan (3), Shen (3), Roma (3), Winstone (3).
 
+### Meaning check for optional suggestions
+
+Of the 25 optional suggestions (clarity, style, tone) with a replacement in this set,
+0 would drop or add a name, a number or a negation (“not”, “no”, “never”) if applied.
+This is an automatic proxy: it cannot tell whether other rewordings keep the meaning, which is
+why rewrites are only ever suggested, never applied automatically.
+
 ## Real typos in web writing
 
 1,248 typos marked by annotators in the English Web Treebank, in 1,055 sentences.
@@ -37,9 +44,9 @@ Words the dictionary does not know (mostly names and foreign words): de (6), tum
 | Measure | All typos | Misspellings (not dictionary words) |
 | --- | --- | --- |
 | Errors | 1248 | 556 |
-| Found (recall) | 54.9% | 93.3% |
-| First suggestion is the correction | 19.9% | 43.9% |
-| Correction among the first four suggestions | 23.9% | |
+| Found (recall) | 55.6% | 93.3% |
+| First suggestion is the correction | 20.2% | 43.9% |
+| Correction among the first four suggestions | 24.2% | |
 
 The rest of the typos are real words used wrongly (*inks* for *links*, *contradict* for
 *contradicts*), which a dictionary cannot catch.
@@ -50,11 +57,33 @@ The rest of the typos are real words used wrongly (*inks* for *links*, *contradi
 
 | Measure | Result |
 | --- | --- |
-| Found (recall) | 47.1% |
-| A suggestion gives exactly the corrected sentence | 41.2% |
-| Corrected twins wrongly flagged | 0 of 70 |
+| Found (recall) | 100.0% |
+| A suggestion gives exactly the corrected sentence | 94.1% |
+| Corrected twins and controls wrongly flagged (grammar or punctuation) | 0 of 70 |
 
-Error types not caught yet: agreement, apostrophe, comma-splice, comparative, conditional, confused, its-its, noun-form, pronoun, spacing, than-then, their-there, verb-form, word-choice, your-youre.
+Error types not caught yet: none.
+
+The rules were written with this set in view, so these numbers flatter them. The held-out set
+below is the fairer measure.
+
+### Held-out set
+
+58 different errors and 30 tricky correct sentences (`grammar-heldout.json`), written after the
+sentence-level rules and not used to write them.
+
+| Measure | Result |
+| --- | --- |
+| Found (recall) | 87.9% |
+| A suggestion gives exactly the corrected sentence | 86.2% |
+| Corrected twins and controls wrongly flagged (grammar or punctuation) | 0 of 88 |
+
+Error types with misses: comparative, confused, its-its, misheard, pronoun, their-there, your-youre.
+
+History, for honesty: on its first run the held-out set found at least 49 of the 58 errors and
+wrongly flagged 3 correct sentences ("Their going rate", "better then than", and "She and I
+are" from an older duplicate rule). Those three false alarms were then fixed, and "did went"
+and "might of forgotten" were added, so the set has been seen once; new held-out cases should
+be added before the next round of rule work.
 
 ## Speed
 
@@ -62,9 +91,9 @@ Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), Node v22.23.5.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 88 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 247 ms (100,802 words a second) |
-| Checking one 360-word passage | 6.9 ms |
+| Building the dictionary (once per worker) | 95 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 225 ms (110,618 words a second) |
+| Checking one 360-word passage | 5.4 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

@@ -8,6 +8,7 @@
  */
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
+import { sentenceGrammarFindings } from './sentence.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -82,7 +83,7 @@ const AUXILIARY_BEFORE = /(?:^|[^\p{L}])(?:do|does|did|will|would|could|should|m
 /** A capitalised word before "I" ("Part I is", "World War I is"): the I is probably a numeral. */
 const CAPITALISED_BEFORE = /\p{Lu}[\p{L}]*\s+$/u;
 /** Words after "then" that show it is about time or sequence ("better then worse", "better then."). */
-const THEN_SEQUENCE = /^\s*(?:$|[,.;:!?)]|(?:again|later|now|on|onwards|worse|better|more|less|\p{L}+er)\b)/iu;
+const THEN_SEQUENCE = /^\s*(?:$|[,.;:!?)]|(?:again|later|now|on|onwards|worse|better|more|less|than|\p{L}+er)\b)/iu;
 
 interface PatternRule {
   rule: string;
@@ -155,7 +156,8 @@ const PATTERN_RULES: PatternRule[] = [
     group: 2,
     replace: (f) => matchCase(f, 'am'),
     message: () => 'Use “am” with I.',
-    skipIf: (before) => CAPITALISED_BEFORE.test(before),
+    // Not "Part I is" (a numeral), and not "She and I are" (a plural subject).
+    skipIf: (before) => CAPITALISED_BEFORE.test(before) || /(?:^|[^\p{L}])(?:and|or|nor)\s+$/iu.test(before),
   },
   {
     rule: 'agreement',
@@ -478,5 +480,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
+  // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
+  for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

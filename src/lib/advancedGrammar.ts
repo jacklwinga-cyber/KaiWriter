@@ -7,11 +7,12 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
  const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
  const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind);};
  if(p.grammar&&language.startsWith('en')){
-  rule(/\bI (?:is|are)\b/g,()=> 'I am','Possible subject–verb agreement error.');
+  rule(/(?<!\b(?:and|or|nor) )\bI (?:is|are)\b/g,()=> 'I am','Possible subject–verb agreement error.');
   rule(/\b(he|she|it) (are|have|do)\b/gi,m=>`${m[1]} ${{are:'is',have:'has',do:'does'}[m[2].toLowerCase()]}`,'Check agreement with a singular subject.');
   rule(/\b(we|they|you) (is|has)\b/gi,m=>`${m[1]} ${m[2].toLowerCase()==='is'?'are':'have'}`,'Check agreement with this subject.');
   rule(/\b(could|would|should|must|might) of\b/gi,m=>`${m[1]} have`,'The modal verb usually takes “have”, rather than “of”.');
   rule(/\b(did|didn't|did not) (went|saw|knew|wrote|took|gave|made)\b/gi,m=>`${m[1]} ${{went:'go',saw:'see',knew:'know',wrote:'write',took:'take',gave:'give',made:'make'}[m[2].toLowerCase()]}`,'Use the base form after “did”.');
+  // The shared engine (KaiProofread) adds context-aware sentence rules after these; overlapping ones are skipped.
   rule(/\ba (apple|orange|idea|example|issue|error|opportunity)\b/gi,m=>`${m[0][0]==='A'?'An':'an'} ${m[1]}`,'Consider “an” before this vowel sound.');
   rule(/\ban (university|user|European|one-time)\b/gi,m=>`${m[0][0]==='A'?'A':'a'} ${m[1]}`,'Consider “a” before this consonant sound.');
  }
