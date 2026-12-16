@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { offlinePlugin } from './offlinePlugin'
+import { offlinePlugin } from './offlinePlugin.ts'
 
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
