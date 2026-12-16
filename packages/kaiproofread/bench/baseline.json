@@ -8,17 +8,29 @@
   },
   "typos": {
     "errors": 1248,
-    "recall": 0.549,
-    "top1": 0.199,
-    "top4": 0.239,
+    "recall": 0.556,
+    "top1": 0.202,
+    "top4": 0.242,
     "nonwordErrors": 556,
     "nonwordRecall": 0.933,
     "nonwordTop1": 0.439
   },
   "grammar": {
     "cases": 68,
-    "recall": 0.471,
-    "exactFix": 0.412,
+    "sentences": 70,
+    "recall": 1,
+    "exactFix": 0.941,
     "correctedTwinsFlagged": 0
+  },
+  "heldout": {
+    "cases": 58,
+    "sentences": 88,
+    "recall": 0.879,
+    "exactFix": 0.862,
+    "correctedTwinsFlagged": 0
+  },
+  "meaning": {
+    "rewrites": 25,
+    "changeNameNumberOrNegation": 0
   }
 }

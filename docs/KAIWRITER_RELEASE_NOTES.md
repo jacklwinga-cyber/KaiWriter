@@ -52,6 +52,19 @@
   business, technology, and academic and science words the spelling dictionary does not know.
   Each is a dictionary add-on you can switch off, export or remove.
 
+### Sentence-level grammar (KaiProofread 1.2)
+- **Grammar now reads whole sentences**, tagging each word (pronoun, verb form, determiner …) so
+  it can fix mistakes a word list cannot: “I seen” → “saw”, “has wrote” → “written”, “Did you
+  went” → “go”, “might of” → “might have”, “can sings” → “sing”, “she walk” → “walks”, “there is
+  three” → “are”, “their going to” → “they’re”, “better then” → “than”, comma splices and more.
+- **Checked on sentences it was not built from**: on 58 new mistakes it finds 88% and fixes 86%
+  correctly, and flags none of the 30 correct versions. Corrections on 1,000 published news
+  sentences stay at 28 per 1,000 words.
+- **More clarity suggestions** for wordy phrases, redundancies and noun-heavy wording. None of the
+  optional suggestions changes a name, a number or a “not” in the benchmark sentences.
+- Small offline AI grammar models were measured and **not** added: they rewrote a quarter to a third of correct
+  sentences and sometimes changed the meaning (see docs/KAIPROOFREAD_NEURAL_EVALUATION.md).
+
 ### Workspace data
 - **Delete this workspace from this device** (Settings ▸ Workspace protection): after typing DELETE,
   it removes everything one workspace keeps on the device: documents and their history, brand and

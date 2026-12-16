@@ -112,6 +112,12 @@ const WORDY: Array<[string, string | string[], string?]> = [
   ['in terms of', ['for', 'in']], ['take into consideration', 'consider'], ['take into account', 'consider'],
   ['along the lines of', 'like'], ['in accordance with', ['under', 'following']], ['as of yet', 'yet'],
   ['as to whether', 'whether'], ['in the amount of', 'for'], ['during the course of', 'during'],
+  ['as a result of the fact that', 'because'], ['in the vicinity of', 'near'], ['on the basis of', ['based on', 'from']],
+  ['with the aim of', 'to'], ['in a situation where', 'when'], ['is in agreement with', 'agrees with'],
+  ['are in agreement with', 'agree with'], ['has a tendency to', 'tends to'], ['have a tendency to', 'tend to'],
+  ['give rise to', 'cause'], ['gives rise to', 'causes'], ['make reference to', 'refer to'], ['makes reference to', 'refers to'],
+  ['is indicative of', 'indicates'], ['are indicative of', 'indicate'], ['in the course of', 'during'],
+  ['at a later date', 'later'], ['in the not too distant future', 'soon'], ['on the occasion of', 'at'],
   ['utilise', 'use'], ['utilize', 'use'], ['utilisation', 'use'], ['utilization', 'use'],
   ['commence', ['begin', 'start']], ['facilitate', 'help'], ['endeavour', 'try'], ['endeavor', 'try'],
   ['I am writing to inform you that', 'please note that', 'A more direct opening. Check that the tone fits your audience.'],
@@ -132,6 +138,8 @@ const REDUNDANT: Array<[string, string]> = [
   ['combine together', 'combine'], ['join together', 'join'], ['first began', 'began'], ['postpone until later', 'postpone'],
   ['close proximity', 'proximity'], ['exact same', 'same'], ['general consensus', 'consensus'], ['over-exaggerate', 'exaggerate'],
   ['sum total', 'total'], ['new beginning', 'beginning'], ['actual fact', 'fact'], ['personal opinion', 'opinion'],
+  ['advance warning', 'warning'], ['final conclusion', 'conclusion'],
+  ['completely unanimous', 'unanimous'], ['empty space', 'space'], ['estimated at about', 'estimated at'], ['still continues', 'continues'],
   ['current status', 'status'], ['various different', 'various'], ['twelve noon', 'noon'], ['twelve midnight', 'midnight'],
 ];
 
@@ -166,6 +174,15 @@ const NOMINAL: Array<[string[], string, string[]]> = [
   [['have', 'has', 'had', 'having'], 'a discussion', ['discuss', 'discusses', 'discussed', 'discussing']],
   [['reach', 'reaches', 'reached', 'reaching'], 'an agreement', ['agree', 'agrees', 'agreed', 'agreeing']],
   [['take', 'takes', 'took', 'taking'], 'action', ['act', 'acts', 'acted', 'acting']],
+  [['make', 'makes', 'made', 'making'], 'a contribution to', ['contribute to', 'contributes to', 'contributed to', 'contributing to']],
+  [['make', 'makes', 'made', 'making'], 'a comparison between', ['compare', 'compares', 'compared', 'comparing']],
+  [['make', 'makes', 'made', 'making'], 'an adjustment to', ['adjust', 'adjusts', 'adjusted', 'adjusting']],
+  [['make', 'makes', 'made', 'making'], 'a request for', ['request', 'requests', 'requested', 'requesting']],
+  [['reach', 'reaches', 'reached', 'reaching'], 'a decision', ['decide', 'decides', 'decided', 'deciding']],
+  [['take', 'takes', 'took', 'taking'], 'a decision', ['decide', 'decides', 'decided', 'deciding']],
+  [['give', 'gives', 'gave', 'giving'], 'approval to', ['approve', 'approves', 'approved', 'approving']],
+  [['hold', 'holds', 'held', 'holding'], 'a meeting with', ['meet', 'meets', 'met', 'meeting']],
+  [['perform', 'performs', 'performed', 'performing'], 'an evaluation of', ['evaluate', 'evaluates', 'evaluated', 'evaluating']],
   [['carry', 'carries', 'carried', 'carrying'], 'out an evaluation of', ['evaluate', 'evaluates', 'evaluated', 'evaluating']],
 ];
 
