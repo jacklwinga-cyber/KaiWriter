@@ -1,7 +1,7 @@
 {
   "format": "kailexicon-manifest",
-  "version": "1.0.0",
-  "built": "2026-12-15",
+  "version": "1.1.0",
+  "built": "2026-12-16",
   "sources": {
     "scowl": {
       "what": "SCOWL / ESDB (en-wl/wordlist)",
@@ -161,6 +161,10 @@
     "public/licenses/SCOWL.txt": {
       "bytes": 1568,
       "sha256": "8941d68703884923bb91c2b9255d2c0de42f78828c442299743d735e95c2783e"
+    },
+    "public/lexicon/keyboard/words-en.txt": {
+      "bytes": 785723,
+      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
     }
   }
 }

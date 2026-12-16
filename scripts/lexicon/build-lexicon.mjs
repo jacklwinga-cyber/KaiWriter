@@ -28,7 +28,7 @@ import nspell from 'nspell';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 if (!args.scowl || !args.wordnet) { console.error('Usage: build-lexicon.mjs --scowl <scowl-pre.txt> --wordnet <dict dir>'); process.exit(1); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const LEXICON_VERSION = '1.0.0';
+const LEXICON_VERSION = '1.1.0';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const outputs = {};
 const write = (rel, text) => { const file = path.join(ROOT, rel); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); outputs[rel] = { bytes: Buffer.byteLength(text), sha256: sha(text) }; };
@@ -184,6 +184,19 @@ const wnLicence = readFileSync(path.join(args.wordnet, '..', 'LICENSE'), 'utf8')
 const scowlCopyright = readFileSync(path.join(path.dirname(args.scowl), '..', 'Copyright'), 'utf8').split('\n===')[0];
 write('public/licenses/WordNet.txt', `KaiWriter's offline thesaurus and subject word packs are built from WordNet 3.1.\n\n${wnLicence}`);
 write('public/licenses/SCOWL.txt', `KaiWriter's word-commonness list (spelling suggestion order) is built from SCOWL / ESDB word lists, levels up to ${MAX_LEVEL}.\n\n${scowlCopyright.trim()}\n`);
+// ---------- 4. Keyboard bundle (KaiKeys and other apps) ----------
+// The commonness list as a public file, and an index apps download first: each file's path on
+// this site, size and SHA-256, so a native app can fetch, verify and cache only what changed.
+write('public/lexicon/keyboard/words-en.txt', rankText);
+const keyboardFiles = Object.fromEntries(Object.entries(outputs).filter(([k]) => k.startsWith('public/lexicon/keyboard/') || k.startsWith('public/lexicon/packs/')).map(([k, v]) => [k.replace(/^public/, ''), v]));
+writeFileSync(path.join(ROOT, 'public/lexicon/keyboard/index.json'), JSON.stringify({
+  format: 'kailexicon-keyboard', version: LEXICON_VERSION,
+  words: { path: '/lexicon/keyboard/words-en.txt', layout: 'one line per commonness level: "<level>\\t<word> <word> …"; lower levels are more common (SCOWL size levels, up to 60)' },
+  packs: Object.entries(packCounts).map(([id, count]) => ({ id, count, path: `/lexicon/packs/${id}.json` })),
+  files: keyboardFiles,
+  licences: ['/licenses/SCOWL.txt', '/licenses/WordNet.txt'],
+}, null, 2) + '\n');
+
 const manifest = {
   format: 'kailexicon-manifest', version: LEXICON_VERSION, built: new Date().toISOString().slice(0, 10),
   sources: {
