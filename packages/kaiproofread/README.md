@@ -6,7 +6,8 @@ device or server it runs on.
 
 It checks English for:
 
-- grammar: articles (a/an), subject–verb agreement, "could of", than/then, its/it's, your/you're
+- grammar: articles (a/an), subject–verb agreement, "could of", than/then, its/it's, your/you're,
+  and sentence-level verb forms ("has wrote", "did went", "I seen", "she walk") and comma splices
 - confused words in clear contexts: lose/loose, fewer/less, affect/effect, whose/who's, their/there, off/of, every day/everyday
 - 44 misheard phrases ("for all intensive purposes", "free reign", "baited breath")
 - repeated words, spacing and punctuation, capitals, comma splices and fragments
@@ -65,3 +66,10 @@ and `bench/baseline.json`; the data and its licences are in `bench/data/README.m
 ## Tests
 
 From the KaiWriter root: `npx vitest run packages/kaiproofread`.
+
+## Versions and distribution
+
+See `CHANGELOG.md`. The package is marked `private` and is not on npm: apps in the KaiHub
+family vendor a copy of `src/` (see docs/KAIHUB_INTEGRATION.md in KaiWriter). `npm pack` builds a
+27-file, 42 kB tarball (`dist/`, `rules/`, README) ready to publish once a registry, a package
+scope and a licence are chosen.

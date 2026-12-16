@@ -41,6 +41,14 @@
 - Ctrl+Shift+P opens the Font dialog in its Size box, as in Word. It no longer opens
   New from Template (still in the File menu), which left the open document.
 
+### Shared writing tools (KaiLexicon 1.1, KaiProofread 1.2.0)
+- **Word data for keyboards:** `/lexicon/keyboard/index.json` lists a commonness-ranked word
+  list and the subject packs, each with its size and SHA-256, for KaiKeys and other apps.
+- **KaiProofread SDK** now has a changelog and version notes; it can be packed, but is not
+  published to npm.
+- **A design for an optional paid proofreading API** (`docs/KAIPROOFREAD_API.md`); nothing
+  built or hosted.
+
 ### Thesaurus and word data (KaiLexicon 1.0)
 - **Review ▸ Thesaurus (Shift+F7)** shows words with a similar meaning, opposites and more
   general words for the word at the caret, grouped by meaning, from WordNet 3.1. Click a word to

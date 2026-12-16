@@ -35,6 +35,23 @@ describe('KaiLexicon data', () => {
     expect(readFileSync(path.join(root, 'public/licenses/WordNet.txt'), 'utf8')).toContain('Princeton University');
     expect(readFileSync(path.join(root, 'public/licenses/SCOWL.txt'), 'utf8')).toContain('Kevin Atkinson');
   });
+
+  it('publishes a keyboard index whose files match their checksums', () => {
+    const index = publicJson('lexicon/keyboard/index.json');
+    expect(index.format).toBe('kailexicon-keyboard');
+    const files = index.files as Record<string, { sha256: string; bytes: number }>;
+    expect(Object.keys(files)).toContain(index.words.path);
+    for (const p of index.packs as Array<{ path: string; count: number }>) {
+      expect(Object.keys(files)).toContain(p.path);
+      expect(publicJson(p.path.slice(1)).words).toHaveLength(p.count);
+    }
+    for (const [rel, info] of Object.entries(files)) {
+      const bytes = readFileSync(path.join(root, 'public', rel));
+      expect(createHash('sha256').update(bytes).digest('hex'), rel).toBe(info.sha256);
+      expect(bytes.length).toBe(info.bytes);
+    }
+    expect(readFileSync(path.join(root, 'public/lexicon/keyboard/words-en.txt'), 'utf8').split('\n')[0]).toMatch(/^\d{2}\t\S+ \S+/);
+  });
 });
 
 describe('frequency-ranked spelling suggestions', () => {

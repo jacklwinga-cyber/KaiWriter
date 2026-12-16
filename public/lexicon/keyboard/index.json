@@ -1,0 +1,65 @@
+{
+  "format": "kailexicon-keyboard",
+  "version": "1.1.0",
+  "words": {
+    "path": "/lexicon/keyboard/words-en.txt",
+    "layout": "one line per commonness level: \"<level>\\t<word> <word> …\"; lower levels are more common (SCOWL size levels, up to 60)"
+  },
+  "packs": [
+    {
+      "id": "legal",
+      "count": 76,
+      "path": "/lexicon/packs/legal.json"
+    },
+    {
+      "id": "medical",
+      "count": 406,
+      "path": "/lexicon/packs/medical.json"
+    },
+    {
+      "id": "finance",
+      "count": 26,
+      "path": "/lexicon/packs/finance.json"
+    },
+    {
+      "id": "technology",
+      "count": 31,
+      "path": "/lexicon/packs/technology.json"
+    },
+    {
+      "id": "academic",
+      "count": 781,
+      "path": "/lexicon/packs/academic.json"
+    }
+  ],
+  "files": {
+    "/lexicon/packs/legal.json": {
+      "bytes": 1123,
+      "sha256": "d147e0524d84b04be377b8da4048949338ce3fa2b18f8b9ed5becf11288623a4"
+    },
+    "/lexicon/packs/medical.json": {
+      "bytes": 5641,
+      "sha256": "0c7d1540c68f9abb5d20f791cb00d674dea7eec876c7a4485fa65f5647226450"
+    },
+    "/lexicon/packs/finance.json": {
+      "bytes": 519,
+      "sha256": "2c7620b48995224584fe2c61466955b066531ba965ad36cd659b75e1d861b663"
+    },
+    "/lexicon/packs/technology.json": {
+      "bytes": 526,
+      "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
+    },
+    "/lexicon/packs/academic.json": {
+      "bytes": 10779,
+      "sha256": "c41a130e3479170b2f8b67f2bf0e40aded2b8be1caf50ad39ad42fc5b17531f2"
+    },
+    "/lexicon/keyboard/words-en.txt": {
+      "bytes": 785723,
+      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
+    }
+  },
+  "licences": [
+    "/licenses/SCOWL.txt",
+    "/licenses/WordNet.txt"
+  ]
+}
