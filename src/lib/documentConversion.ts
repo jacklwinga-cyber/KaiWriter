@@ -50,6 +50,7 @@ export async function pdfToWordState(file:File,mode:PdfWordMode,signal?:AbortSig
 }
 export async function convertDocument(file:File,format:ConversionFormat,mode:PdfWordMode='editable',signal?:AbortSignal,progress?:(message:string)=>void):Promise<File>{
  if(file.size>25*1024*1024)throw new Error('Choose a file smaller than 25 MB.');if(signal?.aborted)throw new Error('Conversion cancelled.');
+ if(typeof file.arrayBuffer==='function'){const {inspectFile,safetySummary}=await import('./fileSafety');const safety=await inspectFile(file);if(safety.level==='blocked')throw new Error(safetySummary(safety).replace("didn't open","didn't convert"));}
  const name=file.name.replace(/\.[^.]+$/,'');let state:unknown;let layout=DEFAULT_PAGE_LAYOUT;
  if(/\.pdf$/i.test(file.name)){if(mode==='ocr'){const {extractDocumentText}=await import('./documentOcr');const text=await extractDocumentText(file,{first:1,last:20,forceOcr:true,clampLast:true},signal??new AbortController().signal,progress??(()=>{}));const {lexicalBuilder:b}=await import('./lexicalBuilder');state=JSON.parse(b.buildEditorState(...text.split(/\r?\n/).map(line=>b.paragraph(b.text(line)))));}else state=await pdfToWordState(file,format==='txt'?'editable':mode,signal,progress);}
  else if(/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)){

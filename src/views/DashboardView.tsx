@@ -3,6 +3,7 @@ import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
+import {FileSafetyDialog} from '../components/ui/FileSafetyDialog';
 import {FileSupport} from '../components/ui/FileSupport';
 import {WorkspaceHealth} from '../components/ui/WorkspaceHealth';
 import {useOpenDocument} from '../lib/useOpenDocument';
@@ -67,6 +68,7 @@ function getInitials(name?: string | null): string {
 export function DashboardView() {
   const navigate = useNavigate();
   const [conversionOpen,setConversionOpen]=useState(false);
+  const [safetyOpen,setSafetyOpen]=useState(false);
   const [editOcr,setEditOcr]=useState(false);
   // The storage note can be hidden; Account ▸ Local workspaces says the same.
   const [storageNoteHidden,setStorageNoteHidden]=useState(()=>{try{return localStorage.getItem('kw-storage-note-hidden')==='1';}catch{return false;}});
@@ -483,7 +485,7 @@ export function DashboardView() {
             Trash
             {trashedDocs.length > 0 && <span className={styles.trashCount}>{trashedDocs.length}</span>}
           </button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Brand Studio</button>
         </nav>
@@ -666,7 +668,7 @@ export function DashboardView() {
 
           {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
           {activeView==='logo'&&<Suspense fallback={<p className="kw-muted" role="status">Opening Brand Studio…</p>}><LogoStudio/></Suspense>}
-          {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word (including templates and macro files), OpenDocument, RTF, KaiWriter, text, code, JSON/XML, Markdown, HTML and PowerPoint/ODP slides for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, EML and Outlook MSG e-mails (open their attachments in KaiWriter), PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
+          {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word (including templates and macro files), OpenDocument, RTF, KaiWriter, text, code, JSON/XML, Markdown, HTML and PowerPoint/ODP slides for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, EML and Outlook MSG e-mails (open their attachments in KaiWriter), PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setSafetyOpen(true)}>Check files for safety…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
           {activeView === 'home' && !searchQuery && <section className={styles.welcomeTools} aria-label="Start here">
             <div className={styles.quickActions}>
               <button type="button" onClick={() => void (async () => { if (await ensureCanCreateDoc()) navigate(`/doc/${createDocumentId()}`); })()}>
@@ -1066,6 +1068,7 @@ export function DashboardView() {
       </main>
 
       {conversionOpen&&<ConvertDocumentModal onClose={()=>setConversionOpen(false)}/>}
+      {safetyOpen&&<FileSafetyDialog onClose={()=>setSafetyOpen(false)}/>}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>
 <dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
           <div className={`kw-tools ${styles.workspaceActions}`}>

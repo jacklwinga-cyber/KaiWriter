@@ -16,7 +16,7 @@ import {getStorageOwner} from './idb';
 export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
  const before=useRef(beforeNavigate);useEffect(()=>{before.current=beforeNavigate;},[beforeNavigate]);
  const [choosing,setChoosing]=useState(false);
- const [readerFile,setReaderFile]=useState<File|null>(null);
+ const [readerFile,setReaderFile]=useState<File|null>(null);const [readerSafety,setReaderSafety]=useState<string[]>([]);
  const navigate=useNavigate();const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
  const controller=useRef<AbortController|null>(null);const input=useRef<HTMLInputElement|null>(null);
  useEffect(()=>()=>{controller.current?.abort();input.current?.remove();},[]);
@@ -24,13 +24,19 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
  const importFile=useCallback(async(file:File,asDocument=false)=>{
   if(controller.current)return;
   preloadOpeningTools(file.name);
-  if(!asDocument&&isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderFile(file);return;}
+  // Safety check first: programs, disguised, damaged and password-protected files never reach the importers or readers.
+  let cautions:string[]=[];
+  try{const {inspectFile,safetySummary}=await import('./fileSafety');const safety=await inspectFile(file);
+   if(safety.level==='blocked'){setMessage(safetySummary(safety));return;}
+   cautions=safety.findings.map(finding=>finding.message);}
+  catch{/* the importers keep their own limits */}
+  if(!asDocument&&isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderSafety(cautions);setReaderFile(file);return;}
   const abort=new AbortController();controller.current=abort;setBusy(true);setMessage(`Opening ${file.name}…`);const scope=getStorageOwner();
   try {
    const {importDocumentFile,freshCommentIds}=await import('./importDocument');const result=await importDocumentFile(file,abort.signal,message=>{if(!abort.signal.aborted)setMessage(message);});
    if(abort.signal.aborted)return;
    await before.current?.();if(abort.signal.aborted)return;
-   setMessage('Saving your local copy…');const id=crypto.randomUUID();const {comments:wordComments,...imported}=result;const fresh=freshCommentIds(imported.content,wordComments??[]);await saveDocument({id,...imported,content:fresh.content,importWarnings:result.warnings,lastModified:Date.now()},scope);if(fresh.comments.length){const {saveImportedComments}=await import('./commentStore');await saveImportedComments(id,fresh.comments,scope);}
+   setMessage('Saving your local copy…');const id=crypto.randomUUID();const {comments:wordComments,...imported}=result;const fresh=freshCommentIds(imported.content,wordComments??[]);await saveDocument({id,...imported,content:fresh.content,importWarnings:[...cautions.map(text=>`Safety check: ${text}`),...result.warnings],lastModified:Date.now()},scope);if(fresh.comments.length){const {saveImportedComments}=await import('./commentStore');await saveImportedComments(id,fresh.comments,scope);}
    setMessage('');navigate(`/doc/${id}?imported=1`);
   }catch(error){if(!abort.signal.aborted)setMessage(error instanceof Error?error.message:'Could not open this file. Your original is unchanged.');}
   finally{controller.current=null;setBusy(false);}
@@ -92,6 +98,6 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
   catch{try{picker.click();}catch{picker.remove();input.current=null;setChoosing(false);setMessage('The file window could not open. Try Open again.');}}
  },[importFile]);
  const status=message?<div className="kw-notice" role={busy||choosing?'status':'alert'}>{message} {choosing?<><button onClick={open}>Try again</button><button onClick={()=>{input.current?.remove();input.current=null;setChoosing(false);setMessage('');}}>Cancel</button></>:busy?<button onClick={()=>{controller.current?.abort();setMessage('Opening cancelled. Your original is unchanged.');}}>Cancel opening</button>:<button onClick={()=>setMessage('')}>Dismiss</button>}</div>:null;
- const notice=<>{status}{readerFile&&<Suspense fallback={<div className="kw-notice" role="status">Loading reader…</div>}>{WORKBOOK_EXTENSIONS.includes(readerFile.name.split('.').pop()?.toLowerCase()??'')?<WorkbookReader file={readerFile} onClose={()=>setReaderFile(null)}/>:/\.(eml|msg)$/i.test(readerFile.name)?<EmailReader file={readerFile} onClose={()=>setReaderFile(null)} onOpenFile={(next,asDocument)=>{setReaderFile(null);void importFile(next,asDocument);}}/>:<LocalReader file={readerFile} onClose={()=>setReaderFile(null)}/>}</Suspense>}</>;
+ const notice=<>{status}{readerFile&&readerSafety.length>0&&<div className="kw-safety-banner" role="alert"><strong>Safety check</strong><ul>{readerSafety.map(text=><li key={text}>{text}</li>)}</ul><button onClick={()=>setReaderSafety([])}>Dismiss</button></div>}{readerFile&&<Suspense fallback={<div className="kw-notice" role="status">Loading reader…</div>}>{WORKBOOK_EXTENSIONS.includes(readerFile.name.split('.').pop()?.toLowerCase()??'')?<WorkbookReader file={readerFile} onClose={()=>setReaderFile(null)}/>:/\.(eml|msg)$/i.test(readerFile.name)?<EmailReader file={readerFile} onClose={()=>setReaderFile(null)} onOpenFile={(next,asDocument)=>{setReaderFile(null);void importFile(next,asDocument);}}/>:<LocalReader file={readerFile} onClose={()=>setReaderFile(null)}/>}</Suspense>}</>;
  return {open,notice,busy};
 }

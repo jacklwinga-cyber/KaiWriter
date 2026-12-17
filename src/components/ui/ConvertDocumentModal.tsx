@@ -10,7 +10,7 @@ export function ConvertDocumentModal({onClose,initialFile,current,beforeNavigate
  const [useCurrent,setUseCurrent]=useState(Boolean(current));
  const [file,setFile]=useState<File|null>(initialFile??null);const [format,setFormat]=useState<ConversionFormat>(initialFile?.name.toLowerCase().endsWith('.pdf')?'docx':'pdf');
  const [mode,setMode]=useState<PdfWordMode>('editable');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');const abort=useRef<AbortController|null>(null);
- const choose=(next:File)=>{setUseCurrent(false);setFile(next);setFormat(next.name.toLowerCase().endsWith('.pdf')?'docx':'pdf');setMessage('');setError('');};
+ const choose=(next:File)=>{setUseCurrent(false);setFile(next);setFormat(next.name.toLowerCase().endsWith('.pdf')?'docx':'pdf');setMessage('');setError('');void import('../../lib/fileSafety').then(async({inspectFile,safetySummary})=>{const report=await inspectFile(next);if(report.level==='blocked')setError(safetySummary(report));else if(report.level==='caution')setMessage(`Safety check: ${report.findings.map(f=>f.message).join(' ')}`);});};
  const nativePick=async()=>{try{const picked=await invoke<{name:string;bytes:number[]}|null>('pick_document_file');if(picked)choose(new File([new Uint8Array(picked.bytes)],picked.name));}catch(e){setError(e instanceof Error?e.message:String(e));}};
  const close=()=>{abort.current?.abort();onClose();};useDialogFocus(close,!editOcr);
  const run=async()=>{
