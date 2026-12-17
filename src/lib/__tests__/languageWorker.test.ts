@@ -46,6 +46,9 @@ describe('dictionary spelling in the engine', () => {
   it('honours accepted words without regard to case', () => {
     expect(spellingFindings('Prowire is here', dict, { accepted: ['prowire', 'is', 'here'] })).toEqual([]);
   });
+  it('accepts company abbreviations such as plc and Ltd', () => {
+    expect(spellingFindings('Acme plc and Smith Ltd met', dict, { accepted: ['acme', 'and', 'smith', 'met'] })).toEqual([]);
+  });
 });
 
 describe('background language worker', () => {

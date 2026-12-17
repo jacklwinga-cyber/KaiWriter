@@ -88,6 +88,12 @@ function caseLike(word: string, s: string): string {
   return s;
 }
 
+/**
+ * Company and business abbreviations the English dictionaries leave out ("Acme plc", "Smith & Co
+ * LLP"). They are always accepted, in any case, so letters and invoices aren't flagged.
+ */
+const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc', 'gmbh', 'pty', 'cic', 'vat', 'ein', 'ebitda', 'kpi', 'kpis', 'roi', 'faq', 'faqs', 'eta', 'asap', 'hr', 'ceo', 'cfo', 'coo', 'cto']);
+
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
@@ -97,7 +103,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
   const out: Finding[] = [];
   for (const m of prose.matchAll(WORD)) {
     const word = m[0], at = m.index ?? 0;
-    if (skip(word, prose, at) || accepted.has(word.toLowerCase())) continue;
+    if (skip(word, prose, at) || accepted.has(word.toLowerCase()) || BUSINESS_ABBREVIATIONS.has(word.toLowerCase())) continue;
     // Try the word as written, then without a possessive or curly apostrophe.
     const plain = word.replace(/’/g, "'");
     let result = cache.get(plain);
