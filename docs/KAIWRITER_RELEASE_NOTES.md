@@ -1,5 +1,16 @@
 # KaiWriter release notes
 
+## Next release
+
+### New
+- **Open almost any document:** Outlook e-mails (.msg) next to .eml, PowerPoint and ODP slides,
+  Word templates and macro files (.dotx, .docm, .dotm; macros are never run or kept), and JSON,
+  XML, YAML, log, subtitle and code files.
+- **E-mail attachments** open straight in KaiWriter from the e-mail reader, and an e-mail can be
+  opened as an editable document.
+- **Convert** any supported file to PDF, Word, RTF, HTML, Markdown or plain text.
+- The installed app and the desktop app offer KaiWriter in "Open with" for these files.
+
 ## 0.3.0 (15 December 2026)
 
 ### Fixed

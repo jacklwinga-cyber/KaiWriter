@@ -50,7 +50,15 @@
           "md",
           "markdown",
           "html",
-          "htm"
+          "htm",
+          "dotx",
+          "docm",
+          "dotm",
+          "pptx",
+          "ppsx",
+          "odp",
+          "json",
+          "xml"
         ],
         "name": "KaiWriter document",
         "role": "Editor",
@@ -61,7 +69,8 @@
           "com.microsoft.word.doc",
           "public.plain-text",
           "net.daringfireball.markdown",
-          "public.html"
+          "public.html",
+          "org.openxmlformats.presentationml.presentation"
         ]
       },
       {
@@ -94,12 +103,14 @@
       },
       {
         "ext": [
-          "eml"
+          "eml",
+          "msg"
         ],
         "name": "Email message",
         "role": "Viewer",
         "contentTypes": [
-          "public.email-message"
+          "public.email-message",
+          "com.microsoft.outlook.message"
         ]
       },
       {

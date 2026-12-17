@@ -94,7 +94,11 @@ export interface ImportedDocument {branding?:import('./branding').DocumentBrandi
  comments?:ImportedComment[];}
 async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgress?:(message:string)=>void):Promise<ImportedDocument> {
  if(file.size>25*1024*1024) throw new Error('Choose a document smaller than 25 MB.');
- const ext=file.name.split('.').pop()?.toLowerCase();const warnings:string[]=[];
+ const {TEXT_EXTENSIONS,WORD_PACKAGE_EXTENSIONS,extraFormatHtml}=await import('./extraFormats');
+ const rawExt=file.name.split('.').pop()?.toLowerCase()??'';const warnings:string[]=[];
+ // Word templates and macro-enabled files are .docx packages; macros are never run or kept.
+ const ext=WORD_PACKAGE_EXTENSIONS.includes(rawExt)?'docx':rawExt;
+ if(WORD_PACKAGE_EXTENSIONS.includes(rawExt))warnings.push(rawExt.startsWith('dot')?'Opened the template as a new document.':'Macros in this file were not opened or kept.');
  if(ext==='kaiwriter'){
   const data=JSON.parse(await file.text());
   if(data.format!=='kaiwriter-document'||data.version!==1||typeof data.content!=='string'||typeof data.name!=='string')throw new Error('Not a valid KaiWriter document.');
@@ -161,12 +165,17 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   content=htmlToEditorState(html);
   warnings.push('Imported Rich Text paragraphs, headings, formatting, lists, tables, links, footnotes and PNG or JPEG pictures. Fonts, colours, page layout and comments are not imported.');
   if(unsupportedPictures)warnings.push(`${unsupportedPictures} picture${unsupportedPictures===1?' is':'s are'} in a format KaiWriter cannot read (such as EMF or WMF) and ${unsupportedPictures===1?'was':'were'} left out.`);
- } else if(ext==='txt') content=b.buildEditorState(...(await readDocumentText(file)).split(/\r\n?|\n/).map(t=>b.paragraph(b.text(t))));
+ } else if(ext==='txt'||TEXT_EXTENSIONS.includes(ext)) content=b.buildEditorState(...(await readDocumentText(file)).split(/\r\n?|\n/).map(t=>b.paragraph(b.text(t))));
  else if(ext==='md'||ext==='markdown') {
   const {markdownToEditorState}=await import('./markdownDocument');
   content=markdownToEditorState(await readDocumentText(file));
  } else if(ext==='html'||ext==='htm') {content=htmlToEditorState(await readDocumentText(file));warnings.push('External images and unsafe HTML were removed.');}
- else throw new Error('Choose a DOCX, DOC, ODT, RTF, KaiWriter, TXT, Markdown or HTML document.');
+ else {
+  const extra=await extraFormatHtml(file);
+  if(!extra)throw new Error(`KaiWriter cannot open .${ext||'(no extension)'} files as documents. It opens Word (DOCX, DOC, DOTX, DOCM), ODT, RTF, text, Markdown, HTML, PDF, emails (EML, MSG), presentations (PPTX, ODP), spreadsheets, ebooks and pictures.`);
+  if(signal?.aborted)throw new Error('Opening cancelled.');
+  content=htmlToEditorState(extra.html);warnings.push(extra.warning);
+ }
  validateDocumentContent(content);
  return {content,name:file.name.replace(/\.[^.]+$/,''),warnings,pageLayout,...(comments?.length?{comments}:{})};
 }
@@ -175,7 +184,7 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
 export async function importDocumentFile(file:File,signal?:AbortSignal,onProgress?:(message:string)=>void):Promise<ImportedDocument>{
  if(signal?.aborted)throw new Error('Opening cancelled.');
  if(file.size>25*1024*1024)throw new Error('Choose a document smaller than 25 MB.');
- if(!/\.(docx|doc|odt|rtf)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
+ if(!/\.(docx|dotx|docm|dotm|doc|odt|rtf)$/i.test(file.name)||!crypto.subtle)return importDocumentFileUncached(file,signal,onProgress);
  const {importCacheKey,cachedImport,cacheImport}=await import('./importCache');
  onProgress?.('Reading and identifying this document…');const bytes=await file.arrayBuffer();const key=await importCacheKey(bytes,file.name);const cached=await cachedImport(key);
  if(signal?.aborted)throw new Error('Opening cancelled.');

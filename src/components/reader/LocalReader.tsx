@@ -19,7 +19,7 @@ import {printReader} from '../../lib/printReader';
 export function LocalReader({file,onClose}:{file:File;onClose:()=>void}) {
  const [editOcr,setEditOcr]=useState(false);const [organise,setOrganise]=useState(false);
  const [conversionOpen,setConversionOpen]=useState(false);
- const ext=readerExtension(file.name);const isPdf=ext==='pdf';const isImage=['png','jpg','jpeg','webp','gif','cbz'].includes(ext);
+ const ext=readerExtension(file.name);const isPdf=ext==='pdf';const isImage=['png','jpg','jpeg','webp','gif','bmp','avif','cbz'].includes(ext);
  const [pdf,setPdf]=useState<pdfjs.PDFDocumentProxy|null>(null);const [sections,setSections]=useState<ReadingSection[]>([]);const [images,setImages]=useState<string[]>([]);
  const [rendering,setRendering]=useState(false);
  const [page,setPage]=useState(1);const [zoom,setZoom]=useState(1);const [rotation,setRotation]=useState(0);const [font,setFont]=useState(19);const [error,setError]=useState('');const [busy,setBusy]=useState(true);const [text,setText]=useState('');const [showText,setShowText]=useState(false);

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
+  resolve: { alias: { 'iconv-lite': fileURLToPath(new URL('./src/lib/shims/iconvLite.ts', import.meta.url)) } },
   test: {
     // jsdom gives us localStorage, window, etc.
     environment: 'jsdom',
