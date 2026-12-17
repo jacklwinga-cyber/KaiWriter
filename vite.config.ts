@@ -12,6 +12,8 @@ if(!/^\d+\.\d+\.\d+-[a-f0-9]{12}$/.test(buildId))throw new Error('Invalid coordi
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), offlinePlugin(buildId)],
+  // The Outlook .msg reader imports iconv-lite, which needs Node's Buffer; use the browser decoder.
+  resolve:{alias:{'iconv-lite':fileURLToPath(new URL('./src/lib/shims/iconvLite.ts',import.meta.url))}},
   define:{'import.meta.env.VITE_BUILD_ID':JSON.stringify(buildId),'import.meta.env.VITE_BUILD_NUMBER':JSON.stringify(releaseMetadata.buildNumber),'import.meta.env.VITE_APP_VERSION':JSON.stringify(releaseMetadata.version)},
   clearScreen: false,
   server: {

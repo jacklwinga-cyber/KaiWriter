@@ -1,7 +1,7 @@
 import {openDocumentArchive,parseDocumentXml} from './safeArchive';
 import DOMPurify from 'dompurify';
 export const WORKBOOK_EXTENSIONS=['xlsx','xls','xlsb','xlsm','ods','csv','tsv'];
-export const READER_EXTENSIONS=['xlsx','xls','xlsb','xlsm','ods','csv','tsv','eml','pdf','png','jpg','jpeg','webp','gif','epub','mobi','azw','azw3','fb2','cbz'];
+export const READER_EXTENSIONS=['xlsx','xls','xlsb','xlsm','ods','csv','tsv','eml','msg','pdf','png','jpg','jpeg','webp','gif','bmp','avif','epub','mobi','azw','azw3','fb2','cbz'];
 export const readerExtension=(name:string)=>name.split('.').pop()?.toLowerCase()??'';
 export const isReaderFile=(name:string)=>READER_EXTENSIONS.includes(readerExtension(name));
 export interface ReadingSection {title:string;html:string;}

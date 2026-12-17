@@ -7,10 +7,22 @@ import {loadPdfRuntime} from './pdfRuntime';
 import {sanitizeDocumentHtml} from './sanitizeDocumentHtml';
 // The import engine, Word writer and PDF maker load only when a conversion runs.
 const docx=()=>import('./exportDocx');
-export type ConversionFormat='docx'|'pdf'|'txt'|'html';
+async function textFormatBlob(state:unknown,format:'md'|'rtf'):Promise<Blob>{
+ if(format==='md'){const {editorStateToMarkdown}=await import('./markdownDocument');return new Blob([editorStateToMarkdown(state)],{type:'text/markdown;charset=utf-8'});}
+ const {editorStateToRtf}=await import('./rtfDocument');const {rtf}=await editorStateToRtf(state);return new Blob([rtf],{type:'application/rtf'});
+}
+export type ConversionFormat='docx'|'pdf'|'txt'|'html'|'md'|'rtf';
 export type PdfWordMode='editable'|'appearance'|'ocr';
-export const CONVERSION_ACCEPT='.pdf,.docx,.doc,.odt,.rtf,.kaiwriter,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp';
-export function conversionFormats(name:string):ConversionFormat[]{const extension=name.split('.').pop()?.toLowerCase();return extension==='pdf'?['docx','txt']:['pdf','docx','txt','html'];}
+const IMAGE_EXTENSIONS=['png','jpg','jpeg','webp','gif','bmp','avif'];
+const INPUT_EXTENSIONS=['pdf','docx','doc','dotx','docm','dotm','odt','rtf','kaiwriter','txt','md','markdown','html','htm',...IMAGE_EXTENSIONS,
+ 'eml','msg','pptx','pptm','ppsx','potx','odp','xlsx','xls','xlsb','xlsm','ods','csv','tsv','epub','fb2','mobi','azw','azw3',
+ 'json','xml','yaml','yml','log','ini','cfg','conf','toml','tex','srt','vtt','js','ts','py','java','c','cpp','cs','go','rs','rb','php','sh','sql','css'];
+export const CONVERSION_ACCEPT=INPUT_EXTENSIONS.map(e=>'.'+e).join(',');
+export const CONVERSION_LABELS:Record<ConversionFormat,string>={pdf:'PDF (.pdf)',docx:'Word document (.docx)',txt:'Plain text (.txt)',html:'Web document (.html)',md:'Markdown (.md)',rtf:'Rich Text (.rtf)'};
+export const ALL_CONVERSION_FORMATS:ConversionFormat[]=['pdf','docx','rtf','html','md','txt'];
+/** Every input can become any output; a PDF is not converted to itself. */
+export function conversionFormats(name:string):ConversionFormat[]{const extension=name.split('.').pop()?.toLowerCase();return extension==='pdf'?ALL_CONVERSION_FORMATS.filter(f=>f!=='pdf'):ALL_CONVERSION_FORMATS;}
+export function canConvert(name:string):boolean{return INPUT_EXTENSIONS.includes(name.split('.').pop()?.toLowerCase()??'');}
 export async function pdfToWordState(file:File,mode:PdfWordMode,signal?:AbortSignal,progress?:(message:string)=>void){
  const runtime=await loadPdfRuntime();const task=runtime.getDocument({data:new Uint8Array(await file.arrayBuffer()),useSystemFonts:true});
  const abort=()=>{void task.destroy();};signal?.addEventListener('abort',abort,{once:true});
@@ -40,7 +52,7 @@ export async function convertDocument(file:File,format:ConversionFormat,mode:Pdf
  if(file.size>25*1024*1024)throw new Error('Choose a file smaller than 25 MB.');if(signal?.aborted)throw new Error('Conversion cancelled.');
  const name=file.name.replace(/\.[^.]+$/,'');let state:unknown;let layout=DEFAULT_PAGE_LAYOUT;
  if(/\.pdf$/i.test(file.name)){if(mode==='ocr'){const {extractDocumentText}=await import('./documentOcr');const text=await extractDocumentText(file,{first:1,last:20,forceOcr:true,clampLast:true},signal??new AbortController().signal,progress??(()=>{}));const {lexicalBuilder:b}=await import('./lexicalBuilder');state=JSON.parse(b.buildEditorState(...text.split(/\r?\n/).map(line=>b.paragraph(b.text(line)))));}else state=await pdfToWordState(file,format==='txt'?'editable':mode,signal,progress);}
- else if(/\.(png|jpe?g|webp)$/i.test(file.name)){
+ else if(/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)){
   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});
   const image=new Image();image.src=data;await image.decode();const width=Math.min(620,image.naturalWidth),height=width*image.naturalHeight/image.naturalWidth;
   state={root:{type:'root',version:1,children:[{type:'paragraph',version:1,children:[{type:'image',version:1,src:data,width,height,altText:name}]}]}};
@@ -48,6 +60,7 @@ export async function convertDocument(file:File,format:ConversionFormat,mode:Pdf
  if(signal?.aborted)throw new Error('Conversion cancelled.');progress?.(`Creating ${format.toUpperCase()} copy…`);let blob:Blob;
  if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state,name,undefined,layout);
  else if(format==='txt')blob=new Blob([lexicalToPlainText(state,{notes:true})],{type:'text/plain;charset=utf-8'});
+ else if(format==='md'||format==='rtf')blob=await textFormatBlob(state,format);
  else{
   const {IMPORT_NODES}=await import('./importDocument');
   const editor=createEditor({namespace:'KaiWriterConvert',nodes:IMPORT_NODES,onError:error=>{throw error;}});editor.setEditorState(editor.parseEditorState(JSON.stringify(state)));
@@ -61,6 +74,7 @@ export async function convertOpenDocument(editor:import('lexical').LexicalEditor
  if(format==='pdf'){const {editorToPdfBlob}=await import('./documentPdf');blob=await editorToPdfBlob(editor,name,layout,state);}
  else if(format==='docx')blob=await (await docx()).lexicalToDocxBlob(state.toJSON(),name,undefined,layout);
  else if(format==='txt')blob=new Blob([lexicalToPlainText(state.toJSON(),{notes:true})],{type:'text/plain;charset=utf-8'});
+ else if(format==='md'||format==='rtf')blob=await textFormatBlob(state.toJSON(),format);
  else blob=new Blob([state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor})],{type:'text/html;charset=utf-8'});
  return new File([blob],exportFilename(name,format),{type:blob.type});
 }

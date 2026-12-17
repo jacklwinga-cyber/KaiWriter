@@ -1,6 +1,7 @@
 import {preloadOpeningTools,loadLocalReader,loadEmailReader,loadWorkbookReader} from './openingTools';
 import {lazy,Suspense} from 'react';
 import {isReaderFile,READER_EXTENSIONS,WORKBOOK_EXTENSIONS} from './readerFormats';
+import {PRESENTATION_EXTENSIONS,TEXT_EXTENSIONS} from './fileFormats';
 // eslint-disable-next-line react-refresh/only-export-components
 const WorkbookReader=lazy(()=>loadWorkbookReader().then(m=>({default:m.WorkbookReader})));
 // eslint-disable-next-line react-refresh/only-export-components
@@ -20,10 +21,10 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
  const controller=useRef<AbortController|null>(null);const input=useRef<HTMLInputElement|null>(null);
  useEffect(()=>()=>{controller.current?.abort();input.current?.remove();},[]);
  useEffect(()=>{if(isTauri())void import('@tauri-apps/plugin-dialog').catch(()=>{});},[]);
- const importFile=useCallback(async(file:File)=>{
+ const importFile=useCallback(async(file:File,asDocument=false)=>{
   if(controller.current)return;
   preloadOpeningTools(file.name);
-  if(isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderFile(file);return;}
+  if(!asDocument&&isReaderFile(file.name)){if(file.size>25*1024*1024){setMessage('Choose a file smaller than 25 MB.');return;}setReaderFile(file);return;}
   const abort=new AbortController();controller.current=abort;setBusy(true);setMessage(`Opening ${file.name}…`);const scope=getStorageOwner();
   try {
    const {importDocumentFile,freshCommentIds}=await import('./importDocument');const result=await importDocumentFile(file,abort.signal,message=>{if(!abort.signal.aborted)setMessage(message);});
@@ -79,7 +80,7 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
    return;
   }
   // Open the system picker in the original click task, before any asynchronous import.
-  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=['.docx','.doc','.odt','.rtf','.kaiwriter','.txt','.md','.markdown','.html','.htm',...READER_EXTENSIONS.map(e=>'.'+e)].join(',');// Kept in the page but out of sight: Safari will not open the window for a hidden input.
+  input.current?.remove();setChoosing(true);setMessage('Choose a document in the system file window. If it did not appear, choose Try again.');const picker=document.createElement('input');input.current=picker;picker.type='file';picker.accept=[...new Set(['.docx','.doc','.dotx','.docm','.dotm','.odt','.rtf','.kaiwriter','.txt','.md','.markdown','.html','.htm',...PRESENTATION_EXTENSIONS.map(e=>'.'+e),...TEXT_EXTENSIONS.map(e=>'.'+e),...READER_EXTENSIONS.map(e=>'.'+e)])].join(',');// Kept in the page but out of sight: Safari will not open the window for a hidden input.
   picker.setAttribute('aria-hidden','true');picker.tabIndex=-1;Object.assign(picker.style,{position:'fixed',left:'-9999px',top:'0',width:'1px',height:'1px',opacity:'0'});
   picker.onchange=()=>{setChoosing(false);setMessage('');const file=picker.files?.[0];picker.remove();input.current=null;if(file)void importFile(file);};
   picker.oncancel=()=>{setChoosing(false);setMessage('');picker.remove();input.current=null;};document.body.append(picker);
@@ -91,6 +92,6 @@ export function useOpenDocument(beforeNavigate?:()=>Promise<void>) {
   catch{try{picker.click();}catch{picker.remove();input.current=null;setChoosing(false);setMessage('The file window could not open. Try Open again.');}}
  },[importFile]);
  const status=message?<div className="kw-notice" role={busy||choosing?'status':'alert'}>{message} {choosing?<><button onClick={open}>Try again</button><button onClick={()=>{input.current?.remove();input.current=null;setChoosing(false);setMessage('');}}>Cancel</button></>:busy?<button onClick={()=>{controller.current?.abort();setMessage('Opening cancelled. Your original is unchanged.');}}>Cancel opening</button>:<button onClick={()=>setMessage('')}>Dismiss</button>}</div>:null;
- const notice=<>{status}{readerFile&&<Suspense fallback={<div className="kw-notice" role="status">Loading reader…</div>}>{WORKBOOK_EXTENSIONS.includes(readerFile.name.split('.').pop()?.toLowerCase()??'')?<WorkbookReader file={readerFile} onClose={()=>setReaderFile(null)}/>:readerFile.name.toLowerCase().endsWith('.eml')?<EmailReader file={readerFile} onClose={()=>setReaderFile(null)}/>:<LocalReader file={readerFile} onClose={()=>setReaderFile(null)}/>}</Suspense>}</>;
+ const notice=<>{status}{readerFile&&<Suspense fallback={<div className="kw-notice" role="status">Loading reader…</div>}>{WORKBOOK_EXTENSIONS.includes(readerFile.name.split('.').pop()?.toLowerCase()??'')?<WorkbookReader file={readerFile} onClose={()=>setReaderFile(null)}/>:/\.(eml|msg)$/i.test(readerFile.name)?<EmailReader file={readerFile} onClose={()=>setReaderFile(null)} onOpenFile={(next,asDocument)=>{setReaderFile(null);void importFile(next,asDocument);}}/>:<LocalReader file={readerFile} onClose={()=>setReaderFile(null)}/>}</Suspense>}</>;
  return {open,notice,busy};
 }

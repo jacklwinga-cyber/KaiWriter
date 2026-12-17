@@ -14,7 +14,7 @@ it('converts PDF text from every page into a Word package with page breaks',asyn
 });
 it('does not pretend scanned PDF pages contain editable text',async()=>{mock.page.mockResolvedValue({getTextContent:async()=>({items:[]}),cleanup:vi.fn()});await expect(pdfToWordState(file,'editable')).rejects.toThrow('scanned');expect(mock.destroy).toHaveBeenCalled();});
 it('converts other editable documents to plain text',async()=>{const result=await convertDocument({name:'report.odt',size:10} as File,'txt');expect(result.name).toBe('report.txt');const bytes=await read(result);expect(new TextDecoder().decode(bytes)).toBe('Converted document');});
-it('provides supported target choices and respects cancellation',async()=>{expect(conversionFormats('file.pdf')).toEqual(['docx','txt']);expect(conversionFormats('file.docx')).toContain('pdf');const controller=new AbortController();controller.abort();await expect(convertDocument(file,'docx','editable',controller.signal)).rejects.toThrow('cancelled');});
+it('provides supported target choices and respects cancellation',async()=>{expect(conversionFormats('file.pdf')).toEqual(['docx','rtf','html','md','txt']);expect(conversionFormats('file.docx')).toContain('pdf');const controller=new AbortController();controller.abort();await expect(convertDocument(file,'docx','editable',controller.signal)).rejects.toThrow('cancelled');});
 vi.mock('../documentOcr',()=>({extractDocumentText:vi.fn(async()=> 'Recognized scan text')}));
 it('creates a valid Word document from scanned PDF OCR text',async()=>{
  const result=await convertDocument(file,'docx','ocr');const zip=await JSZip.loadAsync(await read(result));
