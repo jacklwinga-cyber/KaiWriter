@@ -7,6 +7,7 @@
  */
 import type { jsPDF } from 'jspdf';
 import { latexToText } from '../components/editor/equations/latexText';
+import { buildTextLayerFont, textFontCharacters } from './pdfTextFont';
 
 export interface TextLine { page: number; x: number; y: number; width: number; size: number; text: string }
 export interface LinkBox { page: number; x: number; y: number; width: number; height: number; url?: string; target?: number }
@@ -26,10 +27,44 @@ const UNICODE_RANGES = '20-7e a0-17f 192 1fa-1ff 218-21b 2c6-2c7 2c9 2d8-2dd 37e
   .split(' ').map((r) => r.split('-').map((h) => parseInt(h, 16))).map(([a, b]) => [a, b ?? a] as const);
 const coveredByUnicodeFont = (s: string) => Array.from(s).every((ch) => { const c = ch.codePointAt(0)!; return UNICODE_RANGES.some(([a, b]) => c >= a && c <= b); });
 export const UNICODE_FONT = 'KwLiberationSans';
+/** The generated font for every other script (see pdfTextFont.ts). */
+export const SCRIPT_FONT = 'KwScriptText';
 
-/** Whether a line can be written into the PDF at all: with the built-in font, or with the Unicode font once loaded. */
-export function textLayerCanCarry(text: string, unicodeFont: boolean): boolean {
-  return encodable(text) || (unicodeFont && coveredByUnicodeFont(text));
+/** Which fonts a PDF has besides the built-in ones. `true` is the older form: the Unicode font only. */
+export type TextLayerFonts = boolean | { unicode: boolean; script: ReadonlySet<number> | null };
+const fontsOf = (fonts: TextLayerFonts) => (typeof fonts === 'boolean' ? { unicode: fonts, script: null } : fonts);
+const coveredByScriptFont = (s: string, script: ReadonlySet<number> | null) => !!script && Array.from(s).every((ch) => script.has(ch.codePointAt(0)!));
+/** Characters the generated font can't carry (outside the Basic Multilingual Plane, such as most emoji) are left out of its lines. */
+const scriptText = (s: string, script: ReadonlySet<number>) => Array.from(s).filter((ch) => script.has(ch.codePointAt(0)!)).join('');
+
+/** Whether a line can be written into the PDF at all: with the built-in font, the Unicode font or the generated script font. */
+export function textLayerCanCarry(text: string, fonts: TextLayerFonts): boolean {
+  const { unicode, script } = fontsOf(fonts);
+  return encodable(text) || (unicode && coveredByUnicodeFont(text)) || (!!script && scriptText(text, script).trim().length > 0);
+}
+
+/**
+ * Adds the generated font for lines no other font covers (Chinese, Japanese, Korean, Arabic,
+ * Hebrew, Thai, Indic scripts…). Returns the characters it maps, or null when none was needed.
+ */
+export function addScriptFontIfNeeded(pdf: jsPDF, layer: TextLayer): Set<number> | null {
+  const lines = layer.lines.filter((l) => !encodable(l.text) && !coveredByUnicodeFont(l.text)).map((l) => l.text);
+  if (!lines.length) return null;
+  try {
+    // jsPDF rewrites Arabic into its joined letter forms before writing it, so map those too.
+    const shape = (pdf as unknown as { processArabic?: (text: string) => string }).processArabic;
+    const shaped = shape ? lines.filter((t) => /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/.test(t)).map((t) => { try { return shape.call(pdf, t); } catch { return ''; } }) : [];
+    const codes = textFontCharacters([...lines, ...shaped]);
+    if (!codes.length) return null;
+    const bytes = buildTextLayerFont(codes);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    pdf.addFileToVFS('KaiWriterText.ttf', binary);
+    pdf.addFont('KaiWriterText.ttf', SCRIPT_FONT, 'normal', 'Identity-H');
+    return new Set(codes);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -163,17 +198,19 @@ export function collectTextLayer(article: HTMLElement, pageHeight: number, maxLi
 }
 
 /** Puts one page's invisible text and links on the PDF's current page. `k` converts CSS px to PDF points. */
-export function drawTextLayerPage(pdf: jsPDF, layer: TextLayer, page: number, k: number, unicodeFont = false): void {
+export function drawTextLayerPage(pdf: jsPDF, layer: TextLayer, page: number, k: number, fonts: TextLayerFonts = false): void {
+  const { unicode, script } = fontsOf(fonts);
   let font = '';
   for (const line of layer.lines) {
-    if (line.page !== page || !textLayerCanCarry(line.text, unicodeFont)) continue;
-    const want = encodable(line.text) ? 'helvetica' : UNICODE_FONT;
+    if (line.page !== page || !textLayerCanCarry(line.text, fonts)) continue;
+    const want = encodable(line.text) ? 'helvetica' : unicode && coveredByUnicodeFont(line.text) ? UNICODE_FONT : SCRIPT_FONT;
+    const text = want === SCRIPT_FONT && script && !coveredByScriptFont(line.text, script) ? scriptText(line.text, script) : line.text;
     if (want !== font) { pdf.setFont(want, 'normal'); font = want; }
     const size = line.size * k;
     pdf.setFontSize(size);
-    const natural = pdf.getTextWidth(line.text);
+    const natural = pdf.getTextWidth(text);
     const scale = natural > 0 ? (line.width * k) / natural : 1;
-    pdf.text(line.text, line.x * k, line.y * k, { renderingMode: 'invisible', baseline: 'alphabetic', horizontalScale: Math.max(0.2, Math.min(5, scale)) });
+    pdf.text(text, line.x * k, line.y * k, { renderingMode: 'invisible', baseline: 'alphabetic', horizontalScale: Math.max(0.2, Math.min(5, scale)) });
   }
   for (const link of layer.links) {
     if (link.page !== page) continue;

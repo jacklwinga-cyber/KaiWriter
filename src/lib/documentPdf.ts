@@ -2,7 +2,7 @@ import {boundaryDesign,boundaryThickness} from './pageBoundary';
 import type {LexicalEditor,EditorState} from 'lexical';
 import type {PageLayout} from './pageLayout';
 import {DEFAULT_PAGE_LAYOUT,pageDimensions} from './pageLayout';
-import {addHeadingBookmarks,addUnicodeFontIfNeeded,collectTextLayer,drawTextLayerPage,type TextLayer} from './pdfTextLayer';
+import {addHeadingBookmarks,addScriptFontIfNeeded,addUnicodeFontIfNeeded,collectTextLayer,drawTextLayerPage,type TextLayer} from './pdfTextLayer';
 import {fillFields,formatPageNumber,pageHeaderFooter,splitParts,todayText} from './headerFooter';
 import {normalizeSectionSettings,normalizeSectionStart,pageNumbers,sectionLayouts,type SectionBreakInfo} from './sections';
 /** Render a separate, inert document, leaving the live editor and its selection untouched. */
@@ -30,7 +30,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   let textLayer:TextLayer={lines:[],links:[],headings:[]};try{textLayer=collectTextLayer(clone,pageHeight);}catch{/* the pictures alone still make a PDF */}
   let canvas:HTMLCanvasElement;try{canvas=await html2canvas(clone,{scale,backgroundColor:'#ffffff',logging:false,useCORS:false,allowTaint:false,windowWidth:Math.ceil(pageWidth)});}finally{wrapper.remove();}
   if(signal?.aborted){canvas.width=canvas.height=0;throw new Error('Conversion cancelled.');}
-  const pdf=new jsPDF({unit:'pt',format:[width/20,height/20],orientation:layout.orientation==='Landscape'?'landscape':'portrait',compress:true});pdf.setProperties({title,creator:'KaiWriter'});const unicodeFont=await addUnicodeFontIfNeeded(pdf,textLayer);
+  const pdf=new jsPDF({unit:'pt',format:[width/20,height/20],orientation:layout.orientation==='Landscape'?'landscape':'portrait',compress:true});pdf.setProperties({title,creator:'KaiWriter'});const textFonts={unicode:await addUnicodeFontIfNeeded(pdf,textLayer),script:addScriptFontIfNeeded(pdf,textLayer)};
   const sliceHeight=Math.round(pageHeight*scale);const page=document.createElement('canvas');page.width=canvas.width;
   // A sliver of a few pixels left by rounding is not a page.
   for(let offset=0,index=0;offset<canvas.height-Math.max(2,Math.ceil(scale*2));offset+=sliceHeight,index++){
@@ -38,7 +38,7 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
    const context=page.getContext('2d');if(!context)throw new Error('Could not render PDF.');context.drawImage(canvas,0,offset,canvas.width,page.height,0,0,page.width,page.height);
    // FAST: a lighter deflate. The default level searched long runs of white for minutes on short, sparse documents.
    pdf.addImage(page.toDataURL('image/png'),'PNG',0,0,width/20,page.height/(canvas.width/(width/20)),undefined,'FAST');
-   drawTextLayerPage(pdf,textLayer,index,(width/20)/pageWidth,unicodeFont);
+   drawTextLayerPage(pdf,textLayer,index,(width/20)/pageWidth,textFonts);
    if(layout.printBoundary){const frame=boundaryDesign(layout.boundaryDesign);const weight=boundaryThickness(layout.boundaryThickness);pdf.setDrawColor(frame.color);pdf.setLineWidth(weight);pdf.setLineDashPattern(frame.style==='dashed'?[5,3]:[],0);const w=width/20,h=height/20;pdf.rect(14,14,w-28,h-28);if(frame.style==='double'||['artdeco','certificate','botanical'].includes(frame.id)){pdf.setLineWidth(Math.max(.5,weight/3));pdf.rect(20,20,w-40,h-40);}if(['artdeco','certificate','botanical'].includes(frame.id)){for(const x of [24,w-24])for(const y of [24,h-24]){pdf.circle(x,y,3,'S');}}pdf.setLineDashPattern([],0);}
 
   }

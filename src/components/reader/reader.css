@@ -45,3 +45,5 @@
 .kw-pdf-organise-grid span{font-size:13px}
 .kw-pdf-organise footer{padding:10px 24px;background:#fff;border-top:1px solid #b9c9d7;font-size:14px}
 @media(max-width:700px){.kw-pdf-organise header,.kw-pdf-organise nav{padding:8px 12px}.kw-pdf-organise-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding:12px}}
+
+.kw-attachment-safety{margin:6px 0 8px;padding:8px 12px;border-radius:8px;font-size:14px;border:1px solid}.kw-attachment-safety ul{margin:4px 0 0;padding-left:20px}.kw-attachment-safe{background:#e8f6ee;border-color:#2e8b57;color:#164a2e}.kw-attachment-caution{background:#fff7e0;border-color:#c98a00;color:#3b2a00}.kw-attachment-blocked{background:#fdecec;border-color:#c0392b;color:#5c1410}

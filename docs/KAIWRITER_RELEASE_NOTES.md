@@ -10,6 +10,17 @@
   opened as an editable document.
 - **Convert** any supported file to PDF, Word, RTF, HTML, Markdown or plain text.
 - The installed app and the desktop app offer KaiWriter in "Open with" for these files.
+- **File safety checks** run on this device before any file is opened, read or converted:
+  - programs, shortcuts and disguised names (such as `invoice.pdf.exe`) are blocked, even when
+    renamed to look like documents;
+  - empty, cut-off, damaged and wrongly labelled files are caught with a plain explanation;
+  - password-protected Office files and "zip bombs" built to overload apps are stopped;
+  - macros, embedded programs, PDF scripts and launch actions, remote templates and RTF objects
+    are reported (KaiWriter never runs them).
+  E-mail attachments show their result before you open or save them, and **Check files for
+  safety…** on the home screen checks any file without opening it. This is not antivirus.
+- **Selectable text in every script:** exported PDFs now carry Chinese, Japanese, Korean, Arabic,
+  Hebrew, Thai and other scripts as searchable, copyable text (emoji excepted).
 
 ## 0.3.0 (15 December 2026)
 
