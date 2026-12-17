@@ -1,17 +1,18 @@
 {
   "application": "KaiWriter",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "channel": "personal-local",
-  "date": "2026-12-15",
+  "date": "2026-12-17",
   "nativeAutomaticUpdates": false,
   "changes": [
-    "Print Studio keeps its settings; Logo, Business Card and Print Studio data stays in its own workspace",
-    "Crash copies of very large documents and designs are kept instead of being dropped; storage-use warning",
-    "Word list styles, quotes and footnotes are kept in more formats",
-    "PDF export of short, picture-heavy documents is about three times faster",
-    "Justified mixed-style text in KaiStudio PDFs",
-    "Curved, vertical and gradient text in KaiStudio PDFs is sharp vector artwork",
-    "Security updates for the HTML sanitiser, e-mail reader, router and validation libraries"
+    "Open almost any document, including Outlook e-mails, attachments, slides and templates; convert to PDF, Word, RTF, HTML, Markdown or text",
+    "File safety checks on this device block disguised programs and catch damaged, protected or risky files",
+    "Exported PDFs carry selectable text in every script",
+    "Share window with PDF, Word, copy and e-mail options where the browser can't share files",
+    "New documents take their title from the first line",
+    "Word tables keep their column widths on phones and scroll sideways",
+    "Company abbreviations such as plc and Ltd are no longer marked as misspelt",
+    "Reloading an open document works offline on every host"
   ],
   "history": [
     {

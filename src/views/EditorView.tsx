@@ -61,6 +61,7 @@ import {
   requestTemplateAssist,
 } from '../lib/aiTemplateAssist';
 import { getPlainTextFromEditor } from '../lib/plainTextMap';
+import { ShareFallbackDialog } from '../components/ui/ShareFallbackDialog';
 import {getStorageOwner} from '../lib/idb';
 import { patchDocument } from '../lib/documentStore';
 import { DEFAULT_PAGE_LAYOUT, pageDimensions,normalizePageLayout,type PageLayout } from '../lib/pageLayout';
@@ -302,9 +303,20 @@ function EditorLayout({
   const [placeholderCount, setPlaceholderCount] = useState(0);
   const [branding, setBranding] = useState<DocumentBranding | undefined>(initialBranding ?? loadBusinessLibrary().brand);
   const documentShare=useDocumentShare(editor,documentName,branding,{...layoutOptions,pageSize,orientation,margins});
+  // Like Word, a new untitled document takes its name from its first line once there is one.
+  const renameRef=useRef(onNameChange);useEffect(()=>{renameRef.current=onNameChange;},[onNameChange]);
+  useEffect(()=>{
+    if(documentName!=='Untitled Document'||readOnly)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const name=()=>{const first=editor.getEditorState().read(()=>{for(const child of $getRoot().getChildren()){const text=child.getTextContent().replace(/\s+/g,' ').trim();if(text)return text;}return '';});if(!first)return;
+      const title=first.length>60?`${first.slice(0,60).replace(/\s+\S*$/,'')}…`:first;if(title.replace(/[^\p{L}\p{N}]/gu,'').length>=2)renameRef.current(title.replace(/[.:;,]+$/,''));};
+    const unregister=editor.registerUpdateListener(({dirtyElements,dirtyLeaves})=>{if(!dirtyElements.size&&!dirtyLeaves.size)return;clearTimeout(timer);timer=setTimeout(name,2000);});
+    return()=>{clearTimeout(timer);unregister();};
+  },[documentName,editor,readOnly]);
+  const [shareFallbackOpen,setShareFallbackOpen]=useState(false);
   const shareDocument=()=>{
     void documentShare.share().then(result=>{
-      if(result==='unavailable')setActionMessage('This browser cannot share file attachments. Open KaiWriter directly in Safari or another browser with device sharing. Save is available separately.');
+      if(result==='unavailable')setShareFallbackOpen(true);
       else if(result==='shared')setActionMessage('Share menu opened. Choose an app and recipient on your device.');
     }).catch(error=>setActionMessage(error instanceof DOMException&&error.name==='NotAllowedError'?'The device blocked sharing. Open KaiWriter directly in Safari and press Share. Your document remains saved.':error instanceof Error?error.message:'Could not open the device share menu.'));
   };
@@ -600,6 +612,7 @@ function EditorLayout({
         >
           {openNotice}
           {importReport.length>0 && <div className="kw-notice" role="status" aria-label="Import report"><strong>Opened a copy of this file</strong><ul>{importReport.map((w,i)=><li key={i}>{w}</li>)}</ul><button onClick={()=>setImportReport([])}>Dismiss</button></div>}
+          {shareFallbackOpen&&<ShareFallbackDialog name={documentName} onClose={()=>setShareFallbackOpen(false)} onSavePdf={()=>handleExportPdf('export')} onSaveWord={()=>void handleExportDocx()} getText={()=>getPlainTextFromEditor(editor)}/>}
           {actionMessage && <div className="kw-notice" role="status">{actionMessage}<button onClick={()=>setActionMessage('')}>Dismiss</button></div>}
           {checks && <div className="kw-notice"><strong>Before you send</strong>{checks.length?<ul>{checks.map(c=><li key={c}>{c}</li>)}</ul>:<p>No unfinished placeholders or obvious completeness issues found. Please review the document before sending.</p>}<details className="kw-compat"><summary>If you save in another format</summary><p>Word documents (.docx) keep everything in this document.</p>{compat.filter(c=>c.notes.length).map(c=><section key={c.format} aria-label={c.format}><strong>{c.format}</strong><ul>{c.notes.map(n=><li key={n}>{n}</li>)}</ul></section>)}</details><button onClick={()=>setChecks(null)}>Close checks</button></div>}
           {recoveryContent && (

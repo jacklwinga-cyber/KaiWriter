@@ -1,6 +1,20 @@
 # KaiWriter release notes
 
-## Next release
+## 1.0.0 (17 December 2026)
+
+KaiWriter 1.0: the everyday tasks (write, open Word documents, export to PDF and Word, print and
+share) were checked from start to finish on desktop, phone and tablet.
+
+### Fixed in the 1.0 pass
+- **Share** opens a window with "Save as PDF", "Save as Word", "Copy text" and "Start an e-mail"
+  when the browser can't share files directly (most desktop browsers), instead of a short message.
+- **New documents** take their title from their first line, so exports are named
+  "Quarterly report.pdf" rather than "Untitled Document.pdf".
+- **Tables from Word on phones** keep their column widths and scroll sideways, instead of
+  squeezing words and amounts onto several lines.
+- **Company abbreviations** such as plc, Ltd, LLP and VAT are no longer marked as misspelt.
+- **Reloading an open document** while offline works on every host (some hosts left a
+  redirected page in the offline copy, which browsers refuse to show).
 
 ### New
 - **Open almost any document:** Outlook e-mails (.msg) next to .eml, PowerPoint and ODP slides,
