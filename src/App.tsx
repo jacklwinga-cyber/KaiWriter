@@ -1,4 +1,5 @@
 import {NativeSaveNotice} from './components/ui/NativeSaveNotice';
+import {TravelBar} from './components/ui/TravelBar';
 import {restoreLocalFonts} from './lib/customFonts';
 import {useEffect} from 'react';
 import {isTauri} from '@tauri-apps/api/core';
@@ -37,7 +38,7 @@ function App() {
   const hub = isHubHost();
   return (
     <AppErrorBoundary><Suspense fallback={<p role="status">Opening KaiWriter…</p>}><Router>
-      <NativeSaveNotice/>{hub ? <HubRoutes /> : <WriterRoutes />}
+      <NativeSaveNotice/>{!hub&&<TravelBar/>}{hub ? <HubRoutes /> : <WriterRoutes />}
     </Router></Suspense></AppErrorBoundary>
   );
 }

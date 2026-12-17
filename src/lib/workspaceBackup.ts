@@ -22,13 +22,15 @@ export async function exportWorkspaceBackup() {
  return downloadBlob(new Blob([await createWorkspaceBackup()],{type:'application/json'}),`KaiWriter-backup-${new Date().toISOString().slice(0,10)}.json`);
 }
 const restoringScopes=new Set<string>();
-export async function restoreWorkspaceBackup(file:File):Promise<number> {
+/** Restore a backup into the current workspace. `asCopies` (the default) marks names "(restored)". */
+export async function restoreWorkspaceBackup(file:File,options:{asCopies?:boolean}={}):Promise<number> {
  const scope=getStorageOwner();
  if(restoringScopes.has(scope))throw new Error('A backup restore is already running. Wait for it to finish.');
  restoringScopes.add(scope);
- try{return await restoreBackup(file,scope);}finally{restoringScopes.delete(scope);}
+ try{return await restoreBackup(file,scope,options.asCopies!==false);}finally{restoringScopes.delete(scope);}
 }
-async function restoreBackup(file:File,scope:string):Promise<number> {
+async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<number> {
+ const mark=asCopies?' (restored)':'';
  if(file.size>60_000_000)throw new Error('Backup exceeds 60 MB.');
  const backup=JSON.parse(await file.text());
  if(backup.format!=='kaiwriter-backup'||![1,2].includes(backup.version)||!Array.isArray(backup.documents))throw new Error('Not a supported KaiWriter backup.');
@@ -79,10 +81,10 @@ async function restoreBackup(file:File,scope:string):Promise<number> {
    const tx=db.transaction(['documents','versions','comments','folders','outbox'],'readwrite');
    tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??new Error('Restore was cancelled; no documents were added.'));
    try {
-    for(const f of stores.folders??[])tx.objectStore('folders').put({...f,id:folders.get(f.id),name:`${f.name} (restored)`});
+    for(const f of stores.folders??[])tx.objectStore('folders').put({...f,id:folders.get(f.id),name:`${f.name}${mark}`});
     for(const d of backup.documents) {
      const id=ids.get(d.id);if(!id)continue;
-     tx.objectStore('documents').put({...d,id,name:`${d.name} (restored)`,folderId:folders.get(d.folderId),revision:1,cloudVersion:0,lastModified:Date.now()});
+     tx.objectStore('documents').put({...d,id,name:`${d.name}${mark}`,folderId:folders.get(d.folderId),revision:1,cloudVersion:0,lastModified:Date.now()});
      if(scope.startsWith('cloud:'))tx.objectStore('outbox').put({id,revision:1});
     }
     for(const kind of ['versions','comments'])for(const entry of stores[kind]??[]){const documentId=ids.get(entry.documentId);if(documentId)tx.objectStore(kind).put({...entry,id:crypto.randomUUID(),documentId});}

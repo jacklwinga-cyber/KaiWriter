@@ -1,5 +1,21 @@
 # KaiWriter release notes
 
+## Next release
+
+### New
+- **Travel mode:** carry your documents on a flash disk in one password-locked file and work on
+  them on any computer through the website, with nothing to install.
+  - **Make a travel file** locks this workspace (documents, history, folders, business details,
+    calendar, fonts and designs) with your password on this device.
+  - **Open a travel file** unlocks it into a separate travel workspace: the other computer's own
+    documents stay hidden and untouched, and fonts from the file are shown but not installed.
+  - **Save to flash disk** locks your work again and writes it back. Chrome and Edge on a
+    computer save straight into the file (and automatically every 5 minutes); other browsers
+    download the updated file for you to move onto the flash disk.
+  - **Finish** saves, then erases the travel documents from that computer. A session that was
+    closed without finishing is offered to resume or erase next time.
+  - The password stays in memory only. A forgotten password cannot be recovered.
+
 ## 1.0.0 (17 December 2026)
 
 KaiWriter 1.0: the everyday tasks (write, open Word documents, export to PDF and Word, print and

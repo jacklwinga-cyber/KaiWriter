@@ -7,6 +7,7 @@ import {FileSafetyDialog} from '../components/ui/FileSafetyDialog';
 import {FileSupport} from '../components/ui/FileSupport';
 import {WorkspaceHealth} from '../components/ui/WorkspaceHealth';
 import {useOpenDocument} from '../lib/useOpenDocument';
+import {TravelModeDialog} from '../components/ui/TravelModeDialog';
 import {ProtectedBackupModal} from '../components/ui/ProtectedBackupModal';
 import {InstallAppButton} from '../components/ui/InstallAppButton';
 import { getStorageOwner } from '../lib/idb';
@@ -21,7 +22,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
-  CalendarDays, Calculator, Shield, Megaphone, Palette, ClipboardList, ScanText, X,
+  CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, X,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
@@ -69,6 +70,13 @@ export function DashboardView() {
   const navigate = useNavigate();
   const [conversionOpen,setConversionOpen]=useState(false);
   const [safetyOpen,setSafetyOpen]=useState(false);
+  const [travelOpen,setTravelOpen]=useState(false);
+  // Travel workspaces an unfinished session left on this computer.
+  const [leftoverTravel,setLeftoverTravel]=useState<string[]>([]);
+  useEffect(()=>{let live=true;void import('../lib/travelMode').then(m=>m.leftoverTravelScopes()).then(s=>{if(live)setLeftoverTravel(s);}).catch(()=>undefined);return()=>{live=false;};},[]);
+  const resolveLeftover=async(resume:boolean)=>{const m=await import('../lib/travelMode');const [first,...rest]=leftoverTravel;
+   try{if(resume){m.resumeTravel(first);setLeftoverTravel(rest);}else{for(const s of leftoverTravel)await m.finishTravel(s).catch(()=>import('../lib/workspaceErase').then(e=>e.eraseWorkspaceData(s)));setLeftoverTravel([]);}}
+   catch(e){window.alert(e instanceof Error?e.message:String(e));}};
   const [editOcr,setEditOcr]=useState(false);
   // The storage note can be hidden; Account ▸ Local workspaces says the same.
   const [storageNoteHidden,setStorageNoteHidden]=useState(()=>{try{return localStorage.getItem('kw-storage-note-hidden')==='1';}catch{return false;}});
@@ -485,7 +493,7 @@ export function DashboardView() {
             Trash
             {trashedDocs.length > 0 && <span className={styles.trashCount}>{trashedDocs.length}</span>}
           </button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button><button type="button" className={styles.sidebarBtn} onClick={()=>setTravelOpen(true)} title="Carry your documents on a flash disk in a password-locked file"><Usb size={22}/>Travel mode</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Brand Studio</button>
         </nav>
@@ -637,6 +645,13 @@ export function DashboardView() {
           </div>
         </header>
 
+        {leftoverTravel.length>0&&(
+          <div className={styles.guestBanner} role="alert">
+            <span>Documents from an unfinished travel session are still on this computer.</span>
+            <button type="button" onClick={()=>void resolveLeftover(true)}>Resume and save</button>
+            <button type="button" onClick={()=>{if(window.confirm('Erase the unfinished travel documents from this computer? Anything not saved to the travel file will be lost.'))void resolveLeftover(false);}}>Erase them</button>
+          </div>
+        )}
         {!storageNoteHidden && (
           <div className={styles.guestBanner}>
             <span>Documents are stored on this device. Optional Premium proofreading sends text only when you request it. Keep a backup of important work.</span>
@@ -1069,6 +1084,7 @@ export function DashboardView() {
 
       {conversionOpen&&<ConvertDocumentModal onClose={()=>setConversionOpen(false)}/>}
       {safetyOpen&&<FileSafetyDialog onClose={()=>setSafetyOpen(false)}/>}
+      {travelOpen&&<TravelModeDialog onClose={()=>setTravelOpen(false)}/>}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>
 <dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
           <div className={`kw-tools ${styles.workspaceActions}`}>
