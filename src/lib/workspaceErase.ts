@@ -51,7 +51,11 @@ export function workspaceLocalKeys(scope: string): string[] {
 
 /** The on-device databases that belong to `scope`. */
 export function workspaceDatabases(scope: string): string[] {
-  return scope === 'guest' ? [DB_NAME, 'kaiwriter-brand', 'kaiwriter-icc'] : [`${DB_NAME}:${scope}`, `kaiwriter-brand:${scope}`, `kaiwriter-icc:${scope}`];
+  if (scope === 'guest') return [DB_NAME, 'kaiwriter-brand', 'kaiwriter-icc'];
+  const names = [`${DB_NAME}:${scope}`, `kaiwriter-brand:${scope}`, `kaiwriter-icc:${scope}`];
+  // A travel workspace keeps the travel file's fonts in a database of its own.
+  if (scope.startsWith('travel:')) names.push(`kaiwriter-travel-fonts:${scope}`);
+  return names;
 }
 
 function deleteDatabase(name: string): Promise<void> {

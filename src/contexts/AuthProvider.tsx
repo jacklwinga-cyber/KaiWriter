@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { getStorageOwner, setStorageOwner } from '../lib/idb';
+import { activeTravel, clearPendingTravelErase, pendingTravelErase, TRAVEL_CHANGE_EVENT, type TravelSession } from '../lib/travelSession';
 // Cloud sync loads only for signed-in cloud accounts.
 const cloudSync = () => import('../lib/cloudSync');
 import { setCloudSyncUserId } from '../lib/documentStore';
@@ -197,6 +198,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   }, []);
 
+  // Entering travel mode switches to its workspace in place; leaving it reloads the app.
+  useEffect(() => {
+    const onTravel = (e: Event) => {
+      const next = (e as CustomEvent<TravelSession | null>).detail;
+      // Opening a travel file already points storage at it; the screen still has to follow.
+      if (next) { transition.current++; setStorageOwner(next.scope); setOwner(next.scope); setUser(null); setCloudSyncUserId(null); }
+    };
+    window.addEventListener(TRAVEL_CHANGE_EVENT, onTravel);
+    return () => window.removeEventListener(TRAVEL_CHANGE_EVENT, onTravel);
+  }, []);
+
   useEffect(() => {
     const oauthError = readOAuthErrorFromUrl();
     if (oauthError) {
@@ -206,6 +218,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const init = async () => {
+      // A finished travel session is erased before any screen opens its storage.
+      const erase = pendingTravelErase();
+      if (erase) {
+        await import('../lib/workspaceErase').then((m) => m.eraseWorkspaceData(erase)).catch(() => undefined);
+        clearPendingTravelErase();
+      }
+      // A travel file opened in this tab keeps its own workspace until it is finished.
+      const travel = activeTravel();
+      if (travel) { setStorageOwner(travel.scope); setOwner(travel.scope); setCloudSyncUserId(null); setIsLoading(false); return; }
       if (LOCAL_ONLY) {
         const scope = preferredLocalWorkspace();
         setStorageOwner(scope); setOwner(scope); setCloudSyncUserId(null);
