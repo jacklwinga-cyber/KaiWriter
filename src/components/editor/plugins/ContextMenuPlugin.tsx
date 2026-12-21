@@ -6,14 +6,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $findMatchingParent } from '@lexical/utils';
 import { $isMarkNode } from '@lexical/mark';
 import { $isTableCellNode } from '@lexical/table';
 import { $createNodeSelection, $getNearestNodeFromDOMNode, $getNodeByKey, $setSelection, type LexicalEditor, type NodeKey } from 'lexical';
 import { $isImageNode, type ImageNode } from '../nodes/ImageNode';
-import { rotate, WRAP_LABELS, type ImageWrap } from '../nodes/imageLayout';
+import { restack, rotate, WRAP_LABELS, type ImageWrap, type StackMove } from '../nodes/imageLayout';
 import { pictureSize } from '../picture/pictureSelection';
-import { fitOnPage, PICTURE_ACCEPT, prepareImageFile } from '../../../lib/imageImport';
+import { PICTURE_ACCEPT, prepareImageFile } from '../../../lib/imageImport';
+import { autoCrop } from '../../../lib/pictureProcess';
+import { openCamera, replacePicture } from '../insert/insertPictureFiles';
+import { $dfs, $findMatchingParent } from '@lexical/utils';
 import { openImagePanel } from '../nodes/imagePanelEvent';
 import { $linkAt, $removeLink } from '../links/linkActions';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
@@ -23,7 +25,7 @@ import { OPEN_FONT_DIALOG_COMMAND } from '../textTools/fontSettings';
 import { pasteFromClipboard } from '../paste/clipboardPaste';
 import { showEditorNotice } from '../editorNotice';
 
-interface MenuItem { label: string; keys?: string; run: () => void; danger?: boolean; checked?: boolean; submenu?: Entry[] }
+interface MenuItem { label: string; keys?: string; run: () => void; danger?: boolean; checked?: boolean; disabled?: boolean; submenu?: Entry[] }
 type Entry = MenuItem | 'separator';
 
 interface Target { kind: 'text' | 'image'; imageKey?: NodeKey; link?: { url: string; key: NodeKey }; commentId?: string }
@@ -113,6 +115,20 @@ export function ContextMenuPlugin() {
       });
     };
     const wrapTo = (w: ImageWrap) => update((n) => n.setLayout({ wrap: w }));
+    const stack = (move: StackMove) => editor.update(() => {
+      const target = $getNodeByKey(key);
+      if (!$isImageNode(target)) return;
+      // Word brings a picture that sits in the text out in front of it first.
+      if (target.getLayout().wrap !== 'front') target.setLayout({ wrap: 'front' });
+      const fronts = $dfs().map((d) => d.node).filter((n): n is ImageNode => $isImageNode(n) && (n.getKey() === key || n.getLayout().wrap === 'front'));
+      const bottomUp = [...fronts].sort((a, b) => (a.getLayout().z ?? 0) - (b.getLayout().z ?? 0)).map((n) => n.getKey());
+      restack(bottomUp, key, move).forEach((k, i) => {
+        const n = $getNodeByKey(k);
+        if ($isImageNode(n) && (n.getLayout().z ?? 0) !== i) n.setLayout({ z: i });
+      });
+      const sel = $createNodeSelection(); sel.add(key); $setSelection(sel);
+    });
+    const isFront = info?.wrap === 'front';
     entries.push(
       { label: 'Cut', keys: 'Ctrl+X', run: clipboard('cut') },
       { label: 'Copy', keys: 'Ctrl+C', run: clipboard('copy') },
@@ -122,9 +138,36 @@ export function ContextMenuPlugin() {
     if (info && !info.drawing) {
       entries.push(
         { label: 'Save as Picture…', run: () => savePicture(info.src, info.name) },
-        { label: 'Change Picture…', run: () => changePicture(editor, key) },
+        { label: 'Change Picture', run: () => {}, submenu: [
+          { label: 'From a File…', run: () => changePicture(editor, key) },
+          { label: 'From Clipboard', run: () => void changeFromClipboard(editor, key) },
+          { label: 'Take Photo…', run: () => openCamera('photo', key) },
+          { label: 'Scan Document…', run: () => openCamera('scan', key) },
+        ] },
         'separator',
+      );
+    }
+    entries.push(
+      { label: 'Bring to Front', run: () => {}, submenu: [
+        { label: 'Bring to Front', run: () => stack('front') },
+        { label: 'Bring Forward', run: () => stack('forward') },
+        { label: 'Bring in Front of Text', checked: isFront, run: () => wrapTo('front') },
+      ] },
+      { label: 'Send to Back', run: () => {}, submenu: [
+        { label: 'Send to Back', disabled: !isFront, run: () => stack('back') },
+        { label: 'Send Backward', disabled: !isFront, run: () => stack('backward') },
+        { label: 'Send Behind Text', checked: info?.wrap === 'behind', run: () => wrapTo('behind') },
+      ] },
+      'separator',
+      { label: 'Insert Caption…', run: () => openImagePanel(key, 'caption') },
+      { label: 'Wrap Text', run: () => {}, submenu: (Object.keys(WRAP_LABELS) as ImageWrap[]).map((w) => ({ label: WRAP_LABELS[w], checked: info?.wrap === w, run: () => wrapTo(w) })) },
+      'separator',
+      { label: 'View Alt Text…', run: () => openImagePanel(key, 'picture') },
+    );
+    if (info && !info.drawing) {
+      entries.push(
         { label: 'Crop', run: () => openImagePanel(key, 'crop') },
+        { label: 'Auto Crop', run: () => void autoCropPicture(editor, key) },
       );
     }
     entries.push(
@@ -134,15 +177,11 @@ export function ContextMenuPlugin() {
         { label: 'Flip Horizontal', run: () => update((n) => n.setFlip(!n.getFlip().flipH, n.getFlip().flipV)) },
         { label: 'Flip Vertical', run: () => update((n) => n.setFlip(n.getFlip().flipH, !n.getFlip().flipV)) },
       ] },
+      { label: 'Size and Position…', run: () => openImagePanel(key, 'picture') },
+      { label: 'Format Picture…', run: () => openImagePanel(key, 'border') },
       { label: 'Reset Picture', run: () => update((n) => { n.setRotation(0); n.setFlip(false, false); n.setBorder(null); }) },
       'separator',
-      { label: 'Wrap Text', run: () => {}, submenu: (Object.keys(WRAP_LABELS) as ImageWrap[]).map((w) => ({ label: WRAP_LABELS[w], checked: info?.wrap === w, run: () => wrapTo(w) })) },
-      { label: 'Bring in Front of Text', checked: info?.wrap === 'front', run: () => wrapTo('front') },
-      { label: 'Send Behind Text', checked: info?.wrap === 'behind', run: () => wrapTo('behind') },
-      'separator',
-      { label: 'Insert Caption…', run: () => openImagePanel(key, 'caption') },
-      { label: 'Size and Alt Text…', run: () => openImagePanel(key, 'picture') },
-      { label: 'Picture Border…', run: () => openImagePanel(key, 'border') },
+      ...phoneMenu(),
       'separator',
       { label: 'Delete Picture', keys: 'Del', danger: true, run: () => editor.update(() => $getNodeByKey(key)?.remove()) },
     );
@@ -172,7 +211,7 @@ export function ContextMenuPlugin() {
       const id = target.commentId;
       entries.push({ label: 'Show comment', run: () => editor.dispatchCommand(FOCUS_COMMENT_COMMAND, id) });
     }
-    entries.push({ label: 'New comment', keys: 'Ctrl+Alt+M', run: () => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined) });
+    entries.push({ label: 'New comment', keys: 'Ctrl+Alt+M', run: () => editor.dispatchCommand(NEW_COMMENT_COMMAND, undefined) }, 'separator', ...phoneMenu());
   }
 
   const run = (item: MenuItem) => {
@@ -194,7 +233,7 @@ export function ContextMenuPlugin() {
       <div key={entry.label} style={{ position: 'relative' }} onMouseEnter={() => { if (!sub) setOpenSub(entry.submenu ? entry.label : null); }}>
         <button type="button" role={entry.checked !== undefined ? 'menuitemradio' : 'menuitem'} aria-checked={entry.checked}
           aria-haspopup={entry.submenu ? 'menu' : undefined} aria-expanded={entry.submenu ? openSub === entry.label : undefined}
-          onClick={() => run(entry)}
+          onClick={() => run(entry)} disabled={entry.disabled}
           onKeyDown={(e) => {
             if (entry.submenu && e.key === 'ArrowRight') { e.preventDefault(); run(entry); }
             else if (sub && e.key === 'ArrowLeft') {
@@ -203,7 +242,7 @@ export function ContextMenuPlugin() {
             }
           }}
           className="kw-menu-item"
-          style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: '6px 10px 6px 6px', border: 0, borderRadius: 5, background: !sub && openSub === entry.label ? 'var(--bg-hover)' : 'transparent', color: entry.danger ? 'var(--accent-error, #dc2626)' : 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, padding: '6px 10px 6px 6px', border: 0, borderRadius: 5, background: !sub && openSub === entry.label ? 'var(--bg-hover)' : 'transparent', color: entry.danger ? 'var(--accent-error, #dc2626)' : 'inherit', font: 'inherit', textAlign: 'left', cursor: entry.disabled ? 'default' : 'pointer', opacity: entry.disabled ? 0.45 : 1 }}>
           <span aria-hidden="true" style={{ width: 14, flex: '0 0 14px', textAlign: 'center', color: 'var(--accent-primary)' }}>{entry.checked ? '✓' : ''}</span>
           <span>{entry.label}</span>
           {entry.keys && <span style={{ marginLeft: 'auto', paddingLeft: 16, color: 'var(--text-secondary)', fontSize: 12 }}>{entry.keys}</span>}
@@ -253,7 +292,7 @@ function savePicture(src: string, name: string) {
   a.remove();
 }
 
-/** Swaps the picture for another file, keeping its width, place, wrapping and caption (Word's "Change Picture…"). */
+/** Swaps the picture for another file, keeping its width, place, wrapping and caption (Word's "Change Picture › From a File…"). */
 function changePicture(editor: LexicalEditor, key: NodeKey) {
   const input = document.createElement('input');
   input.type = 'file';
@@ -263,17 +302,57 @@ function changePicture(editor: LexicalEditor, key: NodeKey) {
     if (!file) return;
     showEditorNotice('Preparing picture…');
     void prepareImageFile(file).then((picture) => {
-      const shown = pictureSize(editor, key);
-      editor.update(() => {
-        const n = $getNodeByKey(key);
-        if (!$isImageNode(n)) return;
-        n.setSrc(picture.src);
-        // Keep the width it had, but never taller than a new picture would be.
-        const fit = shown && picture.width && picture.height ? fitOnPage(picture.width, picture.height, shown.width) : null;
-        if (fit) n.setDimensions(fit.width, fit.height);
-      });
+      replacePicture(editor, key, picture);
       showEditorNotice(picture.note ?? 'Picture changed.');
     }).catch((error: unknown) => showEditorNotice(error instanceof Error ? error.message : 'Could not change the picture.'));
   };
   input.click();
+}
+
+/** Change Picture › From Clipboard: a picture copied from another app or a screenshot. */
+async function changeFromClipboard(editor: LexicalEditor, key: NodeKey) {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const type = item.types.find((t) => t.startsWith('image/'));
+      if (!type) continue;
+      const blob = await item.getType(type);
+      const picture = await prepareImageFile(new File([blob], 'Pasted picture', { type }));
+      replacePicture(editor, key, picture);
+      showEditorNotice('Picture changed.');
+      return;
+    }
+    showEditorNotice('There is no picture on the clipboard. Copy a picture first.');
+  } catch {
+    showEditorNotice('The browser did not allow reading the clipboard. Copy a picture, click in the document and press Ctrl+V instead.');
+  }
+}
+
+/** Word's Auto Crop: trims plain margins (white borders on scans and screenshots, black bars on photos). */
+async function autoCropPicture(editor: LexicalEditor, key: NodeKey) {
+  const img = editor.getElementByKey(key)?.querySelector('img');
+  if (!img) return;
+  try {
+    const cropped = await autoCrop(img);
+    if (!cropped) { showEditorNotice('Nothing to trim: the picture has no plain border.'); return; }
+    const shown = pictureSize(editor, key);
+    editor.update(() => {
+      const n = $getNodeByKey(key);
+      if (!$isImageNode(n)) return;
+      n.setSrc(cropped.src);
+      // Same scale on the page as before, so the content stays the size it was.
+      const scale = shown && img.naturalWidth ? shown.width / img.naturalWidth : 1;
+      n.setDimensions(Math.max(16, Math.round(cropped.width * scale)), Math.max(16, Math.round(cropped.height * scale)));
+      const sel = $createNodeSelection(); sel.add(key); $setSelection(sel);
+    });
+    showEditorNotice('Picture trimmed. Press Ctrl+Z to undo.');
+  } catch { showEditorNotice('This picture could not be trimmed.'); }
+}
+
+/** Word's "Import from iPhone": take a photo or scan a page with a phone or the device camera. */
+function phoneMenu(): Entry[] {
+  return [{ label: 'Import from Phone', run: () => {}, submenu: [
+    { label: 'Take Photo…', run: () => openCamera('photo') },
+    { label: 'Scan Documents…', run: () => openCamera('scan') },
+  ] }];
 }

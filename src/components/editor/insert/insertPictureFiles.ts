@@ -1,4 +1,6 @@
-import { $createParagraphNode, $createTextNode, $getSelection, $insertNodes, $isRangeSelection, type LexicalEditor } from 'lexical';
+import { $createNodeSelection, $createParagraphNode, $createTextNode, $getNodeByKey, $getSelection, $insertNodes, $isRangeSelection, $setSelection, type LexicalEditor, type NodeKey } from 'lexical';
+import { $isImageNode } from '../nodes/ImageNode';
+import { pictureSize } from '../picture/pictureSelection';
 import { INSERT_IMAGE_COMMAND } from '../editorCommands';
 import { fitOnPage, prepareImageFile, type PreparedImage } from '../../../lib/imageImport';
 import { showEditorNotice } from '../editorNotice';
@@ -47,9 +49,16 @@ export async function insertPictureFiles(editor: LexicalEditor, files: File[], p
   }
   if (!ready.length) { showEditorNotice(notes[0] ?? 'No pictures were inserted.'); return; }
 
+  insertPrepared(editor, ready.map(({ file, picture }) => ({ ...picture, name: file.name.replace(/\.[^.]+$/, '') })), perRow);
+  const done = ready.length === 1 ? 'Picture inserted.' : `${ready.length} pictures inserted${perRow > 1 ? `, ${perRow} per row` : ''}.`;
+  showEditorNotice(notes.length ? `${done} ${notes.join(' ')}` : done);
+}
+
+/** Pictures already prepared (from files or the camera), inserted at the cursor in rows. */
+export function insertPrepared(editor: LexicalEditor, pictures: Array<{ src: string; width: number; height: number; name: string }>, perRow: PicturesPerRow = 1): void {
   const width = textWidth(editor);
   editor.update(() => {
-    ready.forEach(({ file, picture }, i) => {
+    pictures.forEach((picture, i) => {
       if (i > 0) {
         const selection = $getSelection();
         if (perRow === 1 || i % perRow === 0) {
@@ -60,15 +69,23 @@ export async function insertPictureFiles(editor: LexicalEditor, files: File[], p
           $insertNodes([$createTextNode(' ')]);
         }
       }
-      editor.dispatchCommand(INSERT_IMAGE_COMMAND, {
-        src: picture.src,
-        altText: file.name.replace(/\.[^.]+$/, ''),
-        ...(cellSize(picture, perRow, width) ?? {}),
-      });
+      editor.dispatchCommand(INSERT_IMAGE_COMMAND, { src: picture.src, altText: picture.name, ...(cellSize(picture, perRow, width) ?? {}) });
     });
   });
-  const done = ready.length === 1 ? 'Picture inserted.' : `${ready.length} pictures inserted${perRow > 1 ? `, ${perRow} per row` : ''}.`;
-  showEditorNotice(notes.length ? `${done} ${notes.join(' ')}` : done);
+}
+
+/** Swaps a picture in the document for another, keeping its width, place, wrapping and caption. */
+export function replacePicture(editor: LexicalEditor, key: NodeKey, picture: { src: string; width: number; height: number }): void {
+  const shown = pictureSize(editor, key);
+  editor.update(() => {
+    const n = $getNodeByKey(key);
+    if (!$isImageNode(n)) return;
+    n.setSrc(picture.src);
+    // Keep the width it had, but never taller than a new picture would be.
+    const fit = shown && picture.width && picture.height ? fitOnPage(picture.width, picture.height, shown.width) : null;
+    if (fit) n.setDimensions(fit.width, fit.height);
+    const sel = $createNodeSelection(); sel.add(key); $setSelection(sel);
+  });
 }
 
 export const CHOOSE_PICTURE_LAYOUT_EVENT = 'kaiwriter:choose-picture-layout';
@@ -77,4 +94,12 @@ export const CHOOSE_PICTURE_LAYOUT_EVENT = 'kaiwriter:choose-picture-layout';
 export function addPictures(editor: LexicalEditor, files: File[]): void {
   if (files.length === 1) { void insertPictureFiles(editor, files); return; }
   window.dispatchEvent(new CustomEvent(CHOOSE_PICTURE_LAYOUT_EVENT, { detail: { files } }));
+}
+
+export const OPEN_CAMERA_EVENT = 'kaiwriter:open-camera';
+export type CameraMode = 'photo' | 'scan';
+
+/** Opens the camera window (lives in ImagesPlugin): take a photo or scan a page, to insert or to replace a picture. */
+export function openCamera(mode: CameraMode, replaceKey?: NodeKey): void {
+  window.dispatchEvent(new CustomEvent(OPEN_CAMERA_EVENT, { detail: { mode, replaceKey } }));
 }

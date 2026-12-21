@@ -24,6 +24,8 @@ export interface ImageLayout {
   /** For behind/front: offset from the top-left of the paragraph the image is anchored to (CSS px). */
   offsetX: number;
   offsetY: number;
+  /** Stacking order among pictures in front of the text (Bring Forward / Send Backward); 0 when not set. */
+  z?: number;
 }
 
 export const WRAP_LABELS: Record<ImageWrap, string> = {
@@ -59,7 +61,8 @@ export function normalizeLayout(value: Partial<ImageLayout> | undefined, fallbac
   let align: ImageHAlign = value.align === 'center' || value.align === 'right' ? value.align : 'left';
   if (wrap === 'square' && align === 'center') align = 'left'; // square wrapping needs a side
   const num = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : 0);
-  return { wrap, align, offsetX: num(value.offsetX), offsetY: num(value.offsetY) };
+  const z = wrap === 'front' ? Math.max(0, Math.min(500, num(value.z))) : 0;
+  return { wrap, align, offsetX: num(value.offsetX), offsetY: num(value.offsetY), ...(z ? { z } : {}) };
 }
 
 export function normalizeRotation(value: unknown): ImageRotation {
@@ -116,7 +119,7 @@ export function wrapperStyle(layout: ImageLayout): Partial<CSSStyleDeclaration> 
         display: 'block',
         // Left where the text puts it; the picture's own offsets move it from there.
         position: 'absolute',
-        zIndex: layout.wrap === 'behind' ? '0' : '3',
+        zIndex: layout.wrap === 'behind' ? '0' : String(3 + (layout.z ?? 0)),
       };
     default:
       return { ...style, display: 'inline-block', verticalAlign: 'middle' };
@@ -126,4 +129,21 @@ export function wrapperStyle(layout: ImageLayout): Partial<CSSStyleDeclaration> 
 /** Figure numbers for captioned images, in document order (key → number). */
 export function figureNumbers(captionedKeysInOrder: string[]): Map<string, number> {
   return new Map(captionedKeysInOrder.map((key, i) => [key, i + 1]));
+}
+
+/** Picture stacking commands, as Word's Bring to Front / Bring Forward / Send Backward / Send to Back. */
+export type StackMove = 'front' | 'forward' | 'backward' | 'back';
+
+/**
+ * New stacking order: `keys` lists the pictures in front of the text from
+ * bottom to top; returns them reordered with `key` moved.
+ */
+export function restack(keys: string[], key: string, move: StackMove): string[] {
+  const list = keys.filter((k) => k !== key);
+  const at = keys.indexOf(key);
+  const index = move === 'front' ? list.length : move === 'back' ? 0
+    : move === 'forward' ? Math.min(list.length, (at < 0 ? list.length : at) + 1)
+      : Math.max(0, (at < 0 ? 0 : at) - 1);
+  list.splice(index, 0, key);
+  return list;
 }

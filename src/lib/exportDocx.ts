@@ -30,7 +30,7 @@ export interface SerializedNode {
  /** Track changes (tracked-insert/delete/format) and comment marks. */
  author?:string;date?:number;oldFormat?:number;oldStyle?:string;ids?:string[];
  /** Pictures: text wrapping, rotation, flips, border, caption and decorative flag. */
- layout?:{wrap?:string;align?:string};rotation?:number;flipH?:boolean;flipV?:boolean;
+ layout?:{wrap?:string;align?:string;z?:number};rotation?:number;flipH?:boolean;flipV?:boolean;
  border?:{width:number;color:string}|null;caption?:string;decorative?:boolean;alignment?:string;
 }
 function css(style=''): Record<string,string> {
@@ -79,7 +79,7 @@ async function imageRun(node:SerializedNode):Promise<ImageRun> {
  if(wrap==='behind'||wrap==='front') return new ImageRun({...base,floating:{
   horizontalPosition:{relative:HorizontalPositionRelativeFrom.CHARACTER,offset:ox},
   verticalPosition:{relative:VerticalPositionRelativeFrom.LINE,offset:oy},
-  wrap:{type:TextWrappingType.NONE},behindDocument:wrap==='behind',allowOverlap:true}});
+  wrap:{type:TextWrappingType.NONE},behindDocument:wrap==='behind',allowOverlap:true,...(node.layout?.z?{zIndex:node.layout.z}:{})}});
  return new ImageRun({...base,...(node.offsetX||node.offsetY?{floating:{horizontalPosition:{relative:HorizontalPositionRelativeFrom.CHARACTER,offset:ox},verticalPosition:{relative:VerticalPositionRelativeFrom.LINE,offset:oy},allowOverlap:true}}:{})});
 }
 /** Word text wrapping for a picture; older documents only stored left/right/centre. */
