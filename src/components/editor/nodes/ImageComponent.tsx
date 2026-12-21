@@ -22,7 +22,9 @@ import {
 } from 'lexical';
 import { $getRoot, $isElementNode, type EditorState, type LexicalEditor, type LexicalNode, type NodeKey } from 'lexical';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Check, Crop, Move, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Check, Crop, Move, Undo2, X } from 'lucide-react';
+import { cropPicture, dragFrame, FULL_FRAME, isFullFrame, screenToPicture, type CropFrame, type CropHandle } from './imageCrop';
+import { showEditorNotice } from '../editorNotice';
 import { $isImageNode, type ImageAlignment, type ImageBorder, type ImageRotation, type ImageWrap } from './ImageNode';
 import { imageTransform, rotatedBox } from './imageLayout';
 import { OPEN_IMAGE_PANEL_EVENT, openImagePanel, type ImagePanel } from './imagePanelEvent';
@@ -70,7 +72,6 @@ interface ResizeOrigin {
   startH: number;
 }
 
-interface Point { x: number; y: number }
 
 // ── Resize handle position → CSS ───────────────────────────────────────────
 
@@ -94,29 +95,6 @@ function resizeHandleStyle(pos: HandlePos): React.CSSProperties {
     borderRadius: 3, zIndex: 10, boxSizing: 'border-box',
     ...positions[pos],
   };
-}
-
-// ── Canvas crop helper ─────────────────────────────────────────────────────
-
-async function cropImageDataURL(
-  imgEl: HTMLImageElement,
-  displayX: number, displayY: number,
-  displayW: number, displayH: number,
-): Promise<string> {
-  const scaleX = imgEl.naturalWidth  / imgEl.offsetWidth;
-  const scaleY = imgEl.naturalHeight / imgEl.offsetHeight;
-  const canvas = document.createElement('canvas');
-  canvas.width  = Math.max(1, Math.round(displayW * scaleX));
-  canvas.height = Math.max(1, Math.round(displayH * scaleY));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No 2D context');
-  ctx.drawImage(
-    imgEl,
-    displayX * scaleX, displayY * scaleY,
-    displayW * scaleX, displayH * scaleY,
-    0, 0, canvas.width, canvas.height,
-  );
-  return canvas.toDataURL('image/png');
 }
 
 // ── Toolbar button helper ──────────────────────────────────────────────────
@@ -291,62 +269,96 @@ export default function ImageComponent({
     });
   }, [editor, nodeKey]);
 
-  // ── Crop ──────────────────────────────────────────────────────────────────
+  // ── Crop (Word style: a frame with handles over the whole picture) ─────────
 
-  const [cropMode, setCropMode]       = useState(false);
-  const [cropStart, setCropStart]     = useState<Point | null>(null);
-  const [cropEnd,   setCropEnd]       = useState<Point | null>(null);
-  const [applying,  setApplying]      = useState(false);
+  const [cropMode, setCropMode] = useState(false);
+  const [frame, setFrame] = useState<CropFrame>(FULL_FRAME);
+  const [cropBox, setCropBox] = useState<{ w: number; h: number } | null>(null);
+  const [applying, setApplying] = useState(false);
+  const cropDrag = useRef<{ handle: CropHandle; x: number; y: number; start: CropFrame; scale: number } | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const cropBarRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef(frame);
+  useEffect(() => { frameRef.current = frame; }, [frame]);
 
-  const cropRect = (() => {
-    if (!cropStart || !cropEnd) return null;
-    const x = Math.min(cropStart.x, cropEnd.x);
-    const y = Math.min(cropStart.y, cropEnd.y);
-    const w = Math.abs(cropEnd.x - cropStart.x);
-    const h = Math.abs(cropEnd.y - cropStart.y);
-    return (w > 4 && h > 4) ? { x, y, w, h } : null;
-  })();
+  const startCrop = useCallback(() => {
+    const img = imgRef.current;
+    if (!img || !img.offsetWidth || !img.offsetHeight) return;
+    setCropBox({ w: img.offsetWidth, h: img.offsetHeight });
+    setFrame(FULL_FRAME);
+    setCropMode(true);
+  }, []);
 
-  const applyCrop = async () => {
-    if (!cropRect || !imgRef.current) return;
+  const cancelCrop = useCallback(() => {
+    cropDrag.current = null;
+    setCropMode(false);
+    setFrame(FULL_FRAME);
+  }, []);
+
+  const applyCrop = useCallback(async () => {
+    const img = imgRef.current, kept = frameRef.current, box = cropBox;
+    if (!img || !box || isFullFrame(kept)) { cancelCrop(); return; }
     setApplying(true);
     try {
-      const newSrc = await cropImageDataURL(
-        imgRef.current,
-        cropRect.x, cropRect.y, cropRect.w, cropRect.h,
-      );
+      const newSrc = await cropPicture(img, kept);
+      const w = Math.max(MIN_PX / 2, Math.round(box.w * (kept.right - kept.left)));
+      const h = Math.max(MIN_PX / 2, Math.round(box.h * (kept.bottom - kept.top)));
       editor.update(() => {
         const node = $getNodeByKey(nodeKey);
-        if ($isImageNode(node)) {
-          node.setSrc(newSrc);
-          node.setDimensions(Math.round(cropRect.w), Math.round(cropRect.h));
-        }
+        if ($isImageNode(node)) { node.setSrc(newSrc); node.setDimensions(w, h); }
       });
-      setCropMode(false);
-      setCropStart(null);
-      setCropEnd(null);
+      cancelCrop();
     } catch {
-      // silently ignore — original image unchanged
+      showEditorNotice('This picture could not be cropped. It has not been changed.');
     } finally {
       setApplying(false);
     }
-  };
+  }, [cancelCrop, cropBox, editor, nodeKey]);
 
-  const cancelCrop = () => {
-    setCropMode(false);
-    setCropStart(null);
-    setCropEnd(null);
+  // Enter applies, Esc cancels, clicking elsewhere applies — as in Word.
+  useEffect(() => {
+    if (!cropMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelCrop(); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void applyCrop(); }
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (overlayRef.current?.contains(t) || cropBarRef.current?.contains(t)) return;
+      void applyCrop();
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onDown, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
+  }, [applyCrop, cancelCrop, cropMode]);
+
+  const onCropPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    const handle = (e.currentTarget.dataset.crop ?? 'move') as CropHandle;
+    const overlay = overlayRef.current;
+    if (!overlay || !cropBox) return;
+    e.preventDefault(); e.stopPropagation();
+    overlay.setPointerCapture(e.pointerId);
+    const quarterTurn = rotation === 90 || rotation === 270;
+    const scale = overlay.getBoundingClientRect().width / (quarterTurn ? cropBox.h : cropBox.w) || 1;
+    cropDrag.current = { handle, x: e.clientX, y: e.clientY, start: frameRef.current, scale };
   };
+  const onCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = cropDrag.current;
+    if (!d || !cropBox) return;
+    const [dx, dy] = screenToPicture((e.clientX - d.x) / d.scale, (e.clientY - d.y) / d.scale, rotation, flipH, flipV);
+    setFrame(dragFrame(d.start, d.handle, dx / cropBox.w, dy / cropBox.h, MIN_PX / 2 / Math.min(cropBox.w, cropBox.h)));
+  };
+  const endCropDrag = () => { cropDrag.current = null; };
 
   // The Picture Format tab and the right-click menu ask for cropping by event.
   useEffect(() => {
     const onPanel = (e: Event) => {
       const { key, panel } = (e as CustomEvent<{ key: NodeKey; panel: ImagePanel }>).detail;
-      if (key === nodeKey && panel === 'crop') setCropMode(true);
+      if (key === nodeKey && panel === 'crop') startCrop();
     };
     window.addEventListener(OPEN_IMAGE_PANEL_EVENT, onPanel);
     return () => window.removeEventListener(OPEN_IMAGE_PANEL_EVENT, onPanel);
-  }, [nodeKey]);
+  }, [nodeKey, startCrop]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -359,11 +371,11 @@ export default function ImageComponent({
 
   return (
     <div style={{ position: 'relative', left:offsetX,top:offsetY, display: 'inline-block', userSelect: 'none' }}>
-      {isSelected && !cropMode && <button type="button" aria-label="Drag image or signature" style={{position:'absolute',top:0,left:0,zIndex:30,cursor:'move',touchAction:'none'}}
+      {isSelected && !cropMode && <button type="button" aria-label="Move picture (drag, or use the arrow keys)" title="Drag to move · arrow keys nudge" style={{position:'absolute',top:6,left:6,zIndex:30,cursor:'move',touchAction:'none',display:'flex',alignItems:'center',justifyContent:'center',width:26,height:26,padding:0,border:'1px solid var(--border-color, #444)',borderRadius:6,background:'var(--bg-surface, #1e1e2e)',color:'var(--text-primary, #eee)',boxShadow:'0 1px 4px rgba(0,0,0,0.35)',opacity:0.92}}
         onPointerDown={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);const img=imgRef.current;const scale=img&&img.offsetWidth?img.getBoundingClientRect().width/img.offsetWidth:1;move.current={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,scale};}}
         onPointerMove={e=>{const start=move.current;if(!start)return;editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node))node.setPosition(start.ox+(e.clientX-start.x)/start.scale,start.oy+(e.clientY-start.y)/start.scale);},{tag:'history-merge'});}}
         onPointerUp={()=>{move.current=null;}} onPointerCancel={()=>{move.current=null;}}
-        onKeyDown={e=>{const d= e.shiftKey?10:1;const delta:Record<string,number[]>={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]};if(!delta[e.key])return;e.preventDefault();editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node))node.setPosition(offsetX+delta[e.key][0],offsetY+delta[e.key][1]);});}}>Move</button>}
+        onKeyDown={e=>{const d= e.shiftKey?10:1;const delta:Record<string,number[]>={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]};if(!delta[e.key])return;e.preventDefault();editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node))node.setPosition(offsetX+delta[e.key][0],offsetY+delta[e.key][1]);});}}><Move size={14} aria-hidden="true" /></button>}
 
       {/* ── Floating toolbar ─────────────────────────────────────────────── */}
       {isSelected && !cropMode && (
@@ -409,8 +421,8 @@ export default function ImageComponent({
 
           <div style={{ width: 1, height: 18, background: 'var(--border-color, #444)', margin: '0 3px' }} />
 
-          {altText==='Signature'&&<ToolbarBtn title="Trim blank signature space" onClick={()=>{void prepareSignatureImage(src).then(prepared=>editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node)){node.setSrc(prepared.src);node.setDimensions(prepared.width,prepared.height);}})).catch(()=>setCropMode(true));}}>Trim blank space</ToolbarBtn>}
-          <ToolbarBtn title="Crop" onClick={() => setCropMode(true)}>
+          {altText==='Signature'&&<ToolbarBtn title="Trim blank signature space" onClick={()=>{void prepareSignatureImage(src).then(prepared=>editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node)){node.setSrc(prepared.src);node.setDimensions(prepared.width,prepared.height);}})).catch(()=>startCrop());}}>Trim blank space</ToolbarBtn>}
+          <ToolbarBtn title="Crop" onClick={startCrop}>
             <Crop size={13} /> <span style={{ fontSize: 11 }}>Crop</span>
           </ToolbarBtn>
         </div>
@@ -419,6 +431,9 @@ export default function ImageComponent({
       {/* ── Crop toolbar ─────────────────────────────────────────────────── */}
       {cropMode && (
         <div
+          ref={cropBarRef}
+          role="toolbar"
+          aria-label="Crop"
           onMouseDown={e => e.preventDefault()}
           style={{
             position: 'absolute', bottom: '100%', left: '50%',
@@ -429,80 +444,85 @@ export default function ImageComponent({
             border: '1px solid var(--border-color, #333)',
             borderRadius: 6, padding: '3px 8px',
             boxShadow: '0 2px 10px rgba(0,0,0,0.4)',
-            zIndex: 20, whiteSpace: 'nowrap',
+            zIndex: 40, whiteSpace: 'nowrap',
             fontSize: 12, color: 'var(--text-secondary, #aaa)',
           }}
         >
-          <span>Drag to select crop area</span>
-          <ToolbarBtn
-            title="Apply crop"
-            active
-            disabled={!cropRect || applying}
-            onClick={() => void applyCrop()}
-          >
-            <Check size={13} /> Apply
+          <span>Drag the black handles · Enter to crop · Esc to cancel</span>
+          <ToolbarBtn title="Show the whole picture again" disabled={isFullFrame(frame)} onClick={() => setFrame(FULL_FRAME)}>
+            <Undo2 size={13} /> Reset
           </ToolbarBtn>
-          <ToolbarBtn title="Cancel crop" onClick={cancelCrop}>
+          <ToolbarBtn title="Crop (Enter)" active disabled={applying} onClick={() => void applyCrop()}>
+            <Check size={13} /> Crop
+          </ToolbarBtn>
+          <ToolbarBtn title="Cancel (Esc)" onClick={cancelCrop}>
             <X size={13} /> Cancel
           </ToolbarBtn>
         </div>
       )}
 
-      {/* ── Crop overlay (on top of the image) ───────────────────────────── */}
-      {cropMode && (
+      {/* ── Crop frame (lies exactly over the picture, turned with it) ─────── */}
+      {cropMode && cropBox && (
         <div
-          style={{ position: 'absolute', inset: 0, zIndex: 8, cursor: 'crosshair' }}
-          onMouseDown={e => {
-            e.preventDefault();
-            const r = e.currentTarget.getBoundingClientRect();
-            setCropStart({ x: e.clientX - r.left, y: e.clientY - r.top });
-            setCropEnd(null);
+          ref={overlayRef}
+          onPointerMove={onCropPointerMove}
+          onPointerUp={endCropDrag}
+          onPointerCancel={endCropDrag}
+          style={{
+            position: 'absolute', zIndex: 30, touchAction: 'none',
+            width: cropBox.w, height: cropBox.h,
+            ...(box
+              ? { left: box.width / 2, top: box.height / 2, transform: `translate(-50%, -50%) ${transform}` }
+              : { left: 0, top: 0, transform: transform || undefined }),
           }}
-          onMouseMove={e => {
-            if (!cropStart) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            setCropEnd({ x: e.clientX - r.left, y: e.clientY - r.top });
-          }}
-          onMouseUp={() => { /* cropRect is already live */ }}
         >
-          {cropRect && (
-            <>
-              {/* Four darkened strips around the selection */}
-              {/* Top */}
-              <div style={{ position: 'absolute', left: 0, top: 0, right: 0, height: cropRect.y,
-                background: 'rgba(0,0,0,0.5)', pointerEvents: 'none' }} />
-              {/* Bottom */}
-              <div style={{ position: 'absolute', left: 0, top: cropRect.y + cropRect.h, right: 0, bottom: 0,
-                background: 'rgba(0,0,0,0.5)', pointerEvents: 'none' }} />
-              {/* Left */}
-              <div style={{ position: 'absolute', left: 0, top: cropRect.y, width: cropRect.x, height: cropRect.h,
-                background: 'rgba(0,0,0,0.5)', pointerEvents: 'none' }} />
-              {/* Right */}
-              <div style={{ position: 'absolute', left: cropRect.x + cropRect.w, top: cropRect.y,
-                right: 0, height: cropRect.h,
-                background: 'rgba(0,0,0,0.5)', pointerEvents: 'none' }} />
-              {/* Dashed selection border */}
-              <div style={{
-                position: 'absolute',
-                left: cropRect.x, top: cropRect.y,
-                width: cropRect.w, height: cropRect.h,
-                border: '2px dashed rgba(255,255,255,0.9)',
-                boxSizing: 'border-box', pointerEvents: 'none',
-              }} />
-              {/* Size label */}
-              <div style={{
-                position: 'absolute',
-                left: cropRect.x + cropRect.w / 2,
-                top: cropRect.y + cropRect.h / 2,
-                transform: 'translate(-50%,-50%)',
-                color: '#fff', fontSize: 11,
-                background: 'rgba(0,0,0,0.55)', borderRadius: 4,
-                padding: '1px 5px', pointerEvents: 'none',
-              }}>
-                {Math.round(cropRect.w)} × {Math.round(cropRect.h)}
-              </div>
-            </>
-          )}
+          {/* The parts cropped away, greyed */}
+          {([
+            { left: 0, top: 0, width: '100%', height: `${frame.top * 100}%` },
+            { left: 0, top: `${frame.bottom * 100}%`, width: '100%', bottom: 0 },
+            { left: 0, top: `${frame.top * 100}%`, width: `${frame.left * 100}%`, height: `${(frame.bottom - frame.top) * 100}%` },
+            { left: `${frame.right * 100}%`, right: 0, top: `${frame.top * 100}%`, height: `${(frame.bottom - frame.top) * 100}%` },
+          ] as React.CSSProperties[]).map((r, i) => (
+            <div key={i} style={{ position: 'absolute', background: 'rgba(0,0,0,0.55)', pointerEvents: 'none', ...r }} />
+          ))}
+          {/* The part kept: drag inside to move the frame */}
+          <div
+            data-crop="move"
+            onPointerDown={onCropPointerDown}
+            style={{
+              position: 'absolute', cursor: 'move', boxSizing: 'border-box',
+              left: `${frame.left * 100}%`, top: `${frame.top * 100}%`,
+              width: `${(frame.right - frame.left) * 100}%`, height: `${(frame.bottom - frame.top) * 100}%`,
+              outline: '1px solid rgba(255,255,255,0.9)', boxShadow: '0 0 0 1px rgba(0,0,0,0.6)',
+            }}
+          >
+            {(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const).map((h) => {
+              const corner = h.length === 2;
+              const long = 22, thick = 6;
+              const pos: React.CSSProperties = {
+                ...(h.includes('n') ? { top: -thick / 2 } : h.includes('s') ? { bottom: -thick / 2 } : { top: `calc(50% - ${long / 2}px)` }),
+                ...(h.includes('w') ? { left: -thick / 2 } : h.includes('e') ? { right: -thick / 2 } : { left: `calc(50% - ${long / 2}px)` }),
+              };
+              const horizontal = h === 'n' || h === 's';
+              const cursor = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' }[h];
+              return (
+                <div
+                  key={h}
+                  data-crop={h}
+                  aria-label={`Crop handle ${h}`}
+                  onPointerDown={onCropPointerDown}
+                  style={{
+                    position: 'absolute', cursor, background: '#111', border: '1px solid #fff', boxSizing: 'border-box',
+                    width: corner ? 14 : horizontal ? long : thick, height: corner ? 14 : horizontal ? thick : long,
+                    // A larger invisible area so the handle is easy to catch with a finger or trackpad.
+                    boxShadow: '0 0 0 8px transparent',
+                    ...pos,
+                    ...(corner ? { [h.includes('n') ? 'top' : 'bottom']: -7, [h.includes('w') ? 'left' : 'right']: -7 } : {}),
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -527,7 +547,7 @@ export default function ImageComponent({
             ? '0 0 0 4px rgba(108,99,255,0.15)'
             : 'none',
           borderRadius: 4,
-          cursor: cropMode ? 'crosshair' : 'pointer',
+          cursor: 'pointer',
           pointerEvents: cropMode ? 'none' : 'auto',
           border: border ? `${border.width}px solid ${border.color}` : undefined,
           boxSizing: border ? 'border-box' : undefined,
