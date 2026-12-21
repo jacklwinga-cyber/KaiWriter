@@ -3,18 +3,39 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $wrapNodeInElement, mergeRegister } from '@lexical/utils';
 import {
   $createParagraphNode,
+  $createRangeSelection,
   $insertNodes,
   $isRootOrShadowRoot,
+  $setSelection,
   COMMAND_PRIORITY_EDITOR,
+  COMMAND_PRIORITY_HIGH,
+  DRAGOVER_COMMAND,
+  DROP_COMMAND,
+  PASTE_COMMAND,
 } from 'lexical';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { $createImageNode, ImageNode } from '../nodes/ImageNode';
 
 import {INSERT_IMAGE_COMMAND} from '../editorCommands';
+import { looksLikePicture } from '../../../lib/imageImport';
+import { addPictures, CHOOSE_PICTURE_LAYOUT_EVENT, insertPictureFiles } from '../insert/insertPictureFiles';
+import { PictureLayoutDialog } from '../insert/PictureLayoutDialog';
+
+/** Files in a drop or paste that are pictures (camera RAW and HEIC included). */
+function pictureFiles(data: DataTransfer | null): File[] {
+  return data ? [...data.files].filter(looksLikePicture) : [];
+}
 
 export function ImagesPlugin() {
   const [editor] = useLexicalComposerContext();
+  const [choosing, setChoosing] = useState<File[] | null>(null);
+
+  useEffect(() => {
+    const onChoose = (e: Event) => setChoosing((e as CustomEvent<{ files: File[] }>).detail.files);
+    window.addEventListener(CHOOSE_PICTURE_LAYOUT_EVENT, onChoose);
+    return () => window.removeEventListener(CHOOSE_PICTURE_LAYOUT_EVENT, onChoose);
+  }, []);
 
   useEffect(() => {
     if (!editor.hasNodes([ImageNode])) {
@@ -34,8 +55,44 @@ export function ImagesPlugin() {
         },
         COMMAND_PRIORITY_EDITOR,
       ),
+      // Drag photos straight from Finder, Files or Photos onto the page.
+      editor.registerCommand<DragEvent>(DRAGOVER_COMMAND, (event) => {
+        if (![...(event.dataTransfer?.types ?? [])].includes('Files')) return false;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
+      editor.registerCommand<DragEvent>(DROP_COMMAND, (event) => {
+        const files = pictureFiles(event.dataTransfer);
+        if (!files.length || !editor.isEditable()) return false;
+        event.preventDefault();
+        // Put the cursor where the picture was dropped.
+        const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+        if (range) {
+          editor.update(() => {
+            const selection = $createRangeSelection();
+            selection.applyDOMRange(range);
+            $setSelection(selection);
+          });
+        }
+        addPictures(editor, files);
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
+      // Pasting a copied photo file (not a picture inside copied web or Word content, which the paste clean-up handles).
+      editor.registerCommand<ClipboardEvent | KeyboardEvent | InputEvent>(PASTE_COMMAND, (event) => {
+        const data = 'clipboardData' in event ? event.clipboardData : null;
+        const files = pictureFiles(data);
+        if (!files.length || !editor.isEditable()) return false;
+        if (data?.types.includes('text/html') || data?.types.includes('text/rtf')) return false;
+        event.preventDefault();
+        addPictures(editor, files);
+        return true;
+      }, COMMAND_PRIORITY_HIGH),
     );
   }, [editor]);
 
-  return null;
+  return choosing ? (
+    <PictureLayoutDialog count={choosing.length} onCancel={() => { setChoosing(null); editor.focus(); }}
+      onChoose={(perRow) => { const files = choosing; setChoosing(null); editor.focus(); void insertPictureFiles(editor, files, perRow); }} />
+  ) : null;
 }

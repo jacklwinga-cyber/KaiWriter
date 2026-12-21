@@ -20,6 +20,8 @@ import {DateTimeDialog} from '../insert/DateTimeDialog';
 const IconsDialog=lazy(()=>import('../insert/IconsDialog').then(m=>({default:m.IconsDialog})));
 import styles from '../../layout/MainLayout.module.css';
 import {INSERT_IMAGE_COMMAND} from '../editorCommands';
+import {addPictures} from '../insert/insertPictureFiles';
+import {PICTURE_ACCEPT} from '../../../lib/imageImport';
 import {SignatureModal} from '../../ui/Modals';
 import type {PageLayout} from '../../../lib/pageLayout';
 import '../../ui/WorkspaceTools.css';
@@ -44,7 +46,7 @@ export function InsertRibbon({onComments,layoutOptions,onLayoutOptionsChange}:Pr
   setDialog(null);
  };
  return <div className={`${styles.ribbonToolbar} ${styles.denseRibbon}`} style={{flexWrap:'nowrap',height:'auto',minHeight:60,overflow:'visible'}}>
- <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)||file.size>10*1024*1024){setError('Choose a PNG, JPEG, GIF or WebP image smaller than 10 MB.');return;}const reader=new FileReader();reader.onerror=()=>setError('Could not read the image.');reader.onload=()=>{if(typeof reader.result==='string')update(()=>{editor.dispatchCommand(INSERT_IMAGE_COMMAND,{src:reader.result as string,altText:file.name});});};reader.readAsDataURL(file);}}/>
+ <input ref={input} type="file" hidden multiple accept={PICTURE_ACCEPT} onChange={e=>{const files=[...(e.target.files??[])];e.target.value='';if(files.length)addPictures(editor,files);}}/>
  <div className={styles.compactRibbonGroup} role="group" aria-label="Pages"><CoverPageMenu/>{<RibbonIconButton type="button" className={styles.largeToolBtn} disabled={!editable} onMouseDown={e=>e.preventDefault()} onClick={()=>update(()=>$insertNodes([$createPageBreakNode(),$createParagraphNode(),$createPageBreakNode(),$createParagraphNode()]))}>{'Blank page'}</RibbonIconButton>}{<RibbonIconButton type="button" className={styles.largeToolBtn} disabled={!editable} onMouseDown={e=>e.preventDefault()} onClick={pageBreak}>{'Page break'}</RibbonIconButton>}</div>
  <div className={styles.compactRibbonGroup} role="group" aria-label="Tables and pictures">{<RibbonIconButton type="button" className={styles.largeToolBtn} disabled={!editable} onMouseDown={e=>e.preventDefault()} onClick={()=>input.current?.click()}>{'Picture'}</RibbonIconButton>}<InsertTableMenu/></div>
  <div className={styles.compactRibbonGroup} role="group" aria-label="Illustrations"><ShapesMenu/><button type="button" className={styles.largeToolBtn} disabled={!editable} onClick={()=>setExtra('icons')} title="Insert an icon" style={{border:'none',background:'transparent',color:'inherit'}}><Smile size={24} style={{color:'var(--accent-primary)'}}/><span>Icons</span></button><div className={styles.ribbonColumn} style={{alignItems:'flex-start'}}><SmartArtMenu small/><ChartMenu small/><ScreenshotButton/></div></div>
