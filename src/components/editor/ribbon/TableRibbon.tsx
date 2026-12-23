@@ -167,6 +167,9 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
       observer.$setAnchorCellForSelection(a);
       observer.$setFocusCellForSelection(f, true);
     });
+    // A table selection has no DOM caret, so editor.focus() can leave the keyboard on
+    // the ribbon tab; put it back in the page so Delete, Backspace and typing reach it.
+    editor.getRootElement()?.focus({ preventScroll: true });
   };
   const setOption = (key: keyof TableDesign, value: boolean) => update(() => $setDesign({ [key]: value }));
   const applyBorder = (preset: BorderPreset) => update(() => $applyBorders(preset, border));
