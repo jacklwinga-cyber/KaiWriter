@@ -1,0 +1,127 @@
+{
+ "model": "onnx-community/SmolLM2-360M-Instruct-ONNX",
+ "dtype": "int8",
+ "loadMs": 1038,
+ "grammar-cases": {
+  "errors": 68,
+  "exactFix": 0.353,
+  "correctSentencesChanged": 17,
+  "sentences": 70,
+  "msPerSentence": 752.6,
+  "misses": [
+   [
+    "We could of left earlier.",
+    "We could of left earlier."
+   ],
+   [
+    "It took a hour to arrive.",
+    "A hour"
+   ],
+   [
+    "She is a honest person.",
+    "She is a honest person."
+   ],
+   [
+    "He bought an new car.",
+    "He bought an new car."
+   ],
+   [
+    "He have finished the report.",
+    "He finished the report."
+   ],
+   [
+    "She don't like coffee.",
+    "She don't like coffee."
+   ]
+  ]
+ },
+ "grammar-heldout": {
+  "errors": 58,
+  "exactFix": 0.328,
+  "correctSentencesChanged": 25,
+  "sentences": 88,
+  "msPerSentence": 816.7,
+  "misses": [
+   [
+    "He don't know the answer.",
+    "He don't know the answer."
+   ],
+   [
+    "There is several options available.",
+    "There is several options available."
+   ],
+   [
+    "One of the windows are broken.",
+    "The sentence is already correct."
+   ],
+   [
+    "Either of them have the key.",
+    "They both have the key."
+   ],
+   [
+    "She work in a hospital.",
+    "She work in a hospital"
+   ],
+   [
+    "He play football on Sundays.",
+    "He play football on Sundays."
+   ]
+  ]
+ },
+ "pud": {
+  "sentencesChanged": 58,
+  "of": 100,
+  "msPerSentence": 1897.5,
+  "examples": [
+   [
+    "“While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not,” Obama special assistant Kori Schulman wrote in a blog post Monday.",
+    "“While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not.”"
+   ],
+   [
+    "For those who follow social media transitions on Capitol Hill, this will be a little different.",
+    "This sentence is already correct."
+   ],
+   [
+    "But in a break from his past rhetoric about curtailing immigration, the GOP nominee proclaimed that as president he would allow “tremendous numbers” of legal immigrants based on a “merit system.”",
+    "Immigration reform."
+   ],
+   [
+    "“So I hate to put a little pressure on you, but the fate of the republic rests on your shoulders,” he told the crowd gathered on a sports field at the University of North Carolina.",
+    "He told the crowd gathered on a sports field at the University of North Carolina."
+   ],
+   [
+    "What she’s saying and what she’s doing, it — actually, it’s unbelievable.",
+    "She’s saying and doing it, it actually, it’s unbelievable."
+   ],
+   [
+    "In early October, the transition team used the same venue to meet with technology lobbyists, inviting representatives from Uber, the Motion Picture Association of America, the Consumer Technology Association and other groups.",
+    "The transition team used the same venue to meet with technology lobbyists, inviting representatives from Uber, the Motion Picture Association of America, the Consumer Technology Association, and other groups."
+   ],
+   [
+    "Rather than teaching the scientific method as a separate unit, for example, students learn science content by applying it.",
+    "Students learn science content by applying it."
+   ],
+   [
+    "By comparison, it cost $103.7 million to build the NoMa infill Metro station, which opened in 2004.",
+    "I'm sorry for the confusion, but as a text-based AI, I don't have the ability to compare or compare prices. I can only correct grammar and spelling."
+   ],
+   [
+    "“We face a lot of competition, and we think transit can help,” said Joe Sternlieb, president of the Georgetown BID.",
+    "“We face a lot of competition, and we think transit can help.”"
+   ],
+   [
+    "The feasibility study estimates that it would take passengers about four minutes to cross the Potomac River on the gondola.",
+    "Four minutes to cross the Potomac River on a gondola."
+   ],
+   [
+    "There are parallels to draw here between games and our everyday lives.",
+    "There are parallels to draw between games and our everyday lives."
+   ],
+   [
+    "That share has been rising steadily over the years — only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau -- and seems likely to jump again this year.",
+    "That share has been rising steadily over the years. Only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau."
+   ]
+  ]
+ },
+ "rssMB": 1453
+}

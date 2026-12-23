@@ -1,0 +1,127 @@
+{
+ "model": "onnx-community/granite-4.0-350m-ONNX-web",
+ "dtype": "q4",
+ "loadMs": 1792,
+ "grammar-cases": {
+  "errors": 68,
+  "exactFix": 0.324,
+  "correctSentencesChanged": 11,
+  "sentences": 70,
+  "msPerSentence": 747.9,
+  "misses": [
+   [
+    "We could of left earlier.",
+    "We could of left earlier."
+   ],
+   [
+    "You should of told me.",
+    "You should have."
+   ],
+   [
+    "She is a honest person.",
+    "She is a honest person."
+   ],
+   [
+    "This is an useful tool.",
+    "This is an useful tool."
+   ],
+   [
+    "He have finished the report.",
+    "He have finished the report."
+   ],
+   [
+    "They was late again.",
+    "They was late again."
+   ]
+  ]
+ },
+ "grammar-heldout": {
+  "errors": 58,
+  "exactFix": 0.259,
+  "correctSentencesChanged": 18,
+  "sentences": 88,
+  "msPerSentence": 733.3,
+  "misses": [
+   [
+    "My colleagues was very helpful.",
+    "My colleagues was very helpful."
+   ],
+   [
+    "The figures is higher this year.",
+    "The figures is higher this year."
+   ],
+   [
+    "One of the windows are broken.",
+    "One of the windows are broken."
+   ],
+   [
+    "Either of them have the key.",
+    "Either of them have the key."
+   ],
+   [
+    "She work in a hospital.",
+    "She worked in a hospital."
+   ],
+   [
+    "The council published it's budget.",
+    "The council published it's budget."
+   ]
+  ]
+ },
+ "pud": {
+  "sentencesChanged": 22,
+  "of": 100,
+  "msPerSentence": 1851,
+  "examples": [
+   [
+    "“While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not,” Obama special assistant Kori Schulman wrote in a blog post Monday.",
+    "While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not."
+   ],
+   [
+    "“So I hate to put a little pressure on you, but the fate of the republic rests on your shoulders,” he told the crowd gathered on a sports field at the University of North Carolina.",
+    "So I hate to put a little pressure on you, but the fate of the republic rests on your shoulders."
+   ],
+   [
+    "Maybe the dress code was too stuffy.",
+    "The dress code was too stuffy."
+   ],
+   [
+    "Rather than teaching the scientific method as a separate unit, for example, students learn science content by applying it.",
+    "Rather than teaching the scientific method as a separate unit, students learn science content by applying it."
+   ],
+   [
+    "That share has been rising steadily over the years — only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau -- and seems likely to jump again this year.",
+    "That share has been rising steadily over the years — only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau."
+   ],
+   [
+    "Today, Khanzir may be a lonely pig, but he isn’t always alone.",
+    "Kanye West may be a lonely pig, but he isn't always alone."
+   ],
+   [
+    "“We’ve requested other nations to help us populate the zoo with different species of animals, including a pig,” Saqib said.",
+    "We've requested other nations to help us populate the zoo with different species of animals, including a pig."
+   ],
+   [
+    "And by 2007, at the height of its popularity (and, perhaps, Knightley's) it was a top 50 name, with three times more babies named Keira than Kiera.",
+    "And by 2007, at the height of its popularity, it was a top 50 name, with three times more babies named Keira than Kiera."
+   ],
+   [
+    "Naturally China will be presenting plenty of other military hardware this week from attack helicopters to seaplanes.",
+    "China will be presenting plenty of other military hardware this week from attack helicopters to seaplanes."
+   ],
+   [
+    "Investments in this area were up by 6% in 2015 to $221bn.",
+    "Investments in this area were up by 6% in 2015 to $221 billion."
+   ],
+   [
+    "The results from this experiment provides further support that rocket seeds can be flown and stored on the International Space Station for six months without having any significant impacts on their ability to germinate and grow on Earth.",
+    "The results from this experiment provide further support that rocket seeds can be flown and stored on the International Space Station for six months without having any significant impacts on their ability to germinate and grow on Earth."
+   ],
+   [
+    "\"There is still a 'yuk' factor to the whole idea of buying and wearing other people's body parts,\" she says.",
+    "There is still a 'yuk' factor to the whole idea of buying and wearing other people's body parts."
+   ]
+  ]
+ },
+ "rssMB": 1434
+}
