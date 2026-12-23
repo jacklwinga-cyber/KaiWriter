@@ -28,6 +28,7 @@ import {
   $createParagraphNode,
   $createTabNode,
   $createTextNode,
+  $getRoot,
   $getSelection,
   $setSelection,
   $isElementNode,
@@ -136,10 +137,45 @@ export function $deleteColumns(): void {
 export function $deleteTable(): void {
   const ctx = $tableContext();
   if (!ctx) return;
-  const paragraph = $createParagraphNode();
-  ctx.table.insertAfter(paragraph);
-  ctx.table.remove();
-  paragraph.select();
+  $removeTable(ctx.table);
+}
+
+/**
+ * Removes a table and leaves the caret where Word does: at the start of the
+ * paragraph after it, else at the end of the one before, else in a new empty
+ * paragraph (so the document never ends up with nowhere to type).
+ */
+export function $removeTable(table: TableNode): void {
+  const next = table.getNextSibling();
+  const previous = table.getPreviousSibling();
+  table.remove();
+  if ($isElementNode(next) && !$isTableNode(next)) next.selectStart();
+  else if ($isElementNode(previous) && !$isTableNode(previous)) previous.selectEnd();
+  else {
+    const paragraph = $createParagraphNode();
+    if (next) next.insertBefore(paragraph);
+    else if (previous) previous.insertAfter(paragraph);
+    else $getRoot().append(paragraph);
+    paragraph.select();
+  }
+}
+
+/**
+ * Backspace or Delete with every cell of a table selected removes the table,
+ * as in Word. A partial cell selection is left to Lexical, which clears the
+ * cells' text. Returns whether the table was removed.
+ */
+export function $deleteFullySelectedTable(): boolean {
+  const selection = $getSelection();
+  if (!$isTableSelection(selection)) return false;
+  const selected = new Set(selection.getNodes().filter($isTableCellNode).map((c) => c.getKey()));
+  const first = selection.getNodes().find($isTableCellNode);
+  const table = first ? ($findMatchingParent(first, $isTableNode) as TableNode | null) : null;
+  if (!table) return false;
+  const all = table.getChildren().flatMap((row) => ($isElementNode(row) ? row.getChildren() : [])).filter($isTableCellNode);
+  if (!all.length || all.some((c) => !selected.has(c.getKey()))) return false;
+  $removeTable(table);
+  return true;
 }
 
 // ── Merge and split ───────────────────────────────────────────────────────

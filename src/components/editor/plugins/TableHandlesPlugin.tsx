@@ -9,8 +9,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $createTableSelectionFrom, $isTableCellNode, $isTableNode, $isTableRowNode, type TableNode } from '@lexical/table';
-import { $findMatchingParent } from '@lexical/utils';
-import { $getNearestNodeFromDOMNode, $getNodeByKey, $getRoot, $getSelection, $setSelection, type NodeKey } from 'lexical';
+import { $findMatchingParent, mergeRegister } from '@lexical/utils';
+import { $getNearestNodeFromDOMNode, $getNodeByKey, $getRoot, $getSelection, $setSelection, COMMAND_PRIORITY_CRITICAL, KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND, type NodeKey } from 'lexical';
+import { $deleteFullySelectedTable } from '../table/tableActions';
+import { isTracking } from '../trackChanges';
 import { Move } from 'lucide-react';
 import { MIN_ROW_HEIGHT, scaleTable } from '../../../lib/tableLayout';
 import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
@@ -32,6 +34,23 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 
 export function TableHandlesPlugin() {
   const [editor] = useLexicalComposerContext();
+
+  // Whole table selected (handle, Select Table, or dragging over every cell):
+  // Backspace and Delete remove the table, as in Word. Undo brings it back.
+  // While tracking changes the table is left to the cell clear, which is tracked.
+  useEffect(() => {
+    const remove = (event: KeyboardEvent | null) => {
+      if (isTracking() || !editor.isEditable()) return false;
+      if (!$deleteFullySelectedTable()) return false;
+      event?.preventDefault();
+      event?.stopPropagation();
+      return true;
+    };
+    return mergeRegister(
+      editor.registerCommand(KEY_BACKSPACE_COMMAND, remove, COMMAND_PRIORITY_CRITICAL),
+      editor.registerCommand(KEY_DELETE_COMMAND, remove, COMMAND_PRIORITY_CRITICAL),
+    );
+  }, [editor]);
   const [box, setBox] = useState<Box | null>(null);
   const hovered = useRef<NodeKey | null>(null);
   const dragging = useRef(false);
