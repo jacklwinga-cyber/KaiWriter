@@ -58,6 +58,7 @@ const MISHEARD: Array<[string, string]> = [
   ['expresso', 'espresso'],
   ['nucular', 'nuclear'],
   ['acrost', 'across'],
+  ['another thing coming', 'another think coming'],
 ];
 
 /** Confusions flagged only in a context that settles the meaning. */

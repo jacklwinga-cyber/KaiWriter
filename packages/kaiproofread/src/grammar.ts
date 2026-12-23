@@ -9,6 +9,7 @@
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
+import { contextGrammarFindings } from './context.js';
 import { contextualGrammarFindings } from './contextualProof.js';
 import { semanticProofFindings } from './semanticProof.js';
 import { protectedSpans, touchesLiteral, type LiteralSpan } from './literalSpans.js';
@@ -61,6 +62,7 @@ function articleRule(text: string, out: GrammarFinding[]) {
   for (const m of text.matchAll(/(?<![\p{L}\p{N}'’.-])(a|an)\s+([\p{L}\p{N}][\p{L}\p{N}'’-]*)/giu)) {
     const [, article, word] = m;
     if (NOT_A_NOUN_PHRASE.has(word.toLowerCase())) continue;
+    if (/^(?:advice|information|furniture|equipment|luggage|baggage|evidence|feedback|knowledge|homework|machinery|rubbish|garbage)$/i.test(word)) continue; // no article at all: see context.ts
     if (article === 'A' && /^[A-Z]$/.test(word)) continue; // "A B C"
     const wantAn = expectsAn(word);
     if (wantAn === null) continue;
@@ -392,7 +394,8 @@ function sentenceRules(text: string, out: GrammarFinding[]) {
       offset: m.index ?? 0,
       length: sentence.length,
       original: sentence,
-      suggestions: [],
+      // Dropping the joining word leaves a full sentence ("Because it rained." → "It rained.").
+      suggestions: /^(?:Because|Although|Though|Whereas) (?!of\b)/.test(sentence) ? [sentence.replace(/^\S+ (\S)/, (_x, c: string) => c.toUpperCase())] : [],
     });
   }
 }
@@ -488,7 +491,7 @@ export function englishGrammarFindings(text: string, spans: readonly LiteralSpan
   // Keep the legacy engine's precedence. Never report a finding on literal text.
   const kept=out.filter(f=>!touchesLiteral(spans,f.offset,f.length)&&
     !(f.rule==='plural-subject'&&/\b(?:The|the) (?:Netherlands|Philippines|Bahamas|Maldives|Seychelles|Comoros)\s+$/.test(text.slice(Math.max(0,f.offset-40),f.offset))));
-  for(const f of [...contextualGrammarFindings(text,spans),...(includeSemantic?semanticProofFindings(text,spans):[])]){
+  for(const f of [...contextGrammarFindings(text),...contextualGrammarFindings(text,spans),...(includeSemantic?semanticProofFindings(text,spans):[])]){
     if(!touchesLiteral(spans,f.offset,f.length)&&!kept.some(g=>f.offset<g.offset+g.length&&g.offset<f.offset+f.length))kept.push(f);
   }
   return kept.sort((a, b) => a.offset - b.offset || a.length - b.length);

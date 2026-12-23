@@ -66,5 +66,5 @@ it('disabled grammar and semantic switches, accepted spelling, and no duplicate 
  assert.equal(proofread(text,{checks}).findings.length,1);
 });
 it('engine version and data export version agree without changing the rule format',()=>{
- assert.equal(ENGINE_VERSION,'1.3.0');assert.equal(rulesData().engine,ENGINE_VERSION);assert.equal(rulesData().version,1);
+ assert.equal(ENGINE_VERSION,'1.3.1');assert.equal(rulesData().engine,ENGINE_VERSION);assert.equal(rulesData().version,1);
 });

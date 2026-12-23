@@ -43,20 +43,20 @@ const IRREGULAR: [string, string, string][] = [
   ['win', 'won', 'won'], ['lose', 'lost', 'lost'], ['hold', 'held', 'held'], ['build', 'built', 'built'], ['spend', 'spent', 'spent'],
   ['sell', 'sold', 'sold'], ['hear', 'heard', 'heard'], ['read', 'read', 'read'], ['lead', 'led', 'led'], ['catch', 'caught', 'caught'],
 ];
-const PAST = new Map<string, string>(); // past → base
-const PARTICIPLE = new Map<string, string>(); // participle → base
-const BASE = new Map<string, [string, string]>(); // base → [past, participle]
+export const PAST = new Map<string, string>(); // past → base
+export const PARTICIPLE = new Map<string, string>(); // participle → base
+export const BASE = new Map<string, [string, string]>(); // base → [past, participle]
 for (const [base, past, part] of IRREGULAR) { PAST.set(past, base); PARTICIPLE.set(part, base); BASE.set(base, [past, part]); }
 
 /** Common verbs in their base form (for "he go", "can sings", "did went"). */
-const COMMON_VERBS = new Set([
+export const COMMON_VERBS = new Set([
   ...IRREGULAR.map(([b]) => b), 'work', 'live', 'play', 'walk', 'like', 'want', 'need', 'look', 'use', 'try', 'ask', 'call',
   'help', 'start', 'talk', 'turn', 'move', 'believe', 'seem', 'show', 'mean', 'become', 'let', 'love', 'hate', 'open', 'close',
   'agree', 'arrive', 'cook', 'dance', 'learn', 'listen', 'travel', 'study', 'watch', 'wait', 'stay', 'visit', 'finish', 'enjoy',
   'answer', 'change', 'decide', 'happen', 'hope', 'join', 'laugh', 'plan', 'remember', 'report', 'return', 'smile', 'want', 'wish', 'worry',
 ]);
 /** -s forms of common verbs ("goes", "sings", "watches"). */
-function thirdPerson(base: string): string {
+export function thirdPerson(base: string): string {
   if (base === 'have') return 'has';
   if (base === 'be') return 'is';
   if (base === 'do' || base === 'go') return `${base}es`;
