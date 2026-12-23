@@ -3,6 +3,8 @@
  * text. (Tables have their own menu, in TableDesignPlugin.) Shift+right-click
  * gives the browser's own menu, which has its spelling suggestions.
  */
+import { PICTURE_SHAPES } from '../../../lib/pictureShape';
+import { applyPictureShape } from '../nodes/pictureShapeActions';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -104,7 +106,7 @@ export function ContextMenuPlugin() {
     const key = target.imageKey;
     const info = editor.read(() => {
       const n = $getNodeByKey(key);
-      return $isImageNode(n) ? { wrap: n.getLayout().wrap, src: n.getSrc(), name: n.getAltText(), drawing: Boolean(n.getDrawing()), link: n.getLink(), grouped: Boolean(n.getGroup()), picked: $selectedPictureKeys() } : null;
+      return $isImageNode(n) ? { wrap: n.getLayout().wrap, src: n.getSrc(), name: n.getAltText(), drawing: Boolean(n.getDrawing()), link: n.getLink(), grouped: Boolean(n.getGroup()), shape: n.getShape()?.kind ?? null, picked: $selectedPictureKeys() } : null;
     });
     const update = (fn: (n: ImageNode) => void) => editor.update(() => {
       const n = $getNodeByKey(key);
@@ -192,6 +194,10 @@ export function ContextMenuPlugin() {
       entries.push(
         { label: 'Crop', run: () => openImagePanel(key, 'crop') },
         { label: 'Auto Crop', run: () => void autoCropPicture(editor, key) },
+        { label: 'Crop to Shape', run: () => {}, submenu: [
+          { label: 'Rectangle (no shape)', checked: !info.shape, run: () => void applyPictureShape(editor, key, null) },
+          ...PICTURE_SHAPES.map((s) => ({ label: s.label, checked: info.shape === s.id, run: () => void applyPictureShape(editor, key, s.id) })),
+        ] },
       );
     }
     entries.push(
@@ -203,7 +209,7 @@ export function ContextMenuPlugin() {
       ] },
       { label: 'Size and Position…', run: () => openImagePanel(key, 'picture') },
       { label: 'Format Picture…', run: () => openImagePanel(key, 'border') },
-      { label: 'Reset Picture', run: () => update((n) => { n.setRotation(0); n.setFlip(false, false); n.setBorder(null); }) },
+      { label: 'Reset Picture', run: () => update((n) => { n.clearShape(); n.setRotation(0); n.setFlip(false, false); n.setBorder(null); }) },
       'separator',
       ...phoneMenu(),
       'separator',

@@ -18,6 +18,17 @@ import {
 } from './imageLayout';
 
 export type { ImageBorder, ImageLayout, ImageRotation, ImageWrap } from './imageLayout';
+import { isPictureShape, type PictureShape } from '../../../lib/pictureShape';
+
+/** Crop to Shape: the shape, the picture before shaping, and the border drawn into it. */
+export interface PictureShapeState { kind: PictureShape; source: string; border: string }
+
+function normalizeShape(value: unknown): PictureShapeState | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (!isPictureShape(v.kind) || typeof v.source !== 'string' || !/^data:image\//.test(v.source)) return null;
+  return { kind: v.kind, source: v.source, border: typeof v.border === 'string' ? v.border.slice(0, 40) : '' };
+}
 
 const ImageComponent = React.lazy(() => import('./ImageComponent'));
 
@@ -43,6 +54,7 @@ export interface ImagePayload {
   flipH?: boolean;
   flipV?: boolean;
   border?: ImageBorder | null;
+  shape?: PictureShapeState | null;
   caption?: string;
   /** Purely decorative: screen readers skip it (empty alt text). */
   decorative?: boolean;
@@ -68,6 +80,7 @@ export type SerializedImageNode = Spread<
     flipH?: boolean;
     flipV?: boolean;
     border?: ImageBorder | null;
+    shape?: PictureShapeState | null;
     caption?: string;
     decorative?: boolean;
     link?: string;
@@ -98,6 +111,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   __decorative = false;
   __link = '';
   __group = '';
+  __shape: PictureShapeState | null = null;
 
   static getType(): string {
     return 'image';
@@ -117,13 +131,13 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     copy.__offsetX=node.__offsetX;copy.__offsetY=node.__offsetY;copy.__drawing=node.__drawing;
     copy.__rotation=node.__rotation;copy.__flipH=node.__flipH;copy.__flipV=node.__flipV;
     copy.__border=node.__border;copy.__caption=node.__caption;copy.__decorative=node.__decorative;
-    copy.__link=node.__link;copy.__group=node.__group;
+    copy.__link=node.__link;copy.__group=node.__group;copy.__shape=node.__shape;
     return copy;
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
-    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group } = serializedNode;
-    const node=$createImageNode({ altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group });
+    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group, shape } = serializedNode;
+    const node=$createImageNode({ altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group, shape });
     node.__offsetX=serializedNode.offsetX??0;node.__offsetY=serializedNode.offsetY??0;node.__drawing=normalizeDrawing(serializedNode.drawing);return node;
   }
 
@@ -144,7 +158,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     element.dataset.offsetX=String(this.__offsetX);element.dataset.offsetY=String(this.__offsetY);
     const transform = imageTransform(this.__rotation, this.__flipH, this.__flipV);
     if (transform) element.style.transform = transform;
-    if (this.__border) element.style.border = `${this.__border.width}px solid ${this.__border.color}`;
+    if (this.__border && !this.__shape) element.style.border = `${this.__border.width}px solid ${this.__border.color}`;
     if (this.__group) element.dataset.group = this.__group;
     let picture: HTMLElement = element;
     if (this.__link) {
@@ -212,6 +226,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       ...(this.__drawing ? { drawing: this.__drawing } : {}),
       ...(this.__link ? { link: this.__link } : {}),
       ...(this.__group ? { group: this.__group } : {}),
+      ...(this.__shape ? { shape: this.__shape } : {}),
       type: 'image',
       version: 1,
     };
@@ -219,7 +234,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
-  getSrc(): string { return this.__src; }
+  getSrc(): string { return this.getLatest().__src; }
   getAltText(): string { return this.__altText; }
   getAlignment(): ImageAlignment { return alignmentFromLayout(this.getLatest().__layout); }
   getLayout(): ImageLayout { return this.getLatest().__layout; }
@@ -262,9 +277,29 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   getPosition():{x:number;y:number}{const n=this.getLatest();return {x:n.__offsetX,y:n.__offsetY};}
   setPosition(x:number,y:number):this {const node=this.getWritable();node.__offsetX=Math.round(x);node.__offsetY=Math.round(y);return node;}
 
+  /** A new picture (crop, replace, edit…) becomes the new starting point, so any shape is dropped. */
   setSrc(src: string): this {
     const wr = this.getWritable();
     wr.__src = src;
+    wr.__shape = null;
+    return wr;
+  }
+
+  getShape(): PictureShapeState | null { return this.getLatest().__shape; }
+  /** Shows `src`, the picture cut to `shape`. */
+  setShape(shape: PictureShapeState, src: string): this {
+    const wr = this.getWritable();
+    wr.__shape = normalizeShape(shape);
+    wr.__src = src;
+    return wr;
+  }
+  /** Back to the picture as it was before Crop to Shape. */
+  clearShape(): this {
+    const shape = this.getLatest().__shape;
+    if (!shape) return this;
+    const wr = this.getWritable();
+    wr.__src = shape.source;
+    wr.__shape = null;
     return wr;
   }
 
@@ -295,7 +330,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   decorate(): React.ReactNode {
     return React.createElement(Suspense, {fallback:null}, React.createElement(ImageComponent, {
       offsetX:this.__offsetX,offsetY:this.__offsetY,src:this.__src,altText:this.__altText,width:this.__width,height:this.__height,maxWidth:this.__maxWidth,nodeKey:this.__key,alignment:this.getAlignment(),
-      wrap:this.__layout.wrap,rotation:this.__rotation,flipH:this.__flipH,flipV:this.__flipV,border:this.__border,caption:this.__caption,decorative:this.__decorative,link:this.__link,group:this.__group,
+      wrap:this.__layout.wrap,rotation:this.__rotation,flipH:this.__flipH,flipV:this.__flipV,border:this.__border,caption:this.__caption,decorative:this.__decorative,link:this.__link,group:this.__group,shape:this.__shape?.kind??'',shapeBorder:this.__shape?.border??'',
     }));
   }
 }
@@ -320,6 +355,7 @@ export function $createImageNode({
   decorative,
   link,
   group,
+  shape,
 }: ImagePayload): ImageNode {
   const node = new ImageNode(src, altText, maxWidth, width, height, alignment, key);
   if (drawing) node.__drawing = drawing;
@@ -332,6 +368,7 @@ export function $createImageNode({
   node.__decorative = Boolean(decorative);
   node.__link = normalizePictureLink(link);
   node.__group = normalizeGroup(group);
+  node.__shape = normalizeShape(shape);
   return node;
 }
 

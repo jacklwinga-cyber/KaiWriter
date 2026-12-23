@@ -1,3 +1,5 @@
+import { borderSignature, isPictureShape } from '../../../lib/pictureShape';
+import { applyPictureShape } from './pictureShapeActions';
 import {prepareSignatureImage} from '../../../lib/signatureImage';
 /**
  * ImageComponent.tsx
@@ -142,11 +144,11 @@ export default function ImageComponent({
   src, altText, nodeKey, width, height, maxWidth, offsetX=0,offsetY=0,
   alignment: initialAlignment = 'inline',
   wrap = 'inline', rotation = 0, flipH = false, flipV = false, border = null, caption = '', decorative = false,
-  link = '', group = '',
+  link = '', group = '', shape = '', shapeBorder = '',
 }: {
   wrap?: ImageWrap; rotation?: ImageRotation; flipH?: boolean; flipV?: boolean;
   border?: ImageBorder | null; caption?: string; decorative?: boolean;
-  link?: string; group?: string;
+  link?: string; group?: string; shape?: string; shapeBorder?: string;
   offsetX?:number;offsetY?:number;
   altText: string;
   height: 'inherit' | number;
@@ -158,6 +160,12 @@ export default function ImageComponent({
 }) {
   const [editor] = useLexicalComposerContext();
   const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
+  // A shaped picture has its border drawn along the shape: redraw it when the border changes.
+  const borderSig = borderSignature(border);
+  useEffect(() => {
+    if (!shape || !isPictureShape(shape) || borderSig === shapeBorder || !editor.isEditable()) return;
+    void applyPictureShape(editor, nodeKey, shape);
+  }, [editor, nodeKey, shape, shapeBorder, borderSig]);
   const figure = useFigureNumber(editor, nodeKey, Boolean(caption));
   const imgRef = useRef<HTMLImageElement>(null);
   const move=useRef<{x:number;y:number;scale:number;starts:Map<NodeKey,{x:number;y:number}>}|null>(null);
@@ -571,8 +579,8 @@ export default function ImageComponent({
           borderRadius: 4,
           cursor: 'pointer',
           pointerEvents: cropMode ? 'none' : 'auto',
-          border: border ? `${border.width}px solid ${border.color}` : undefined,
-          boxSizing: border ? 'border-box' : undefined,
+          border: border && !shape ? `${border.width}px solid ${border.color}` : undefined,
+          boxSizing: border && !shape ? 'border-box' : undefined,
           ...(box
             ? { position: 'absolute', left: '50%', top: '50%', transform: `translate(-50%, -50%) ${transform}` }
             : transform ? { transform } : {}),

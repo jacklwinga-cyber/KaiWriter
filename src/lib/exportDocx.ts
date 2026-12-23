@@ -30,7 +30,7 @@ export interface SerializedNode {
  /** Track changes (tracked-insert/delete/format) and comment marks. */
  author?:string;date?:number;oldFormat?:number;oldStyle?:string;ids?:string[];
  /** Pictures: text wrapping, rotation, flips, border, caption and decorative flag. */
- layout?:{wrap?:string;align?:string;z?:number};link?:string;rotation?:number;flipH?:boolean;flipV?:boolean;
+ layout?:{wrap?:string;align?:string;z?:number};link?:string;shape?:unknown;rotation?:number;flipH?:boolean;flipV?:boolean;
  border?:{width:number;color:string}|null;caption?:string;decorative?:boolean;alignment?:string;
 }
 function css(style=''): Record<string,string> {
@@ -65,7 +65,7 @@ async function imageRun(node:SerializedNode):Promise<ImageRun> {
  const base={type,data:bytes,
   transformation:{width:Math.round(width*scale),height:Math.round(height*scale),...(rotation?{rotation}:{}),...(node.flipH||node.flipV?{flip:{horizontal:Boolean(node.flipH),vertical:Boolean(node.flipV)}}:{})},
   altText:{title:description,description,name:'Image'},
-  ...(node.border&&node.border.width>0?{outline:{type:'solidFill' as const,solidFillType:'rgb' as const,value:node.border.color.replace('#','').toUpperCase(),width:Math.round(node.border.width*9525)}}:{})};
+  ...(node.border&&node.border.width>0&&!node.shape?{outline:{type:'solidFill' as const,solidFillType:'rgb' as const,value:node.border.color.replace('#','').toUpperCase(),width:Math.round(node.border.width*9525)}}:{})};
  const wrap=pictureWrap(node);
  const align=node.layout?.align??(node.alignment==='right'?'right':node.alignment==='center'?'center':'left');
  const horizontalAlign=align==='right'?HorizontalPositionAlign.RIGHT:align==='center'?HorizontalPositionAlign.CENTER:HorizontalPositionAlign.LEFT;
