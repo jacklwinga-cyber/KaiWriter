@@ -59,7 +59,7 @@ export function PictureRibbon() {
         {info.drawing
           ? btn(info.drawing === 'chart' ? 'Edit Data' : 'Format Shape', <Pencil {...icon} />, () => editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, key))
           : btn('Crop', <Crop {...icon} />, () => openImagePanel(key, 'crop'), false, 'Crop: drag over the part of the picture to keep')}
-        {btn('Reset Picture', <Undo2 {...icon} />, () => update((n) => { n.setRotation(0); n.setFlip(false, false); n.setBorder(null); }), false, 'Remove rotation, flips and border')}
+        {btn('Reset Picture', <Undo2 {...icon} />, () => update((n) => { n.clearShape(); n.setRotation(0); n.setFlip(false, false); n.setBorder(null); }), false, 'Remove shape, rotation, flips and border')}
       </div>
       <div className={styles.compactRibbonGroup} role="group" aria-label="Picture Styles">
         {btn('Border', <Square {...icon} />, () => openImagePanel(key, 'border'), info.border, 'Picture border: weight and colour')}
