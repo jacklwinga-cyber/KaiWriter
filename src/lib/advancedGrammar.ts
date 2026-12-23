@@ -1,10 +1,11 @@
+import { protectedSpans, touchesLiteral, type LiteralSpan } from '../../packages/kaiproofread/src/literalSpans';
 import type {WritingIssue} from './writingAssist';
 import {loadAdvancedPreferences,activeDictionaryAddons,type AdvancedPreferences,type DictionaryAddon} from './advancedWriting';
 import {englishGrammarFindings} from './grammarRules';
 import {englishVariantFor,findVariantSpellings} from './englishVariants';
-export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:AdvancedPreferences;addons:DictionaryAddon[]}):WritingIssue[]{
+export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:AdvancedPreferences;addons:DictionaryAddon[]},spans:readonly LiteralSpan[]=protectedSpans(text)):WritingIssue[]{
  const p=ctx?.prefs??loadAdvancedPreferences(),issues:WritingIssue[]=[];
- const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
+ const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150&&!touchesLiteral(spans,offset,original.length))issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
  const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind);};
  if(p.grammar&&language.startsWith('en')){
   rule(/(?<!\b(?:and|or|nor) )\bI (?:is|are)\b/g,()=> 'I am','Possible subject–verb agreement error.');
@@ -27,7 +28,7 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
  if(language.startsWith('en')){
   const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;
   const taken=issues.map(i=>[i.offset,i.offset+i.length] as const);
-  for(const f of englishGrammarFindings(text)){
+  for(const f of englishGrammarFindings(text,spans)){
    if(issues.length>=150)break;
    if(!wanted(f.kind)||taken.some(([a,b])=>f.offset<b&&f.offset+f.length>a))continue;
    add(f.offset,f.original,f.suggestions,f.message,f.kind);taken.push([f.offset,f.offset+f.length]);

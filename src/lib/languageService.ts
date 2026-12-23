@@ -4,7 +4,7 @@
  * of the worker, so later checks skip the ~0.1 s build.
  */
 import nspell from 'nspell';
-import { spellingFindings, splitIntoChunks, type SpellDictionary } from '../../packages/kaiproofread/src/index';
+import { spellingFindings, splitIntoChunks, makeLiteralSlicer, protectedSpans, touchesLiteral, type SpellDictionary } from '../../packages/kaiproofread/src/index';
 import { offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
 import type { SpellingMatch } from './spellingEngine';
@@ -67,7 +67,9 @@ const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 /** Spelling only, as the older one-shot worker did (live checking in text fields). */
 async function spell(text: string, language: string, words: string[]): Promise<SpellingMatch[]> {
   const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(language)), commonnessRank()]);
+  const spans=protectedSpans(text);
   return spellingFindings(text, dictionary, { accepted: words, limit: 500, rank })
+    .filter(f=>!touchesLiteral(spans,f.offset,f.length))
     .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
 }
 
@@ -86,13 +88,14 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
     const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(ctx.language)), commonnessRank()]);
     const cache = new Map<string, string[] | null>();
     const chunks = splitIntoChunks(text, req.chunkSize ?? 8000);
+    const sliceLiterals=makeLiteralSlicer(text);
     let total = 0;
     for (let i = 0; i < chunks.length; i += 1) {
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
       const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
-      const issues = total >= 5000 ? [] : offlineIssues(part, ctx, spelling).slice(0, 5000 - total).map((issue) => ({
+      const issues = total >= 5000 ? [] : offlineIssues(part, ctx, spelling,sliceLiterals(start,part.length)).slice(0, 5000 - total).map((issue) => ({
         ...issue, id: `${issue.id}@${start}`, offset: issue.offset + start, context: snippet(text, issue.offset + start, issue.length),
       }));
       total += issues.length;

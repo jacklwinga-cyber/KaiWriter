@@ -33,12 +33,14 @@ export { spellingFindings, rankSuggestions, editDistance, maskNonProse, type Spe
 export { splitIntoChunks, type TextChunk } from './chunks.js';
 import { spellingFindings, type SpellDictionary } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';
+import { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
+export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
 
 export interface ProofreadOptions {
   /** BCP 47 code. The rules are English; other languages get readability only. Default en-GB. */
   language?: string;
   /** Which groups of checks to run. All on by default. */
-  checks?: Partial<Record<'grammar' | 'spelling' | 'punctuation' | 'clarity' | 'tone', boolean>>;
+  checks?: Partial<Record<'grammar' | 'spelling' | 'punctuation' | 'clarity' | 'tone' | 'semantic', boolean>>;
   /** Tone goal for tone suggestions. Default neutral (tone checks only flag shouting). */
   tone?: ToneGoal;
   /** Writing style for clarity suggestions, e.g. 'academic' or 'business'. */
@@ -79,17 +81,20 @@ const overlaps = (a: Finding, b: Finding) => a.offset < b.offset + b.length && b
 
 /** Check `text` and return findings in document order, with readability and a tone summary. */
 export function proofread(text: string, options: ProofreadOptions = {}): ProofreadResult {
+  return proofreadWithSpans(text,options,protectedSpans(text));
+}
+function proofreadWithSpans(text: string, options: ProofreadOptions, spans: readonly LiteralSpan[]): ProofreadResult {
   const language = options.language ?? 'en-GB';
   const on = (k: keyof NonNullable<ProofreadOptions['checks']>) => options.checks?.[k] !== false;
   const limit = options.limit ?? 200;
   const english = language.toLowerCase().startsWith('en');
   const found: Finding[] = [];
-  const take = (f: Finding) => { if (found.length < limit && !found.some((g) => overlaps(f, g))) found.push(f); };
+  const take = (f: Finding) => { if (found.length < limit && !touchesLiteral(spans,f.offset,f.length) && !found.some((g) => overlaps(f, g))) found.push(f); };
   const wanted = (kind: WritingIssueKind) =>
     kind === 'grammar' ? on('grammar') : kind === 'spelling' ? on('spelling') : kind === 'punctuation' ? on('punctuation') : kind === 'tone' ? on('tone') : on('clarity');
 
   if (english) {
-    const grammar: GrammarFinding[] = englishGrammarFindings(text);
+    const grammar: GrammarFinding[] = englishGrammarFindings(text,spans,on('semantic'));
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
@@ -130,11 +135,12 @@ export interface DocumentProgress {
  */
 export function* proofreadDocument(text: string, options: ProofreadOptions & { chunkSize?: number } = {}): Generator<DocumentProgress, void, void> {
   const chunks = splitIntoChunks(text, options.chunkSize);
+  const sliceLiterals=makeLiteralSlicer(text);
   const spellCache = options.spellCache ?? new Map<string, string[] | null>();
   let left = options.limit ?? 5000;
   for (let i = 0; i < chunks.length; i += 1) {
     const { start, text: part } = chunks[i];
-    const found = left > 0 ? proofread(part, { ...options, spellCache, limit: left }).findings : [];
+    const found = left > 0 ? proofreadWithSpans(part, { ...options, spellCache, limit: left },sliceLiterals(start,part.length)).findings : [];
     left -= found.length;
     yield { done: i + 1, total: chunks.length, findings: found.map((f) => ({ ...f, offset: f.offset + start })) };
   }
