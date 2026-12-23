@@ -1,0 +1,61 @@
+/** Designed templates, by template id: the merge-field version and the sample version. */
+import * as business from './business';
+import * as finance from './finance';
+import * as legal from './legal';
+import * as marketing from './marketing';
+import * as personal from './personal';
+
+export interface DesignedTemplate { content: string; sample: string }
+
+export const DESIGNED: Record<string, DesignedTemplate> = {
+  proposal: business.proposal,
+  report: business.report,
+  contract: business.contract,
+  letterhead: business.letterhead,
+  'business-plan': business.businessPlan,
+  'business-letter': business.businessLetter,
+  newsletter: marketing.newsletter,
+  flyer: marketing.flyer,
+  'press-release': marketing.pressRelease,
+  brochure: marketing.brochure,
+  'one-pager': marketing.onePager,
+  'case-study': marketing.caseStudy,
+  'media-kit': marketing.mediaKit,
+  'email-campaign': marketing.emailCampaign,
+  'product-sheet': marketing.productSheet,
+  resume: personal.resume,
+  'cover-letter': personal.coverLetter,
+  'personal-statement': personal.personalStatement,
+  journal: personal.journal,
+  planner: personal.planner,
+  certificate: personal.certificate,
+  'academic-paper': personal.academicPaper,
+  assignment: personal.assignment,
+  thesis: personal.thesis,
+  'book-chapter': personal.bookChapter,
+  manuscript: personal.manuscript,
+  screenplay: personal.screenplay,
+  storyboard: personal.storyboard,
+  'meeting-notes': personal.meetingNotes,
+  'project-plan': personal.projectPlan,
+  'todo-list': personal.todoList,
+  'sprint-retrospective': personal.sprintRetrospective,
+  nda: legal.nda,
+  'legal-letter': legal.legalLetter,
+  'compliance-policy': legal.compliancePolicy,
+  'employment-agreement': legal.employmentAgreement,
+  'privacy-policy': legal.privacyPolicy,
+  'terms-of-service': legal.termsOfService,
+  'sla-agreement': legal.slaAgreement,
+  'vendor-agreement': legal.vendorAgreement,
+  invoice: finance.invoice,
+  quote: finance.quote,
+  estimate: finance.estimate,
+  'purchase-order': finance.purchaseOrder,
+  receipt: finance.receipt,
+  'credit-note': finance.creditNote,
+  'statement-of-account': finance.statementOfAccount,
+  'expense-report': finance.expenseReport,
+  'payment-reminder': finance.paymentReminder,
+  'budget-planner': finance.budgetPlanner,
+};
