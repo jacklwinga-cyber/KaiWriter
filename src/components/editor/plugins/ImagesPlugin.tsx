@@ -21,6 +21,11 @@ import {INSERT_IMAGE_COMMAND} from '../editorCommands';
 import { looksLikePicture } from '../../../lib/imageImport';
 import { addPictures, CHOOSE_PICTURE_LAYOUT_EVENT, insertPictureFiles, insertPrepared, OPEN_CAMERA_EVENT, replacePicture, type CameraMode } from '../insert/insertPictureFiles';
 import { CameraDialog } from '../insert/CameraDialog';
+import { PictureLinkDialog } from '../insert/PictureLinkDialog';
+import { OPEN_PICTURE_LINK_EVENT } from '../nodes/pictureGroup';
+import { $isImageNode } from '../nodes/ImageNode';
+import { $getNodeByKey, $getSelection, $isNodeSelection, $isRangeSelection, type BaseSelection } from 'lexical';
+import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { showEditorNotice } from '../editorNotice';
 import type { NodeKey } from 'lexical';
 import { PictureLayoutDialog } from '../insert/PictureLayoutDialog';
@@ -33,6 +38,7 @@ function pictureFiles(data: DataTransfer | null): File[] {
 export function ImagesPlugin() {
   const [editor] = useLexicalComposerContext();
   const [choosing, setChoosing] = useState<File[] | null>(null);
+  const [linking, setLinking] = useState<{ key: NodeKey; url: string } | null>(null);
   const [camera, setCamera] = useState<{ mode: CameraMode; replaceKey?: NodeKey } | null>(null);
 
   useEffect(() => {
@@ -40,8 +46,50 @@ export function ImagesPlugin() {
     window.addEventListener(CHOOSE_PICTURE_LAYOUT_EVENT, onChoose);
     const onCamera = (e: Event) => setCamera((e as CustomEvent<{ mode: CameraMode; replaceKey?: NodeKey }>).detail);
     window.addEventListener(OPEN_CAMERA_EVENT, onCamera);
-    return () => { window.removeEventListener(CHOOSE_PICTURE_LAYOUT_EVENT, onChoose); window.removeEventListener(OPEN_CAMERA_EVENT, onCamera); };
-  }, []);
+    const onLink = (e: Event) => {
+      const { key } = (e as CustomEvent<{ key: NodeKey }>).detail;
+      const url = editor.read(() => { const n = $getNodeByKey(key); return $isImageNode(n) ? n.getLink() : null; });
+      if (url !== null) setLinking({ key, url });
+    };
+    window.addEventListener(OPEN_PICTURE_LINK_EVENT, onLink);
+    return () => { window.removeEventListener(CHOOSE_PICTURE_LAYOUT_EVENT, onChoose); window.removeEventListener(OPEN_CAMERA_EVENT, onCamera); window.removeEventListener(OPEN_PICTURE_LINK_EVENT, onLink); };
+  }, [editor]);
+
+  // Ctrl/⌘+K with a picture selected links the picture, as in Word.
+  // Keep a picture selection when the browser drops a stray text cursor into the page
+  // without the person clicking or typing (Chrome does this after a picture is clicked),
+  // which would otherwise deselect the pictures as soon as the mouse moves away.
+  useEffect(() => {
+    let lastInput = 0;
+    let pictures: { selection: BaseSelection; at: number } | null = null;
+    const input = () => { lastInput = performance.now(); };
+    const events = ['pointerdown', 'keydown', 'compositionstart', 'beforeinput', 'drop', 'paste'] as const;
+    events.forEach((t) => document.addEventListener(t, input, true));
+    const stop = editor.registerUpdateListener(({ editorState, prevEditorState, tags }) => {
+      editorState.read(() => {
+        const sel = $getSelection();
+        if ($isNodeSelection(sel) && sel.getNodes().some($isImageNode)) {
+          if (!pictures || !prevEditorState.read(() => $isNodeSelection($getSelection()))) pictures = { selection: sel.clone(), at: performance.now() };
+          return;
+        }
+        const saved = pictures;
+        pictures = null;
+        if (!saved || tags.has('collaboration') || lastInput > saved.at || !$isRangeSelection(sel) || !sel.isCollapsed()) return;
+        const keys = saved.selection.getNodes().map((n) => n.getKey());
+        if (!keys.length || !keys.every((k) => $isImageNode($getNodeByKey(k)))) return;
+        queueMicrotask(() => editor.update(() => $setSelection(saved.selection.clone()), { tag: 'history-merge' }));
+      });
+    });
+    return () => { stop(); events.forEach((t) => document.removeEventListener(t, input, true)); };
+  }, [editor]);
+
+  useEffect(() => editor.registerCommand(OPEN_LINK_DIALOG_COMMAND, () => {
+    const key = editor.read(() => { const sel = $getSelection(); const n = $isNodeSelection(sel) ? sel.getNodes()[0] : null; return $isImageNode(n) ? n.getKey() : null; });
+    if (!key) return false;
+    const url = editor.read(() => { const n = $getNodeByKey(key); return $isImageNode(n) ? n.getLink() : ''; });
+    setLinking({ key, url });
+    return true;
+  }, COMMAND_PRIORITY_HIGH), [editor]);
 
   useEffect(() => {
     if (!editor.hasNodes([ImageNode])) {
@@ -97,6 +145,11 @@ export function ImagesPlugin() {
     );
   }, [editor]);
 
+  if (linking) {
+    const close = () => { setLinking(null); editor.focus(); };
+    const set = (url: string) => { editor.update(() => { const n = $getNodeByKey(linking.key); if ($isImageNode(n)) n.setLink(url); }); close(); showEditorNotice(url ? 'Link added. Ctrl+click (⌘+click) the picture to open it.' : 'Link removed.'); };
+    return <PictureLinkDialog initial={linking.url} onApply={set} onRemove={() => set('')} onClose={close} />;
+  }
   if (camera) {
     const close = () => { setCamera(null); editor.focus(); };
     return (

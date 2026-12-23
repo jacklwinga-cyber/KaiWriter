@@ -15,6 +15,7 @@ import {
   $getNodeByKey,
   $getSelection,
   $isNodeSelection,
+  $setSelection,
   CLICK_COMMAND,
   COMMAND_PRIORITY_LOW,
   KEY_BACKSPACE_COMMAND,
@@ -28,6 +29,7 @@ import { showEditorNotice } from '../editorNotice';
 import { $isImageNode, type ImageAlignment, type ImageBorder, type ImageRotation, type ImageWrap } from './ImageNode';
 import { imageTransform, rotatedBox } from './imageLayout';
 import { OPEN_IMAGE_PANEL_EVENT, openImagePanel, type ImagePanel } from './imagePanelEvent';
+import { $groupKeys, $movingKeys, followPictureLink } from './pictureGroup';
 
 const figureCache = new WeakMap<EditorState, Map<string, number>>();
 
@@ -140,9 +142,11 @@ export default function ImageComponent({
   src, altText, nodeKey, width, height, maxWidth, offsetX=0,offsetY=0,
   alignment: initialAlignment = 'inline',
   wrap = 'inline', rotation = 0, flipH = false, flipV = false, border = null, caption = '', decorative = false,
+  link = '', group = '',
 }: {
   wrap?: ImageWrap; rotation?: ImageRotation; flipH?: boolean; flipV?: boolean;
   border?: ImageBorder | null; caption?: string; decorative?: boolean;
+  link?: string; group?: string;
   offsetX?:number;offsetY?:number;
   altText: string;
   height: 'inherit' | number;
@@ -156,7 +160,7 @@ export default function ImageComponent({
   const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey);
   const figure = useFigureNumber(editor, nodeKey, Boolean(caption));
   const imgRef = useRef<HTMLImageElement>(null);
-  const move=useRef<{x:number;y:number;ox:number;oy:number;scale:number}|null>(null);
+  const move=useRef<{x:number;y:number;scale:number;starts:Map<NodeKey,{x:number;y:number}>}|null>(null);
 
   // Local display dimensions — committed to the node on resize-end or crop
   const [dispW, setDispW] = useState<number | 'inherit'>(width);
@@ -177,24 +181,38 @@ export default function ImageComponent({
   // ── Delete ────────────────────────────────────────────────────────────────
 
   const onDelete = useCallback((e: KeyboardEvent) => {
-    if (isSelected && $isNodeSelection($getSelection())) {
+    const selection = $getSelection();
+    if (isSelected && $isNodeSelection(selection)) {
       e.preventDefault();
-      $getNodeByKey(nodeKey)?.remove();
+      // Every selected picture goes (a group, or several picked with Shift+click).
+      selection.getNodes().forEach((n) => n.remove());
       return true;
     }
     return false;
-  }, [isSelected, nodeKey]);
+  }, [isSelected]);
 
   // ── Click (Lexical selection) ─────────────────────────────────────────────
 
   const onClick = useCallback((e: MouseEvent) => {
-    if (e.target === imgRef.current) {
-      clearSelection();
-      setSelected(true);
+    if (e.target !== imgRef.current) return false;
+    // Ctrl/⌘+click follows the picture's link, as in Word (a plain click does when the document is read-only).
+    if (link && ((e.ctrlKey || e.metaKey) && !e.shiftKey || !editor.isEditable())) { followPictureLink(link); return true; }
+    const keys = $groupKeys(nodeKey);
+    const current = $getSelection();
+    if ((e.shiftKey || e.ctrlKey || e.metaKey) && $isNodeSelection(current)) {
+      // Shift+click adds pictures to the selection (or takes one away), ready to group.
+      const next = current.clone();
+      const on = next.has(nodeKey);
+      keys.forEach((k) => (on ? next.delete(k) : next.add(k)));
+      $setSelection(next);
       return true;
     }
-    return false;
-  }, [clearSelection, setSelected]);
+    clearSelection();
+    setSelected(true);
+    // A grouped picture brings the rest of its group with it (after the click's own selection is settled).
+    if (keys.length > 1) editor.update(() => { const sel = $getSelection(); if ($isNodeSelection(sel)) keys.forEach((k) => sel.add(k)); });
+    return true;
+  }, [clearSelection, setSelected, editor, link, nodeKey]);
 
   useEffect(() => mergeRegister(
     editor.registerCommand(CLICK_COMMAND,        onClick,   COMMAND_PRIORITY_LOW),
@@ -372,10 +390,11 @@ export default function ImageComponent({
   return (
     <div style={{ position: 'relative', left:offsetX,top:offsetY, display: 'inline-block', userSelect: 'none' }}>
       {isSelected && !cropMode && <button type="button" aria-label="Move picture (drag, or use the arrow keys)" title="Drag to move · arrow keys nudge" style={{position:'absolute',top:6,left:6,zIndex:30,cursor:'move',touchAction:'none',display:'flex',alignItems:'center',justifyContent:'center',width:26,height:26,padding:0,border:'1px solid var(--border-color, #444)',borderRadius:6,background:'var(--bg-surface, #1e1e2e)',color:'var(--text-primary, #eee)',boxShadow:'0 1px 4px rgba(0,0,0,0.35)',opacity:0.92}}
-        onPointerDown={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);const img=imgRef.current;const scale=img&&img.offsetWidth?img.getBoundingClientRect().width/img.offsetWidth:1;move.current={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,scale};}}
-        onPointerMove={e=>{const start=move.current;if(!start)return;editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node))node.setPosition(start.ox+(e.clientX-start.x)/start.scale,start.oy+(e.clientY-start.y)/start.scale);},{tag:'history-merge'});}}
+        onPointerDown={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);const img=imgRef.current;const scale=img&&img.offsetWidth?img.getBoundingClientRect().width/img.offsetWidth:1;const starts=editor.read(()=>new Map($movingKeys(nodeKey).flatMap(k=>{const n=$getNodeByKey(k);return $isImageNode(n)?[[k,n.getPosition()] as const]:[];})));move.current={x:e.clientX,y:e.clientY,scale,starts};}}
+        onPointerMove={e=>{const start=move.current;if(!start)return;const dx=(e.clientX-start.x)/start.scale,dy=(e.clientY-start.y)/start.scale;editor.update(()=>{start.starts.forEach((p,k)=>{const node=$getNodeByKey(k);if($isImageNode(node))node.setPosition(p.x+dx,p.y+dy);});},{tag:'history-merge'});}}
         onPointerUp={()=>{move.current=null;}} onPointerCancel={()=>{move.current=null;}}
-        onKeyDown={e=>{const d= e.shiftKey?10:1;const delta:Record<string,number[]>={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]};if(!delta[e.key])return;e.preventDefault();editor.update(()=>{const node=$getNodeByKey(nodeKey);if($isImageNode(node))node.setPosition(offsetX+delta[e.key][0],offsetY+delta[e.key][1]);});}}><Move size={14} aria-hidden="true" /></button>}
+        onClick={e=>{e.preventDefault();e.stopPropagation();}} onMouseDown={e=>{e.preventDefault();e.stopPropagation();}}
+        onKeyDown={e=>{const d= e.shiftKey?10:1;const delta:Record<string,number[]>={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]};if(!delta[e.key])return;e.preventDefault();editor.update(()=>{$movingKeys(nodeKey).forEach(k=>{const node=$getNodeByKey(k);if($isImageNode(node)){const p=node.getPosition();node.setPosition(p.x+delta[e.key][0],p.y+delta[e.key][1]);}});});}}><Move size={14} aria-hidden="true" /></button>}
 
       {/* ── Floating toolbar ─────────────────────────────────────────────── */}
       {isSelected && !cropMode && (
@@ -532,6 +551,9 @@ export default function ImageComponent({
         ref={imgRef}
         src={src}
         alt={decorative ? '' : altText}
+        title={link ? `${link}\nCtrl+click (⌘+click) to open` : undefined}
+        data-link={link || undefined}
+        data-group={group || undefined}
         data-rotation={rotation || undefined}
         draggable={false}
         onDoubleClick={() => editor.dispatchCommand(OPEN_DRAWING_DIALOG_COMMAND, nodeKey)}
