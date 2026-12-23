@@ -1,6 +1,6 @@
 # KaiProofread benchmarks
 
-Measured with `npm run bench:proofread` on 2026-12-16, using KaiWriter's offline
+Measured with `npm run bench:proofread` on 2026-12-23, using KaiWriter's offline
 pipeline exactly as the Spelling & Grammar pane runs it (background worker, American English
 dictionary, all checks on, default settings). The data is described in
 `packages/kaiproofread/bench/data/README.md`. The normal test run fails if accuracy drops below
@@ -44,9 +44,9 @@ why rewrites are only ever suggested, never applied automatically.
 | Measure | All typos | Misspellings (not dictionary words) |
 | --- | --- | --- |
 | Errors | 1248 | 556 |
-| Found (recall) | 55.6% | 93.3% |
-| First suggestion is the correction | 20.2% | 43.9% |
-| Correction among the first four suggestions | 24.2% | |
+| Found (recall) | 60.0% | 97.1% |
+| First suggestion is the correction | 20.5% | 43.7% |
+| Correction among the first four suggestions | 24.4% | |
 
 The rest of the typos are real words used wrongly (*inks* for *links*, *contradict* for
 *contradicts*), which a dictionary cannot catch.
@@ -73,11 +73,11 @@ sentence-level rules and not used to write them.
 
 | Measure | Result |
 | --- | --- |
-| Found (recall) | 87.9% |
-| A suggestion gives exactly the corrected sentence | 86.2% |
+| Found (recall) | 89.7% |
+| A suggestion gives exactly the corrected sentence | 87.9% |
 | Corrected twins and controls wrongly flagged (grammar or punctuation) | 0 of 88 |
 
-Error types with misses: comparative, confused, its-its, misheard, pronoun, their-there, your-youre.
+Error types with misses: comparative, confused, misheard, pronoun, their-there, your-youre.
 
 History, for honesty: on its first run the held-out set found at least 49 of the 58 errors and
 wrongly flagged 3 correct sentences ("Their going rate", "better then than", and "She and I
@@ -85,15 +85,64 @@ are" from an older duplicate rule). Those three false alarms were then fixed, an
 and "might of forgotten" were added, so the set has been seen once; new held-out cases should
 be added before the next round of rule work.
 
+## Coverage of every grammar area (KaiProofread 3.0)
+
+101 errors, about four for each grammar area in the KaiHub brief, and 42
+correct sentences that look like the patterns (`grammar-v3.json`). The set was written before the 3.0 rules and
+measured first, then the rules were written with it in view, so it shows coverage rather than a fair
+accuracy figure. The earlier held-out set above is the fairer check that nothing was overfitted.
+
+| Measure | Before the 3.0 rules | Now |
+| --- | --- | --- |
+| Found as a correction (recall) | 44.6% (45 of 101) | 93.1% |
+| A suggestion gives exactly the corrected sentence | 36.6% | 90.1% |
+| Found only as an optional suggestion (clarity or style) | not measured | 6 |
+| Corrected twins and controls wrongly flagged (grammar or punctuation) | 0 of 143 | 0 of 143 |
+
+Found as corrections, by area (before → now):
+
+| Area | Before | Now |
+| --- | --- | --- |
+| apostrophe | 3 of 4 | 4 of 4 |
+| article | 3 of 4 | 4 of 4 |
+| capitals | 2 of 4 | 4 of 4 |
+| comma-splice | 1 of 3 | 3 of 3 |
+| comparative | 3 of 4 | 4 of 4 |
+| conditional | 1 of 3 | 3 of 3 |
+| confused | 2 of 5 | 5 of 5 |
+| double-negative | 0 of 3 | 3 of 3 |
+| fragment | 0 of 3 | 1 of 3 |
+| homophone | 2 of 6 | 6 of 6 |
+| idiom | 3 of 4 | 4 of 4 |
+| irregular | 3 of 4 | 4 of 4 |
+| modal | 2 of 4 | 4 of 4 |
+| possessive | 2 of 3 | 3 of 3 |
+| preposition | 0 of 4 | 4 of 4 |
+| pronoun | 2 of 4 | 4 of 4 |
+| punctuation | 3 of 4 | 4 of 4 |
+| redundant | 0 of 4 | 0 of 4 |
+| run-on | 0 of 3 | 3 of 3 |
+| singular-plural | 0 of 4 | 4 of 4 |
+| subject-verb | 1 of 4 | 4 of 4 |
+| tense | 1 of 4 | 4 of 4 |
+| transcription | 4 of 5 | 4 of 5 |
+| uk-us | 4 of 4 | 4 of 4 |
+| verb-form | 3 of 4 | 4 of 4 |
+| word-order | 0 of 3 | 3 of 3 |
+
+Redundant wording (“return back”, “end result”) and sentence fragments are reported on purpose as
+optional clarity suggestions, not corrections, because they are often deliberate. Informal words
+(“gonna”) are only flagged when the tone goal is set to Formal.
+
 ## Speed
 
-Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), Node v22.23.5.
+Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 95 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 225 ms (110,618 words a second) |
-| Checking one 360-word passage | 5.4 ms |
+| Building the dictionary (once per worker) | 80 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 291 ms (85,678 words a second) |
+| Checking one 360-word passage | 21.4 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

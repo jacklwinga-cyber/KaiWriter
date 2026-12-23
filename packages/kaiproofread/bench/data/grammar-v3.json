@@ -1,0 +1,1006 @@
+{
+ "about": "KaiProofread 3.0 grammar coverage set: about four errors for each grammar area in the KaiHub brief (section 5.1), each with its corrected twin, plus correct sentences that look like the patterns. Written before any 3.0 rule changes. Written for KaiProofread; CC0.",
+ "cases": [
+  {
+   "category": "subject-verb",
+   "wrong": "The manager want the report by Friday.",
+   "right": "The manager wants the report by Friday.",
+   "original": "want",
+   "correction": ""
+  },
+  {
+   "category": "subject-verb",
+   "wrong": "The results of the survey shows a clear trend.",
+   "right": "The results of the survey show a clear trend.",
+   "original": "shows",
+   "correction": ""
+  },
+  {
+   "category": "subject-verb",
+   "wrong": "Each of the rooms have a radiator.",
+   "right": "Each of the rooms has a radiator.",
+   "original": "have",
+   "correction": ""
+  },
+  {
+   "category": "subject-verb",
+   "wrong": "My brother and my sister lives in Leeds.",
+   "right": "My brother and my sister live in Leeds.",
+   "original": "lives",
+   "correction": ""
+  },
+  {
+   "category": "singular-plural",
+   "wrong": "We bought three new chair for the office.",
+   "right": "We bought three new chairs for the office.",
+   "original": "chair",
+   "correction": ""
+  },
+  {
+   "category": "singular-plural",
+   "wrong": "There are many reason to stay.",
+   "right": "There are many reasons to stay.",
+   "original": "reason",
+   "correction": ""
+  },
+  {
+   "category": "singular-plural",
+   "wrong": "She has two child at the local school.",
+   "right": "She has two children at the local school.",
+   "original": "child",
+   "correction": ""
+  },
+  {
+   "category": "singular-plural",
+   "wrong": "I waited for five minute outside.",
+   "right": "I waited for five minutes outside.",
+   "original": "minute",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "She is engineer at a large firm.",
+   "right": "She is an engineer at a large firm.",
+   "original": "engineer",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "He gave me a advice about the contract.",
+   "right": "He gave me advice about the contract.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "It was a honour to meet you.",
+   "right": "It was an honour to meet you.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "We need an new boiler.",
+   "right": "We need a new boiler.",
+   "original": "an",
+   "correction": ""
+  },
+  {
+   "category": "tense",
+   "wrong": "Yesterday I go to the bank.",
+   "right": "Yesterday I went to the bank.",
+   "original": "go",
+   "correction": ""
+  },
+  {
+   "category": "tense",
+   "wrong": "Last week she call the plumber twice.",
+   "right": "Last week she called the plumber twice.",
+   "original": "call",
+   "correction": ""
+  },
+  {
+   "category": "tense",
+   "wrong": "I have saw that film before.",
+   "right": "I have seen that film before.",
+   "original": "saw",
+   "correction": ""
+  },
+  {
+   "category": "tense",
+   "wrong": "Two years ago we move to Bristol.",
+   "right": "Two years ago we moved to Bristol.",
+   "original": "move",
+   "correction": ""
+  },
+  {
+   "category": "irregular",
+   "wrong": "He buyed a new van last month.",
+   "right": "He bought a new van last month.",
+   "original": "buyed",
+   "correction": ""
+  },
+  {
+   "category": "irregular",
+   "wrong": "The children runned across the field.",
+   "right": "The children ran across the field.",
+   "original": "runned",
+   "correction": ""
+  },
+  {
+   "category": "irregular",
+   "wrong": "She has wrote three letters today.",
+   "right": "She has written three letters today.",
+   "original": "wrote",
+   "correction": ""
+  },
+  {
+   "category": "irregular",
+   "wrong": "The pipe was froze solid.",
+   "right": "The pipe was frozen solid.",
+   "original": "froze",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "You should to check the fuse first.",
+   "right": "You should check the fuse first.",
+   "original": "to",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "She can speaks three languages.",
+   "right": "She can speak three languages.",
+   "original": "speaks",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "We must to finish by noon.",
+   "right": "We must finish by noon.",
+   "original": "to",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "He might comes later.",
+   "right": "He might come later.",
+   "original": "comes",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Me and him went to the match.",
+   "right": "He and I went to the match.",
+   "original": "Me",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Between you and I, the plan is weak.",
+   "right": "Between you and me, the plan is weak.",
+   "original": "I",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Every employee must bring their own laptop and they badge.",
+   "right": "Every employee must bring their own laptop and their badge.",
+   "original": "they",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Him and his wife run the shop.",
+   "right": "He and his wife run the shop.",
+   "original": "Him",
+   "correction": ""
+  },
+  {
+   "category": "preposition",
+   "wrong": "She is married with a doctor.",
+   "right": "She is married to a doctor.",
+   "original": "with",
+   "correction": ""
+  },
+  {
+   "category": "preposition",
+   "wrong": "It depends of the weather.",
+   "right": "It depends on the weather.",
+   "original": "of",
+   "correction": ""
+  },
+  {
+   "category": "preposition",
+   "wrong": "I am interested about the role.",
+   "right": "I am interested in the role.",
+   "original": "about",
+   "correction": ""
+  },
+  {
+   "category": "preposition",
+   "wrong": "We arrived to London at six.",
+   "right": "We arrived in London at six.",
+   "original": "to",
+   "correction": ""
+  },
+  {
+   "category": "fragment",
+   "wrong": "Because the boiler was broken.",
+   "right": "The boiler was broken.",
+   "original": "Because",
+   "correction": ""
+  },
+  {
+   "category": "fragment",
+   "wrong": "Although we tried our best.",
+   "right": "We tried our best.",
+   "original": "Although",
+   "correction": ""
+  },
+  {
+   "category": "fragment",
+   "wrong": "Which is why the invoice was late.",
+   "right": "That is why the invoice was late.",
+   "original": "Which",
+   "correction": ""
+  },
+  {
+   "category": "run-on",
+   "wrong": "I finished the wiring I tested every socket.",
+   "right": "I finished the wiring. I tested every socket.",
+   "original": "wiring I",
+   "correction": ""
+  },
+  {
+   "category": "run-on",
+   "wrong": "The van broke down we called a mechanic.",
+   "right": "The van broke down. We called a mechanic.",
+   "original": "down we",
+   "correction": ""
+  },
+  {
+   "category": "run-on",
+   "wrong": "She opened the door she saw the leak.",
+   "right": "She opened the door. She saw the leak.",
+   "original": "door she",
+   "correction": ""
+  },
+  {
+   "category": "comma-splice",
+   "wrong": "The job is finished, we can invoice tomorrow.",
+   "right": "The job is finished; we can invoice tomorrow.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "comma-splice",
+   "wrong": "It was raining, we stayed inside.",
+   "right": "It was raining; we stayed inside.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "comma-splice",
+   "wrong": "The client paid, she sent a thank-you note.",
+   "right": "The client paid; she sent a thank-you note.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "We sell apple's and pear's.",
+   "right": "We sell apples and pears.",
+   "original": "apple's",
+   "correction": ""
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "Its been a long day.",
+   "right": "It's been a long day.",
+   "original": "Its",
+   "correction": ""
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "The dog wagged it's tail.",
+   "right": "The dog wagged its tail.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "apostrophe",
+   "wrong": "I dont know the answer.",
+   "right": "I don't know the answer.",
+   "original": "dont",
+   "correction": ""
+  },
+  {
+   "category": "possessive",
+   "wrong": "The childrens toys were everywhere.",
+   "right": "The children's toys were everywhere.",
+   "original": "childrens",
+   "correction": ""
+  },
+  {
+   "category": "possessive",
+   "wrong": "This is my fathers car.",
+   "right": "This is my father's car.",
+   "original": "fathers",
+   "correction": ""
+  },
+  {
+   "category": "possessive",
+   "wrong": "The womens team won.",
+   "right": "The women's team won.",
+   "original": "womens",
+   "correction": ""
+  },
+  {
+   "category": "capitals",
+   "wrong": "we met on monday.",
+   "right": "We met on Monday.",
+   "original": "we",
+   "correction": ""
+  },
+  {
+   "category": "capitals",
+   "wrong": "I moved to london in may.",
+   "right": "I moved to London in May.",
+   "original": "london",
+   "correction": ""
+  },
+  {
+   "category": "capitals",
+   "wrong": "She speaks french fluently.",
+   "right": "She speaks French fluently.",
+   "original": "french",
+   "correction": ""
+  },
+  {
+   "category": "capitals",
+   "wrong": "My appointment is on tuesday.",
+   "right": "My appointment is on Tuesday.",
+   "original": "tuesday",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "What time does the shop open.",
+   "right": "What time does the shop open?",
+   "original": "open.",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "Thank you , see you soon.",
+   "right": "Thank you, see you soon.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "The total is £40 ..",
+   "right": "The total is £40.",
+   "original": "..",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "Please reply asap!!",
+   "right": "Please reply asap!",
+   "original": "!!",
+   "correction": ""
+  },
+  {
+   "category": "word-order",
+   "wrong": "I always am late on Mondays.",
+   "right": "I am always late on Mondays.",
+   "original": "always am",
+   "correction": ""
+  },
+  {
+   "category": "word-order",
+   "wrong": "She drives very carefully her car.",
+   "right": "She drives her car very carefully.",
+   "original": "carefully",
+   "correction": ""
+  },
+  {
+   "category": "word-order",
+   "wrong": "Can you tell me where is the station?",
+   "right": "Can you tell me where the station is?",
+   "original": "is",
+   "correction": ""
+  },
+  {
+   "category": "redundant",
+   "wrong": "We will return back tomorrow.",
+   "right": "We will return tomorrow.",
+   "original": "back",
+   "correction": ""
+  },
+  {
+   "category": "redundant",
+   "wrong": "Please repeat that again.",
+   "right": "Please repeat that.",
+   "original": "again",
+   "correction": ""
+  },
+  {
+   "category": "redundant",
+   "wrong": "The end result was good.",
+   "right": "The result was good.",
+   "original": "end",
+   "correction": ""
+  },
+  {
+   "category": "redundant",
+   "wrong": "It is a free gift for every customer.",
+   "right": "It is a gift for every customer.",
+   "original": "free",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "She is work on the report.",
+   "right": "She is working on the report.",
+   "original": "work",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "They have went home.",
+   "right": "They have gone home.",
+   "original": "went",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "He didn't knew the code.",
+   "right": "He didn't know the code.",
+   "original": "knew",
+   "correction": ""
+  },
+  {
+   "category": "verb-form",
+   "wrong": "I am agree with you.",
+   "right": "I agree with you.",
+   "original": "am",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "The new policy will effect everyone.",
+   "right": "The new policy will affect everyone.",
+   "original": "effect",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "I need to loose some weight.",
+   "right": "I need to lose some weight.",
+   "original": "loose",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "We will go, weather or not it rains.",
+   "right": "We will go, whether or not it rains.",
+   "original": "weather",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "We need to breath slowly.",
+   "right": "We need to breathe slowly.",
+   "original": "breath",
+   "correction": ""
+  },
+  {
+   "category": "double-negative",
+   "wrong": "I don't need no help.",
+   "right": "I don't need any help.",
+   "original": "no",
+   "correction": ""
+  },
+  {
+   "category": "double-negative",
+   "wrong": "She didn't say nothing.",
+   "right": "She didn't say anything.",
+   "original": "nothing",
+   "correction": ""
+  },
+  {
+   "category": "double-negative",
+   "wrong": "We can't hardly hear you.",
+   "right": "We can hardly hear you.",
+   "original": "can't",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "This van is more bigger than the old one.",
+   "right": "This van is bigger than the old one.",
+   "original": "more",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "She is the most tallest in the class.",
+   "right": "She is the tallest in the class.",
+   "original": "most",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "This is gooder than before.",
+   "right": "This is better than before.",
+   "original": "gooder",
+   "correction": ""
+  },
+  {
+   "category": "comparative",
+   "wrong": "It was the baddest day of the year.",
+   "right": "It was the worst day of the year.",
+   "original": "baddest",
+   "correction": ""
+  },
+  {
+   "category": "conditional",
+   "wrong": "If I would have known, I would have come.",
+   "right": "If I had known, I would have come.",
+   "original": "would have",
+   "correction": ""
+  },
+  {
+   "category": "conditional",
+   "wrong": "If he will call, tell him I am out.",
+   "right": "If he calls, tell him I am out.",
+   "original": "will call",
+   "correction": ""
+  },
+  {
+   "category": "conditional",
+   "wrong": "If I was you, I would accept.",
+   "right": "If I were you, I would accept.",
+   "original": "was",
+   "correction": ""
+  },
+  {
+   "category": "uk-us",
+   "wrong": "We analysed the results carefully.",
+   "right": "We analyzed the results carefully.",
+   "original": "analysed",
+   "correction": ""
+  },
+  {
+   "category": "uk-us",
+   "wrong": "The colour of the walls is grey.",
+   "right": "The color of the walls is grey.",
+   "original": "colour",
+   "correction": ""
+  },
+  {
+   "category": "uk-us",
+   "wrong": "Please organise the files.",
+   "right": "Please organize the files.",
+   "original": "organise",
+   "correction": ""
+  },
+  {
+   "category": "uk-us",
+   "wrong": "The centre is closed today.",
+   "right": "The center is closed today.",
+   "original": "centre",
+   "correction": ""
+  },
+  {
+   "category": "idiom",
+   "wrong": "For all intensive purposes, the job is done.",
+   "right": "For all intents and purposes, the job is done.",
+   "original": "intensive",
+   "correction": ""
+  },
+  {
+   "category": "idiom",
+   "wrong": "I could care less about the score.",
+   "right": "I couldn't care less about the score.",
+   "original": "could",
+   "correction": ""
+  },
+  {
+   "category": "idiom",
+   "wrong": "You have another thing coming if you think so.",
+   "right": "You have another think coming if you think so.",
+   "original": "thing",
+   "correction": ""
+  },
+  {
+   "category": "idiom",
+   "wrong": "It is a mute point now.",
+   "right": "It is a moot point now.",
+   "original": "mute",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "Their going to fix the roof.",
+   "right": "They're going to fix the roof.",
+   "original": "Their",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "The cat hurt it's paw.",
+   "right": "The cat hurt its paw.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "I would like to here your view.",
+   "right": "I would like to hear your view.",
+   "original": "here",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "The dog lost it's collar.",
+   "right": "The dog lost its collar.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "Please right your name here.",
+   "right": "Please write your name here.",
+   "original": "right",
+   "correction": ""
+  },
+  {
+   "category": "homophone",
+   "wrong": "We past the shop on the way.",
+   "right": "We passed the shop on the way.",
+   "original": "past",
+   "correction": ""
+  },
+  {
+   "category": "transcription",
+   "wrong": "I should of called you.",
+   "right": "I should have called you.",
+   "original": "of",
+   "correction": ""
+  },
+  {
+   "category": "transcription",
+   "wrong": "We could of finished earlier.",
+   "right": "We could have finished earlier.",
+   "original": "of",
+   "correction": ""
+  },
+  {
+   "category": "transcription",
+   "wrong": "I am gonna fix it tomorrow.",
+   "right": "I am going to fix it tomorrow.",
+   "original": "gonna",
+   "correction": ""
+  },
+  {
+   "category": "transcription",
+   "wrong": "Irregardless of the cost, we will go.",
+   "right": "Regardless of the cost, we will go.",
+   "original": "Irregardless",
+   "correction": ""
+  },
+  {
+   "category": "transcription",
+   "wrong": "I seen him yesterday.",
+   "right": "I saw him yesterday.",
+   "original": "seen",
+   "correction": ""
+  },
+  {
+   "category": "confused",
+   "wrong": "I will advice you tomorrow.",
+   "right": "I will advise you tomorrow.",
+   "original": "advice",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The data shows a clear trend.",
+   "right": "The data shows a clear trend.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Each of the rooms has its own radiator.",
+   "right": "Each of the rooms has its own radiator.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The team are celebrating tonight.",
+   "right": "The team are celebrating tonight.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "None of the options is perfect.",
+   "right": "None of the options is perfect.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Neither of the answers is wrong.",
+   "right": "Neither of the answers is wrong.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Mathematics is my favourite subject.",
+   "right": "Mathematics is my favourite subject.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The news was better than expected.",
+   "right": "The news was better than expected.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "She has fewer clients than last year.",
+   "right": "She has fewer clients than last year.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I have seen that film before.",
+   "right": "I have seen that film before.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "If I had known, I would have come.",
+   "right": "If I had known, I would have come.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "If I were you, I would accept.",
+   "right": "If I were you, I would accept.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "If it rains, we will stay inside.",
+   "right": "If it rains, we will stay inside.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "He might come later.",
+   "right": "He might come later.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We arrived in London at six.",
+   "right": "We arrived in London at six.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "It depends on the weather.",
+   "right": "It depends on the weather.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I could not care less.",
+   "right": "I could not care less.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "You've got another think coming.",
+   "right": "You've got another think coming.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The children's toys were everywhere.",
+   "right": "The children's toys were everywhere.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Its roof needs repair.",
+   "right": "Its roof needs repair.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "It's a long way.",
+   "right": "It's a long way.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "They're here, and their van is there.",
+   "right": "They're here, and their van is there.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Then we went home, later than planned.",
+   "right": "Then we went home, later than planned.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The effect on prices was small.",
+   "right": "The effect on prices was small.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Please accept our apologies.",
+   "right": "Please accept our apologies.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I lost my keys, but I found them later.",
+   "right": "I lost my keys, but I found them later.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Although tired, she finished the job.",
+   "right": "Although tired, she finished the job.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Because of the rain, the match was cancelled.",
+   "right": "Because of the rain, the match was cancelled.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "When the boiler failed, we called an engineer.",
+   "right": "When the boiler failed, we called an engineer.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The end of the line is near.",
+   "right": "The end of the line is near.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "He came back early.",
+   "right": "He came back early.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "She reads more carefully than he does.",
+   "right": "She reads more carefully than he does.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Who is coming tonight?",
+   "right": "Who is coming tonight?",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I wonder where the station is.",
+   "right": "I wonder where the station is.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The iPhone and eBay were mentioned.",
+   "right": "The iPhone and eBay were mentioned.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Call Dr Patel at 10.30 on 03/04/2026.",
+   "right": "Call Dr Patel at 10.30 on 03/04/2026.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The meeting is on Monday in May.",
+   "right": "The meeting is on Monday in May.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We use React, TypeScript and Node.js.",
+   "right": "We use React, TypeScript and Node.js.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The past week was busy.",
+   "right": "The past week was busy.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "I need some advice.",
+   "right": "I need some advice.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Breathe in and breathe out.",
+   "right": "Breathe in and breathe out.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We met Kai Lin and Siân Owen in Cardiff.",
+   "right": "We met Kai Lin and Siân Owen in Cardiff.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "There are 3 kW and 240 V options.",
+   "right": "There are 3 kW and 240 V options.",
+   "original": "",
+   "correction": ""
+  }
+ ]
+}

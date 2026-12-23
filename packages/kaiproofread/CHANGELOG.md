@@ -3,6 +3,24 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.3.0 (23 December 2026)
+- Contextual grammar (`src/context.ts`, export `contextGrammarFindings`): agreement after
+  “of …” phrases and compound subjects, plurals after numbers (“three chair”), “a/an” with jobs
+  and uncountable nouns (“a advice”), past tense after past times (“Yesterday I go”), passives
+  (“was froze”), modals (“should to”), pronouns (“Him and his wife”), prepositions that go with a
+  word (“depends of”, “married with”), run-on sentences, comma splices, plural apostrophes
+  (“apple’s”), possessives without an apostrophe (“my fathers car”), sentence and language
+  capitals, missing question marks, word order (“I always am”, “where is the station” inside a
+  sentence), “is work” → “is working”, confused words and homophones (“to here”, “please right”,
+  “we past”, “it’s paw”), double negatives, conditionals (“if he will call”, “if I was you”), and
+  non-words with a known fix (“buyed”, “baddest”, “dont”, “childs”).
+  Rules only fire where the surrounding words settle the meaning; new rule ids may appear.
+- Fragments starting “Because/Although …” now offer the sentence without that word.
+- New misheard phrase: “another thing coming” → “another think coming”; “repeat that again”.
+- Benchmarks: a new coverage set for every grammar area (93% found, up from 45%; 0 of 143
+  correct sentences flagged); held-out set 89.7% (was 87.9%); typos in web writing 60.0% (was
+  55.6%); corrections on published news text unchanged (27.99 per 1,000 words).
+
 ## 1.2.0 (16 December 2026)
 - Sentence-level grammar: a tokenizer with part-of-speech tags for closed-class words and verb
   forms, and context rules (“I seen”, “has wrote”, “did went”, “might of”, “can sings”,

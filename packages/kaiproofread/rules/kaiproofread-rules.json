@@ -1,7 +1,7 @@
 {
   "format": "kaiproofread-rules",
   "version": 1,
-  "engine": "1.2.0",
+  "engine": "1.3.0",
   "misheardPhrases": [
     {
       "wrong": "for all intensive purposes",
@@ -178,6 +178,10 @@
     {
       "wrong": "acrost",
       "right": "across"
+    },
+    {
+      "wrong": "another thing coming",
+      "right": "another think coming"
     }
   ],
   "spellingVariants": [

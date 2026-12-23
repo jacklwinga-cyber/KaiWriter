@@ -21,6 +21,7 @@ const ewt = load<{ sentences: { id: string; text: string; errors: { original: st
 type GrammarCase = { category: string; wrong: string; right: string; original: string; correction: string };
 const cases = load<{ cases: GrammarCase[] }>('grammar-cases.json').cases;
 const heldout = load<{ cases: GrammarCase[] }>('grammar-heldout.json').cases;
+const v3 = load<{ cases: GrammarCase[] }>('grammar-v3.json').cases;
 
 const CORRECTIONS = new Set(['spelling', 'grammar', 'punctuation']);
 const ctx: ProofContext = { language: 'en-US', prefs: DEFAULT_ADVANCED, addons: [], accepted: [], includeSuggestions: true };
@@ -40,19 +41,26 @@ async function scoreGrammar(set: GrammarCase[]) {
   const right = await checkEach(set.map((c) => c.right));
   const scored = set.filter((c) => c.original);
   const missed: string[] = [];
-  let found = 0, exact = 0, twinsFlagged = 0;
+  let found = 0, exact = 0, twinsFlagged = 0, optional = 0;
+  const perCategory: Record<string, [number, number]> = {};
   set.forEach((c, k) => {
     if (right[k].some((i) => i.kind === 'grammar' || i.kind === 'punctuation')) twinsFlagged += 1;
     if (!c.original) return;
     const at = wordAt(c.wrong, c.original);
     const hit = wrong[k].find((i) => CORRECTIONS.has(i.kind) && covers(i, at, c.original.length));
-    if (!hit) { missed.push(c.category); return; }
+    perCategory[c.category] ??= [0, 0];
+    perCategory[c.category][1] += 1;
+    if (!hit) {
+      if (wrong[k].some((i) => !CORRECTIONS.has(i.kind) && covers(i, at, c.original.length))) optional += 1;
+      missed.push(c.category); return;
+    }
     found += 1;
+    perCategory[c.category][0] += 1;
     const fixed = hit.suggestions.slice(0, 3).map((sug) => c.wrong.slice(0, hit.offset) + sug + c.wrong.slice(hit.offset + hit.length));
     if (fixed.some((f) => f.replace(/\s+/g, ' ').toLowerCase() === c.right.toLowerCase())) exact += 1;
   });
   return { cases: scored.length, sentences: set.length, recall: +(found / scored.length).toFixed(3), exactFix: +(exact / scored.length).toFixed(3),
-    correctedTwinsFlagged: twinsFlagged, missedCategories: [...new Set(missed)].sort() };
+    correctedTwinsFlagged: twinsFlagged, missedCategories: [...new Set(missed)].sort(), optionalOnly: optional, perCategory };
 }
 
 async function checkEach(texts: string[]): Promise<WritingIssue[][]> {
@@ -115,6 +123,7 @@ describe('KaiProofread benchmarks', () => {
     // Grammar and usage errors, each with its corrected twin: the development set, then a held-out set.
     const grammar = await scoreGrammar(cases);
     const held = await scoreGrammar(heldout);
+    const coverage = await scoreGrammar(v3);
 
     // Speed: dictionary build, a fresh 50-page document, and the same document again (dictionary warm).
     const aff = readFileSync('src/vendor/dictionaries/en-GB/index.aff', 'utf8'), dic = readFileSync('src/vendor/dictionaries/en-GB/index.dic', 'utf8');
@@ -128,9 +137,9 @@ describe('KaiProofread benchmarks', () => {
       dictionaryBuildMs: Math.round(buildMs), documentChars: doc.length, documentWords: words(doc), documentMs: Math.round(docMs),
       wordsPerSecond: Math.round(words(doc) / (docMs / 1000)), paragraphMs: +paraMs.toFixed(1) };
 
-    const result = { clean, typos, grammar, held, meaning, speed };
+    const result = { clean, typos, grammar, held, coverage, meaning, speed };
     if (WRITE) {
-      writeFileSync(BASELINE, JSON.stringify({ clean, typos, grammar: { ...grammar, missedCategories: undefined }, heldout: { ...held, missedCategories: undefined }, meaning: { ...meaning, examples: undefined } }, null, 2) + '\n');
+      writeFileSync(BASELINE, JSON.stringify({ clean, typos, grammar: { ...grammar, missedCategories: undefined, perCategory: undefined }, heldout: { ...held, missedCategories: undefined, perCategory: undefined }, coverage: { ...coverage, missedCategories: undefined, perCategory: undefined }, meaning: { ...meaning, examples: undefined } }, null, 2) + '\n');
       writeFileSync('docs/KAIPROOFREAD_BENCHMARKS.md', report(result, byKind, topFalse, falseWords));
     } else {
       const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as typeof result;
@@ -141,6 +150,11 @@ describe('KaiProofread benchmarks', () => {
       expect(grammar.correctedTwinsFlagged).toBeLessThanOrEqual(base.grammar.correctedTwinsFlagged);
       const baseMeaning = (base as unknown as { meaning?: Meaning }).meaning;
       if (baseMeaning) expect(meaning.changeNameNumberOrNegation).toBeLessThanOrEqual(baseMeaning.changeNameNumberOrNegation);
+      const baseCoverage = (base as unknown as { coverage?: typeof coverage }).coverage;
+      if (baseCoverage) {
+        expect(coverage.recall).toBeGreaterThanOrEqual(baseCoverage.recall - 0.02);
+        expect(coverage.correctedTwinsFlagged).toBeLessThanOrEqual(baseCoverage.correctedTwinsFlagged);
+      }
       const baseHeld = (base as unknown as { heldout?: typeof held }).heldout;
       if (baseHeld) {
         expect(held.recall).toBeGreaterThanOrEqual(baseHeld.recall - 0.02);
@@ -151,11 +165,12 @@ describe('KaiProofread benchmarks', () => {
   }, 120_000);
 });
 
+const BEFORE_V3: Record<string, string> = {'apostrophe': '3 of 4', 'article': '3 of 4', 'capitals': '2 of 4', 'comma-splice': '1 of 3', 'comparative': '3 of 4', 'conditional': '1 of 3', 'confused': '2 of 5', 'double-negative': '0 of 3', 'fragment': '0 of 3', 'homophone': '2 of 6', 'idiom': '3 of 4', 'irregular': '3 of 4', 'modal': '2 of 4', 'possessive': '2 of 3', 'preposition': '0 of 4', 'pronoun': '2 of 4', 'punctuation': '3 of 4', 'redundant': '0 of 4', 'run-on': '0 of 3', 'singular-plural': '0 of 4', 'subject-verb': '1 of 4', 'tense': '1 of 4', 'transcription': '4 of 5', 'uk-us': '4 of 4', 'verb-form': '3 of 4', 'word-order': '0 of 3'};
 type Meaning = { rewrites: number; changeNameNumberOrNegation: number; examples: string[] };
-type GrammarScore = { cases: number; sentences: number; recall: number; exactFix: number; correctedTwinsFlagged: number; missedCategories: string[] };
-function report(r: { clean: Record<string, number>; typos: Record<string, number>; grammar: GrammarScore; held: GrammarScore; meaning: Meaning; speed: Record<string, string | number> },
+type GrammarScore = { cases: number; sentences: number; recall: number; exactFix: number; correctedTwinsFlagged: number; missedCategories: string[]; optionalOnly: number; perCategory: Record<string, [number, number]> };
+function report(r: { clean: Record<string, number>; typos: Record<string, number>; grammar: GrammarScore; held: GrammarScore; coverage: GrammarScore; meaning: Meaning; speed: Record<string, string | number> },
   byKind: Record<string, number>, topFalse: [string, number][], falseWords: [string, number][]): string {
-  const { clean, typos, grammar, held, meaning, speed } = r;
+  const { clean, typos, grammar, held, coverage, meaning, speed } = r;
   return `# KaiProofread benchmarks
 
 Measured with \`npm run bench:proofread\` on ${new Date().toISOString().slice(0, 10)}, using KaiWriter's offline
@@ -236,6 +251,30 @@ wrongly flagged 3 correct sentences ("Their going rate", "better then than", and
 are" from an older duplicate rule). Those three false alarms were then fixed, and "did went"
 and "might of forgotten" were added, so the set has been seen once; new held-out cases should
 be added before the next round of rule work.
+
+## Coverage of every grammar area (KaiProofread 3.0)
+
+${coverage.cases} errors, about four for each grammar area in the KaiHub brief, and ${coverage.sentences - coverage.cases}
+correct sentences that look like the patterns (\`grammar-v3.json\`). The set was written before the 3.0 rules and
+measured first, then the rules were written with it in view, so it shows coverage rather than a fair
+accuracy figure. The earlier held-out set above is the fairer check that nothing was overfitted.
+
+| Measure | Before the 3.0 rules | Now |
+| --- | --- | --- |
+| Found as a correction (recall) | 44.6% (45 of 101) | ${pct(coverage.recall)} |
+| A suggestion gives exactly the corrected sentence | 36.6% | ${pct(coverage.exactFix)} |
+| Found only as an optional suggestion (clarity or style) | not measured | ${coverage.optionalOnly} |
+| Corrected twins and controls wrongly flagged (grammar or punctuation) | 0 of 143 | ${coverage.correctedTwinsFlagged} of ${coverage.sentences} |
+
+Found as corrections, by area (before → now):
+
+| Area | Before | Now |
+| --- | --- | --- |
+${Object.entries(coverage.perCategory).sort().map(([k, [f, n]]) => `| ${k} | ${(BEFORE_V3[k] ?? '–')} | ${f} of ${n} |`).join('\n')}
+
+Redundant wording (“return back”, “end result”) and sentence fragments are reported on purpose as
+optional clarity suggestions, not corrections, because they are often deliberate. Informal words
+(“gonna”) are only flagged when the tone goal is set to Formal.
 
 ## Speed
 
