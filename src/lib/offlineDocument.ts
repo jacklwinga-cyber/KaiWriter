@@ -7,7 +7,7 @@ import type { WritingIssue } from './writingAssist';
 import { loadProofContext, offlineIssues } from './offlineProofreading';
 import { languageRequest, languageWorkerAvailable } from './languageClient';
 import { offlineSpelling } from './offlineSpelling';
-import { splitIntoChunks } from '../../packages/kaiproofread/src/index';
+import { splitIntoChunks, makeLiteralSlicer } from '../../packages/kaiproofread/src/index';
 
 export async function offlineDocumentIssues(text: string, language: string, options: { includeSuggestions?: boolean; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<WritingIssue[]> {
   const ctx = loadProofContext(language, options.includeSuggestions ?? true);
@@ -16,10 +16,11 @@ export async function offlineDocumentIssues(text: string, language: string, opti
     const spelling = await offlineSpelling(text, language);
     const chunks = splitIntoChunks(text);
     const out: WritingIssue[] = [];
+    const sliceLiterals=makeLiteralSlicer(text);
     for (const [i, { start, text: part }] of chunks.entries()) {
       if (options.signal?.aborted) throw new DOMException('The check was cancelled.', 'AbortError');
       const mine = spelling.filter((m) => m.offset >= start && m.offset < start + part.length).map((m) => ({ ...m, offset: m.offset - start }));
-      out.push(...offlineIssues(part, ctx, mine).map((issue) => ({ ...issue, offset: issue.offset + start })));
+      out.push(...offlineIssues(part, ctx, mine,sliceLiterals(start,part.length)).map((issue) => ({ ...issue, offset: issue.offset + start })));
       options.onProgress?.((i + 1) / chunks.length);
     }
     return out;

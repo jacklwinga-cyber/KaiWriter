@@ -3,6 +3,12 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.3.1 (23 December 2026, review candidate)
+- Builds on KaiProofread 1.3.0 without replacing its contextual grammar rules.
+- Adds conservative auxiliary, agreement and context-specific noun/word-choice checks; keeps existing findings first.
+- Protects URLs, email addresses and Markdown code spans (including fences spanning document chunks) across the shared proofread and editor routes.
+- Adds offline editor regression coverage and an optional semantic checks switch. Findings remain suggestions, not auto-applied rewrites.
+
 ## 1.3.0 (23 December 2026)
 - Contextual grammar (`src/context.ts`, export `contextGrammarFindings`): agreement after
   “of …” phrases and compound subjects, plurals after numbers (“three chair”), “a/an” with jobs

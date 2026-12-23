@@ -10,6 +10,9 @@ import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
 import { contextGrammarFindings } from './context.js';
+import { contextualGrammarFindings } from './contextualProof.js';
+import { semanticProofFindings } from './semanticProof.js';
+import { protectedSpans, touchesLiteral, type LiteralSpan } from './literalSpans.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -472,7 +475,7 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
 // ---------------------------------------------------------------- entry point
 
 /** All offline English grammar findings for `text`, in document order. */
-export function englishGrammarFindings(text: string): GrammarFinding[] {
+export function englishGrammarFindings(text: string, spans: readonly LiteralSpan[]=protectedSpans(text), includeSemantic=true): GrammarFinding[] {
   const out: GrammarFinding[] = [];
   articleRule(text, out);
   patternRules(text, out);
@@ -485,7 +488,11 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
   for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
-  // Contextual rules (3.0) last: they only add where nothing earlier has spoken.
-  for (const f of contextGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
-  return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
+  // Keep the legacy engine's precedence. Never report a finding on literal text.
+  const kept=out.filter(f=>!touchesLiteral(spans,f.offset,f.length)&&
+    !(f.rule==='plural-subject'&&/\b(?:The|the) (?:Netherlands|Philippines|Bahamas|Maldives|Seychelles|Comoros)\s+$/.test(text.slice(Math.max(0,f.offset-40),f.offset))));
+  for(const f of [...contextGrammarFindings(text),...contextualGrammarFindings(text,spans),...(includeSemantic?semanticProofFindings(text,spans):[])]){
+    if(!touchesLiteral(spans,f.offset,f.length)&&!kept.some(g=>f.offset<g.offset+g.length&&g.offset<f.offset+f.length))kept.push(f);
+  }
+  return kept.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }
