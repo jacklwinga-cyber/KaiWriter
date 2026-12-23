@@ -3,10 +3,11 @@ import { PERSONAL_TEMPLATES, ACADEMIC_TEMPLATES, PRODUCTIVITY_TEMPLATES, FINANCE
 import { MARKETING_TEMPLATES } from './marketing';
 import { EXTRA_TEMPLATES } from './extra';
 import type { DocumentTemplate, TemplateCategory } from './types';
+import { DESIGNED } from './designed';
 
 export type { DocumentTemplate, TemplateCategory } from './types';
 
-export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
+export const DOCUMENT_TEMPLATES: DocumentTemplate[] = ([
   ...BUSINESS_TEMPLATES,
   ...MARKETING_TEMPLATES,
   ...PERSONAL_TEMPLATES,
@@ -16,7 +17,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   ...LEGAL_TEMPLATES,
   ...CREATIVE_TEMPLATES,
   ...EXTRA_TEMPLATES,
-];
+] as DocumentTemplate[]).map((t) => (DESIGNED[t.id] ? { ...t, content: DESIGNED[t.id].content } : t));
 
 export function getTemplateById(id: string): DocumentTemplate | undefined {
   return DOCUMENT_TEMPLATES.find((t) => t.id === id);

@@ -25,7 +25,7 @@
   box-sizing: border-box;
   transform: none;
   background: #fff;
-  font-family: 'Times New Roman', Times, serif;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
   font-size: var(--preview-font-size, 3.85cqi);
   line-height: 1.42;
   color: #111;
@@ -147,53 +147,20 @@
 
 /* Category accents — makes layouts visually distinct at a glance */
 .business .sheet {
-  font-family: Calibri, 'Segoe UI', sans-serif;
   border-top: 4px solid #6b3fa0;
 }
 
 .finance .sheet {
-  font-family: Calibri, 'Segoe UI', sans-serif;
   border-top: 4px solid #0d7a4a;
 }
 
-.finance .content :global(h1) {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-size: 1.35em;
-}
 
 .marketing .sheet {
-  font-family: Inter, Calibri, sans-serif;
   border-top: 4px solid #2563eb;
 }
 
-.marketing .content :global(h1) {
-  font-size: 1.65em;
-  color: #1e3a8a;
-}
-
-.academic .sheet {
-  font-family: 'Times New Roman', Times, serif;
-}
-
-.legal .sheet {
-  font-family: 'Times New Roman', Times, serif;
-  line-height: 1.55;
-}
-
 .personal .sheet {
-  font-family: Georgia, 'Times New Roman', serif;
   border-top: 4px solid #b45309;
-}
-
-.creative .sheet {
-  font-family: Georgia, serif;
-  text-align: center;
-}
-
-.creative .content :global(h1),
-.creative .content :global(h2) {
-  text-align: center;
 }
 
 .thumb.business .sheet,
@@ -236,4 +203,42 @@
 
 .thumb .fadeBottom {
   height: 32%;
+}
+
+/* Tables and rules in designed templates */
+.content :global(table) {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 0.3em 0 0.5em;
+}
+
+.content :global(td),
+.content :global(th) {
+  padding: 0.18em 0.35em;
+  vertical-align: top;
+  text-align: inherit;
+  font-weight: inherit;
+  overflow: hidden;
+}
+
+.content :global(table.kw-grid td),
+.content :global(table.kw-grid th) {
+  border-bottom: 1px solid #d9dee3;
+}
+
+.content :global(table.kw-grid th) {
+  background: #e9eef3;
+  font-weight: 700;
+}
+
+.content :global(td p),
+.content :global(th p) {
+  margin: 0;
+}
+
+.content :global(hr) {
+  border: 0;
+  border-top: 1px solid #c9d0d6;
+  margin: 0.4em 0;
 }
