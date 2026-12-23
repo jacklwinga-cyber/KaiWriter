@@ -8,8 +8,9 @@ import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isMarkNode } from '@lexical/mark';
 import { $isTableCellNode } from '@lexical/table';
-import { $createNodeSelection, $getNearestNodeFromDOMNode, $getNodeByKey, $setSelection, type LexicalEditor, type NodeKey } from 'lexical';
+import { $createNodeSelection, $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isNodeSelection, $setSelection, type LexicalEditor, type NodeKey } from 'lexical';
 import { $isImageNode, type ImageNode } from '../nodes/ImageNode';
+import { $groupKeys, $groupPictures, $selectedPictureKeys, $ungroupPictures, followPictureLink, openPictureLink } from '../nodes/pictureGroup';
 import { restack, rotate, WRAP_LABELS, type ImageWrap, type StackMove } from '../nodes/imageLayout';
 import { pictureSize } from '../picture/pictureSelection';
 import { PICTURE_ACCEPT, prepareImageFile } from '../../../lib/imageImport';
@@ -58,7 +59,12 @@ export function ContextMenuPlugin() {
       e.preventDefault();
       if (target.kind === 'image' && target.imageKey) {
         const key = target.imageKey;
-        editor.update(() => { const sel = $createNodeSelection(); sel.add(key); $setSelection(sel); });
+        editor.update(() => {
+          // Keep pictures picked with Shift+click selected, so they can be grouped; otherwise select this one (and its group).
+          const current = $getSelection();
+          if ($isNodeSelection(current) && current.has(key)) return;
+          const sel = $createNodeSelection(); $groupKeys(key).forEach((k) => sel.add(k)); $setSelection(sel);
+        });
       }
       setOpenSub(null);
       setMenu({ x: e.clientX, y: e.clientY, target });
@@ -98,7 +104,7 @@ export function ContextMenuPlugin() {
     const key = target.imageKey;
     const info = editor.read(() => {
       const n = $getNodeByKey(key);
-      return $isImageNode(n) ? { wrap: n.getLayout().wrap, src: n.getSrc(), name: n.getAltText(), drawing: Boolean(n.getDrawing()) } : null;
+      return $isImageNode(n) ? { wrap: n.getLayout().wrap, src: n.getSrc(), name: n.getAltText(), drawing: Boolean(n.getDrawing()), link: n.getLink(), grouped: Boolean(n.getGroup()), picked: $selectedPictureKeys() } : null;
     });
     const update = (fn: (n: ImageNode) => void) => editor.update(() => {
       const n = $getNodeByKey(key);
@@ -147,7 +153,19 @@ export function ContextMenuPlugin() {
         'separator',
       );
     }
+    const group = () => {
+      const keys = info?.picked ?? [];
+      if (keys.length < 2) { showEditorNotice('To group pictures, Shift+click (or Ctrl+click) each one so they are all selected, then right-click and choose Group.'); return; }
+      editor.update(() => { $groupPictures(keys); });
+      showEditorNotice(`${keys.length} pictures grouped. They now select and move together.`);
+    };
+    const ungroup = () => { editor.update(() => { $ungroupPictures(key); }); showEditorNotice('Pictures ungrouped.'); };
+    const removeLink = () => { update((n) => n.setLink('')); showEditorNotice('Link removed.'); };
     entries.push(
+      { label: 'Group', run: () => {}, submenu: [
+        { label: (info?.picked.length ?? 0) > 1 ? `Group ${info?.picked.length} Pictures` : 'Group', run: group },
+        { label: 'Ungroup', disabled: !info?.grouped, run: ungroup },
+      ] },
       { label: 'Bring to Front', run: () => {}, submenu: [
         { label: 'Bring to Front', run: () => stack('front') },
         { label: 'Bring Forward', run: () => stack('forward') },
@@ -158,6 +176,12 @@ export function ContextMenuPlugin() {
         { label: 'Send Backward', disabled: !isFront, run: () => stack('backward') },
         { label: 'Send Behind Text', checked: info?.wrap === 'behind', run: () => wrapTo('behind') },
       ] },
+      'separator',
+      { label: info?.link ? 'Edit Hyperlink…' : 'Hyperlink…', keys: 'Ctrl+K', run: () => openPictureLink(key) },
+      ...(info?.link ? [
+        { label: 'Open Hyperlink', run: () => followPictureLink(info.link) },
+        { label: 'Remove Hyperlink', run: removeLink },
+      ] : []),
       'separator',
       { label: 'Insert Caption…', run: () => openImagePanel(key, 'caption') },
       { label: 'Wrap Text', run: () => {}, submenu: (Object.keys(WRAP_LABELS) as ImageWrap[]).map((w) => ({ label: WRAP_LABELS[w], checked: info?.wrap === w, run: () => wrapTo(w) })) },

@@ -72,7 +72,8 @@ export function LinksPlugin() {
       (event) => {
         if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
           event.preventDefault();
-          return openDialog();
+          // Through the command, so a selected picture can take it (picture Hyperlink).
+          return editor.dispatchCommand(OPEN_LINK_DIALOG_COMMAND, undefined);
         }
         return false;
       },

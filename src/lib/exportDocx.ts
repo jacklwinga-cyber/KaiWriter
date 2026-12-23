@@ -30,7 +30,7 @@ export interface SerializedNode {
  /** Track changes (tracked-insert/delete/format) and comment marks. */
  author?:string;date?:number;oldFormat?:number;oldStyle?:string;ids?:string[];
  /** Pictures: text wrapping, rotation, flips, border, caption and decorative flag. */
- layout?:{wrap?:string;align?:string;z?:number};rotation?:number;flipH?:boolean;flipV?:boolean;
+ layout?:{wrap?:string;align?:string;z?:number};link?:string;rotation?:number;flipH?:boolean;flipV?:boolean;
  border?:{width:number;color:string}|null;caption?:string;decorative?:boolean;alignment?:string;
 }
 function css(style=''): Record<string,string> {
@@ -119,6 +119,11 @@ async function imageRuns(node:SerializedNode):Promise<ImageRun[]> {
  const width=node.width||Math.min(naturalWidth,620),height=node.height||width*naturalHeight/naturalWidth,scale=Math.min(1,620/width);
  const spacer=new ImageRun({type:'png',data:transparent,transformation:{width:Math.round(width*scale),height:Math.round(height*scale)},altText:{title:'',description:'',name:'Layout spacer'}});
  return [drawing,spacer];
+}
+/** A picture with a hyperlink is wrapped in the link, so it is clickable in Word too. */
+async function linkedImageRuns(node:SerializedNode):Promise<ParagraphChild[]> {
+ const runs=await imageRuns(node);
+ return node.link&&/^(https?:|mailto:|tel:)/i.test(node.link)?[new ExternalHyperlink({link:node.link,children:runs})]:runs;
 }
 type NoteMap=Map<string,{id:number;type:string}>;
 /** References tab state for the export in progress (notes, captions, cross-references, contents). */
@@ -251,7 +256,7 @@ async function inline(children:SerializedNode[]=[],notes:NoteMap=new Map(),track
   else if(child.type==='para-mark') continue;
   else if(child.type==='tab') runs.push(new TextRun({...textOptions(child),text:undefined,children:[new Tab()]}));
   else if(child.type==='linebreak') runs.push(tracked?(tracked.kind==='insert'?new InsertedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date}):new DeletedTextRun({break:1,id:++revisionId,author:tracked.author,date:tracked.date})):new TextRun({break:1}));
-  else if(child.type==='image') runs.push(...await imageRuns(child));
+  else if(child.type==='image') runs.push(...(inLink?await imageRuns(child):await linkedImageRuns(child)));
   else if(child.type==='link'||child.type==='autolink') {
    const linked=/^(https?:|mailto:|tel:)/i.test(child.url??'')||/^#[A-Za-z][\w-]{0,39}$/.test(child.url??'');
    if(linked)inLink++;
@@ -432,7 +437,7 @@ async function blocks(nodes:SerializedNode[],level=0,notes:NoteMap=new Map(),lis
   } else if(node.type==='pagebreak') result.push(new Paragraph({children:[new PageBreak()]}));
   // Word's border line: an empty paragraph with a bottom border.
   else if(node.type==='horizontalrule') result.push(new Paragraph({children:[],border:{bottom:{style:BorderStyle.SINGLE,size:6,color:'auto',space:1}}}));
-  else if(node.type==='image') result.push(new Paragraph({children:await imageRuns(node)}),...captionParagraphs([node]));
+  else if(node.type==='image') result.push(new Paragraph({children:await linkedImageRuns(node)}),...captionParagraphs([node]));
   else result.push(...await blocks(node.children??[],level,notes));
  }
  return result;

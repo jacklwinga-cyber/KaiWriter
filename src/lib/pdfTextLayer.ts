@@ -181,7 +181,9 @@ export function collectTextLayer(article: HTMLElement, pageHeight: number, maxLi
     if (/^(https?:|mailto:|tel:)/i.test(href)) url = href;
     else if (href.startsWith('#')) target = anchors.get(decodeURIComponent(href.slice(1)));
     if (url === undefined && target === undefined) continue;
-    for (const r of Array.from(a.getClientRects())) {
+    // A linked picture: the picture's own box (the link around a block picture can have no size of its own).
+    const rects = a.querySelector('img') ? [a.querySelector('img')!.getBoundingClientRect()] : Array.from(a.getClientRects());
+    for (const r of rects) {
       if (!r.width || !r.height) continue;
       const p = at(r.top);
       links.push({ page: p.page, x: r.left - origin.left, y: p.y, width: r.width, height: r.height, url, target });

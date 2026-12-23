@@ -46,6 +46,10 @@ export interface ImagePayload {
   caption?: string;
   /** Purely decorative: screen readers skip it (empty alt text). */
   decorative?: boolean;
+  /** Web, email or phone address the picture links to (Word's Hyperlink on a picture). */
+  link?: string;
+  /** Pictures with the same group id select and move together (Word's Group). */
+  group?: string;
 }
 
 export type SerializedImageNode = Spread<
@@ -66,6 +70,8 @@ export type SerializedImageNode = Spread<
     border?: ImageBorder | null;
     caption?: string;
     decorative?: boolean;
+    link?: string;
+    group?: string;
     type: 'image';
     version: 1;
   },
@@ -90,6 +96,8 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   __border: ImageBorder | null = null;
   __caption = '';
   __decorative = false;
+  __link = '';
+  __group = '';
 
   static getType(): string {
     return 'image';
@@ -109,12 +117,13 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     copy.__offsetX=node.__offsetX;copy.__offsetY=node.__offsetY;copy.__drawing=node.__drawing;
     copy.__rotation=node.__rotation;copy.__flipH=node.__flipH;copy.__flipV=node.__flipV;
     copy.__border=node.__border;copy.__caption=node.__caption;copy.__decorative=node.__decorative;
+    copy.__link=node.__link;copy.__group=node.__group;
     return copy;
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
-    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative } = serializedNode;
-    const node=$createImageNode({ altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative });
+    const { altText, height, width, maxWidth, src, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group } = serializedNode;
+    const node=$createImageNode({ altText, height, maxWidth, src, width, alignment, layout, rotation, flipH, flipV, border, caption, decorative, link, group });
     node.__offsetX=serializedNode.offsetX??0;node.__offsetY=serializedNode.offsetY??0;node.__drawing=normalizeDrawing(serializedNode.drawing);return node;
   }
 
@@ -136,11 +145,19 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     const transform = imageTransform(this.__rotation, this.__flipH, this.__flipV);
     if (transform) element.style.transform = transform;
     if (this.__border) element.style.border = `${this.__border.width}px solid ${this.__border.color}`;
-    if (!this.__caption) return { element };
+    if (this.__group) element.dataset.group = this.__group;
+    let picture: HTMLElement = element;
+    if (this.__link) {
+      const a = document.createElement('a');
+      a.href = this.__link;
+      a.append(element);
+      picture = a;
+    }
+    if (!this.__caption) return { element: picture };
     const figure = document.createElement('figure');
     const figcaption = document.createElement('figcaption');
     figcaption.textContent = this.__caption;
-    figure.append(element, figcaption);
+    figure.append(picture, figcaption);
     return { element: figure };
   }
 
@@ -193,6 +210,8 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
       ...(this.__caption ? { caption: this.__caption } : {}),
       ...(this.__decorative ? { decorative: true } : {}),
       ...(this.__drawing ? { drawing: this.__drawing } : {}),
+      ...(this.__link ? { link: this.__link } : {}),
+      ...(this.__group ? { group: this.__group } : {}),
       type: 'image',
       version: 1,
     };
@@ -218,6 +237,10 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   setRotation(rotation: number): this { const wr = this.getWritable(); wr.__rotation = normalizeRotation(rotation); return wr; }
   setFlip(flipH: boolean, flipV: boolean): this { const wr = this.getWritable(); wr.__flipH = flipH; wr.__flipV = flipV; return wr; }
   setBorder(border: ImageBorder | null): this { const wr = this.getWritable(); wr.__border = normalizeBorder(border); return wr; }
+  getLink(): string { return this.getLatest().__link; }
+  getGroup(): string { return this.getLatest().__group; }
+  setLink(link: string): this { const wr = this.getWritable(); wr.__link = normalizePictureLink(link); return wr; }
+  setGroup(group: string): this { const wr = this.getWritable(); wr.__group = normalizeGroup(group); return wr; }
   setCaption(caption: string): this { const wr = this.getWritable(); wr.__caption = caption.trim().slice(0, 500); return wr; }
 
   // ── Setters (must be called inside editor.update()) ───────────────────────
@@ -236,6 +259,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
     return wr;
   }
 
+  getPosition():{x:number;y:number}{const n=this.getLatest();return {x:n.__offsetX,y:n.__offsetY};}
   setPosition(x:number,y:number):this {const node=this.getWritable();node.__offsetX=Math.round(x);node.__offsetY=Math.round(y);return node;}
 
   setSrc(src: string): this {
@@ -271,7 +295,7 @@ export class ImageNode extends DecoratorNode<React.ReactNode> {
   decorate(): React.ReactNode {
     return React.createElement(Suspense, {fallback:null}, React.createElement(ImageComponent, {
       offsetX:this.__offsetX,offsetY:this.__offsetY,src:this.__src,altText:this.__altText,width:this.__width,height:this.__height,maxWidth:this.__maxWidth,nodeKey:this.__key,alignment:this.getAlignment(),
-      wrap:this.__layout.wrap,rotation:this.__rotation,flipH:this.__flipH,flipV:this.__flipV,border:this.__border,caption:this.__caption,decorative:this.__decorative,
+      wrap:this.__layout.wrap,rotation:this.__rotation,flipH:this.__flipH,flipV:this.__flipV,border:this.__border,caption:this.__caption,decorative:this.__decorative,link:this.__link,group:this.__group,
     }));
   }
 }
@@ -294,6 +318,8 @@ export function $createImageNode({
   border,
   caption,
   decorative,
+  link,
+  group,
 }: ImagePayload): ImageNode {
   const node = new ImageNode(src, altText, maxWidth, width, height, alignment, key);
   if (drawing) node.__drawing = drawing;
@@ -304,7 +330,18 @@ export function $createImageNode({
   node.__border = normalizeBorder(border);
   node.__caption = typeof caption === 'string' ? caption.trim().slice(0, 500) : '';
   node.__decorative = Boolean(decorative);
+  node.__link = normalizePictureLink(link);
+  node.__group = normalizeGroup(group);
   return node;
+}
+
+/** Only web, email and phone links are kept on a picture (never javascript: or data:). */
+export function normalizePictureLink(link: unknown): string {
+  return typeof link === 'string' && /^(https?:\/\/|mailto:|tel:)\S+$/i.test(link.trim()) ? link.trim().slice(0, 2000) : '';
+}
+
+function normalizeGroup(group: unknown): string {
+  return typeof group === 'string' && /^[\w-]{1,40}$/.test(group) ? group : '';
 }
 
 export function $isImageNode(
@@ -321,6 +358,7 @@ function convertImageElement(domNode: Node): null | DOMConversionOutput {
     const node = $createImageNode({ altText, height, src, width, alignment: alignment === 'left' || alignment === 'right' || alignment === 'center' ? alignment : undefined });
     const caption = domNode.closest('figure')?.querySelector('figcaption')?.textContent?.trim();
     if (caption) node.__caption = caption.slice(0, 500);
+    if (domNode.dataset.group) node.__group = normalizeGroup(domNode.dataset.group);
     node.__offsetX=Number(domNode.dataset.offsetX)||0;node.__offsetY=Number(domNode.dataset.offsetY)||0;
     return { node };
   }
