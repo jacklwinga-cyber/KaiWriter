@@ -1,0 +1,345 @@
+// Real-world acceptance tests: drive the built app in Chromium the way a person would, then
+// open the files it produces. Run with `npm run test:e2e` (builds and serves the app itself).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const JSZip = require('jszip');
+
+const PORT = Number(process.env.KW_E2E_PORT ?? 4317);
+const BASE = `http://localhost:${PORT}`;
+const dir = mkdtempSync(join(tmpdir(), 'kw-e2e-'));
+let server, browser;
+
+before(async () => {
+  server = spawn(join(process.cwd(), 'node_modules', '.bin', 'vite'), ['preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(BASE)).ok) break; } catch { /* not up yet */ }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  browser = await chromium.launch();
+  // Real photographs are large: make four 4000 × 3000 camera-sized JPEGs plus PNG, WebP and GIF files.
+  const page = await browser.newPage();
+  await page.goto(BASE);
+  const files = await page.evaluate(async () => {
+    const encode = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+    const draw = (w, h, hue) => {
+      const c = new OffscreenCanvas(w, h), g = c.getContext('2d');
+      const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, `hsl(${hue} 60% 45%)`); grd.addColorStop(1, `hsl(${hue + 40} 70% 85%)`);
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      const img = g.getImageData(0, 0, w, h); for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 50; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
+      g.putImageData(img, 0, 0); return c;
+    };
+    const out = {};
+    for (let k = 0; k < 4; k++) out[`photo${k + 1}.jpg`] = await encode(await draw(4000, 3000, k * 80).convertToBlob({ type: 'image/jpeg', quality: 0.9 }));
+    out['diagram.png'] = await encode(await draw(1200, 800, 200).convertToBlob({ type: 'image/png' }));
+    out['web.webp'] = await encode(await draw(1600, 1200, 300).convertToBlob({ type: 'image/webp', quality: 0.85 }));
+    return out;
+  });
+  for (const [name, b64] of Object.entries(files)) writeFileSync(join(dir, name), Buffer.from(b64, 'base64'));
+  // A camera RAW file: a DNG (TIFF structure) carrying its full-size JPEG preview, as phones and cameras write them.
+  writeFileSync(join(dir, 'IMG_4127.DNG'), dngWithPreview(readFileSync(join(dir, 'photo3.jpg')), 4000, 3000));
+  // A small GIF (1 × 1, red) and a file that claims to be a JPEG but is not.
+  writeFileSync(join(dir, 'tiny.gif'), Buffer.from('R0lGODlhAQABAIABAP8AAP///ywAAAAAAQABAAACAkQBADs=', 'base64'));
+  writeFileSync(join(dir, 'broken.jpg'), Buffer.from('this is not a picture at all'.repeat(40)));
+  await page.close();
+});
+after(async () => { await browser?.close(); server?.kill(); rmSync(dir, { recursive: true, force: true }); });
+
+const f = (name) => join(dir, name);
+
+/** A minimal little-endian DNG/TIFF whose IFD 0 is a JPEG preview (NewSubfileType 1, compression 7). */
+function dngWithPreview(jpeg, width, height) {
+  const entries = [[254, 4, 1], [256, 4, width], [257, 4, height], [259, 3, 7], [274, 3, 1], [513, 4, 0], [514, 4, jpeg.length]];
+  const ifdSize = 2 + entries.length * 12 + 4, jpegAt = 8 + ifdSize;
+  const out = Buffer.alloc(jpegAt + jpeg.length);
+  out.write('II', 0, 'latin1'); out.writeUInt16LE(42, 2); out.writeUInt32LE(8, 4);
+  out.writeUInt16LE(entries.length, 8);
+  entries.forEach(([tag, type, value], i) => {
+    const at = 10 + i * 12;
+    out.writeUInt16LE(tag, at); out.writeUInt16LE(type, at + 2); out.writeUInt32LE(1, at + 4);
+    const v = tag === 513 ? jpegAt : value;
+    if (type === 3) out.writeUInt16LE(v, at + 8); else out.writeUInt32LE(v, at + 8);
+  });
+  out.writeUInt32LE(0, 10 + entries.length * 12);
+  jpeg.copy(out, jpegAt);
+  return out;
+}
+const editor = (page) => page.locator('[contenteditable="true"]').first();
+/** Put the caret at the end of the document, as a person clicking below the last line would. */
+async function toEnd(page) { await editor(page).focus(); await page.keyboard.press('Control+End'); }
+
+async function openNewDocument(context, name) {
+  const page = await context.newPage();
+  const id = `e2e-${name}-${Date.now()}`;
+  await page.goto(`${BASE}/doc/${id}`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  return { page, id };
+}
+async function insertTab(page) { await page.getByRole('button', { name: 'Insert', exact: true }).first().click(); }
+async function addPictures(page, names, layout = 'Two per row') {
+  await insertTab(page);
+  await page.locator('input[type=file][accept*="dng"]').first().setInputFiles(names.map(f));
+  if (names.length > 1) await page.getByRole('dialog').getByText(layout, { exact: true }).click();
+}
+async function waitForPictures(page, n) {
+  try {
+    await page.waitForFunction(([count]) => document.querySelectorAll('[contenteditable="true"] img').length >= count, [n], { timeout: 60_000 });
+  } catch (error) {
+    const shot = join(process.env.KW_E2E_SHOTS ?? dir, `fail-${Date.now()}.png`);
+    await page.screenshot({ path: shot }).catch(() => {});
+    const seen = await page.locator('[contenteditable="true"] img').count();
+    throw new Error(`expected ${n} pictures, saw ${seen} (screenshot ${shot})`, { cause: error });
+  }
+}
+async function insertTable(page, rows, cols) {
+  await insertTab(page);
+  await page.getByTitle('Insert a table').click();
+  await page.getByRole('menu', { name: 'Insert table' }).getByRole('button', { name: `${cols} by ${rows} table`, exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[contenteditable="true"] table'));
+}
+const count = (page, selector) => page.locator(`[contenteditable="true"] ${selector}`).count();
+async function waitSaved(page) { await page.waitForTimeout(1500); }
+
+async function prepareFiles(page, { pdf = true, docx = true } = {}) {
+  await page.getByRole('button', { name: 'Send and export' }).click();
+  const centre = page.getByRole('dialog', { name: /Send/ });
+  const box = (label) => centre.locator('label', { hasText: label }).locator('input[type=checkbox]');
+  if ((await box('Document as PDF').isChecked()) !== pdf) await box('Document as PDF').click();
+  if ((await box('Document as Word').isChecked()) !== docx) await box('Document as Word').click();
+  await centre.getByRole('button', { name: /Prepare files|Prepare again/ }).click();
+  await centre.getByRole('list', { name: 'Prepared files' }).waitFor({ timeout: 120_000 });
+  return centre;
+}
+async function downloadAll(page, centre) {
+  const want = await centre.getByRole('list', { name: 'Prepared files' }).locator('li').count();
+  const downloads = [];
+  page.on('download', d => downloads.push(d));
+  await centre.getByRole('button', { name: /^Download( all)?$/ }).click();
+  for (let i = 0; i < 100 && downloads.length < want; i++) await page.waitForTimeout(200);
+  const out = {};
+  for (const d of downloads) { const p = join(dir, `${Date.now()}-${d.suggestedFilename()}`); await d.saveAs(p); out[d.suggestedFilename()] = readFileSync(p); }
+  return out;
+}
+const byExt = (files, ext) => Object.entries(files).find(([n]) => n.toLowerCase().endsWith(ext))?.[1];
+
+async function docxParts(buffer) {
+  const zip = await JSZip.loadAsync(buffer);
+  const main = zip.file('word/document.xml');
+  if (!main) throw new Error(`not a Word package; parts: ${Object.keys(zip.files).slice(0, 12).join(', ')}`);
+  const xml = await main.async('string');
+  const media = Object.keys(zip.files).filter(n => n.startsWith('word/media/') && !zip.files[n].dir);
+  const sizes = await Promise.all(media.map(async n => (await zip.file(n).async('uint8array')).length));
+  return { xml, media, sizes, tables: (xml.match(/<w:tbl>/g) ?? []).length, drawings: (xml.match(/<w:drawing>/g) ?? []).length };
+}
+/** Opens the PDF the way a reader would: its pages and its selectable text. */
+async function pdfRead(buffer) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true }).promise;
+  let text = '';
+  for (let i = 1; i <= doc.numPages; i++) text += (await (await doc.getPage(i)).getTextContent()).items.map(item => item.str).join(' ') + '\n';
+  return { pages: doc.numPages, text };
+}
+function pdfFacts(buffer) {
+  const s = buffer.toString('latin1');
+  return { isPdf: s.startsWith('%PDF-'), pages: (s.match(/\/Type\s*\/Page[^s]/g) ?? []).length, images: (s.match(/\/Subtype\s*\/Image/g) ?? []).length, eof: s.trimEnd().endsWith('%%EOF') };
+}
+
+// ── KaiWriter acceptance ─────────────────────────────────────────────────────
+
+test('insert several real photographs, in every supported web format', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+  const { page } = await openNewDocument(context, 'photos');
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg']);
+  await waitForPictures(page, 4);
+  await toEnd(page);
+  for (const name of ['diagram.png', 'web.webp', 'tiny.gif', 'IMG_4127.DNG']) await addPictures(page, [name]);
+  await waitForPictures(page, 8);
+  assert.equal(await count(page, 'img'), 8);
+  // The DNG went in as its full-size preview, converted to a JPEG every browser, Word and PDF can show.
+  const all = await page.locator('[contenteditable="true"] img').evaluateAll(imgs => imgs.map(i => ({ type: i.currentSrc.slice(5, i.currentSrc.indexOf(';')), w: i.naturalWidth })));
+  assert.ok(all.every(i => i.w > 0), `every picture displays: ${JSON.stringify(all)}`);
+  assert.equal(all.filter(i => i.type === 'image/jpeg' && i.w >= 2000).length, 5, `four photos plus the DNG as a full-size JPEG: ${JSON.stringify(all)}`);
+  // Large camera photos are resized for the document, not embedded at 4000 px.
+  const widths = await page.locator('[contenteditable="true"] img').evaluateAll(imgs => imgs.map(i => i.naturalWidth));
+  assert.ok(widths.slice(0, 4).every(w => w > 0 && w <= 2400), `photo widths ${widths}`);
+  await context.close();
+});
+
+test('a picture that cannot be read is reported and the rest still go in', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const { page } = await openNewDocument(context, 'broken');
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await addPictures(page, ['photo1.jpg', 'broken.jpg', 'photo2.jpg']);
+  await waitForPictures(page, 2);
+  await page.waitForTimeout(1500);
+  assert.equal(await count(page, 'img'), 2);
+  const text = await page.locator('body').innerText();
+  assert.match(text, /broken\.jpg/, 'the failed file is named to the person');
+  assert.deepEqual(errors, [], 'no uncaught errors');
+  // The editor still works afterwards.
+  await toEnd(page); await page.keyboard.type('Still typing after a failed picture.');
+  assert.match(await editor(page).innerText(), /Still typing after a failed picture\./);
+  await context.close();
+});
+
+test('photos in a table; select and delete the whole table; Undo brings it back', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const { page } = await openNewDocument(context, 'tables');
+  await toEnd(page); await page.keyboard.type('Before the table.'); await page.keyboard.press('Enter');
+  await insertTable(page, 2, 2);
+  await page.locator('[contenteditable="true"] table td').first().click();
+  await addPictures(page, ['photo1.jpg']);
+  await page.locator('[contenteditable="true"] table td').nth(1).click();
+  await addPictures(page, ['photo2.jpg']);
+  await waitForPictures(page, 2);
+  assert.equal(await page.locator('[contenteditable="true"] table img').count(), 2, 'both photos are inside the table');
+  // Select the table with its handle, then delete it.
+  await page.locator('[contenteditable="true"] table td').first().hover();
+  await page.getByRole('button', { name: 'Select the table (drag to move it)' }).click();
+  await page.keyboard.press('Delete');
+  await page.waitForFunction(() => !document.querySelector('[contenteditable="true"] table'));
+  assert.equal(await count(page, 'table'), 0);
+  assert.equal(await count(page, 'img'), 0);
+  assert.match(await editor(page).innerText(), /Before the table\./, 'surrounding text is kept');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => document.querySelector('[contenteditable="true"] table'));
+  assert.equal(await count(page, 'table'), 1);
+  assert.equal(await page.locator('[contenteditable="true"] table img').count(), 2, 'Undo restores the photos with the table');
+  await context.close();
+});
+
+test('a complex document survives closing and reopening', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const { page, id } = await openNewDocument(context, 'reopen');
+  await toEnd(page); await page.keyboard.type('Site report for Canal Wharf.'); await page.keyboard.press('Enter');
+  await insertTable(page, 3, 3);
+  await page.locator('[contenteditable="true"] table td').first().click(); await page.keyboard.type('Room');
+  await toEnd(page);
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg', 'photo3.jpg']);
+  await waitForPictures(page, 3);
+  await waitSaved(page);
+  await page.close();
+  const again = await context.newPage();
+  await again.goto(`${BASE}/doc/${id}`, { waitUntil: 'networkidle' });
+  await editor(again).waitFor();
+  await waitForPictures(again, 3);
+  assert.match(await editor(again).innerText(), /Site report for Canal Wharf\./);
+  assert.equal(await count(again, 'table'), 1);
+  assert.match(await again.locator('[contenteditable="true"] table td').first().innerText(), /Room/);
+  assert.equal(await count(again, 'img'), 3);
+  await context.close();
+});
+
+test('export with photos and tables: the PDF and Word files really contain them, ready to attach', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+  const { page } = await openNewDocument(context, 'export');
+  await toEnd(page); await page.keyboard.type('Inspection photos and readings.'); await page.keyboard.press('Enter');
+  await insertTable(page, 2, 3);
+  await page.locator('[contenteditable="true"] table td').first().click(); await page.keyboard.type('Circuit 1');
+  await toEnd(page);
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg', 'diagram.png']);
+  await waitForPictures(page, 3);
+  const centre = await prepareFiles(page);
+  const files = await downloadAll(page, centre);
+  const docx = byExt(files, '.docx'), pdf = byExt(files, '.pdf');
+  if (process.env.KW_E2E_SHOTS) { writeFileSync(join(process.env.KW_E2E_SHOTS, 'export.pdf'), pdf); writeFileSync(join(process.env.KW_E2E_SHOTS, 'export.docx'), docx); }
+  assert.ok(docx && pdf, `downloads: ${Object.keys(files)}`);
+  const d = await docxParts(docx);
+  assert.equal(d.tables, 1, 'one table in the Word file');
+  assert.equal(d.drawings, 3, 'three pictures placed in the Word file');
+  assert.equal(d.media.length, 3);
+  assert.ok(d.sizes.every(s => s > 1000), 'each embedded picture has real image data');
+  assert.match(d.xml, /Inspection photos and readings\./); assert.match(d.xml, /Circuit 1/);
+  const p = pdfFacts(pdf);
+  assert.ok(p.isPdf && p.eof, 'a complete PDF');
+  // KaiWriter draws each PDF page as one picture (so it looks exactly like the screen) with the text
+  // selectable on top: one image per page, and the document's words readable in the file.
+  assert.ok(p.images >= p.pages && p.pages >= 1, `PDF has ${p.pages} page(s) and ${p.images} image(s)`);
+  const read = await pdfRead(pdf);
+  assert.match(read.text, /Inspection photos and readings\./); assert.match(read.text, /Circuit 1/);
+  // Attachment-sized: an email with both files stays well under the 20–25 MB limits of common mail services.
+  assert.ok(docx.length + pdf.length < 20 * 1024 * 1024, `attachments total ${docx.length + pdf.length} bytes`);
+  await context.close();
+});
+
+test('share sheet: the files handed to the device are real, named and of the right type', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  // This browser has no share sheet; stand in for the device's, capturing exactly what KaiWriter gives it.
+  await context.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = (data) => Array.isArray(data?.files) && data.files.every(file => file instanceof File);
+    navigator.share = async (data) => {
+      for (const file of data.files) { const head = new Uint8Array(await file.slice(0, 5).arrayBuffer()); window.__shared.push({ name: file.name, type: file.type, size: file.size, head: String.fromCharCode(...head) }); }
+    };
+  });
+  const { page } = await openNewDocument(context, 'share');
+  await toEnd(page); await page.keyboard.type('Quote for kitchen rewiring.'); await page.keyboard.press('Enter');
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg']);
+  await waitForPictures(page, 2);
+  const centre = await prepareFiles(page);
+  await centre.getByRole('button', { name: /^Share/ }).click();
+  await page.waitForFunction(() => window.__shared.length >= 2);
+  const shared = await page.evaluate(() => window.__shared);
+  const pdf = shared.find(s => s.name.endsWith('.pdf')), docx = shared.find(s => s.name.endsWith('.docx'));
+  assert.ok(pdf && docx, JSON.stringify(shared));
+  assert.equal(pdf.type, 'application/pdf'); assert.equal(pdf.head, '%PDF-');
+  assert.equal(docx.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); assert.equal(docx.head.slice(0, 2), 'PK');
+  assert.ok(shared.every(s => s.size > 1000 && !/[\\/:*?"<>|]/.test(s.name)), 'non-empty files with names every mail app accepts');
+  await context.close();
+});
+
+test('an interrupted export can be cancelled and prepared again', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+  const { page } = await openNewDocument(context, 'interrupt');
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo4.jpg']);
+  await waitForPictures(page, 4);
+  await page.getByRole('button', { name: 'Send and export' }).click();
+  const centre = page.getByRole('dialog', { name: /Send/ });
+  await centre.getByRole('button', { name: 'Prepare files' }).click();
+  const cancel = centre.getByRole('button', { name: 'Cancel' });
+  // Cancel part-way, as a person would if it took too long or they changed their mind.
+  await cancel.waitFor({ timeout: 10_000 });
+  await cancel.click();
+  await assert.rejects(centre.getByRole('list', { name: 'Prepared files' }).waitFor({ timeout: 1500 }), 'nothing is offered after cancelling');
+  await centre.getByRole('button', { name: /Prepare files|Prepare again|Try again/ }).first().waitFor();
+  await centre.getByRole('button', { name: /Prepare files|Prepare again|Try again/ }).first().click();
+  await centre.getByRole('list', { name: 'Prepared files' }).waitFor({ timeout: 120_000 });
+  const files = await downloadAll(page, centre);
+  assert.ok(pdfFacts(byExt(files, '.pdf')).isPdf, 'a full PDF after the retry');
+  await context.close();
+});
+
+test('works offline: edit, add a photo, save and export with no network', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+  const { page, id } = await openNewDocument(context, 'offline');
+  // As in real use, the app has been opened online once, so its offline copy is installed.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await toEnd(page); await page.keyboard.type('Written with no connection.');
+  await page.keyboard.press('Enter');
+  await addPictures(page, ['photo1.jpg']);
+  await waitForPictures(page, 1);
+  await waitSaved(page);
+  const centre = await prepareFiles(page, { pdf: true, docx: true });
+  const files = await downloadAll(page, centre);
+  const d = await docxParts(byExt(files, '.docx'));
+  assert.match(d.xml, /Written with no connection\./);
+  assert.equal(d.media.length, 1);
+  assert.ok(pdfFacts(byExt(files, '.pdf')).isPdf);
+  // Reopen while still offline: the document is stored on the device.
+  await page.close();
+  const again = await context.newPage();
+  await again.goto(`${BASE}/doc/${id}`).catch(() => {});
+  const reopened = await editor(again).innerText({ timeout: 15_000 }).catch(() => null);
+  await context.setOffline(false);
+  assert.match(reopened ?? '(the app did not open offline)', /Written with no connection\./, 'the document reopens with no connection');
+  await context.close();
+});
