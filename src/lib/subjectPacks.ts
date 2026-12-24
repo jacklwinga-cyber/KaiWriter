@@ -1,5 +1,5 @@
 /**
- * Subject word packs (KaiLexicon, from WordNet 3.1 topic domains): specialist words the spelling
+ * Subject word packs (KaiLexicon: WordNet 3.1 topic domains, SCOWL and a trade word list): specialist words the spelling
  * dictionaries do not know, so legal, medical or scientific writing is not full of false
  * spelling alarms. A pack is installed as an ordinary dictionary add-on (local to the workspace,
  * can be switched off, exported or removed); it is downloaded only when switched on.
@@ -12,6 +12,10 @@ export const SUBJECT_PACKS = [
   { id: 'finance', name: 'Finance and business', about: 'monopsony, rent-seeking, write-down…' },
   { id: 'technology', name: 'Technology', about: 'subdirectory, rasterize, teraflop…' },
   { id: 'academic', name: 'Academic and science', about: 'abiogenesis, acylation, zygomorphic…' },
+  { id: 'building', name: 'Building and electrical', about: 'downlighter, drylining, intumescent, splashback…' },
+  { id: 'nature', name: 'Nature and earth sciences', about: 'autotroph, epiphytic, peneplain…' },
+  { id: 'arts', name: 'Arts, music and sport', about: 'accelerando, reharmonize, place-kick…' },
+  { id: 'extended', name: 'Extended vocabulary (about 40,000 less common words)', about: 'bytecode, frittata, upslope, wetsuit… a 0.5 MB download' },
 ] as const;
 export type SubjectPackId = (typeof SUBJECT_PACKS)[number]['id'];
 
