@@ -130,7 +130,7 @@ const REDUNDANT: Array<[string, string]> = [
   ['free gift', 'gift'], ['future plans', 'plans'], ['advance planning', 'planning'], ['plan ahead', 'plan'],
   ['added bonus', 'bonus'], ['completely finished', 'finished'], ['completely eliminate', 'eliminate'],
   ['absolutely essential', 'essential'], ['basic fundamentals', 'fundamentals'], ['unexpected surprise', 'surprise'],
-  ['repeat again', 'repeat'], ['revert back', 'revert'], ['return back', 'return'], ['refer back', 'refer'],
+  ['repeat again', 'repeat'], ['repeat that again', 'repeat that'], ['repeat it again', 'repeat it'], ['repeat this again', 'repeat this'], ['revert back', 'revert'], ['return back', 'return'], ['refer back', 'refer'],
   ['each individual', 'each'], ['true fact', 'fact'], ['joint collaboration', 'collaboration'],
   ['new innovation', 'innovation'], ['still remains', 'remains'], ['ATM machine', 'ATM'], ['PIN number', 'PIN'],
   ['period of time', 'period'], ['brief summary', 'summary'], ['consensus of opinion', 'consensus'],
