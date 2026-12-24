@@ -5,6 +5,15 @@ const fixes = (text: string) => sentenceGrammarFindings(text).map((f) => `${f.or
 const all = (text: string) => proofread(text, { language: 'en-GB' }).findings.filter((f) => f.kind === 'grammar' || f.kind === 'punctuation');
 
 describe('KaiProofread sentence analysis', () => {
+  it('corrects "their is" to "there is" without touching possessive "their"', () => {
+    expect(fixes('Their is a problem with the invoice.')).toContain('Their>There');
+    expect(fixes('I think their are two options.')).toContain('their>there');
+    expect(fixes("Their wasn't any time.")).toContain('Their>There');
+    for (const ok of ['Their invoice is late.', 'Their house is big.', 'Is their van outside?', 'Their being late is a problem.']) {
+      expect(fixes(ok).filter((f) => f.endsWith('>There') || f.endsWith('>there'))).toEqual([]);
+    }
+  });
+
   it('splits sentences and tags words', () => {
     expect(sentences('One here. Two there! Three?').length).toBe(3);
     const tags = tokenize('She has wrote the letters').map((t) => t.tag);
