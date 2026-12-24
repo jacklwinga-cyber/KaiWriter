@@ -28,17 +28,17 @@ Nothing from KaiKeys has been uploaded to TestFlight or the App Store.
 | --- | --- | --- |
 | Delete a whole selected table; Undo restores it | KaiWriter #55 | Merged, live |
 | DNG/HEIC/TIFF photos, Word-style crop and picture menu, camera and scanning | KaiWriter #51–#54 | Merged, live |
-| Pictures keep their place; failures are never dropped silently; memory is freed | KaiWriter #58 | Open |
-| Offline pictures when the host sends `Vary` | KaiWriter #66 | Open |
+| Pictures keep their place; failures are never dropped silently; memory is freed | KaiWriter #58 | Merged, live |
+| Offline pictures when the host sends `Vary` | KaiWriter #66 | Merged, live |
 | Sweetener: base word kept next to its plural or verb form | KaiKeys #3 | Open |
 | A typo is never offered as the next word until it is trusted | KaiKeys #15 | Open |
 | iOS build: `SettingsStore.appGroup` made `nonisolated` | KaiKeys #13 (copied into #10, #15, #16) | Open |
 
 ## 4. New functionality
 - **Templates:** premium designs and genuine content for all 50 templates (#56, live), plus 7 forms (#65, live): Expenses & Cash Ledger (all 12 columns asked for), Monthly Calendar, Year Planner 2027, Timesheet, Mileage Log, Sign-in Register and Job Sheet.
-- **Send & Export Centre:** prepare, check, preview and share documents and photos (#57, open).
-- **Tables:** select, copy, cut, duplicate and move from the menu; Tab adds a row (#59, open).
-- **KaiProofread 3.0:** contextual grammar (#60, open). **KaiLexicon 3.0:** extended vocabulary and honest counts (#61, open).
+- **Send & Export Centre:** prepare, check, preview and share documents and photos (#57, live).
+- **Tables:** select, copy, cut, duplicate and move from the menu; Tab adds a row (#59, live).
+- **KaiProofread 3.0:** contextual grammar (#60, merged). **KaiLexicon 3.0:** extended vocabulary and honest counts (#61, merged). Both are on main; deploying them needs the owner's go-ahead.
 - **Local AI:** Kai AI offline editor integration (#62), optional on-device models (#63), shared language manifest (#64), all open.
 - **KaiKeys:** personal learning (#4), sound-alike matching (#5), AI Quick Access (#6), companion AI allowance and billing destination (#8), Kai AI hybrid engine with KaiRouter and KaiGuard (#13, #14), all open.
 - **KaiWriting API:** first-party `/api/v3` (#7), spending limits, circuit breaker, kill switch and safe diagnostics (#10), all open.
@@ -88,12 +88,12 @@ KaiWriter does not claim 500,000 entries: SCOWL's largest lists hold about 309,0
 
 | Measure | Result |
 | --- | --- |
-| Grammar recall / precision | **63.3% / 100%** |
-| Exact correction offered | 60.0% |
+| Grammar recall / precision | 63.3% before KaiProofread 3.0 (#60), **71.7% after** / 100% |
+| Exact correction offered | 60.0% before, **68.3% after** |
 | False alarms on 90 correct sentences | 2 ("that that", "had had") |
 | Spelling slips detected / right first / in top 3 | 100% / 90% / 92% |
 
-The gap between 87.9% on the earlier held-out set and 63.3% on the fresh one shows the engine has not yet generalised: it still misses plural subject–verb agreement, their/there and you're/your in context, and word confusions like accept/except. This set is the honest baseline. There is no "after" figure yet, because nothing has been tuned against it, by design.
+#60 was written before the fresh set existed, so its gain (+8.4 points) is genuine. The gap that remains between 87.9% on the earlier held-out set and 71.7% on the fresh one shows the engine has not fully generalised: it still misses plural subject–verb agreement, their/there and you're/your in context, and word confusions like accept/except. Nothing has been tuned against this set, by design.
 
 ## 10. Keyboard benchmarks, before and after
 | Measure | Original held-out | Fresh held-out (#16) |
@@ -154,7 +154,7 @@ Tested in KaiKeys, 252 tests passing on Linux:
 - **Not done:** a manual pass on the owner's iPhone and the Mac model evaluation, which the owner runs (steps in KaiKeys `docs/KAI_AI_MAC_EVALUATION.md`).
 
 ## 18. Limitations
-- On fresh text, grammar finds 63% of errors; the main gaps are listed in section 9.
+- On fresh text, grammar finds 72% of errors; the main gaps are listed in section 9.
 - KaiKeys rarely completes trade words with default settings.
 - Many pull requests are still open, so their work is not live yet.
 - No test has run on a real device.
@@ -162,12 +162,12 @@ Tested in KaiKeys, 252 tests passing on Linux:
 - No cost figures.
 
 ## 19. Commits and pull requests
-- **Live:** KaiWriter #51–#56 and #65.
-- **Open, all passing:** KaiWriter #57–#64, #66 and #67; KaiKeys #2–#16. (KaiKeys #1 merged earlier; #3–#16 are from this programme.)
+- **Live:** KaiWriter #51–#59, #65 and #66. **Merged, not yet deployed:** #60 and #61.
+- **Open, all passing:** KaiWriter #62–#64 and #67; KaiKeys #2–#16. (KaiKeys #1 merged earlier; #3–#16 are from this programme.)
 - Benchmark data commits made before the first runs: KaiWriter `2233951` and KaiKeys `fd1331d`.
 
 ## 20. Next priorities
-1. Review and merge the open pull requests in order: KaiWriter #57–#59 first (the everyday tasks), then the language work.
+1. Deploy #60 and #61, then review the remaining open pull requests.
 2. Plural subject–verb agreement and context-dependent their/there and your/you're, developed on the development sets and checked once on the fresh set.
 3. Turn on the trades word pack for trades users, which fixes the 5.7% trade-word result.
 4. Stop "that that" and "had had" being flagged as repeated words.
