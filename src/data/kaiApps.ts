@@ -1,7 +1,7 @@
 import {
   FileText, PenLine, Send, Shield, BarChart3, FormInput, type LucideIcon,
 } from 'lucide-react';
-import { getKaiWriterOrigin } from '../lib/site';
+import { getKaiWriterOrigin, PRODUCTION_ORIGIN } from '../lib/site';
 
 export type KaiAppStatus = 'live' | 'soon';
 
@@ -17,7 +17,7 @@ export interface KaiApp {
 }
 
 function writerHref(path: string): string {
-  const base = typeof window !== 'undefined' ? getKaiWriterOrigin() : 'https://kaiwriter.kainoter.com';
+  const base = typeof window !== 'undefined' ? getKaiWriterOrigin() : PRODUCTION_ORIGIN;
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
