@@ -1,7 +1,7 @@
 {
   "format": "kailexicon-manifest",
-  "version": "1.1.0",
-  "built": "2026-12-16",
+  "version": "1.2.0",
+  "built": "2026-12-24",
   "sources": {
     "scowl": {
       "what": "SCOWL / ESDB (en-wl/wordlist)",
@@ -15,20 +15,20 @@
     }
   },
   "counts": {
-    "rankedWords": 84210,
+    "rankedWords": 90817,
     "thesaurusEntries": 74958,
     "packs": {
-      "legal": 76,
-      "medical": 406,
+      "legal": 75,
+      "medical": 401,
       "finance": 26,
       "technology": 31,
-      "academic": 781
+      "academic": 766
     }
   },
   "outputs": {
     "src/vendor/lexicon/rank-en.txt": {
-      "bytes": 785723,
-      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
+      "bytes": 856733,
+      "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
     },
     "public/lexicon/thesaurus/a.json": {
       "bytes": 849266,
@@ -135,12 +135,12 @@
       "sha256": "8f143db5058db7f77df668720902a20d848b9019a76f999f9fe50383e0fc484f"
     },
     "public/lexicon/packs/legal.json": {
-      "bytes": 1123,
-      "sha256": "d147e0524d84b04be377b8da4048949338ce3fa2b18f8b9ed5becf11288623a4"
+      "bytes": 1111,
+      "sha256": "5f23a495f42147aa2a34c65beb3f95e5177018163a1660e6f51446c7a5084f65"
     },
     "public/lexicon/packs/medical.json": {
-      "bytes": 5641,
-      "sha256": "0c7d1540c68f9abb5d20f791cb00d674dea7eec876c7a4485fa65f5647226450"
+      "bytes": 5583,
+      "sha256": "28ad1d28424ad81216fa72bc595307e5f8ef0371f2d40f2150198d260cafc205"
     },
     "public/lexicon/packs/finance.json": {
       "bytes": 519,
@@ -151,8 +151,8 @@
       "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
     },
     "public/lexicon/packs/academic.json": {
-      "bytes": 10779,
-      "sha256": "c41a130e3479170b2f8b67f2bf0e40aded2b8be1caf50ad39ad42fc5b17531f2"
+      "bytes": 10602,
+      "sha256": "d0f9127255262cc3b07870f77229b658b6c7bb7ae2b249050d4439bf296c3e90"
     },
     "public/licenses/WordNet.txt": {
       "bytes": 1738,
@@ -163,8 +163,8 @@
       "sha256": "8941d68703884923bb91c2b9255d2c0de42f78828c442299743d735e95c2783e"
     },
     "public/lexicon/keyboard/words-en.txt": {
-      "bytes": 785723,
-      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
+      "bytes": 856733,
+      "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
     }
   }
 }

@@ -10,7 +10,7 @@
     "errors": 1248,
     "recall": 0.556,
     "top1": 0.202,
-    "top4": 0.242,
+    "top4": 0.243,
     "nonwordErrors": 556,
     "nonwordRecall": 0.933,
     "nonwordTop1": 0.439

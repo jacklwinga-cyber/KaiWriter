@@ -1,0 +1,536 @@
+{
+  "format": "kaiproofread-rules",
+  "version": 1,
+  "engine": "1.2.1",
+  "misheardPhrases": [
+    {
+      "wrong": "for all intensive purposes",
+      "right": "for all intents and purposes"
+    },
+    {
+      "wrong": "free reign",
+      "right": "free rein"
+    },
+    {
+      "wrong": "case and point",
+      "right": "case in point"
+    },
+    {
+      "wrong": "baited breath",
+      "right": "bated breath"
+    },
+    {
+      "wrong": "tow the line",
+      "right": "toe the line"
+    },
+    {
+      "wrong": "wreck havoc",
+      "right": "wreak havoc"
+    },
+    {
+      "wrong": "sneak peak",
+      "right": "sneak peek"
+    },
+    {
+      "wrong": "peaked my interest",
+      "right": "piqued my interest"
+    },
+    {
+      "wrong": "peaked my curiosity",
+      "right": "piqued my curiosity"
+    },
+    {
+      "wrong": "one in the same",
+      "right": "one and the same"
+    },
+    {
+      "wrong": "nip it in the butt",
+      "right": "nip it in the bud"
+    },
+    {
+      "wrong": "per say",
+      "right": "per se"
+    },
+    {
+      "wrong": "make due with",
+      "right": "make do with"
+    },
+    {
+      "wrong": "should of",
+      "right": "should have"
+    },
+    {
+      "wrong": "irregardless",
+      "right": "regardless"
+    },
+    {
+      "wrong": "supposably",
+      "right": "supposedly"
+    },
+    {
+      "wrong": "could care less",
+      "right": "couldn’t care less"
+    },
+    {
+      "wrong": "deep seeded",
+      "right": "deep-seated"
+    },
+    {
+      "wrong": "hone in on",
+      "right": "home in on"
+    },
+    {
+      "wrong": "mute point",
+      "right": "moot point"
+    },
+    {
+      "wrong": "damp squid",
+      "right": "damp squib"
+    },
+    {
+      "wrong": "escape goat",
+      "right": "scapegoat"
+    },
+    {
+      "wrong": "beckon call",
+      "right": "beck and call"
+    },
+    {
+      "wrong": "old timers disease",
+      "right": "Alzheimer’s disease"
+    },
+    {
+      "wrong": "through the ringer",
+      "right": "through the wringer"
+    },
+    {
+      "wrong": "statue of limitations",
+      "right": "statute of limitations"
+    },
+    {
+      "wrong": "tongue and cheek",
+      "right": "tongue in cheek"
+    },
+    {
+      "wrong": "without further adieu",
+      "right": "without further ado"
+    },
+    {
+      "wrong": "in lieu of the fact",
+      "right": "in light of the fact"
+    },
+    {
+      "wrong": "first come first serve",
+      "right": "first come, first served"
+    },
+    {
+      "wrong": "slight of hand",
+      "right": "sleight of hand"
+    },
+    {
+      "wrong": "shoe-in",
+      "right": "shoo-in"
+    },
+    {
+      "wrong": "butt naked",
+      "right": "buck naked"
+    },
+    {
+      "wrong": "chomping at the bit",
+      "right": "champing at the bit"
+    },
+    {
+      "wrong": "jive with",
+      "right": "jibe with"
+    },
+    {
+      "wrong": "pour over the",
+      "right": "pore over the"
+    },
+    {
+      "wrong": "phase me",
+      "right": "faze me"
+    },
+    {
+      "wrong": "doesn’t phase",
+      "right": "doesn’t faze"
+    },
+    {
+      "wrong": "doesn't phase",
+      "right": "doesn't faze"
+    },
+    {
+      "wrong": "all of the sudden",
+      "right": "all of a sudden"
+    },
+    {
+      "wrong": "heighth",
+      "right": "height"
+    },
+    {
+      "wrong": "expresso",
+      "right": "espresso"
+    },
+    {
+      "wrong": "nucular",
+      "right": "nuclear"
+    },
+    {
+      "wrong": "acrost",
+      "right": "across"
+    }
+  ],
+  "spellingVariants": [
+    {
+      "us": "color",
+      "uk": "colour"
+    },
+    {
+      "us": "colors",
+      "uk": "colours"
+    },
+    {
+      "us": "colored",
+      "uk": "coloured"
+    },
+    {
+      "us": "colorful",
+      "uk": "colourful"
+    },
+    {
+      "us": "coloring",
+      "uk": "colouring"
+    },
+    {
+      "us": "favorite",
+      "uk": "favourite"
+    },
+    {
+      "us": "favorites",
+      "uk": "favourites"
+    },
+    {
+      "us": "favor",
+      "uk": "favour"
+    },
+    {
+      "us": "favors",
+      "uk": "favours"
+    },
+    {
+      "us": "favorable",
+      "uk": "favourable"
+    },
+    {
+      "us": "behavior",
+      "uk": "behaviour"
+    },
+    {
+      "us": "behaviors",
+      "uk": "behaviours"
+    },
+    {
+      "us": "behavioral",
+      "uk": "behavioural"
+    },
+    {
+      "us": "honor",
+      "uk": "honour"
+    },
+    {
+      "us": "honored",
+      "uk": "honoured"
+    },
+    {
+      "us": "labor",
+      "uk": "labour"
+    },
+    {
+      "us": "neighbor",
+      "uk": "neighbour"
+    },
+    {
+      "us": "neighbors",
+      "uk": "neighbours"
+    },
+    {
+      "us": "neighborhood",
+      "uk": "neighbourhood"
+    },
+    {
+      "us": "flavor",
+      "uk": "flavour"
+    },
+    {
+      "us": "flavors",
+      "uk": "flavours"
+    },
+    {
+      "us": "humor",
+      "uk": "humour"
+    },
+    {
+      "us": "rumor",
+      "uk": "rumour"
+    },
+    {
+      "us": "harbor",
+      "uk": "harbour"
+    },
+    {
+      "us": "endeavor",
+      "uk": "endeavour"
+    },
+    {
+      "us": "savior",
+      "uk": "saviour"
+    },
+    {
+      "us": "vapor",
+      "uk": "vapour"
+    },
+    {
+      "us": "center",
+      "uk": "centre"
+    },
+    {
+      "us": "centers",
+      "uk": "centres"
+    },
+    {
+      "us": "centered",
+      "uk": "centred"
+    },
+    {
+      "us": "theater",
+      "uk": "theatre"
+    },
+    {
+      "us": "theaters",
+      "uk": "theatres"
+    },
+    {
+      "us": "liter",
+      "uk": "litre"
+    },
+    {
+      "us": "liters",
+      "uk": "litres"
+    },
+    {
+      "us": "fiber",
+      "uk": "fibre"
+    },
+    {
+      "us": "caliber",
+      "uk": "calibre"
+    },
+    {
+      "us": "somber",
+      "uk": "sombre"
+    },
+    {
+      "us": "gray",
+      "uk": "grey"
+    },
+    {
+      "us": "analyze",
+      "uk": "analyse"
+    },
+    {
+      "us": "analyzed",
+      "uk": "analysed"
+    },
+    {
+      "us": "analyzing",
+      "uk": "analysing"
+    },
+    {
+      "us": "paralyze",
+      "uk": "paralyse"
+    },
+    {
+      "us": "catalog",
+      "uk": "catalogue"
+    },
+    {
+      "us": "catalogs",
+      "uk": "catalogues"
+    },
+    {
+      "us": "defense",
+      "uk": "defence"
+    },
+    {
+      "us": "offense",
+      "uk": "offence"
+    },
+    {
+      "us": "pretense",
+      "uk": "pretence"
+    },
+    {
+      "us": "traveled",
+      "uk": "travelled"
+    },
+    {
+      "us": "traveling",
+      "uk": "travelling"
+    },
+    {
+      "us": "traveler",
+      "uk": "traveller"
+    },
+    {
+      "us": "travelers",
+      "uk": "travellers"
+    },
+    {
+      "us": "canceled",
+      "uk": "cancelled"
+    },
+    {
+      "us": "canceling",
+      "uk": "cancelling"
+    },
+    {
+      "us": "modeling",
+      "uk": "modelling"
+    },
+    {
+      "us": "modeled",
+      "uk": "modelled"
+    },
+    {
+      "us": "labeled",
+      "uk": "labelled"
+    },
+    {
+      "us": "labeling",
+      "uk": "labelling"
+    },
+    {
+      "us": "fueled",
+      "uk": "fuelled"
+    },
+    {
+      "us": "fueling",
+      "uk": "fuelling"
+    },
+    {
+      "us": "counselor",
+      "uk": "counsellor"
+    },
+    {
+      "us": "jewelry",
+      "uk": "jewellery"
+    },
+    {
+      "us": "mold",
+      "uk": "mould"
+    },
+    {
+      "us": "plow",
+      "uk": "plough"
+    },
+    {
+      "us": "aluminum",
+      "uk": "aluminium"
+    },
+    {
+      "us": "cozy",
+      "uk": "cosy"
+    },
+    {
+      "us": "pajamas",
+      "uk": "pyjamas"
+    },
+    {
+      "us": "mustache",
+      "uk": "moustache"
+    },
+    {
+      "us": "maneuver",
+      "uk": "manoeuvre"
+    },
+    {
+      "us": "aging",
+      "uk": "ageing"
+    },
+    {
+      "us": "enrollment",
+      "uk": "enrolment"
+    },
+    {
+      "us": "fulfill",
+      "uk": "fulfil"
+    },
+    {
+      "us": "skillful",
+      "uk": "skilful"
+    },
+    {
+      "us": "willful",
+      "uk": "wilful"
+    },
+    {
+      "us": "installment",
+      "uk": "instalment"
+    },
+    {
+      "us": "artifact",
+      "uk": "artefact"
+    },
+    {
+      "us": "donut",
+      "uk": "doughnut"
+    },
+    {
+      "us": "estrogen",
+      "uk": "oestrogen"
+    },
+    {
+      "us": "esophagus",
+      "uk": "oesophagus"
+    }
+  ],
+  "allowedRepeats": [
+    "again",
+    "blah",
+    "boo",
+    "bye",
+    "can",
+    "chop",
+    "ding",
+    "do",
+    "far",
+    "go",
+    "ha",
+    "had",
+    "hush",
+    "is",
+    "knock",
+    "la",
+    "more",
+    "night",
+    "no",
+    "now",
+    "oh",
+    "on",
+    "over",
+    "pom",
+    "quack",
+    "really",
+    "round",
+    "so",
+    "that",
+    "there",
+    "tick",
+    "tut",
+    "very",
+    "well",
+    "woof",
+    "yada",
+    "yes"
+  ]
+}

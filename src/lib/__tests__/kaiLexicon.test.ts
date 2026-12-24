@@ -63,6 +63,26 @@ describe('frequency-ranked spelling suggestions', () => {
     expect(rank('zzzzq')).toBeUndefined();
   });
 
+  it('ranks every common word, including UK/US variants, noted senses and irregular forms', async () => {
+    // Found by comparing KaiLexicon with the KaiKeys keyboard pack: the ESDB reader dropped lines
+    // with variant tags ("A B: story <n> {book}") and bracketed forms ("(was | @: wast)").
+    const rank = await commonnessRank();
+    for (const word of ['was', 'has', 'story', 'centre', 'center', 'license', 'licence', 'colour', 'color', 'organisation', 'organization']) {
+      expect(rank(word), word).toBe(35);
+    }
+    expect(rank('wast'), 'archaic alternatives after "@:" are not ranked').toBeUndefined();
+  });
+
+  it('reads ESDB lines with variant tags, notes, comments and bracketed forms', async () => {
+    // @ts-expect-error plain JavaScript build helper
+    const { parseScowlLine } = await import('../../../scripts/lexicon/scowl.mjs');
+    expect(parseScowlLine('35 [] [12dicts] 85 [ukacd]: be <v>: (was | @: wast), were, been, being, am, (are | @: art), is, are')).toEqual({ level: 35, words: ['be', 'was', 'were', 'been', 'being', 'am', 'are', 'is', 'are'] });
+    expect(parseScowlLine('35 [] [12dicts]: B C: centre <v> # fixme: centreing')).toEqual({ level: 35, words: ['centre'] });
+    expect(parseScowlLine('35 [] [12dicts]: A B: story <n> {book}')).toEqual({ level: 35, words: ['story'] });
+    expect(parseScowlLine('35 [12dicts]: A B C D: license <v>: licensed, licensing, -')).toEqual({ level: 35, words: ['license', 'licensed', 'licensing'] });
+    expect(parseScowlLine('not an entry')).toBeNull();
+  });
+
   it('puts the common correction first', async () => {
     const [issue] = await check('We will recieve it tomorrow.');
     expect(issue.original).toBe('recieve');

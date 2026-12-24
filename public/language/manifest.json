@@ -1,0 +1,499 @@
+{
+  "format": "kaihub-language-manifest",
+  "version": 1,
+  "release": "1.0.0",
+  "built": "2026-12-24",
+  "components": {
+    "kaiproofread": {
+      "version": "1.2.1",
+      "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread",
+      "rulesFormat": 1
+    },
+    "kailexicon": {
+      "version": "1.2.0",
+      "source": "jacklwinga-cyber/KaiWriter scripts/lexicon",
+      "rankedWords": 90817,
+      "thesaurusEntries": 74958
+    },
+    "kaikeys-language-pack": {
+      "version": "e3d5a9813188",
+      "source": "jacklwinga-cyber/KaiKeys scripts/lexicon/build_language_pack.py"
+    },
+    "benchmarks": {
+      "version": "f32c4b8bb922",
+      "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread/bench"
+    }
+  },
+  "artefacts": [
+    {
+      "id": "kaiproofread-engine",
+      "kind": "engine",
+      "path": null,
+      "bytes": 115147,
+      "sha256": "02f932b70aac0be40e0c6843915a5ea51b0d1ab10a7fae9259c1533d56a42572",
+      "source": {
+        "repository": "jacklwinga-cyber/KaiWriter",
+        "path": "packages/kaiproofread/src"
+      },
+      "files": {
+        "chunks.ts": "b3ba411a624c851bb114671170b32aad8ac6cb62442235a34e9dbb9235e3dd31",
+        "clarityTone.ts": "cce7c15efe0ff757531f30a955d6de384ba4e6c13270a359d2f4b3875d144ebd",
+        "englishVariants.ts": "f7d11a3da6a2fc524bd94b2b542638a78193e219f1ac93cef35ab7032f0b11e3",
+        "grammar.ts": "a231c9f4d5c3533b11fa28a98eca26365326b103b801697b296040c72504bf2e",
+        "index.ts": "59fbcc1498eb9acae573782c4102ef0093d317a9830b6409655cc979677e967d",
+        "readability.ts": "b3213005a8652efcd1b34e4d03ce3c8668324d26ae71f3d7c8f9a3fecb635164",
+        "rulesData.ts": "e3dad51cb058e4b4cf06b16f0c9847b0aec7f1d1603cb32c6d035b6ab7078e4b",
+        "sentence.ts": "a48f15543bf04f884b1205cf1deefdedf02d1edc4fa2d5e3c0a6475285dfc340",
+        "spelling.ts": "392cef6c2daeb5d714025aef4bcd6e1027a550d533157c440b18be010e5476b3",
+        "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
+        "version.ts": "337438273f57f8e109170bf297c35beafc7b04c8a6ed4255eed1de830246e181",
+        "vocabulary.ts": "866fb7ee2b29c673d9286a59108e38b6cc0170377ce8bc0a79ca883a6e0a1d3e"
+      }
+    },
+    {
+      "id": "kaiproofread-rules",
+      "kind": "rules",
+      "path": "/language/kaiproofread-rules.json",
+      "bytes": 8554,
+      "sha256": "5959a07e3f1976acdd62d75d09f62a3851a31c1a68fa1325c4e7a61bff2e3ac8"
+    },
+    {
+      "id": "kailexicon-words-en",
+      "kind": "words",
+      "path": "/lexicon/keyboard/words-en.txt",
+      "bytes": 856733,
+      "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
+    },
+    {
+      "id": "subject-pack-academic",
+      "kind": "subject-pack",
+      "path": "/lexicon/packs/academic.json",
+      "bytes": 10602,
+      "sha256": "d0f9127255262cc3b07870f77229b658b6c7bb7ae2b249050d4439bf296c3e90"
+    },
+    {
+      "id": "subject-pack-finance",
+      "kind": "subject-pack",
+      "path": "/lexicon/packs/finance.json",
+      "bytes": 519,
+      "sha256": "2c7620b48995224584fe2c61466955b066531ba965ad36cd659b75e1d861b663"
+    },
+    {
+      "id": "subject-pack-legal",
+      "kind": "subject-pack",
+      "path": "/lexicon/packs/legal.json",
+      "bytes": 1111,
+      "sha256": "5f23a495f42147aa2a34c65beb3f95e5177018163a1660e6f51446c7a5084f65"
+    },
+    {
+      "id": "subject-pack-medical",
+      "kind": "subject-pack",
+      "path": "/lexicon/packs/medical.json",
+      "bytes": 5583,
+      "sha256": "28ad1d28424ad81216fa72bc595307e5f8ef0371f2d40f2150198d260cafc205"
+    },
+    {
+      "id": "subject-pack-technology",
+      "kind": "subject-pack",
+      "path": "/lexicon/packs/technology.json",
+      "bytes": 526,
+      "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
+    },
+    {
+      "id": "thesaurus-a",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/a.json",
+      "bytes": 849266,
+      "sha256": "aa5f11a3a6a2af2ccab4aa11f17f6f115e39bcaa2eb625ecf0c38ece300349df",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-b",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/b.json",
+      "bytes": 677812,
+      "sha256": "bb88b309312a48c4703baf62fc2fbe531209453641855b03e8637a9b4e2180e7",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-c",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/c.json",
+      "bytes": 1217427,
+      "sha256": "e9f7f5715b4b3047074e9fc17d68bb6e004012d31607eff9911108352743f84b",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-d",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/d.json",
+      "bytes": 694547,
+      "sha256": "401840ef32b946f1ab815ffda360d4ea5e7b5d0b31685022bd1cb3e5431b4de0",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-e",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/e.json",
+      "bytes": 480382,
+      "sha256": "a11282822442fceaadf3a05bd600121b103d989283bbbfc5d88996abfabc4f70",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-f",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/f.json",
+      "bytes": 479723,
+      "sha256": "53f9b8b77cc72f4c2c6a4079ba55b9042b346f048f94298c88a6da6448d985d2",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-g",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/g.json",
+      "bytes": 389902,
+      "sha256": "7234b6c6827af9099e06386c74bb90f6196925097dc039a2b5b3ba7a00fd829d",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-h",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/h.json",
+      "bytes": 481901,
+      "sha256": "96b7954c63808b7784f3d794032bfcbc88d66660995b78e2a01d5e326df2a3e8",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-i",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/i.json",
+      "bytes": 466462,
+      "sha256": "64fdd8fc5e702d4481106d41936ad787fc8138e054c69996901b3a38eaec7107",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-j",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/j.json",
+      "bytes": 109022,
+      "sha256": "c1e4bb8d00a26e1628630e555e7eb3b5bea64ce5486f1b01acfc408d9cda709b",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-k",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/k.json",
+      "bytes": 139052,
+      "sha256": "50947cff6bc923467c2787aa62f98b6c7c246d1a72bcfe93b21d89f5b5047511",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-l",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/l.json",
+      "bytes": 417155,
+      "sha256": "074301eb40406fc4b4cc2c7108830af63e749baad9e2d2895e1e7655839cdfe4",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-m",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/m.json",
+      "bytes": 686375,
+      "sha256": "70e7acc6a8044d8548084d9cfb8999f3d3f4e0d977dc50972466924d353b1912",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-n",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/n.json",
+      "bytes": 285064,
+      "sha256": "bb8467856a3a4f58b15c45d153f0786ab4c2cd66d661495b1a6ba2194577133b",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-o",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/o.json",
+      "bytes": 285309,
+      "sha256": "3bc07e4b8ce61345be66f7176e9ffe99c681e9f5c767dca895267d71b8b4fc90",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-p",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/p.json",
+      "bytes": 998905,
+      "sha256": "34c5279ea8bdf48f920989ac9c1b54517c70bf69c5a315d9baf3408f42e67ee4",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-q",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/q.json",
+      "bytes": 58701,
+      "sha256": "b69ee0c606b224d474c1e3c9406631ebd7ddf7a181b2536e12e62a9d13a42e76",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-r",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/r.json",
+      "bytes": 580510,
+      "sha256": "03eeb091218d062b8f3792fb1bbb1acca542266195fa5385d980c6f4aacef3ed",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-s",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/s.json",
+      "bytes": 1351513,
+      "sha256": "361bb49acd4fb496e7cd974046a41120980338bd76350914b4b847ccd7914904",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-t",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/t.json",
+      "bytes": 632008,
+      "sha256": "a78889c421ba54a023f05e01b3b3a3655cea0a81b37837f5ed9adbd8db86032f",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-u",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/u.json",
+      "bytes": 347854,
+      "sha256": "2133e2b760147127f8d8d37867d94fa4010841d7d7f8f3bcff035d56f3302f49",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-v",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/v.json",
+      "bytes": 197732,
+      "sha256": "e14537d56d35f1b6ee0b9b4d2f0e3c133e440ec7d8ae746e37df4421c202cf1b",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-w",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/w.json",
+      "bytes": 269011,
+      "sha256": "244f5abff8c21b999fa399f936f94ddbdd8db62e4e4a804c9acdb15aff4867fc",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-x",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/x.json",
+      "bytes": 17592,
+      "sha256": "bc33db7da7c3c281c7b0630c5933fb702068efc345310838c75a7607628c089d",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-y",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/y.json",
+      "bytes": 37080,
+      "sha256": "1e70138c3e698fab9b5e011212a0051e143d79402f2947641956462f3e183761",
+      "onDemand": true
+    },
+    {
+      "id": "thesaurus-z",
+      "kind": "thesaurus",
+      "path": "/lexicon/thesaurus/z.json",
+      "bytes": 36966,
+      "sha256": "8f143db5058db7f77df668720902a20d848b9019a76f999f9fe50383e0fc484f",
+      "onDemand": true
+    },
+    {
+      "id": "kaikeys-keyboard-pack-en",
+      "kind": "keyboard-pack",
+      "path": null,
+      "bytes": 12506472,
+      "sha256": "e3d5a9813188877787f43c348a911a6d89b401d7cc08e26adc21b256abc5388e",
+      "source": {
+        "repository": "jacklwinga-cyber/KaiKeys",
+        "path": "Sources/KaiKeysCore/Resources/en.kklp",
+        "ref": "claude/kaikeys-sweetener and the KaiKeys pull requests stacked on it (jacklwinga-cyber/KaiKeys#3 to #10), not merged; the working branch cursor/kaikeys-private-keyboard still has the earlier pack"
+      },
+      "note": "Built in the KaiKeys repository from SymSpell, SCOWL and KaiKeys' phrase contexts; memory-mapped by the keyboard."
+    },
+    {
+      "id": "processing-tiers",
+      "kind": "contract",
+      "path": null,
+      "bytes": 2594,
+      "sha256": "90aa2e2fcd28fdf0b4778d4e749cd03d3cd365ebb850c4a8a868682a4aee4e66",
+      "source": {
+        "repository": "jacklwinga-cyber/KaiKeys",
+        "path": "packages/shared-contracts/processing-tiers.json",
+        "ref": "claude/kaiwriting-api-3 (KaiKeys pull request jacklwinga-cyber/KaiKeys#7, not merged)"
+      },
+      "note": "Which writing tasks run on the device, on the KaiWriting API, or need an AI provider."
+    }
+  ],
+  "platforms": {
+    "web": {
+      "artefacts": [
+        "kaiproofread-engine",
+        "kaiproofread-rules",
+        "kailexicon-words-en",
+        "subject-pack-academic",
+        "subject-pack-finance",
+        "subject-pack-legal",
+        "subject-pack-medical",
+        "subject-pack-technology",
+        "thesaurus-a",
+        "thesaurus-b",
+        "thesaurus-c",
+        "thesaurus-d",
+        "thesaurus-e",
+        "thesaurus-f",
+        "thesaurus-g",
+        "thesaurus-h",
+        "thesaurus-i",
+        "thesaurus-j",
+        "thesaurus-k",
+        "thesaurus-l",
+        "thesaurus-m",
+        "thesaurus-n",
+        "thesaurus-o",
+        "thesaurus-p",
+        "thesaurus-q",
+        "thesaurus-r",
+        "thesaurus-s",
+        "thesaurus-t",
+        "thesaurus-u",
+        "thesaurus-v",
+        "thesaurus-w",
+        "thesaurus-x",
+        "thesaurus-y",
+        "thesaurus-z"
+      ],
+      "budgetBytes": 3000000,
+      "note": "Loaded by the browser. The thesaurus loads one letter at a time when it opens."
+    },
+    "desktop": {
+      "artefacts": [
+        "kaiproofread-engine",
+        "kaiproofread-rules",
+        "kailexicon-words-en",
+        "subject-pack-academic",
+        "subject-pack-finance",
+        "subject-pack-legal",
+        "subject-pack-medical",
+        "subject-pack-technology",
+        "thesaurus-a",
+        "thesaurus-b",
+        "thesaurus-c",
+        "thesaurus-d",
+        "thesaurus-e",
+        "thesaurus-f",
+        "thesaurus-g",
+        "thesaurus-h",
+        "thesaurus-i",
+        "thesaurus-j",
+        "thesaurus-k",
+        "thesaurus-l",
+        "thesaurus-m",
+        "thesaurus-n",
+        "thesaurus-o",
+        "thesaurus-p",
+        "thesaurus-q",
+        "thesaurus-r",
+        "thesaurus-s",
+        "thesaurus-t",
+        "thesaurus-u",
+        "thesaurus-v",
+        "thesaurus-w",
+        "thesaurus-x",
+        "thesaurus-y",
+        "thesaurus-z"
+      ],
+      "budgetBytes": 20000000,
+      "note": "Same files as web; a desktop app may keep the whole thesaurus offline."
+    },
+    "server": {
+      "artefacts": [
+        "kaiproofread-engine",
+        "kaiproofread-rules",
+        "kailexicon-words-en",
+        "kaikeys-keyboard-pack-en",
+        "processing-tiers"
+      ],
+      "budgetBytes": 50000000,
+      "note": "Node services such as the KaiWriting API. The keyboard pack is bundled with the KaiKeys service itself."
+    },
+    "ios": {
+      "artefacts": [
+        "kaiproofread-rules",
+        "subject-pack-academic",
+        "subject-pack-finance",
+        "subject-pack-legal",
+        "subject-pack-medical",
+        "subject-pack-technology",
+        "kaikeys-keyboard-pack-en",
+        "processing-tiers"
+      ],
+      "budgetBytes": 2000000,
+      "note": "A keyboard extension has a small memory limit, so the keyboard uses the memory-mapped KaiKeys pack shipped inside the app; downloads are limited to the rules and subject packs."
+    },
+    "macos": {
+      "artefacts": [
+        "kaiproofread-rules",
+        "subject-pack-academic",
+        "subject-pack-finance",
+        "subject-pack-legal",
+        "subject-pack-medical",
+        "subject-pack-technology",
+        "kaikeys-keyboard-pack-en",
+        "processing-tiers",
+        "thesaurus-a",
+        "thesaurus-b",
+        "thesaurus-c",
+        "thesaurus-d",
+        "thesaurus-e",
+        "thesaurus-f",
+        "thesaurus-g",
+        "thesaurus-h",
+        "thesaurus-i",
+        "thesaurus-j",
+        "thesaurus-k",
+        "thesaurus-l",
+        "thesaurus-m",
+        "thesaurus-n",
+        "thesaurus-o",
+        "thesaurus-p",
+        "thesaurus-q",
+        "thesaurus-r",
+        "thesaurus-s",
+        "thesaurus-t",
+        "thesaurus-u",
+        "thesaurus-v",
+        "thesaurus-w",
+        "thesaurus-x",
+        "thesaurus-y",
+        "thesaurus-z"
+      ],
+      "budgetBytes": 20000000,
+      "note": "As iOS for keyboards; a macOS app can also keep the thesaurus offline."
+    },
+    "android": {
+      "artefacts": [
+        "kaiproofread-rules",
+        "subject-pack-academic",
+        "subject-pack-finance",
+        "subject-pack-legal",
+        "subject-pack-medical",
+        "subject-pack-technology",
+        "kaikeys-keyboard-pack-en",
+        "processing-tiers"
+      ],
+      "budgetBytes": 2000000,
+      "note": "No Android app yet. The same files as iOS; the .kklp format is plain little-endian and readable from Kotlin."
+    }
+  },
+  "minimumApp": {}
+}

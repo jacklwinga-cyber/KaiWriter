@@ -24,11 +24,12 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import nspell from 'nspell';
+import { parseScowlLine } from './scowl.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 if (!args.scowl || !args.wordnet) { console.error('Usage: build-lexicon.mjs --scowl <scowl-pre.txt> --wordnet <dict dir>'); process.exit(1); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const LEXICON_VERSION = '1.1.0';
+const LEXICON_VERSION = '1.2.0';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const outputs = {};
 const write = (rel, text) => { const file = path.join(ROOT, rel); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); outputs[rel] = { bytes: Buffer.byteLength(text), sha256: sha(text) }; };
@@ -37,15 +38,12 @@ const write = (rel, text) => { const file = path.join(ROOT, rel); mkdirSync(path
 const MAX_LEVEL = 60;
 const level = new Map();
 for (const line of readFileSync(args.scowl, 'utf8').split('\n')) {
-  const m = /^(\d+)\s[^:]*:\s(\S+)\s<[^>]*>(?::\s(.*))?$/.exec(line.trim());
-  if (!m) continue;
-  const lv = Number(m[1]);
-  if (lv > MAX_LEVEL) continue;
-  const words = [m[2], ...(m[3] ? m[3].split(',').map((w) => w.trim().replace(/-$/, '')) : [])];
-  for (const raw of words) {
+  const entry = parseScowlLine(line);
+  if (!entry || entry.level > MAX_LEVEL) continue;
+  for (const raw of entry.words) {
     const w = raw.toLowerCase();
     if (!/^[a-z][a-z'-]*$/.test(w) || w.endsWith("'s")) continue; // possessives share their word's rank
-    if (!level.has(w) || level.get(w) > lv) level.set(w, lv);
+    if (!level.has(w) || level.get(w) > entry.level) level.set(w, entry.level);
   }
 }
 const byLevel = new Map();

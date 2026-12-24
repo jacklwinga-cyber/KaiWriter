@@ -3,6 +3,11 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.2.1 (24 December 2026)
+- Company and business abbreviations (plc, Ltd, LLP, Inc, GmbH, VAT, CEO, KPI, ASAP and others)
+  are accepted as correctly spelled, in any case. This change shipped with KaiWriter 1.0.0 on
+  17 December without a version number; copies made from 1.2.0 do not have it.
+
 ## 1.2.0 (16 December 2026)
 - Sentence-level grammar: a tokenizer with part-of-speech tags for closed-class words and verb
   forms, and context rules (“I seen”, “has wrote”, “did went”, “might of”, “can sings”,

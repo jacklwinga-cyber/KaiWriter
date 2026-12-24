@@ -1,0 +1,14 @@
+{
+  "name": "@kainoter/kaihub-language",
+  "version": "1.0.0",
+  "description": "The KaiHub language platform manifest and update client: which language files each platform uses, and a verified, staged way to update them. No network of its own, no dependencies.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "scripts": { "build": "tsc -p tsconfig.build.json" }
+}
