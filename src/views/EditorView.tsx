@@ -743,14 +743,18 @@ function EditorDocument() {
         const template = getTemplateById(templateId);
         if (template) {
           const content = getTemplateContent(templateId, populateMode) ?? template.content;
+          // Wide forms (such as the 12-column ledger) open in landscape.
+          const pageLayout = template.pageLayout ? normalizePageLayout({ ...DEFAULT_PAGE_LAYOUT, ...template.pageLayout }) : undefined;
           setInitialEditorState(content);
           setInitialName(template.defaultDocumentName);
+          if (pageLayout) setInitialPageLayout(pageLayout);
           await saveDocument({
             id,
             name: template.defaultDocumentName,
             lastModified: Date.now(),
             content,
             templateId,
+            ...(pageLayout ? { pageLayout } : {}),
           });
         }
       }

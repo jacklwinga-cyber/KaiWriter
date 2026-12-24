@@ -21,6 +21,8 @@ export interface DocumentTemplate {
   /** Premium templates include richer structure and Pro-ready layouts. */
   premium?: boolean;
   features?: string[];
+  /** Page settings a new document from this template opens with (for example landscape for wide forms). */
+  pageLayout?: { orientation?: 'Portrait' | 'Landscape'; margins?: 'Normal' | 'Narrow' | 'Moderate' };
   /** Realistic gallery thumbnail — PNG/WebP in public/templates/previews/ */
   previewImage?: string;
 }
