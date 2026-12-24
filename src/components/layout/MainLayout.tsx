@@ -6,7 +6,7 @@ import { dispatchFileAction } from '../../lib/useFileActions';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight } from 'lucide-react';
+import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail } from 'lucide-react';
 import { initialRibbonCollapsed, saveRibbonCollapsed, isToggleRibbonShortcut, TOGGLE_RIBBON_EVENT } from './ribbonCollapse';
 import { ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
@@ -44,7 +44,7 @@ interface MainLayoutProps {
   onExportPdf?: (mode?: 'print' | 'export') => void;
   onRequestUpgrade?: () => void;
   onOpenVersionHistory?: () => void;
-  onConvert?:()=>void;onShare?:()=>void;shareReady?:boolean;shareError?:string;
+  onConvert?:()=>void;onShare?:()=>void;onSendExport?:()=>void;shareReady?:boolean;shareError?:string;
   onExportReview?:()=>void;
   onOpenImport?:()=>void;
   onOpenLibrary?:()=>void;
@@ -75,7 +75,7 @@ export function MainLayout({
   onExportTxt, onExportFormat,
   onExportPdf,
   onRequestUpgrade,
-  onOpenVersionHistory, onConvert, onShare, shareReady=true, shareError, onExportReview, onOpenImport, onOpenLibrary, onCheckDocument,
+  onOpenVersionHistory, onConvert, onShare, onSendExport, shareReady=true, shareError, onExportReview, onOpenImport, onOpenLibrary, onCheckDocument,
 }: MainLayoutProps) {
   const { user } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -202,6 +202,7 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('html');}}>Export web document (.html)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('md');}}>Export Markdown (.md)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('rtf');}}>Export Rich Text (.rtf)…</button>
+                    <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onSendExport?.();}}>Send &amp; Export…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onShare?.();}}>Share…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportReview?.();}}>Save review copy…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('export');else window.print();}}>Export as PDF…</button>
@@ -257,6 +258,7 @@ export function MainLayout({
         <div className={styles.titleActions} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" aria-label="Save" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/><span className={styles.actionLabel}>Save</span></button>
           <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} aria-label={shareReady?'Share':'Preparing share'} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/><span className={styles.actionLabel}>{shareReady?'Share':'Preparing share…'}</span></button>
+          <button type="button" className={styles.saveAction} aria-label="Send and export" title="Prepare PDF, Word and pictures to email or share" onClick={()=>onSendExport?.()}><Mail size={16} aria-hidden="true"/><span className={styles.actionLabel}>Send</span></button>
           <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
           <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf('print') : window.print()} title="Print (Ctrl+P)" aria-label="Print">
             <Printer size={16} />

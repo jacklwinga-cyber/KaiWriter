@@ -1,6 +1,6 @@
 {
   "format": "kailexicon-keyboard",
-  "version": "1.1.0",
+  "version": "3.0.0",
   "words": {
     "path": "/lexicon/keyboard/words-en.txt",
     "layout": "one line per commonness level: \"<level>\\t<word> <word> …\"; lower levels are more common (SCOWL size levels, up to 60)"
@@ -8,7 +8,7 @@
   "packs": [
     {
       "id": "legal",
-      "count": 76,
+      "count": 74,
       "path": "/lexicon/packs/legal.json"
     },
     {
@@ -18,40 +18,76 @@
     },
     {
       "id": "finance",
-      "count": 26,
+      "count": 24,
       "path": "/lexicon/packs/finance.json"
     },
     {
       "id": "technology",
-      "count": 31,
+      "count": 30,
       "path": "/lexicon/packs/technology.json"
     },
     {
       "id": "academic",
       "count": 781,
       "path": "/lexicon/packs/academic.json"
+    },
+    {
+      "id": "building",
+      "count": 107,
+      "path": "/lexicon/packs/building.json"
+    },
+    {
+      "id": "nature",
+      "count": 264,
+      "path": "/lexicon/packs/nature.json"
+    },
+    {
+      "id": "arts",
+      "count": 115,
+      "path": "/lexicon/packs/arts.json"
+    },
+    {
+      "id": "extended",
+      "count": 39817,
+      "path": "/lexicon/packs/extended.json"
     }
   ],
   "files": {
     "/lexicon/packs/legal.json": {
-      "bytes": 1123,
-      "sha256": "d147e0524d84b04be377b8da4048949338ce3fa2b18f8b9ed5becf11288623a4"
+      "bytes": 1144,
+      "sha256": "fd45c62bfcd8f4d71939db9825e957852f1478e41396a341d40187f78626012d"
     },
     "/lexicon/packs/medical.json": {
-      "bytes": 5641,
-      "sha256": "0c7d1540c68f9abb5d20f791cb00d674dea7eec876c7a4485fa65f5647226450"
+      "bytes": 5699,
+      "sha256": "acf4eb0954ae930528c06c24b027644d2c7b1b430107b9bf8c55f7f1091a2c5c"
     },
     "/lexicon/packs/finance.json": {
-      "bytes": 519,
-      "sha256": "2c7620b48995224584fe2c61466955b066531ba965ad36cd659b75e1d861b663"
+      "bytes": 550,
+      "sha256": "147ab9fe5feb34dbf15def0714e645cb525a4994cd6bcdb8ec1dbebda46a99fd"
     },
     "/lexicon/packs/technology.json": {
-      "bytes": 526,
-      "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
+      "bytes": 574,
+      "sha256": "c11554e3269dba129798d9c72aa3df6efe3ecdf0e70574ce8d0c445282c3caae"
     },
     "/lexicon/packs/academic.json": {
-      "bytes": 10779,
-      "sha256": "c41a130e3479170b2f8b67f2bf0e40aded2b8be1caf50ad39ad42fc5b17531f2"
+      "bytes": 10837,
+      "sha256": "2183ce04020a478afc3f8aeb86726e0ebb84166fed4fa3740b55f4cf0bca15b2"
+    },
+    "/lexicon/packs/building.json": {
+      "bytes": 1541,
+      "sha256": "e055842e7cc9d3e9ab8a911686a06b570688b6fba481bc27aa3a841b4fe95549"
+    },
+    "/lexicon/packs/nature.json": {
+      "bytes": 3571,
+      "sha256": "e1ac2c1f7c9e39d94d5ad43b27dd18a77a400d3ca6f9ee1d72aed2880fe09cc5"
+    },
+    "/lexicon/packs/arts.json": {
+      "bytes": 1635,
+      "sha256": "3cf7e607b0eb0d3f4bc410aa1a0f150e8ef8afc7a412f0f69939a3b567f9b606"
+    },
+    "/lexicon/packs/extended.json": {
+      "bytes": 526404,
+      "sha256": "2eb83e67f9552751292dba9cb697c45a09e7aad77831e233ea1a24f98bcd0514"
     },
     "/lexicon/keyboard/words-en.txt": {
       "bytes": 785723,

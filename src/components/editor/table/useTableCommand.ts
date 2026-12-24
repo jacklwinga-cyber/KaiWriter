@@ -3,6 +3,7 @@
  * Structure changes aren't tracked, so they are refused (with a message)
  * while Track Changes is on.
  */
+import { copyToClipboard } from '@lexical/clipboard';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useCallback } from 'react';
 import { showEditorNotice } from '../editorNotice';
@@ -22,6 +23,10 @@ import {
   $convertTableToText,
   $splitSelectedCell,
   $tableContext,
+  $duplicateTable,
+  $moveRow,
+  $moveTable,
+  $selectTablePart,
 } from './tableActions';
 import { $measureColumnWidths, $measureRowHeights, measureContentWidths, tableElementFor } from './tableDom';
 
@@ -32,11 +37,15 @@ export type TableCommand =
   | 'deleteRow' | 'deleteColumn' | 'deleteTable'
   | 'merge' | 'split'
   | 'distributeRows' | 'distributeColumns' | 'autofitContents' | 'autofitWindow'
-  | 'sortAsc' | 'sortDesc' | 'splitTable' | 'toText';
+  | 'sortAsc' | 'sortDesc' | 'splitTable' | 'toText'
+  | 'selectCell' | 'selectRow' | 'selectColumn' | 'selectTable'
+  | 'copyTable' | 'cutTable' | 'duplicateTable'
+  | 'moveTableUp' | 'moveTableDown' | 'moveRowUp' | 'moveRowDown';
 
 const STRUCTURAL: ReadonlySet<TableCommand> = new Set([
   'insertRowAbove', 'insertRowBelow', 'insertColumnLeft', 'insertColumnRight',
   'deleteRow', 'deleteColumn', 'deleteTable', 'merge', 'split', 'sortAsc', 'sortDesc', 'splitTable', 'toText',
+  'cutTable', 'duplicateTable', 'moveTableUp', 'moveTableDown', 'moveRowUp', 'moveRowDown',
 ]);
 
 /** Run a table command on the cursor's table (or selected cells). */
@@ -45,6 +54,19 @@ export function useTableCommand(trackChanges: boolean) {
   return useCallback((command: TableCommand) => {
     if (trackChanges && STRUCTURAL.has(command)) {
       showEditorNotice(TRACKING_MESSAGE);
+      return;
+    }
+    // Copy and Cut put the whole table on the clipboard in the forms Word, email and
+    // KaiWriter read (the same as selecting it and pressing Ctrl+C).
+    if (command === 'copyTable' || command === 'cutTable') {
+      let found = false;
+      editor.update(() => { found = Boolean($selectTablePart('table')); }, { discrete: true });
+      if (!found) { showEditorNotice('Put the cursor in a table first.'); return; }
+      void copyToClipboard(editor, null).then((copied) => {
+        if (!copied) { showEditorNotice('The browser blocked copying. The table is selected: press Ctrl+C (⌘C on Mac).'); return; }
+        if (command === 'cutTable') editor.update(() => { $deleteTable(); });
+        showEditorNotice(command === 'cutTable' ? 'Table cut. Paste it anywhere with Ctrl+V (⌘V).' : 'Table copied. Paste it with Ctrl+V (⌘V), here, in Word or in an email.');
+      }, () => showEditorNotice('The browser blocked copying. The table is selected: press Ctrl+C (⌘C on Mac).'));
       return;
     }
     let message: string | null = null;
@@ -87,6 +109,22 @@ export function useTableCommand(trackChanges: boolean) {
           break;
         }
         case 'toText': $convertTableToText(); break;
+        case 'selectCell': $selectTablePart('cell'); break;
+        case 'selectRow': $selectTablePart('row'); break;
+        case 'selectColumn': $selectTablePart('column'); break;
+        case 'selectTable': $selectTablePart('table'); break;
+        case 'duplicateTable': $duplicateTable(); message = 'Table duplicated below.'; break;
+        case 'moveTableUp':
+        case 'moveTableDown':
+          if (!$moveTable(command === 'moveTableUp' ? 'up' : 'down')) message = command === 'moveTableUp' ? 'The table is already at the top.' : 'The table is already at the end.';
+          break;
+        case 'moveRowUp':
+        case 'moveRowDown': {
+          const result = $moveRow(command === 'moveRowUp' ? 'up' : 'down');
+          if (result === 'edge') message = command === 'moveRowUp' ? 'This is already the first row.' : 'This is already the last row.';
+          else if (result === 'merged') message = 'A merged cell joins this row to the next one. Split those cells first, then move the row.';
+          break;
+        }
         case 'sortAsc':
         case 'sortDesc':
           if ($sortByColumn(command === 'sortDesc') === 'merged') message = 'Tables with merged cells can’t be sorted. Split the cells first.';
