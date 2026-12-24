@@ -9,16 +9,18 @@ export function loadAdvancedPreferences():AdvancedPreferences{
 export function saveAdvancedPreferences(p:AdvancedPreferences){localStorage.setItem(storageKey('kaiwriter-advanced-writing-v1'),JSON.stringify(p));window.dispatchEvent(new Event('kaiwriter-writing-changed'));}
 export interface DictionaryAddon {id:string;name:string;language:string;enabled:boolean;words:string[];synonyms:Record<string,string[]>;replacements:{from:string;to:string;message:string}[]}
 const validWord=(word:unknown):word is string=>typeof word==='string'&&/^[\p{L}'’-]{1,60}$/u.test(word);
-export function parseDictionaryAddon(content:string,name='My dictionary'):DictionaryAddon{
+/** KaiLexicon word packs (ids starting kailexicon-) are checked when installed and may be larger than a person's own add-on. */
+const PACK_LIMITS={bytes:1500000,words:60000};
+export function parseDictionaryAddon(content:string,name='My dictionary',limits={bytes:500000,words:10000}):DictionaryAddon{
  content=content.replace(/^\uFEFF/,'');
- if(new TextEncoder().encode(content).length>500000)throw new Error('Choose a dictionary smaller than 500 KB.');
+ if(new TextEncoder().encode(content).length>limits.bytes)throw new Error(`Choose a dictionary smaller than ${Math.round(limits.bytes/1000)} KB.`);
  let raw:unknown;
  if(content.trimStart().startsWith('{')){try{raw=JSON.parse(content);}catch{throw new Error('The dictionary JSON is invalid.');}}
  else raw={format:'kaiwriter-dictionary',version:1,name,language:'en',words:content.replace(/^\uFEFF/,'').split(/[\r\n,;]+/).map(word=>word.trim()).filter(Boolean)};
  if(!raw||typeof raw!=='object')throw new Error('Invalid dictionary add-on.');
  const p=raw as Record<string,unknown>;
  if(p.format!=='kaiwriter-dictionary'||p.version!==1||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||typeof p.language!=='string'||!/^([a-z]{2})(-[A-Z]{2})?$/.test(p.language))throw new Error('Use a KaiWriter dictionary JSON file or a plain word list.');
- const words=p.words??[];if(!Array.isArray(words)||words.length>10000||!words.every(validWord))throw new Error('The dictionary must contain up to 10,000 words, one word per entry.');
+ const words=p.words??[];if(!Array.isArray(words)||words.length>limits.words||!words.every(validWord))throw new Error(`The dictionary must contain up to ${limits.words.toLocaleString('en-GB')} words, one word per entry.`);
  const synonyms:Record<string,string[]>=Object.create(null);
  if(p.synonyms!==undefined){if(!p.synonyms||Array.isArray(p.synonyms)||typeof p.synonyms!=='object'||Object.keys(p.synonyms).length>1000)throw new Error('Invalid alternative-word list.');for(const [word,alternatives] of Object.entries(p.synonyms)){if(!validWord(word)||['__proto__','constructor','prototype'].includes(word)||!Array.isArray(alternatives)||alternatives.length>12||!alternatives.every(validWord))throw new Error('Invalid alternative-word entry.');synonyms[word.toLowerCase()]=[...new Set(alternatives)];}}
  const replacements=p.replacements??[];if(!Array.isArray(replacements)||replacements.length>200)throw new Error('Use at most 200 preferred-phrase rules per dictionary.');
@@ -27,7 +29,7 @@ export function parseDictionaryAddon(content:string,name='My dictionary'):Dictio
  return {id:crypto.randomUUID(),name:p.name.trim(),language:p.language,enabled:true,words:[...new Set(words)],synonyms,replacements:rules};
 }
 export function loadDictionaryAddons():DictionaryAddon[]{
- try{const value=JSON.parse(localStorage.getItem(storageKey('kaiwriter-dictionary-addons-v1'))??'[]');if(!Array.isArray(value)||value.length>10)return [];return value.map(p=>({...parseDictionaryAddon(JSON.stringify({...p,format:'kaiwriter-dictionary',version:1})),id:typeof p.id==='string'?p.id:crypto.randomUUID(),enabled:p.enabled!==false}));}catch{return [];}
+ try{const value=JSON.parse(localStorage.getItem(storageKey('kaiwriter-dictionary-addons-v1'))??'[]');if(!Array.isArray(value)||value.length>10)return [];return value.map(p=>({...parseDictionaryAddon(JSON.stringify({...p,format:'kaiwriter-dictionary',version:1}),undefined,typeof p.id==='string'&&p.id.startsWith('kailexicon-')?PACK_LIMITS:undefined),id:typeof p.id==='string'?p.id:crypto.randomUUID(),enabled:p.enabled!==false}));}catch{return [];}
 }
 export function saveDictionaryAddons(packs:DictionaryAddon[]){if(packs.length>10||JSON.stringify(packs).length>1500000)throw new Error('Dictionary storage is full. Keep up to 10 add-ons, totalling 1.5 MB.');localStorage.setItem(storageKey('kaiwriter-dictionary-addons-v1'),JSON.stringify(packs));window.dispatchEvent(new Event('kaiwriter-writing-changed'));}
 export function activeDictionaryAddons(language='en'){return loadDictionaryAddons().filter(pack=>pack.enabled&&(pack.language===language||pack.language===language.split('-')[0]));}

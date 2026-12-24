@@ -8,10 +8,10 @@ because the engine, the word data and the benchmarks already live here.
 
 | Resource | Version | Built in | Used by |
 | --- | --- | --- | --- |
-| KaiProofread engine (grammar, confused words, UK/US spelling, clarity, tone) | 1.2.1 | `packages/kaiproofread` (this repo) | KaiWriter (bundled); copies in KaiNotes, KaiNotes-web, KaiInvoice and the KaiKeys writing service |
-| KaiProofread rules (the word lists as data, for apps that cannot run TypeScript) | engine 1.2.1, format 1 | `npm run rules` in `packages/kaiproofread` | Native apps (KaiKeys) |
-| KaiLexicon word list (commonness of 90,817 words) | 1.2.0 | `npm run lexicon:build` (SCOWL) | KaiWriter suggestions; offered to every app |
-| KaiLexicon thesaurus (74,958 entries, 26 files) and subject packs | 1.2.0 | `npm run lexicon:build` (WordNet) | KaiWriter; offered to desktop and macOS apps |
+| KaiProofread engine (grammar, confused words, UK/US spelling, clarity, tone) | 1.3.0 | `packages/kaiproofread` (this repo) | KaiWriter (bundled); copies in KaiNotes, KaiNotes-web, KaiInvoice and the KaiKeys writing service |
+| KaiProofread rules (the word lists as data, for apps that cannot run TypeScript) | engine 1.3.0, format 1 | `npm run rules` in `packages/kaiproofread` | Native apps (KaiKeys) |
+| KaiLexicon word list (commonness of 90,817 words) | 3.0.1 | `npm run lexicon:build` (SCOWL) | KaiWriter suggestions; offered to every app |
+| KaiLexicon thesaurus (74,958 entries, 26 files) and subject packs | 3.0.1 | `npm run lexicon:build` (WordNet) | KaiWriter; offered to desktop and macOS apps |
 | KaiKeys keyboard pack `en.kklp` (502,125 words, memory-mapped) | content `e3d5a9813188` | KaiKeys `scripts/lexicon/build_language_pack.py` | KaiKeys keyboard and the KaiWriting API |
 | Processing tiers (what runs on the device, on the API, or needs AI) | 1 | KaiKeys `packages/shared-contracts` | KaiKeys app, keyboard and API |
 | Benchmarks (held-out grammar, typos, 1,000 news sentences, meaning checks) | content hash | `packages/kaiproofread/bench` | Release gate for the engine and word data |
@@ -95,7 +95,7 @@ jobs. One ranks spelling suggestions; the other predicts words while typing. Com
   - forms written with an archaic alternative, which dropped "was" and "has".
 
   The list grows from 84,210 to 90,817 words. Test: `src/lib/__tests__/kaiLexicon.test.ts`.
-  Benchmark: top-4 typo suggestions 24.2% → 24.3%; everything else unchanged
+  Measured before KaiProofread 1.3.0: top-4 typo suggestions 24.2% → 24.3%, everything else unchanged. With 1.3.0 every benchmark still meets its saved baseline
   (`docs/KAIPROOFREAD_BENCHMARKS.md`).
 - **Words the keyboard hides on purpose.** 616 KaiWriter words are known to the keyboard but never
   predicted (offensive words, very short fragments). That is the right difference for a keyboard.
@@ -118,7 +118,7 @@ jobs. One ranks spelling suggestions; the other predicts words while typing. Com
 ## 7. Not done here
 
 - Updating the engine copies in KaiInvoice, KaiNotes, KaiNotes-web and the KaiKeys writing service to
-  1.2.1. Each is a pull request in that repository.
+  1.3.0. Each is a pull request in that repository.
 - Adding SCOWL's hyphenated words to the KaiKeys pack, and having the KaiKeys build read the central
   word list. Both are KaiKeys pull requests.
 - KaiBrowser: no language features yet. When it gets them, it uses the web pack and this update

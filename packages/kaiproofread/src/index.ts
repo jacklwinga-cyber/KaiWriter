@@ -21,6 +21,7 @@ export type { ReadabilityStats } from './readability.js';
 export type { EnglishVariant, VariantMatch } from './englishVariants.js';
 export { englishGrammarFindings } from './grammar.js';
 export { sentenceGrammarFindings, tokenize, sentences, type Token, type Tag } from './sentence.js';
+export { contextGrammarFindings } from './context.js';
 export { vocabularyFindings } from './vocabulary.js';
 export { clarityFindings, toneFindings, toneProfile, TONE_GOALS, matchCase } from './clarityTone.js';
 export { analyzeReadability, countSyllables } from './readability.js';

@@ -1,6 +1,6 @@
 {
   "format": "kailexicon-manifest",
-  "version": "1.2.0",
+  "version": "3.0.1",
   "built": "2026-12-24",
   "sources": {
     "scowl": {
@@ -12,17 +12,35 @@
     "wordnet": {
       "what": "Princeton WordNet 3.1 (npm wordnet-db 3.1.14)",
       "licence": "WordNet licence, notice in public/licenses/WordNet.txt"
+    },
+    "extended": {
+      "what": "SCOWL / ESDB word-list, size 70, spellings A,B,Z, variant level 2",
+      "licence": "MIT-like, notice in public/licenses/SCOWL.txt",
+      "inputSha256": "9745a178c81b1db1771f1f5ef6bc1d05ada17f7c4a38918bcee2cfecd542f8d7",
+      "lowerCaseWordsConsidered": 130205
+    },
+    "trade": {
+      "what": "scripts/lexicon/trade-words.txt, written for KaiWriter",
+      "licence": "CC0"
     }
   },
   "counts": {
     "rankedWords": 90817,
     "thesaurusEntries": 74958,
     "packs": {
-      "legal": 75,
+      "legal": 73,
       "medical": 401,
-      "finance": 26,
-      "technology": 31,
-      "academic": 766
+      "finance": 24,
+      "technology": 30,
+      "academic": 766,
+      "building": 106,
+      "nature": 263,
+      "arts": 109,
+      "extended": 39117
+    },
+    "spellingDictionaryStems": {
+      "en-GB": 49601,
+      "en-US": 49568
     }
   },
   "outputs": {
@@ -135,32 +153,48 @@
       "sha256": "8f143db5058db7f77df668720902a20d848b9019a76f999f9fe50383e0fc484f"
     },
     "public/lexicon/packs/legal.json": {
-      "bytes": 1111,
-      "sha256": "5f23a495f42147aa2a34c65beb3f95e5177018163a1660e6f51446c7a5084f65"
+      "bytes": 1132,
+      "sha256": "b3f756752f428f2af9f85f24097d78773cb9b0b2bee042f36c207b555c229012"
     },
     "public/lexicon/packs/medical.json": {
-      "bytes": 5583,
-      "sha256": "28ad1d28424ad81216fa72bc595307e5f8ef0371f2d40f2150198d260cafc205"
+      "bytes": 5641,
+      "sha256": "a9b92ac828ba1bfafbd28480f9e79e1f27575bc28cd9d9404c7bdb8645bed5eb"
     },
     "public/lexicon/packs/finance.json": {
-      "bytes": 519,
-      "sha256": "2c7620b48995224584fe2c61466955b066531ba965ad36cd659b75e1d861b663"
+      "bytes": 550,
+      "sha256": "de2cfe42658a19d3f80a6f696a2105de183f683966f37feec371386047f547e8"
     },
     "public/lexicon/packs/technology.json": {
-      "bytes": 526,
-      "sha256": "c254c567fef2d27df9411b58492ae89c2c8c4d2f2ebf93c6e6daf22863605d76"
+      "bytes": 574,
+      "sha256": "4d6b30f3ba26a2e810942ada2f74c45ff313b6e06836f3f1e5e550a9c6b9d527"
     },
     "public/lexicon/packs/academic.json": {
-      "bytes": 10602,
-      "sha256": "d0f9127255262cc3b07870f77229b658b6c7bb7ae2b249050d4439bf296c3e90"
+      "bytes": 10660,
+      "sha256": "0dfe1b2010b0b3d8dee8e6392816e7dd4bb514b5da0f4e2ae48ff2471b0860cc"
+    },
+    "public/lexicon/packs/building.json": {
+      "bytes": 1529,
+      "sha256": "d4ca39c1ff1065c734f85c9b8631caf01312fbc83c6f334cbae8418dbe74cde8"
+    },
+    "public/lexicon/packs/nature.json": {
+      "bytes": 3562,
+      "sha256": "0d74f60902e3a410ff87102797461713eaa0d132196a573e6d5ef1e1bd49e7a9"
+    },
+    "public/lexicon/packs/arts.json": {
+      "bytes": 1563,
+      "sha256": "ff8b757f0fcab13ca8aaacfee9e5e3e3b837d0ad2a92ce171dc73f0f695c078c"
+    },
+    "public/lexicon/packs/extended.json": {
+      "bytes": 517566,
+      "sha256": "f12775699750dacdd1c493331e6500bbb9133e3bb03181d6f25c5a1e28c55a62"
     },
     "public/licenses/WordNet.txt": {
       "bytes": 1738,
       "sha256": "70ba01d9f2d6d610193fda70b26b9162d5785eb25bb0ec5639b8e759f9b55d8e"
     },
     "public/licenses/SCOWL.txt": {
-      "bytes": 1568,
-      "sha256": "8941d68703884923bb91c2b9255d2c0de42f78828c442299743d735e95c2783e"
+      "bytes": 1673,
+      "sha256": "72956f4dbe9be02547010198eaea0a5a16a5db662927d93e50da720ae91d1df2"
     },
     "public/lexicon/keyboard/words-en.txt": {
       "bytes": 856733,

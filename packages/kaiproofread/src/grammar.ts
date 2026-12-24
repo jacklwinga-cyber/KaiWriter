@@ -9,6 +9,7 @@
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
+import { contextGrammarFindings } from './context.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -58,6 +59,7 @@ function articleRule(text: string, out: GrammarFinding[]) {
   for (const m of text.matchAll(/(?<![\p{L}\p{N}'’.-])(a|an)\s+([\p{L}\p{N}][\p{L}\p{N}'’-]*)/giu)) {
     const [, article, word] = m;
     if (NOT_A_NOUN_PHRASE.has(word.toLowerCase())) continue;
+    if (/^(?:advice|information|furniture|equipment|luggage|baggage|evidence|feedback|knowledge|homework|machinery|rubbish|garbage)$/i.test(word)) continue; // no article at all: see context.ts
     if (article === 'A' && /^[A-Z]$/.test(word)) continue; // "A B C"
     const wantAn = expectsAn(word);
     if (wantAn === null) continue;
@@ -389,7 +391,8 @@ function sentenceRules(text: string, out: GrammarFinding[]) {
       offset: m.index ?? 0,
       length: sentence.length,
       original: sentence,
-      suggestions: [],
+      // Dropping the joining word leaves a full sentence ("Because it rained." → "It rained.").
+      suggestions: /^(?:Because|Although|Though|Whereas) (?!of\b)/.test(sentence) ? [sentence.replace(/^\S+ (\S)/, (_x, c: string) => c.toUpperCase())] : [],
     });
   }
 }
@@ -482,5 +485,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
   for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  // Contextual rules (3.0) last: they only add where nothing earlier has spoken.
+  for (const f of contextGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

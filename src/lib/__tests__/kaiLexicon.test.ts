@@ -8,7 +8,7 @@ import { baseForms, lookUp, matchCase, setThesaurusLoader } from '../thesaurus';
 import { withSubjectPack, withoutSubjectPack, isSubjectPackInstalled } from '../subjectPacks';
 import { $wordAtSelection, replaceTarget } from '../../components/editor/thesaurus/thesaurusSelection';
 import type { ProofContext } from '../offlineProofreading';
-import { DEFAULT_ADVANCED } from '../advancedWriting';
+import { DEFAULT_ADVANCED, loadDictionaryAddons, parseDictionaryAddon, saveDictionaryAddons } from '../advancedWriting';
 
 const root = path.resolve(__dirname, '../../..');
 const publicJson = (rel: string) => JSON.parse(readFileSync(path.join(root, 'public', rel), 'utf8'));
@@ -145,11 +145,23 @@ describe('subject word packs', () => {
   });
 
   it('keeps British and American spellings checked and never hides a near-typo of a common word', () => {
-    for (const id of ['legal', 'medical', 'finance', 'technology', 'academic']) {
+    for (const id of ['legal', 'medical', 'finance', 'technology', 'academic', 'building', 'nature', 'arts', 'extended']) {
       const words: string[] = publicJson(`lexicon/packs/${id}.json`).words;
       expect(words.length, id).toBeGreaterThan(20);
       for (const w of ['organisation', 'organization', 'realize', 'negociate', 'authorization']) expect(words, id).not.toContain(w);
     }
+  });
+
+  it('keeps a large pack (Extended vocabulary) and the person\'s own add-on after saving and reloading', async () => {
+    const own = parseDictionaryAddon('Prowire\nKaiHub', 'My words');
+    const packs = await withSubjectPack([own], 'extended', async (url) => publicJson(url.slice(1)));
+    saveDictionaryAddons(packs);
+    const reloaded = loadDictionaryAddons();
+    expect(reloaded.map((p) => p.name)).toEqual(['My words', 'Extended vocabulary (about 40,000 less common words) words (KaiLexicon)']);
+    expect(reloaded[1].words.length).toBeGreaterThan(30000);
+    expect(reloaded[1].words).toContain('wetsuit');
+    // A person's own add-on keeps the ordinary limit.
+    expect(() => parseDictionaryAddon(Array.from({ length: 10001 }, (_, i) => `w${'a'.repeat(i % 20)}x${i}`).join('\n'))).toThrow('10,000');
   });
 
   it('refuses a damaged pack', async () => {
