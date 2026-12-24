@@ -15,7 +15,11 @@ import { $findMatchingParent, mergeRegister } from '@lexical/utils';
 import {
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
+  $getSelection,
+  $isRangeSelection,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  KEY_TAB_COMMAND,
   PASTE_COMMAND,
 } from 'lexical';
 import { useEffect, useState } from 'react';
@@ -23,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { $paintTable } from '../table/tableDom';
 import { $pasteGrid, $tableContext } from '../table/tableActions';
 import { TableMenuItems, type TableMenuItem } from '../table/TableMenu';
+import { useTableCommand } from '../table/useTableCommand';
 
 interface Props {
   /** Table structure changes aren't tracked; they're refused while Track Changes is on. */
@@ -33,6 +38,56 @@ interface Props {
 export function TableDesignPlugin({ trackChanges, onOpenTableTab }: Props) {
   const [editor] = useLexicalComposerContext();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const runCommand = useTableCommand(trackChanges);
+
+  // Alt+Shift+↑/↓ moves the cursor's row, as in Word. Listened for on the page itself,
+  // before the table library's own arrow-key handling sees it.
+  useEffect(() => {
+    let cleanup: (() => void) | null = null;
+    const unregister = editor.registerRootListener((root) => {
+      cleanup?.();
+      cleanup = null;
+      if (!root) return;
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        if (!event.shiftKey || !event.altKey || event.metaKey || event.ctrlKey) return;
+        const inTable = editor.getEditorState().read(() => Boolean($tableContext()));
+        if (!inTable) return;
+        event.preventDefault();
+        event.stopPropagation();
+        runCommand(event.key === 'ArrowUp' ? 'moveRowUp' : 'moveRowDown');
+      };
+      root.addEventListener('keydown', onKey, true);
+      cleanup = () => root.removeEventListener('keydown', onKey, true);
+    });
+    return () => { unregister(); cleanup?.(); };
+  }, [editor, runCommand]);
+
+  useEffect(() => {
+    // Tab in the last cell adds a row and moves into it, as in Word.
+    const tab = (event: KeyboardEvent) => {
+      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
+      const last = editor.getEditorState().read(() => {
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+        const ctx = $tableContext();
+        if (!ctx) return false;
+        return ctx.table.getLastDescendant() !== null && $findMatchingParent(ctx.table.getLastDescendant()!, $isTableCellNode)?.is(ctx.anchor) === true;
+      });
+      if (!last) return false;
+      if (trackChanges) return false;
+      event.preventDefault();
+      runCommand('insertRowBelow');
+      editor.update(() => {
+        const ctx = $tableContext();
+        const row = ctx?.table.getLastChild();
+        const first = row && 'getFirstChild' in row ? (row as TableRowNode).getFirstChild() : null;
+        if ($isTableCellNode(first)) first.selectStart();
+      });
+      return true;
+    };
+    return editor.registerCommand(KEY_TAB_COMMAND, tab, COMMAND_PRIORITY_CRITICAL);
+  }, [editor, runCommand, trackChanges]);
 
   // Paint cells whenever a table, row or cell changes (and once for existing tables).
   useEffect(() => {
@@ -139,7 +194,7 @@ export function TableDesignPlugin({ trackChanges, onOpenTableTab }: Props) {
       role="menu"
       aria-label="Table"
       style={{
-        position: 'fixed', left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 420), zIndex: 1000,
+        position: 'fixed', left: Math.min(menu.x, window.innerWidth - 240), top: Math.max(8, Math.min(menu.y, window.innerHeight - Math.min(820, window.innerHeight - 16) - 8)), zIndex: 1000, maxHeight: 'calc(100vh - 16px)', overflowY: 'auto',
         minWidth: 220, background: 'var(--bg-surface)', color: 'var(--text-primary, #111)',
         border: '1px solid var(--border-color, #ddd)', borderRadius: 8, padding: 4, boxShadow: '0 8px 28px rgba(0,0,0,0.25)', fontSize: 13,
       }}

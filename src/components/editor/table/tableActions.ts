@@ -17,6 +17,7 @@ import {
   $isTableRowNode,
   $isTableSelection,
   $mergeCells,
+  getTableObserverFromTableElement,
   $unmergeCell,
   TableCellHeaderStates,
   type TableCellNode,
@@ -28,11 +29,13 @@ import {
   $createParagraphNode,
   $createTabNode,
   $createTextNode,
+  $getEditor,
   $getRoot,
   $getSelection,
   $setSelection,
   $isElementNode,
   $isRangeSelection,
+  $isTextNode,
   $parseSerializedNode,
   type LexicalNode,
   type SerializedLexicalNode,
@@ -626,7 +629,14 @@ export function $selectTablePart(part: 'cell' | 'row' | 'column' | 'table'): { t
   const [r1, c1, r2, c2] = part === 'cell' ? [r, c, r, c] : part === 'row' ? [r, 0, r, lastCol] : part === 'column' ? [0, c, last, c] : [0, 0, last, lastCol];
   const anchor = map[r1][c1].cell;
   const focus = map[r2][c2].cell;
-  $setSelection($createTableSelectionFrom(ctx.table, anchor, focus));
+  const selection = $createTableSelectionFrom(ctx.table, anchor, focus);
+  $setSelection(selection);
+  // Tell the table's observer, or it shades the whole table rather than just these cells
+  // (it only follows selections made with the mouse or keyboard).
+  const el = $getEditor().getElementByKey(ctx.table.getKey());
+  const tableEl = el instanceof HTMLTableElement ? el : el?.querySelector('table');
+  const observer = tableEl ? getTableObserverFromTableElement(tableEl) : null;
+  if (observer) observer.$updateTableTableSelection(selection);
   return { table: ctx.table, anchor, focus };
 }
 
@@ -711,4 +721,95 @@ export function $insertFormulaResult(formula: string, format: string): string | 
   if (field) selection.insertNodes([$createFormulaText(formatResult(result, field.format), field)]);
   else selection.insertText(formatResult(result, format));
   return null;
+}
+
+// ── Duplicate and move ──────────────────────────────────────────────────────
+
+/** The block (paragraph, table, list…) at the top level of the document that holds this node. */
+function $topBlock(node: LexicalNode): LexicalNode {
+  let n = node;
+  while (n.getParent() && n.getParent() !== $getRoot()) n = n.getParent()!;
+  return n;
+}
+
+/** Puts the caret at the start of a table's first cell. */
+function $selectFirstCell(table: TableNode): void {
+  const first = table.getFirstDescendant();
+  const cell = first ? $cellFromNode(first) : null;
+  if (cell) cell.selectStart();
+}
+
+/**
+ * Inserts a copy of the cursor's table straight after it, with an empty
+ * paragraph between (two tables touching would read as one, as in Word).
+ */
+export function $duplicateTable(): TableNode | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const copy = $deepCopy(ctx.table);
+  const gap = $createParagraphNode();
+  ctx.table.insertAfter(gap);
+  gap.insertAfter(copy);
+  $selectFirstCell(copy);
+  return copy;
+}
+
+/**
+ * Moves the cursor's table above the block before it, or below the block after
+ * it. Returns false when it is already first or last. A fresh copy is placed and
+ * the original removed, which the table library handles safely on Undo.
+ */
+export function $moveTable(direction: 'up' | 'down'): boolean {
+  const ctx = $tableContext();
+  if (!ctx) return false;
+  const table = ctx.table;
+  const block = $topBlock(table);
+  if (block !== table) return false; // tables inside other tables stay where they are
+  const neighbour = direction === 'up' ? table.getPreviousSibling() : table.getNextSibling();
+  if (!neighbour) return false;
+  const copy = $deepCopy(table);
+  if (direction === 'up') neighbour.insertBefore(copy);
+  else neighbour.insertAfter(copy);
+  table.remove();
+  $selectFirstCell(copy);
+  return true;
+}
+
+/**
+ * Moves the cursor's row up or down one place, like Word's Alt+Shift+↑/↓.
+ * Rows joined by a merged cell can't move apart, so they are refused.
+ */
+export function $moveRow(direction: 'up' | 'down'): 'moved' | 'edge' | 'merged' | null {
+  const ctx = $tableContext();
+  if (!ctx) return null;
+  const row = ctx.anchor.getParent();
+  if (!$isTableRowNode(row)) return null;
+  const other = direction === 'up' ? row.getPreviousSibling() : row.getNextSibling();
+  if (!$isTableRowNode(other)) return 'edge';
+  const spans = (r: LexicalNode) => $isElementNode(r) && r.getChildren().some((c) => $isTableCellNode(c) && c.getRowSpan() > 1);
+  const map = $tableMap(ctx.table);
+  const crossing = map.some((cells) => cells.some((m) => m.cell.getRowSpan() > 1 && (m.cell.getParent()?.is(row) || m.cell.getParent()?.is(other))));
+  if (spans(row) || spans(other) || crossing || $rowCoveredFromAbove(map, row) || $rowCoveredFromAbove(map, other)) return 'merged';
+  const column = row.getChildren().indexOf(ctx.anchor);
+  const selection = $getSelection();
+  const offset = $isRangeSelection(selection) ? selection.anchor.offset : 0;
+  const copy = $deepCopy(row);
+  if (direction === 'up') other.insertBefore(copy);
+  else other.insertAfter(copy);
+  row.remove();
+  // Keep the caret in the same cell of the moved row.
+  const cell = copy.getChildren()[Math.max(0, column)];
+  if ($isTableCellNode(cell)) {
+    const text = cell.getFirstDescendant();
+    if ($isTextNode(text) && text.getTextContentSize() >= offset) text.select(offset, offset);
+    else cell.selectStart();
+  }
+  return 'moved';
+}
+
+/** Whether a merged cell from a row above reaches down into this row. */
+function $rowCoveredFromAbove(map: TableMapType, row: LexicalNode): boolean {
+  const index = map.findIndex((cells) => cells.some((m) => m.cell.getParent()?.is(row)));
+  if (index < 0) return false;
+  return map[index].some((m) => m.startRow < index);
 }

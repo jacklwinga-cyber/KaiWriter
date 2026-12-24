@@ -10,10 +10,23 @@ export interface TableMenuItem {
 }
 
 const ITEMS: TableMenuItem[] = [
+  { label: 'Select cell', command: 'selectCell' },
+  { label: 'Select row', command: 'selectRow' },
+  { label: 'Select column', command: 'selectColumn' },
+  { label: 'Select table', command: 'selectTable' },
+  { label: '', separator: true },
+  { label: 'Copy table', command: 'copyTable' },
+  { label: 'Cut table', command: 'cutTable' },
+  { label: 'Duplicate table', command: 'duplicateTable' },
+  { label: 'Move table up', command: 'moveTableUp' },
+  { label: 'Move table down', command: 'moveTableDown' },
+  { label: '', separator: true },
   { label: 'Insert row above', command: 'insertRowAbove' },
   { label: 'Insert row below', command: 'insertRowBelow' },
   { label: 'Insert column left', command: 'insertColumnLeft' },
   { label: 'Insert column right', command: 'insertColumnRight' },
+  { label: 'Move row up (Alt+Shift+↑)', command: 'moveRowUp' },
+  { label: 'Move row down (Alt+Shift+↓)', command: 'moveRowDown' },
   { label: '', separator: true },
   { label: 'Merge cells', command: 'merge' },
   { label: 'Split cell', command: 'split' },
