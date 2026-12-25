@@ -24,6 +24,10 @@ describe('expenses and cash ledger', () => {
     const t = text('expenses-ledger', 'placeholders');
     for (const h of LEDGER_HEADER) expect(t).toContain(h);
   });
+  it('leaves the blank ledger lines empty, one line each, so an empty ledger fits its first page', () => {
+    const t = text('expenses-ledger', 'placeholders');
+    for (const hint of ['[DD/MM/YYYY]', '[Day]', '[Receipt no.]', '[Purpose]', '[Initials]', '[Comment]']) expect(t).not.toContain(hint);
+  });
   it('carries each balance forward and the totals reconcile', () => {
     const l = ledger(LEDGER_SAMPLE_OPENING, LEDGER_SAMPLE);
     let previous = LEDGER_SAMPLE_OPENING;

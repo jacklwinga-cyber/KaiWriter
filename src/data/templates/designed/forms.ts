@@ -105,7 +105,8 @@ function wideTotals(rows: [string, string][], accent: string): BlockNode {
 function wideCallout(accent: string, title: string, ...body: string[]): BlockNode {
   return table([[{ content: [para([run(title, { bold: true, color: accent })]), ...body.map((b) => para(b))], background: tint(accent) }]], { header: false, style: 'plain', widths: [1000] });
 }
-const blankLedgerRow = (): Cell[] => ['[DD/MM/YYYY]', '[Day]', '[No.]', '[Receipt no.]', '[Purpose]', '£0.00', '£0.00', '£0.00', '£0.00', '[Initials]', '[Initials]', '[Comment]'];
+/** A blank ledger line: empty cells, one line high, like a paper cash book, so the empty ledger sits on its first page. */
+const blankLedgerRow = (): Cell[] => Array.from({ length: LEDGER_HEADER.length }, () => '');
 
 export const LEDGER_SAMPLE_OPENING = 300;
 export const LEDGER_SAMPLE: LedgerEntry[] = [
