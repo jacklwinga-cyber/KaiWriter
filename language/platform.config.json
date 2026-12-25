@@ -1,0 +1,51 @@
+{
+  "release": "1.0.0",
+  "minimumApp": {},
+  "external": {
+    "kaikeys-keyboard-pack-en": {
+      "kind": "keyboard-pack",
+      "repository": "jacklwinga-cyber/KaiKeys",
+      "path": "Sources/KaiKeysCore/Resources/en.kklp",
+      "manifest": "scripts/lexicon/en.manifest.json",
+      "bytes": 12506472,
+      "sha256": "e3d5a9813188877787f43c348a911a6d89b401d7cc08e26adc21b256abc5388e",
+      "note": "Built in the KaiKeys repository from SymSpell, SCOWL and KaiKeys' phrase contexts; memory-mapped by the keyboard.",
+      "ref": "claude/kaikeys-sweetener and the KaiKeys pull requests stacked on it (jacklwinga-cyber/KaiKeys#3 to #10), not merged; the working branch cursor/kaikeys-private-keyboard still has the earlier pack"
+    },
+    "processing-tiers": {
+      "kind": "contract",
+      "repository": "jacklwinga-cyber/KaiKeys",
+      "path": "packages/shared-contracts/processing-tiers.json",
+      "bytes": 2594,
+      "sha256": "90aa2e2fcd28fdf0b4778d4e749cd03d3cd365ebb850c4a8a868682a4aee4e66",
+      "note": "Which writing tasks run on the device, on the KaiWriting API, or need an AI provider.",
+      "ref": "claude/kaiwriting-api-3 (KaiKeys pull request jacklwinga-cyber/KaiKeys#7, not merged)"
+    }
+  },
+  "budgets": {
+    "web": {
+      "budgetBytes": 3000000,
+      "note": "Loaded by the browser. The thesaurus loads one letter at a time when it opens."
+    },
+    "desktop": {
+      "budgetBytes": 20000000,
+      "note": "Same files as web; a desktop app may keep the whole thesaurus offline."
+    },
+    "server": {
+      "budgetBytes": 50000000,
+      "note": "Node services such as the KaiWriting API. The keyboard pack is bundled with the KaiKeys service itself."
+    },
+    "ios": {
+      "budgetBytes": 2000000,
+      "note": "A keyboard extension has a small memory limit, so the keyboard uses the memory-mapped KaiKeys pack shipped inside the app; downloads are limited to the rules and subject packs."
+    },
+    "macos": {
+      "budgetBytes": 20000000,
+      "note": "As iOS for keyboards; a macOS app can also keep the thesaurus offline."
+    },
+    "android": {
+      "budgetBytes": 2000000,
+      "note": "No Android app yet. The same files as iOS; the .kklp format is plain little-endian and readable from Kotlin."
+    }
+  }
+}
