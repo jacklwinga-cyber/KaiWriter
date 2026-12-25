@@ -484,3 +484,55 @@ test('a table copied and pasted with Keep Source Formatting keeps its colours, l
   assert.deepEqual(tables[1], original, 'the pasted ledger looks exactly like the one copied');
   await context.close();
 });
+
+test('a long table keeps its corner handle in view and grows evenly, breaking across pages like Word', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-corner-${Date.now()}?template=expenses-ledger`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await page.waitForTimeout(2000);
+  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
+  const table = ed.locator('table').nth(big);
+  for (let round = 0; round < 2; round++) {
+    const cell = table.locator('tr').last().locator('td').nth(3);
+    await cell.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+    await cell.hover();
+    await page.waitForTimeout(300);
+    const handle = page.locator('[data-table-handle="resize"]');
+    assert.equal(await handle.count(), 1, 'the corner handle shows although the top of the table is out of view');
+    const hb = await handle.boundingBox();
+    await page.mouse.move(hb.x + 3, hb.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + 3, hb.y + 253, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(1500);
+  }
+  const result = await page.evaluate((big) => {
+    const t = [...document.querySelectorAll('[contenteditable="true"] table')][big];
+    const ed = document.querySelector('[contenteditable="true"]');
+    const scale = ed.getBoundingClientRect().width / ed.offsetWidth;
+    const stride = Number(ed.dataset.kwPageStride);
+    // The lines between rows, from the cells' own drawn lines (each row's visible box).
+    const rows = [...t.rows].slice(1).map((r) => { const c = r.cells[0]; const cs = getComputedStyle(c); const rc = c.getBoundingClientRect(); const bt = parseFloat(cs.borderTopWidth); return { top: (rc.top - ed.getBoundingClientRect().top) / scale + (bt > 4 ? bt / 2 : 0), stored: parseFloat(r.style.height) }; });
+    return { stored: [...new Set(rows.map((r) => Math.round(r.stored)))], pages: Number(ed.dataset.kwPages), stride };
+  }, big);
+  assert.equal(result.stored.length, 1, `every body row has the same height (${result.stored})`);
+  assert.ok(result.pages >= 2, 'the grown table carries on to the next page');
+  // The rows either side of the page break are as tall as the others: none is squashed.
+  const heights = await page.evaluate((big) => {
+    const t = [...document.querySelectorAll('[contenteditable="true"] table')][big];
+    const sheets = [...document.querySelectorAll('style[data-kw-pages]')];
+    const visible = [...t.rows].slice(1).map((r) => {
+      const c = r.cells[0]; const cs = getComputedStyle(c); const bt = parseFloat(cs.borderTopWidth);
+      return Math.round(c.getBoundingClientRect().height - (bt > 4 ? bt / 2 : 0));
+    });
+    void sheets;
+    return visible;
+  }, big);
+  const typical = heights[1];
+  // Allow for the half-gap split of collapsed borders on the row above the break.
+  assert.ok(heights.every((h) => h >= typical - 2), `no row is squashed at the page break (${heights})`);
+  await context.close();
+});

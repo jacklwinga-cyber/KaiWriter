@@ -84,6 +84,12 @@ function tableBreakRules(tsel: string, prev: HTMLElement, row: HTMLElement, k: n
     const shadow = top.width ? `box-shadow:inset 0 ${top.width}px 0 ${top.color} !important;` : '';
     rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{border-top:${(gap + shared).toFixed(2)}px solid transparent !important;background-clip:padding-box !important;${shadow}}`);
   });
+  // In a table with shared (collapsed) borders, half of a border counts towards each of the two
+  // rows it separates. A row with a set height would squeeze that half of the gap into its
+  // height and come out short, so each row either side of the break gets half the gap added.
+  const half = (gap + shared) / 2;
+  rules.push(`${rowSel(k).join(',')}{height:${(row.offsetHeight + half).toFixed(2)}px !important}`);
+  rules.push(`${rowSel(k - 1).join(',')}{height:${(prev.offsetHeight + half).toFixed(2)}px !important}`);
   Array.from(prev.children).forEach((cell, j) => {
     const bottom = line(cell, 'Bottom');
     const shadow = bottom.width ? `box-shadow:inset 0 -${bottom.width}px 0 ${bottom.color} !important;` : '';

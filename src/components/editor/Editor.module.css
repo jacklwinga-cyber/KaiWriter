@@ -554,3 +554,12 @@
 .liveCardActions button{border:1px solid var(--border-color,#d0d7de);background:transparent;color:inherit;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
 .liveCardActions .liveCardFix{background:#1a73e8;border-color:#1a73e8;color:#fff;font-weight:600}
 .liveCardNone{font-size:12px;opacity:.7}
+
+/* Dark pages (Appearance ▸ Dark pages in dark mode), on screen only: the pages are shown with
+   light and dark swapped, colours kept, as Word does; pictures and the space between pages are
+   swapped back so they look as they are. The paper is drawn light grey so it comes out dark grey, not black. */
+@media screen{
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack{filter:invert(1) hue-rotate(180deg)}
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack .editorContainer,:global(html[data-theme="dark"][data-page="dark"]) .pageStack .brandHeader{--bg-paper:#e3e3e3;background-color:#e3e3e3}
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack :is(img,video,canvas,picture,[data-kw-photo],:global(.kw-page-gap)){filter:invert(1) hue-rotate(180deg)}
+}
