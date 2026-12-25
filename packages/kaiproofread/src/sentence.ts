@@ -254,6 +254,8 @@ const RULES: Rule[] = [
         // "Their going to …", but not "their going rate" or "their opening hours".
         const moving = ['going', 'coming', 'leaving'].includes(n?.lower ?? '') && (endOrPunct(t, i + 2) || ['to', 'on', 'out', 'away', 'home', 'back', 'now', 'there', 'soon', 'tomorrow', 'today', 'tonight', 'later'].includes(after));
         if (n && (moving || ['not', 'being', 'always', 'never'].includes(n.lower))) add(w, w, cap(w.text, "they're"), '“Their” means belonging to them. For “they are”, use “they’re”.', 'their-theyre');
+        // "Their is a problem" / "their are two" → "There": "their" is never followed directly by these verbs.
+        else if (n && ['is', 'are', 'was', 'were', "isn't", "aren't", "wasn't", "weren't"].includes(n.lower)) add(w, w, cap(w.text, 'there'), '“Their” means belonging to them. For “there is” or “there are”, use “there”.', 'their-there-is');
         else if (endOrPunct(t, i + 1) && ['over', 'in', 'out', 'from', 'up', 'down', 'here', 'and'].includes(lowerAt(t, i - 1))) add(w, w, 'there', 'For a place, use “there”.', 'their-there');
       } else if (w.lower === "they're") {
         const n = at(t, i + 1), v = at(t, i + 2);

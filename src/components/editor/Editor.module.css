@@ -544,3 +544,13 @@
 /* Table formula fields: shaded grey like Word's field shading (screen only). */
 :global([data-kw-field='formula']) { background: rgba(128, 128, 128, 0.18); border-radius: 2px; }
 @media print { :global([data-kw-field='formula']) { background: none; } }
+/* Live spelling and grammar underlines, as in Word: red wavy for spelling, blue double for grammar. */
+:global(::highlight(kw-live-error)){text-decoration:underline wavy #d93025;text-decoration-skip-ink:none;text-underline-offset:3px}
+:global(::highlight(kw-live-style)){text-decoration:underline double #1a73e8;text-underline-offset:3px}
+.liveCard{position:fixed;z-index:16000;width:min(300px,calc(100vw - 16px));padding:8px 10px;background:var(--bg-surface,#fff);color:var(--text-primary,#1f2937);border:1px solid var(--border-color,#d0d7de);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px}
+.liveCardHeader{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin-bottom:6px;line-height:1.35}
+.liveCardHeader button{background:none;border:0;color:inherit;cursor:pointer;padding:2px}
+.liveCardActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.liveCardActions button{border:1px solid var(--border-color,#d0d7de);background:transparent;color:inherit;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
+.liveCardActions .liveCardFix{background:#1a73e8;border-color:#1a73e8;color:#fff;font-weight:600}
+.liveCardNone{font-size:12px;opacity:.7}
