@@ -238,7 +238,9 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             isPageBreak: child.classList.contains('kw-page-break') || section === 'nextPage',
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
-            minPerPage: isList || isTable ? 1 : 2,
+            // A table keeps its heading row with at least one row below it, and leaves at least
+            // two rows for the next page; a list keeps one item.
+            minPerPage: isTable ? 2 : isList ? 1 : 2,
           };
         });
         const contentTops = new Map<number, number>();

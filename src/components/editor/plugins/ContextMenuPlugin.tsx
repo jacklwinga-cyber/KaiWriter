@@ -96,7 +96,7 @@ export function ContextMenuPlugin() {
   if (!menu) return null;
   const { target } = menu;
   const clipboard = (action: 'cut' | 'copy') => () => { editor.focus(); document.execCommand(action); };
-  const paste = (mode: 'keep' | 'text') => () => {
+  const paste = (mode: 'keep' | 'merge' | 'text') => () => {
     void pasteFromClipboard(editor, mode).then((ok) => {
       if (!ok) showEditorNotice(`The browser didn’t allow reading the clipboard. Use ${mode === 'text' ? 'Ctrl+Shift+V (⌘⇧V)' : 'Ctrl+V (⌘V)'} instead.`);
     });
@@ -219,8 +219,9 @@ export function ContextMenuPlugin() {
     entries.push(
       { label: 'Cut', keys: 'Ctrl+X', run: clipboard('cut') },
       { label: 'Copy', keys: 'Ctrl+C', run: clipboard('copy') },
-      { label: 'Paste', keys: 'Ctrl+V', run: paste('keep') },
-      { label: 'Paste as text only', keys: 'Ctrl+Shift+V', run: paste('text') },
+      { label: 'Paste: Keep Source Formatting', keys: 'Ctrl+V', run: paste('keep') },
+      { label: 'Paste: Merge Formatting', run: paste('merge') },
+      { label: 'Paste: Keep Text Only', keys: 'Ctrl+Shift+V', run: paste('text') },
       'separator',
     );
     if (target.link) {

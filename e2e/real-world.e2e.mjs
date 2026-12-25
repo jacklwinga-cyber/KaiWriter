@@ -446,3 +446,41 @@ test('on a phone a wide table scrolls on its own and keeps its columns; the page
   assert.deepEqual(pageLeft, [0, 0], 'the page itself did not slide sideways');
   await context.close();
 });
+
+test('a table copied and pasted with Keep Source Formatting keeps its colours, lines and column widths', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-paste-${Date.now()}?template=expenses-ledger&populate=sample`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await page.waitForTimeout(2000);
+  const look = () => page.evaluate(() => [...document.querySelectorAll('[contenteditable="true"] table')].filter((t) => t.rows.length > 8).map((t) => ({
+    head: getComputedStyle(t.rows[0].cells[0]).backgroundColor,
+    line: getComputedStyle(t.rows[1].cells[0]).borderTopColor,
+    widths: [...t.rows[0].cells].map((c) => Math.round(c.getBoundingClientRect().width)).join(','),
+  })));
+  const [original] = await look();
+  // Copy the ledger with the table's own right-click menu.
+  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
+  const cell = ed.locator('table').nth(big).locator('tr').nth(2).locator('td').nth(4);
+  await cell.scrollIntoViewIfNeeded();
+  await cell.click();
+  await cell.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Copy table' }).click();
+  await page.waitForTimeout(500);
+  // Paste it on a new line at the end through the right-click menu, which offers the three choices.
+  const foot = ed.locator('p', { hasText: 'HMRC expects' }).last();
+  await foot.scrollIntoViewIfNeeded();
+  const fb = await foot.boundingBox();
+  await page.mouse.click(fb.x + fb.width - 2, fb.y + fb.height / 2);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.mouse.click(fb.x + 40, fb.y + fb.height + 12, { button: 'right' });
+  for (const choice of [/Keep Source Formatting/, /Merge Formatting/, /Keep Text Only/]) assert.ok(await page.getByRole('menuitem', { name: choice }).count(), `${choice} is offered`);
+  await page.getByRole('menuitem', { name: /Keep Source Formatting/ }).click();
+  await page.waitForTimeout(1500);
+  const tables = await look();
+  assert.equal(tables.length, 2, 'the pasted ledger is in the document');
+  assert.deepEqual(tables[1], original, 'the pasted ledger looks exactly like the one copied');
+  await context.close();
+});
