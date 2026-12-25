@@ -431,3 +431,28 @@ test('a table running onto the next page breaks cleanly, and the rows by the bre
   assert.ok(stored > 0 && stored < 40, `row height after dragging its line up: ${stored}px`);
   await context.close();
 });
+
+test('on a phone a wide table scrolls on its own and keeps its columns; the page does not slide sideways', async () => {
+  const { devices } = require('playwright');
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-phone-ledger-${Date.now()}?template=expenses-ledger&populate=sample`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  await page.waitForTimeout(2500);
+  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
+  const ledger = page.locator('[contenteditable="true"] table').nth(big);
+  const m = await ledger.evaluate((t) => ({ client: t.clientWidth, scroll: t.scrollWidth, purpose: t.rows[0].cells[4].getBoundingClientRect().width }));
+  assert.ok(m.scroll > m.client + 100, `the ledger scrolls inside itself (${m.scroll} wide in ${m.client})`);
+  assert.ok(m.purpose > 120, `columns keep their width, not one letter per line (Purpose is ${m.purpose}px)`);
+  // Swipe the table to its last column and type there: only the table moves.
+  await ledger.evaluate((t) => { t.scrollIntoView({ block: 'center' }); t.scrollLeft = t.scrollWidth; });
+  await page.waitForTimeout(300);
+  const comment = ledger.locator('tr').nth(2).locator('td').last();
+  await comment.tap();
+  await page.keyboard.type(' checked');
+  await page.waitForTimeout(600);
+  assert.match(await comment.innerText(), /checked/);
+  const pageLeft = await page.evaluate(() => [document.querySelector('[contenteditable="true"]').scrollLeft, document.scrollingElement.scrollLeft]);
+  assert.deepEqual(pageLeft, [0, 0], 'the page itself did not slide sideways');
+  await context.close();
+});

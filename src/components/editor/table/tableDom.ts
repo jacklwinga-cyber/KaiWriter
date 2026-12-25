@@ -106,6 +106,7 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
   // PDF and print repeat the header row on each page, as Word does, when the table asks for it.
   if (design ? design.headerRow && design.repeatHeader : (map[0] ?? []).length > 0 && (map[0] ?? []).every((entry) => entry && entry.cell.getHeaderStyles() & TableCellHeaderStates.ROW)) tableEl.setAttribute('data-kw-repeat-header', 'true'); else tableEl.removeAttribute('data-kw-repeat-header');
   const margins = $getTableMargins(table);
+  const colWidths = table.getColWidths() ?? [];
   const seen = new Set<string>();
   map.forEach((row) => row.forEach((entry) => {
     if (!entry || seen.has(entry.cell.getKey())) return;
@@ -127,6 +128,11 @@ export function $paintTable(editor: LexicalEditor, table: TableNode): void {
     el.style.borderLeft = borderCss(look.borders.left);
     el.style.backgroundImage = diagonalCss($getCellBorders(cell));
     el.style.padding = `${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px`;
+    // The width of the text inside the cell: on a phone a wide table keeps its columns and scrolls on its own.
+    const span = colWidths.slice(entry.startColumn, entry.startColumn + cell.getColSpan());
+    const inner = span.length === cell.getColSpan() ? span.reduce((a, b) => a + b, 0) - margins.left - margins.right : 0;
+    if (inner > 0) el.style.setProperty('--kw-cell-inner', `${Math.round(inner)}px`);
+    else el.style.removeProperty('--kw-cell-inner');
     const dir = $getCellTextDir(cell);
     // Word's top-to-bottom reads down the cell; bottom-to-top reads up it.
     el.style.writingMode = dir === 'tbrl' ? 'vertical-rl' : dir === 'btlr' ? 'sideways-lr' : '';
