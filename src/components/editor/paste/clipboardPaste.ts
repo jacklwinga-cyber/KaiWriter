@@ -5,13 +5,15 @@
  */
 import { PASTE_COMMAND, type LexicalEditor } from 'lexical';
 import { mergeFormattingHtml } from './cleanPastedHtml';
+import { stripClip } from './kaiClipboard';
 
 /** Pastes we made ourselves (so cleaning doesn't run on them twice). */
 export const syntheticPastes = new WeakSet<Event>();
 
-export function makePasteEvent(data: { html?: string; text: string }): ClipboardEvent | null {
+export function makePasteEvent(data: { html?: string; text: string; lexical?: string }): ClipboardEvent | null {
   try {
     const dt = new DataTransfer();
+    if (data.lexical) dt.setData('application/x-lexical-editor', data.lexical);
     if (data.html) dt.setData('text/html', data.html);
     dt.setData('text/plain', data.text);
     const event = new ClipboardEvent('paste', { clipboardData: dt, cancelable: true });
@@ -48,7 +50,7 @@ export async function pasteFromClipboard(editor: LexicalEditor, mode: PasteMode)
     return false;
   }
   if (!html && !text) return true; // nothing to paste
-  const event = makePasteEvent({ html: mode === 'keep' ? html : mode === 'merge' && html ? mergeFormattingHtml(html) : undefined, text });
+  const event = makePasteEvent({ html: mode === 'keep' ? html : mode === 'merge' && html ? mergeFormattingHtml(stripClip(html)) : undefined, text });
   if (!event) return false;
   editor.focus();
   editor.dispatchCommand(PASTE_COMMAND, event);
