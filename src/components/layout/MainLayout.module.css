@@ -726,7 +726,7 @@
 .titleBar>.ribbonTabs.tabsCrowded{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .titleBar>.ribbonTabs.tabsCrowded::-webkit-scrollbar{display:none}
 /* Fixed (at its natural place under File) so the scrolling tab strip doesn't clip the File menu. */
-.titleBar>.ribbonTabs.tabsCrowded .fileDropdown{position:fixed;top:auto;left:auto}
+
 
 .smallRibbonBtn:hover{background-color:var(--bg-hover,rgba(127,127,127,.15))!important}
 /* Busy tabs (Insert) pack their groups closer. */

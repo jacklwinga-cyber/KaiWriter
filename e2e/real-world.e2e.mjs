@@ -343,3 +343,46 @@ test('works offline: edit, add a photo, save and export with no network', async 
   assert.match(reopened ?? '(the app did not open offline)', /Written with no connection\./, 'the document reopens with no connection');
   await context.close();
 });
+
+test('the File menu opens on top of everything and its items can be clicked, on a laptop and a phone', async () => {
+  const { devices } = require('playwright');
+  for (const options of [{ viewport: { width: 1366, height: 860 } }, devices['iPhone 13']]) {
+    const context = await browser.newContext({ ...options, acceptDownloads: true });
+    const { page } = await openNewDocument(context, 'file-menu');
+    await toEnd(page); await page.keyboard.type('Quote for kitchen rewiring');
+    await page.getByRole('button', { name: 'File', exact: true }).first().click();
+    const menu = page.locator('[aria-label="File actions"]');
+    await menu.waitFor();
+    // Every item the menu shows on screen must be the thing a tap lands on, not the ribbon or page behind it.
+    const covered = await menu.evaluate((d) => [...d.querySelectorAll('button')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      if (r.height < 10 || r.bottom > d.getBoundingClientRect().bottom || r.bottom > innerHeight) return false;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !(hit === b || b.contains(hit));
+    }).map((b) => b.innerText.trim()));
+    assert.deepEqual(covered, [], 'File menu items hidden behind something');
+    // A real click on an item does its job: Export Word downloads a Word file with the text in it.
+    const download = page.waitForEvent('download');
+    await menu.getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+    const d = await docxParts(readFileSync(await (await download).path()));
+    assert.match(d.xml, /Quote for kitchen rewiring/);
+    await context.close();
+  }
+});
+
+test('spelling and grammar mistakes are underlined as you type, and clicking one fixes it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  const { page } = await openNewDocument(context, 'live-proofread');
+  await toEnd(page);
+  await page.keyboard.type('Thank you for the quick responce. Their is a problem with the the invoice.');
+  const underlined = () => page.evaluate(() => Object.fromEntries(['kw-live-error', 'kw-live-style'].map((n) => [n, [...(CSS.highlights.get(n) ?? [])].map((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset))])));
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0, null, { timeout: 15_000 });
+  const marks = await underlined();
+  assert.deepEqual(marks['kw-live-error'], ['responce'], 'spelling in red');
+  assert.deepEqual(marks['kw-live-style'].sort(), ['Their', 'the the'], 'grammar in blue');
+  const at = await page.evaluate(() => { const w = document.createTreeWalker(document.querySelector('[contenteditable="true"]'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.textContent.indexOf('Their'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 2); r.setEnd(n, i + 3); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; });
+  await page.mouse.click(at.x, at.y);
+  await page.getByRole('dialog', { name: 'Spelling and grammar suggestion' }).getByRole('button', { name: 'There', exact: true }).click();
+  assert.match(await editor(page).innerText(), /There is a problem/);
+  await context.close();
+});
