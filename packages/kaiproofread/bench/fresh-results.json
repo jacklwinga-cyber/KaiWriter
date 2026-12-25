@@ -1,0 +1,52 @@
+{
+ "grammar": {
+  "errors": 60,
+  "recall": 0.717,
+  "precision": 1,
+  "exactFix": 0.683
+ },
+ "falseAlarms": {
+  "correctSentences": 90,
+  "flagged": 2,
+  "rate": 0.022,
+  "lookAlikeControls": 30,
+  "controlsFlagged": 2
+ },
+ "spelling": {
+  "errors": 50,
+  "detection": 1,
+  "top1": 0.9,
+  "top3": 0.92
+ },
+ "speed": {
+  "sentences": 200,
+  "msPerSentence": 2.65
+ },
+ "memory": {
+  "heapGrowthMB": 63
+ },
+ "missedGrammar": [
+  "agreement: The new sockets works fine now.",
+  "agreement: Each of the rooms need a smoke alarm.",
+  "agreement: The electrician have finished the first fix.",
+  "agreement: Our van are parked outside the office.",
+  "agreement: The tenants has asked for a new key.",
+  "agreement: The materials costs more than we thought.",
+  "its: Its going to rain later today.",
+  "there: Their is a leak under the sink.",
+  "there: The customers said there happy with the work.",
+  "there: We left the keys at they're house.",
+  "your: Thank you for you're payment.",
+  "your: Please confirm you're address.",
+  "confusion: Please except our apologies for the delay.",
+  "confusion: Please bare with us while we fix this.",
+  "confusion: Who's van is parked on the drive?",
+  "confusion: We will compliment the order with spare fuses.",
+  "pronoun: Me and Sam will be on site tomorrow."
+ ],
+ "missedSpelling": [],
+ "falseAlarmExamples": [
+  "He said that that was the last box. → grammar: \"that that\"",
+  "We had had the keys for a week. → grammar: \"had had\""
+ ]
+}
