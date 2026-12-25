@@ -59,6 +59,39 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
   return { lines: lines.map((l) => ({ top: l.top + contentTop, bottom: l.bottom + contentTop })), contentTop };
 }
 
+/**
+ * Moves table row `k` (0-based) and the rows after it `gap` px down, onto the next page, as Word
+ * does: the table ends with its bottom line on one page and carries on with a top line on the
+ * next, and the space between is blank. (Padding the row instead stretched its cell lines down
+ * the rest of the page and across the page gap, so it looked like one huge row that could not be
+ * resized.) The space is a wide transparent top border on the row's cells; the lines either side
+ * of it are redrawn with inset shadows in each cell's own border colour and width.
+ */
+function tableBreakRules(tsel: string, prev: HTMLElement, row: HTMLElement, k: number, gap: number): string[] {
+  const rowSel = (n: number) => [`${tsel} > tr:nth-of-type(${n + 1})`, `${tsel} > tbody > tr:nth-of-type(${n + 1})`];
+  const line = (cell: Element, side: 'Top' | 'Bottom') => {
+    const cs = getComputedStyle(cell);
+    const width = parseFloat(cs[`border${side}Width`]) || 0;
+    const style = cs[`border${side}Style`];
+    return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs[`border${side}Color`] };
+  };
+  const rules: string[] = [];
+  const cells = Array.from(row.children);
+  // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
+  const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
+  cells.forEach((cell, j) => {
+    const top = line(cell, 'Top');
+    const shadow = top.width ? `box-shadow:inset 0 ${top.width}px 0 ${top.color} !important;` : '';
+    rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{border-top:${(gap + shared).toFixed(2)}px solid transparent !important;background-clip:padding-box !important;${shadow}}`);
+  });
+  Array.from(prev.children).forEach((cell, j) => {
+    const bottom = line(cell, 'Bottom');
+    const shadow = bottom.width ? `box-shadow:inset 0 -${bottom.width}px 0 ${bottom.color} !important;` : '';
+    rules.push(`${rowSel(k - 1).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{background-clip:padding-box !important;${shadow}}`);
+  });
+  return rules;
+}
+
 /** A table's own rows (not those of tables inside it). */
 function tableRows(el: HTMLElement): HTMLElement[] {
   return Array.from(el.querySelectorAll<HTMLElement>(':scope > tr, :scope > tbody > tr'));
@@ -235,9 +268,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             for (const { at, gap } of splits) {
               const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
               if (k <= 0) continue;
-              const cell = trs[k].firstElementChild as HTMLElement | null;
-              const pad = cell ? parseFloat(getComputedStyle(cell).paddingTop) || 0 : 0;
-              rules.push(`${tsel} > tr:nth-of-type(${k + 1}) > *,${tsel} > tbody > tr:nth-of-type(${k + 1}) > *{padding-top:${(pad + gap).toFixed(2)}px !important}`);
+              rules.push(...tableBreakRules(tsel, trs[k - 1], trs[k], k, gap));
             }
             continue;
           }
