@@ -1,0 +1,127 @@
+{
+ "model": "onnx-community/Qwen3-0.6B-ONNX",
+ "dtype": "int8",
+ "loadMs": 1466,
+ "grammar-cases": {
+  "errors": 68,
+  "exactFix": 0.485,
+  "correctSentencesChanged": 4,
+  "sentences": 70,
+  "msPerSentence": 1530.5,
+  "misses": [
+   [
+    "She is a honest person.",
+    "She is a honest person."
+   ],
+   [
+    "This is an useful tool.",
+    "This is an useful tool."
+   ],
+   [
+    "Its a lovely day today.",
+    "Its a lovely day today."
+   ],
+   [
+    "Your welcome to join us.",
+    "Your welcome to join us."
+   ],
+   [
+    "I think your right about that.",
+    "I think your right about that."
+   ],
+   [
+    "Their going to the meeting.",
+    "Their going to the meeting."
+   ]
+  ]
+ },
+ "grammar-heldout": {
+  "errors": 58,
+  "exactFix": 0.483,
+  "correctSentencesChanged": 5,
+  "sentences": 88,
+  "msPerSentence": 1619.8,
+  "misses": [
+   [
+    "One of the windows are broken.",
+    "One of the windows are broken."
+   ],
+   [
+    "Its been a long week.",
+    "Its been a long week."
+   ],
+   [
+    "Your not allowed to park here.",
+    "Your not allowed to park here."
+   ],
+   [
+    "I hope your feeling better.",
+    "I hope your feeling is better."
+   ],
+   [
+    "Your so kind to help.",
+    "Your kind to help."
+   ],
+   [
+    "Their not coming tonight.",
+    "Their not coming tonight."
+   ]
+  ]
+ },
+ "pud": {
+  "sentencesChanged": 59,
+  "of": 100,
+  "msPerSentence": 4167.2,
+  "examples": [
+   [
+    "“While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not,” Obama special assistant Kori Schulman wrote in a blog post Monday.",
+    "While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not."
+   ],
+   [
+    "But in a break from his past rhetoric about curtailing immigration, the GOP nominee proclaimed that as president he would allow “tremendous numbers” of legal immigrants based on a “merit system.”",
+    "But in a break from his past rhetoric, the GOP nominee proclaimed that as a president, he would allow \"tremendous numbers\" of legal immigrants based on a \"merit system.\""
+   ],
+   [
+    "In early October, the transition team used the same venue to meet with technology lobbyists, inviting representatives from Uber, the Motion Picture Association of America, the Consumer Technology Association and other groups.",
+    "In early October, the transition team used the same venue to meet with technology lobbyists, inviting representatives from the Uber, the Motion Picture Association of America, and other groups."
+   ],
+   [
+    "The gathering was originally slated for Washington’s private Metropolitan Club on H Street a few blocks away.",
+    "The gathering was originally scheduled for Washington’s private Metropolitan Club on a few blocks away from H Street."
+   ],
+   [
+    "Rather than teaching the scientific method as a separate unit, for example, students learn science content by applying it.",
+    "Rather than teaching the scientific method as a separate unit, students learn science content by applying it."
+   ],
+   [
+    "They are at the national average in grade 4 and better than national average in grade 8.",
+    "They are at the national average in grade 4 and better than the national average in grade 8."
+   ],
+   [
+    "A witness told police that the victim had attacked the suspect in April.",
+    "A witness reported that the victim had attacked the suspect in April."
+   ],
+   [
+    "There are parallels to draw here between games and our everyday lives.",
+    "There are parallels to draw between games and our everyday lives."
+   ],
+   [
+    "That share has been rising steadily over the years — only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau -- and seems likely to jump again this year.",
+    "That share has been rising steadily over the years — only 11 percent of the total vote was cast before Election Day in 1996, according to the Census Bureau — and seems likely to jump again this year."
+   ],
+   [
+    "“We’ve requested other nations to help us populate the zoo with different species of animals, including a pig,” Saqib said.",
+    "We've requested other nations to help populate the zoo with different species of animals, including a pig."
+   ],
+   [
+    "There was a time, Mr Panvalkar said, when he felt that they should leave the building.",
+    "There was a time, Mr. Panvalkar said, when he felt that they should leave the building."
+   ],
+   [
+    "\"I'm going to jail either way, hope it was worth it.\"",
+    "I'm going to jail either way, hoping it was worth it."
+   ]
+  ]
+ },
+ "rssMB": 2357
+}

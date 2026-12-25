@@ -3,6 +3,7 @@ import {isTauri,invoke} from '@tauri-apps/api/core';
 import {useRef,useState} from 'react';
 import {loadAdvancedPreferences,saveAdvancedPreferences,loadDictionaryAddons,saveDictionaryAddons,parseDictionaryAddon,DICTIONARY_EXAMPLE,type DictionaryAddon} from '../../lib/advancedWriting';
 import {PremiumProofreadingSettings} from './PremiumProofreadingSettings';
+import {LocalAISettings} from './LocalAISettings';
 import {downloadBlob} from '../../lib/exportPlainText';
 import {SUBJECT_PACKS,isSubjectPackInstalled,withSubjectPack,withoutSubjectPack,type SubjectPackId} from '../../lib/subjectPacks';
 export function AdvancedWritingSettings({onApplyImportant}:{onApplyImportant?:()=>void}){
@@ -22,6 +23,7 @@ export function AdvancedWritingSettings({onApplyImportant}:{onApplyImportant?:()
  <div><label><input type="checkbox" checked={prefs.strict} onChange={e=>save({...prefs,strict:e.target.checked})}/> Detailed review (LanguageTool “picky” mode when connected)</label></div>
  <p>Local grammar checks suggest possible issues. Review each change for meaning; no sentence rewrites are applied automatically.</p>
  <PremiumProofreadingSettings/>
+ <LocalAISettings/>
  <fieldset style={{border:'1px solid var(--border-color)',borderRadius:8,margin:'8px 0',padding:'6px 10px'}}><legend>Subject word packs</legend>
  <p style={{margin:'0 0 6px'}}>Specialist words the spelling dictionary does not know, from WordNet 3.1. Switch on the subjects you write about; each is downloaded once and kept in this workspace.</p>
  {SUBJECT_PACKS.map(pack=><div key={pack.id}><label><input type="checkbox" checked={isSubjectPackInstalled(packs,pack.id)} onChange={e=>void toggleSubject(pack.id,e.target.checked)}/> {pack.name} <span style={{color:'var(--text-secondary)'}}>({pack.about})</span></label></div>)}

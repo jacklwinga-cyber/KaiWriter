@@ -1,5 +1,7 @@
 # Offline neural grammar models: evaluation (December 2026)
 
+> Update: four small instruction models (SmolLM2, Granite 4.0, Qwen2.5, Qwen3) were measured as well. None passes; see `docs/KAIHUB_LOCAL_AI_RESEARCH.md`.
+
 **Decision: not shipped.** KaiProofread stays rule-based. The models tested change too many
 correct sentences, sometimes change their meaning, and are 60–140 MB per language even when
 compressed, against 0 MB extra for the rules.
