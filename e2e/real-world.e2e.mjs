@@ -410,6 +410,16 @@ test('a table running onto the next page breaks cleanly, and the rows by the bre
   const cell = ledger.locator('tr').nth(split).locator('td').first();
   // Not by padding the row: that stretched its lines down the page like one huge row.
   assert.ok(parseFloat(await cell.evaluate((c) => getComputedStyle(c).paddingTop)) < 10, 'the row at the break is not stretched');
+  // The ledger repeats its header row, so page 2 starts with Date … Comment, sitting right on the first row there.
+  const head = page.locator('[data-kw-repeat-head]');
+  assert.equal(await head.count(), 1, 'the header row is repeated at the top of page 2');
+  assert.match(await head.innerText(), /Date[\s\S]*Receipt[\s\S]*Comment/);
+  const touch = await page.evaluate(([bi, k]) => {
+    const h = document.querySelector('[data-kw-repeat-head]').firstElementChild.getBoundingClientRect();
+    const c = [...document.querySelectorAll('[contenteditable="true"] table')][bi].rows[k].firstElementChild;
+    return Math.abs(h.bottom - (c.getBoundingClientRect().top + c.clientTop));
+  }, [big, split]);
+  assert.ok(touch < 2, `repeated header sits on the row below it (off by ${touch}px)`);
   // Dragging that row's bottom line up a little makes it a little shorter, not 150px tall.
   await cell.evaluate((c) => c.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(400);
