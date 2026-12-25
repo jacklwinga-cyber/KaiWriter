@@ -55,12 +55,6 @@ describe('flowPages', () => {
     expect(flow.pushes.size).toBe(0);
   });
 
-  it('leaves room for a repeated table header at the top of the next page', () => {
-    const rows = Array.from({ length: 6 }, (_, k) => ({ top: k * 20, bottom: k * 20 + 20 }));
-    const flow = flowPages([b(0, 920), b(930, 1050, { splittable: true, minPerPage: 1, continuationHead: 24 })], C, S, () => rows);
-    expect(flow.splits.get(1)).toEqual([{ at: 60, gap: S + 24 - (930 + 60) }]);
-  });
-
   it('moves a paragraph when fewer than two lines would fit', () => {
     const lines = Array.from({ length: 6 }, (_, k) => ({ top: k * 20, bottom: k * 20 + 20 }));
     const flow = flowPages([b(0, 975), b(980, 1100, { splittable: true })], C, S, () => lines);

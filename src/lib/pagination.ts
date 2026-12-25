@@ -41,8 +41,6 @@ export interface FlowBlock {
   minPerPage?: number;
   /** Room its footnotes need at the bottom of the page it starts on. */
   notes?: number;
-  /** A table's header row repeated at the top of each page it runs onto: the room it takes there. */
-  continuationHead?: number;
 }
 
 /** Where the lines of a block are, relative to the block's top, in the continuous layout. */
@@ -132,7 +130,7 @@ export function flowPages(
           let from = fit;
           while (from < lines.length) {
             const at = lines[from].top;
-            const gap = (p + 1) * stride + (block.continuationHead ?? 0) - (top + at + offset);
+            const gap = (p + 1) * stride - (top + at + offset);
             blockSplits.push({ at, gap });
             offset += gap;
             p += 1;
