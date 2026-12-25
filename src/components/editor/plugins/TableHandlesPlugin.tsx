@@ -17,7 +17,7 @@ import { Move } from 'lucide-react';
 import { MIN_ROW_HEIGHT, scaleTable } from '../../../lib/tableLayout';
 import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
 
-interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number }
+interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number; showMove: boolean; showResize: boolean }
 
 function $tableOf(node: ReturnType<typeof $getNearestNodeFromDOMNode>): TableNode | null {
   if (!node) return null;
@@ -75,9 +75,13 @@ export function TableHandlesPlugin() {
         // Hidden while the table is scrolled out of the document area (under the ribbon or ruler).
         const scroller = scrollParent(table);
         const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-        if (r.bottom < view.top || r.top - 18 < view.top || r.top > view.bottom) { setBox(null); return; }
-        setBox((b) => (b && b.key === key && b.left === r.left && b.top === r.top && b.right === r.right && b.bottom === r.bottom
-          ? b : { key, left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+        // Each handle shows while its own corner is in view: the resize corner stays usable
+        // on a long table whose top has scrolled away, as in Word.
+        const showMove = r.top - 18 >= view.top && r.top <= view.bottom;
+        const showResize = r.bottom >= view.top && r.bottom + 4 <= view.bottom;
+        if (!showMove && !showResize) { setBox(null); return; }
+        setBox((b) => (b && b.key === key && b.left === r.left && b.top === r.top && b.right === r.right && b.bottom === r.bottom && b.showMove === showMove && b.showResize === showResize
+          ? b : { key, left: r.left, top: r.top, right: r.right, bottom: r.bottom, showMove, showResize }));
       });
     };
     const onPointer = (e: PointerEvent) => {
@@ -257,7 +261,12 @@ export function TableHandlesPlugin() {
             const span = (c as HTMLTableCellElement).colSpan || 1;
             return Array<number>(span).fill((c as HTMLElement).offsetWidth / span);
           });
+        // Measured without the page view's spacing, which puts the gap between pages inside
+        // the row that starts a page: that gap is not part of the row, so it is not scaled.
+        const pageSheets = [...document.querySelectorAll<HTMLStyleElement>('style[data-kw-pages]')].filter((el) => !el.disabled);
+        pageSheets.forEach((el) => { el.disabled = true; });
         const heights = rows.map((r) => editor.getElementByKey(r.getKey())?.offsetHeight ?? r.getHeight() ?? MIN_ROW_HEIGHT);
+        pageSheets.forEach((el) => { el.disabled = false; });
         const pad = root ? getComputedStyle(root) : null;
         const textWidth = root && pad ? root.clientWidth - parseFloat(pad.paddingLeft || '0') - parseFloat(pad.paddingRight || '0') : 0;
         const next = scaleTable(widths, heights, sx, sy, textWidth > 0 ? textWidth : Infinity);
@@ -272,15 +281,15 @@ export function TableHandlesPlugin() {
   const handle: React.CSSProperties = { position: 'fixed', zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: '1px solid var(--text-secondary, #666)', background: 'var(--bg-surface, #fff)', color: 'var(--text-primary)' };
   return createPortal(
     <>
-      <button type="button" data-table-handle="move" aria-label="Select the table (drag to move it)" title="Click to select the table; drag to move it"
+      {box.showMove && <button type="button" data-table-handle="move" aria-label="Select the table (drag to move it)" title="Click to select the table; drag to move it"
         onPointerDown={startMove}
         onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectTable(); } }}
         style={{ ...handle, left: box.left - 18, top: box.top - 18, width: 14, height: 14, cursor: 'move', borderRadius: 2 }}>
         <Move size={10} aria-hidden />
-      </button>
-      <div data-table-handle="resize" aria-hidden title="Drag to resize the table (Shift keeps its shape)"
+      </button>}
+      {box.showResize && <div data-table-handle="resize" aria-hidden title="Drag to resize the table (Shift keeps its shape)"
         onPointerDown={startResize}
-        style={{ ...handle, left: box.right - 3, top: box.bottom - 3, width: 7, height: 7, cursor: 'nwse-resize' }} />
+        style={{ ...handle, left: box.right - 3, top: box.bottom - 3, width: 7, height: 7, cursor: 'nwse-resize' }} />}
     </>,
     document.body,
   );

@@ -106,6 +106,8 @@ interface StylePreset {
 
 const line = (width: number, color: string): BorderSide => ({ width, color, style: 'solid' });
 
+// Grid lines are drawn in each design's main colour (not a pale tint) so they stay clear
+// on screen and in print.
 export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   // As in Word: thin black lines on every cell and no other formatting (the
   // Header Row / First Column options change nothing in this style).
@@ -125,7 +127,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   lines: {
     label: 'Lines',
-    grid: line(1, '#bfbfbf'),
+    grid: line(1, '#808080'),
     horizontalOnly: true,
     header: { bold: true, bottom: line(2, '#404040') },
     total: { bold: true, top: line(2, '#404040') },
@@ -133,14 +135,14 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'grid-light': {
     label: 'Grid Light',
-    grid: line(1, '#d0d0d0'),
+    grid: line(1, '#8c8c8c'),
     header: { bold: true, bottom: line(2, '#7f7f7f') },
     total: { bold: true, top: line(2, '#7f7f7f') },
     firstColumnBold: true,
   },
   'banded-blue': {
     label: 'Banded Blue',
-    grid: line(1, '#8eaadb'),
+    grid: line(1, '#4472c4'),
     header: { fill: '#4472c4', color: '#ffffff', bold: true },
     band: '#d9e2f3',
     total: { bold: true, top: line(2, '#4472c4') },
@@ -148,7 +150,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'banded-green': {
     label: 'Banded Green',
-    grid: line(1, '#a9d08e'),
+    grid: line(1, '#70ad47'),
     header: { fill: '#70ad47', color: '#ffffff', bold: true },
     band: '#e2efd9',
     total: { bold: true, top: line(2, '#70ad47') },
@@ -156,7 +158,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'banded-orange': {
     label: 'Banded Orange',
-    grid: line(1, '#f4b183'),
+    grid: line(1, '#ed7d31'),
     header: { fill: '#ed7d31', color: '#ffffff', bold: true },
     band: '#fbe4d5',
     total: { bold: true, top: line(2, '#ed7d31') },
@@ -164,7 +166,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'banded-gray': {
     label: 'Banded Grey',
-    grid: line(1, '#bfbfbf'),
+    grid: line(1, '#7f7f7f'),
     header: { fill: '#595959', color: '#ffffff', bold: true },
     band: '#ededed',
     total: { bold: true, top: line(2, '#595959') },
@@ -182,10 +184,10 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   // More of Word's gallery: Plain Table 1, Grid Table 1 Light, Grid Table 5 Dark and accent colours.
   'plain-1': {
     label: 'Plain Table 1',
-    grid: line(1, '#bfbfbf'),
+    grid: line(1, '#8c8c8c'),
     header: { bold: true },
     band: '#f2f2f2',
-    total: { bold: true, top: line(2, '#bfbfbf') },
+    total: { bold: true, top: line(2, '#8c8c8c') },
     firstColumnBold: true,
   },
   'grid-1-light': {
@@ -205,7 +207,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'banded-gold': {
     label: 'Banded Gold',
-    grid: line(1, '#ffd966'),
+    grid: line(1, '#d4a000'),
     header: { fill: '#ffc000', color: '#ffffff', bold: true },
     band: '#fff2cc',
     total: { bold: true, top: line(2, '#ffc000') },
@@ -213,7 +215,7 @@ export const TABLE_STYLES: Record<TableStyleId, StylePreset> = {
   },
   'banded-teal': {
     label: 'Banded Teal',
-    grid: line(1, '#92cddc'),
+    grid: line(1, '#4bacc6'),
     header: { fill: '#4bacc6', color: '#ffffff', bold: true },
     band: '#daeef3',
     total: { bold: true, top: line(2, '#4bacc6') },

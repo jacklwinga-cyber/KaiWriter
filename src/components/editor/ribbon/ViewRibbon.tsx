@@ -30,7 +30,7 @@ const check: React.CSSProperties = { display: 'flex', gap: 6, alignItems: 'cente
 const menuItem: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 0, background: 'none', color: 'inherit', cursor: 'pointer', borderRadius: 6, fontSize: 13 };
 
 export function ViewRibbon({ onOpenNavigation, onOpenComments, onOpenProofread, onToggleFocus, isFocusMode, layoutOptions, onLayoutOptionsChange }: ViewRibbonProps) {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, darkPage, setDarkPage } = useTheme();
   const { viewMode, setViewMode, zoom, zoomIn, zoomOut, resetZoom } = useEditorPreferences();
   const { guides, update } = usePageGuides();
 
@@ -112,13 +112,19 @@ export function ViewRibbon({ onOpenNavigation, onOpenComments, onOpenProofread, 
       </div>
 
       <div className={styles.compactRibbonGroup} role="group" aria-label="Appearance" style={{ borderRight: 'none' }}>
-        <Dropdown label="Appearance" icon={<SunMoon {...icon} />} title="Light or dark app colours (the page stays white)">
+        <Dropdown label="Appearance" icon={<SunMoon {...icon} />} title="Light or dark colours; in dark mode the pages can be dark too">
           {(close) => (
             <div role="menu" aria-label="Appearance" style={{ minWidth: 170, padding: 4 }}>
               {([['light', 'Light'], ['dark', 'Dark'], ['system', 'Follow system']] as const).map(([value, label]) => (
                 <button key={value} type="button" role="menuitemradio" aria-checked={theme === value}
                   style={{ ...menuItem, fontWeight: theme === value ? 600 : 400 }} onClick={() => { setTheme(value); close(); }}>{label}</button>
               ))}
+              <div role="separator" style={{ height: 1, background: 'var(--border-color, #ddd)', margin: '4px 6px' }} />
+              <button type="button" role="menuitemcheckbox" aria-checked={darkPage}
+                title="Pages show dark with light text and lines while the app is dark. Printing, PDF and Word files stay white."
+                style={{ ...menuItem, fontWeight: darkPage ? 600 : 400 }} onClick={() => { setDarkPage(!darkPage); close(); }}>
+                {darkPage ? '✓ ' : ''}Dark pages in dark mode
+              </button>
             </div>
           )}
         </Dropdown>
