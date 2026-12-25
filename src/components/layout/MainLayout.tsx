@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { setTellMeOpen } from '../editor/shortcuts/tellMeState';
 import { useRibbonFit } from './useRibbonFit';
 import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
@@ -81,6 +82,9 @@ export function MainLayout({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profileDefaultView, setProfileDefaultView] = useState<'main' | 'signin'>('main');
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
+  // The tab strip scrolls sideways, which clips anything positioned inside it, so the
+  // File menu is placed against the window, just under the File tab.
+  const [fileMenuAt, setFileMenuAt] = useState<{ top: number; left: number } | null>(null);
   useEffect(() => {
     if (!isFileMenuOpen) return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFileMenuOpen(false); };
@@ -157,8 +161,12 @@ export function MainLayout({
                 type="button"
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
                 style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : contextTabs.includes(tab) ? { color: 'var(--accent-primary)', fontWeight: 600 } : {}}
-                onClick={() => {
-                  if (tab === 'File') setIsFileMenuOpen(!isFileMenuOpen);
+                onClick={(event) => {
+                  if (tab === 'File') {
+                    const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                    setFileMenuAt({ top: Math.round(r.bottom + 4), left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 336))) });
+                    setIsFileMenuOpen(!isFileMenuOpen);
+                  }
                   else {
                     setIsFileMenuOpen(false);
                     onTabChange?.(tab);
@@ -171,10 +179,10 @@ export function MainLayout({
                 {tab}
               </button>
 
-              {tab === 'File' && isFileMenuOpen && (
+              {tab === 'File' && isFileMenuOpen && createPortal(
                 <>
                   <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setIsFileMenuOpen(false)} />
-                  <div className={styles.fileDropdown} aria-label="File actions">
+                  <div className={styles.fileDropdown} aria-label="File actions" style={fileMenuAt ? { position: 'fixed', top: fileMenuAt.top, left: fileMenuAt.left, marginTop: 0, maxHeight: `calc(100vh - ${fileMenuAt.top + 12}px)` } : undefined}>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('new');}}>New document</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('template');}}>New from template…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);dispatchFileAction('open');}}>Open…</button>
@@ -208,7 +216,8 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('export');else window.print();}}>Export as PDF…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);if(onExportPdf)onExportPdf('print');else window.print();}}>Print… (Ctrl+P)</button>
                   </div>
-                </>
+                </>,
+                document.body,
               )}
             </div>
           ))}
