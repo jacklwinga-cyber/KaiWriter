@@ -386,3 +386,38 @@ test('spelling and grammar mistakes are underlined as you type, and clicking one
   assert.match(await editor(page).innerText(), /There is a problem/);
   await context.close();
 });
+
+test('a table running onto the next page breaks cleanly, and the rows by the break can still be resized', async () => {
+  const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-ledger-${Date.now()}?template=expenses-ledger&populate=sample`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  await page.waitForTimeout(2000);
+  // The ledger is the table with the most rows.
+  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
+  const ledger = page.locator('[contenteditable="true"] table').nth(big);
+  await ledger.locator('tr').nth(3).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await ledger.locator('tr').nth(3).locator('td').first().click();
+  await page.getByText('Table Layout', { exact: true }).first().click();
+  for (let n = 0; n < 14; n++) await page.getByRole('button', { name: 'Insert row below' }).first().click();
+  await page.waitForTimeout(2500);
+  // The row that starts page 2, and how page view moved it there.
+  const split = await ledger.evaluate((t) => [...t.rows].findIndex((tr) => {
+    const cs = getComputedStyle(tr.firstElementChild);
+    return parseFloat(cs.paddingTop) > 10 || parseFloat(cs.borderTopWidth) > 10;
+  }));
+  assert.ok(split > 0, 'the ledger runs onto page 2');
+  const cell = ledger.locator('tr').nth(split).locator('td').first();
+  // Not by padding the row: that stretched its lines down the page like one huge row.
+  assert.ok(parseFloat(await cell.evaluate((c) => getComputedStyle(c).paddingTop)) < 10, 'the row at the break is not stretched');
+  // Dragging that row's bottom line up a little makes it a little shorter, not 150px tall.
+  await cell.evaluate((c) => c.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400);
+  const g = await cell.evaluate((c) => { const r = c.getBoundingClientRect(); return { x: r.left + 30, y: r.top + c.clientTop + c.clientHeight }; });
+  await page.mouse.move(g.x, g.y);
+  await page.mouse.down(); await page.mouse.move(g.x, g.y - 8, { steps: 5 }); await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const stored = parseFloat(await ledger.locator('tr').nth(split).evaluate((tr) => tr.style.height));
+  assert.ok(stored > 0 && stored < 40, `row height after dragging its line up: ${stored}px`);
+  await context.close();
+});
