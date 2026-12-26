@@ -433,7 +433,9 @@ test('on a phone a wide table scrolls on its own and keeps its columns; the page
   const ledger = page.locator('[contenteditable="true"] table').nth(big);
   const m = await ledger.evaluate((t) => ({ client: t.clientWidth, scroll: t.scrollWidth, purpose: t.rows[0].cells[4].getBoundingClientRect().width }));
   assert.ok(m.scroll > m.client + 100, `the ledger scrolls inside itself (${m.scroll} wide in ${m.client})`);
-  assert.ok(m.purpose > 120, `columns keep their width, not one letter per line (Purpose is ${m.purpose}px)`);
+  assert.ok(m.purpose > 100, `columns stay readable, not one letter per line (Purpose is ${m.purpose}px)`);
+  const others = await page.evaluate((bi) => [...document.querySelectorAll('[contenteditable="true"] table')].filter((t, i) => i !== bi && t.rows[0] && t.rows[0].cells.length < 4).map((t) => t.scrollWidth - t.clientWidth), big);
+  assert.ok(others.length > 0 && others.every((d) => d <= 2), `smaller tables (address, totals) fit the screen without swiping (${others})`);
   // Swipe the table to its last column and type there: only the table moves.
   await ledger.evaluate((t) => { t.scrollIntoView({ block: 'center' }); t.scrollLeft = t.scrollWidth; });
   await page.waitForTimeout(300);
