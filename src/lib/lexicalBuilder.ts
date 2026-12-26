@@ -184,6 +184,11 @@ function table(rows: Cell[][], o: TableOptions = {}): BlockNode {
         const blocks = Array.isArray(spec.content) && spec.content.length && (spec.content[0] as BlockNode).type !== 'text'
           ? spec.content as BlockNode[]
           : [para(o.size && typeof spec.content === 'string' ? [run(spec.content, { size: o.size, bold: r === 0 && o.header !== false && !o.borderless })] : spec.content as Inline, align)];
+        // An empty cell in a table with small type remembers that size, so what is typed into it
+        // matches the filled rows (and fits narrow columns such as a date).
+        if (o.size && spec.content === '' && blocks.length === 1 && blocks[0].type === 'paragraph') {
+          blocks[0] = { ...blocks[0], children: [], textStyle: `font-size: ${o.size}px` };
+        }
         const header = spec.header ?? (o.header !== false && r === 0 && !o.borderless);
         const borderless = spec.borderless ?? o.borderless;
         return {
