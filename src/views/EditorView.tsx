@@ -262,6 +262,27 @@ function EditorLayout({
     read();
     return editor.registerUpdateListener(() => { read(); });
   }, [editor]);
+  // Clicking into a table opens Table Design; clicking back into ordinary text returns to the
+  // tab that was open before. Choosing another tab while in the table is left alone.
+  const tabBeforeTable = useRef<string | null>(null);
+  const wasInTable = useRef(false);
+  const tabRef = useRef(activeTab);
+  const changeTabRef = useRef(onTabChange);
+  useEffect(() => { tabRef.current = activeTab; changeTabRef.current = onTabChange; }, [activeTab, onTabChange]);
+  useEffect(() => {
+    if (inTable === wasInTable.current) return;
+    wasInTable.current = inTable;
+    const current = tabRef.current;
+    if (inTable) {
+      if (current !== 'Table Design' && current !== 'Table Layout') {
+        tabBeforeTable.current = current;
+        changeTabRef.current('Table Design');
+      }
+    } else if (current === 'Table Design' || current === 'Table Layout') {
+      changeTabRef.current(tabBeforeTable.current ?? 'Home');
+      tabBeforeTable.current = null;
+    }
+  }, [inTable]);
   // Picture Format is offered while a picture is selected (and stays while open).
   const [pictureSelected] = usePictureSelection(editor);
   const showTableTabs = inTable || activeTab === 'Table Design' || activeTab === 'Table Layout';
