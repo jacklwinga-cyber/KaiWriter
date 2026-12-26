@@ -1,5 +1,5 @@
 /** Pieces of Word's Table Design tab: colour palettes, line styles and weights, and the Border Painter. */
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { $getNearestNodeFromDOMNode, type LexicalEditor } from 'lexical';
 import { $findMatchingParent } from '@lexical/utils';
 import { $isTableCellNode, type TableCellNode } from '@lexical/table';
@@ -49,43 +49,82 @@ export const lineSample = (pen: BorderSide, width = 90): React.CSSProperties => 
  * Eraser): finds the nearest edge of the clicked cell and hands it on.
  * Esc turns the tool off.
  */
-function useCellEdgeTool(editor: LexicalEditor, on: boolean, mode: string, act: (cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => void, stop: () => void): void {
+function useCellEdgeTool(editor: LexicalEditor, on: boolean, mode: string, act: (cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => void, stop: () => void, reach = 0): void {
+  // Kept across re-renders: drawing a line updates the table, which can set this effect up again mid-drag.
+  const paintedRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     const root = editor.getRootElement();
     if (!on || !root) return;
     const previous = root.style.cursor;
     root.style.cursor = 'crosshair';
     root.setAttribute('data-kw-border-painter', mode);
-    const down = (e: MouseEvent) => {
+    // Which edge of the cell under the pointer is nearest, and how far away it is.
+    const edgeAt = (e: MouseEvent) => {
       const cellEl = (e.target as Element | null)?.closest?.('td,th') as HTMLElement | null;
-      if (!cellEl || !root.contains(cellEl)) return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (!cellEl || !root.contains(cellEl)) return null;
       const r = cellEl.getBoundingClientRect();
       const d = { top: e.clientY - r.top, bottom: r.bottom - e.clientY, left: e.clientX - r.left, right: r.right - e.clientX };
       const side = (Object.keys(d) as Array<keyof typeof d>).reduce((a, b) => (d[b] < d[a] ? b : a));
+      return { cellEl, side, distance: d[side] };
+    };
+    const apply = (cellEl: HTMLElement, side: 'top' | 'right' | 'bottom' | 'left') => {
       editor.update(() => {
         const node = $getNearestNodeFromDOMNode(cellEl);
         const cell = node && ($isTableCellNode(node) ? node : $findMatchingParent(node, $isTableCellNode));
         if (cell && $isTableCellNode(cell)) act(cell, side);
       });
     };
+    // The painter also draws while dragging along the lines, as in Word; each edge once per drag.
+    const edgeKey = (cellEl: HTMLElement, side: string) => {
+      const row = cellEl.parentElement as HTMLTableRowElement | null;
+      return `${row?.rowIndex ?? -1}:${(cellEl as HTMLTableCellElement).cellIndex}:${side}`;
+    };
+    const down = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const hit = edgeAt(e);
+      if (!hit) return;
+      e.preventDefault();
+      e.stopPropagation();
+      apply(hit.cellEl, hit.side);
+      if (mode === 'painter') paintedRef.current = new Set([edgeKey(hit.cellEl, hit.side)]);
+    };
+    const move = (e: MouseEvent) => {
+      const painted = paintedRef.current;
+      if (!painted) return;
+      if (!(e.buttons & 1)) { paintedRef.current = null; return; }
+      // Keep the drag for drawing: the table would otherwise start selecting the cells it crosses.
+      e.stopPropagation();
+      const hit = edgeAt(e);
+      // Only lines the pointer passes close to, so crossing a cell doesn't paint its other sides
+      // (allowing for the thick line just drawn, which makes the row a little taller).
+      if (!hit || hit.distance > 6 + reach) return;
+      const k = edgeKey(hit.cellEl, hit.side);
+      if (painted.has(k)) return;
+      painted.add(k);
+      e.preventDefault();
+      apply(hit.cellEl, hit.side);
+    };
+    const up = () => { paintedRef.current = null; };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') stop(); };
-    root.addEventListener('mousedown', down, true);
+    root.addEventListener('pointerdown', down, true);
+    root.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', up);
     document.addEventListener('keydown', key);
     return () => {
+      root.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerup', up);
       root.style.cursor = previous;
       root.removeAttribute('data-kw-border-painter');
-      root.removeEventListener('mousedown', down, true);
+      root.removeEventListener('pointerdown', down, true);
       document.removeEventListener('keydown', key);
     };
-  }, [editor, on, mode, act, stop]);
+  }, [editor, on, mode, act, stop, reach]);
 }
 
 /** Border Painter: paints the clicked cell edge with the pen. */
 export function useBorderPainter(editor: LexicalEditor, on: boolean, pen: BorderSide, stop: () => void): void {
   const act = useCallback((cell: TableCellNode, side: 'top' | 'right' | 'bottom' | 'left') => { $paintCellEdge(cell, side, pen); }, [pen]);
-  useCellEdgeTool(editor, on, 'painter', act, stop);
+  useCellEdgeTool(editor, on, 'painter', act, stop, pen.width);
 }
 
 /** Eraser, as in Word: clicking the line between two cells merges them. */

@@ -619,3 +619,41 @@ test('inserting a table opens Table Design, clicking back into text returns to t
   assert.deepEqual(await cutOff(), [], 'every tab is fully in view');
   await context.close();
 });
+
+test('picking a border weight turns on the Border Painter; dragging along a line draws it, and Borders ▸ All Borders works on a selection', async () => {
+  const context = await browser.newContext({ viewport: { width: 1420, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-pen-${Date.now()}`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  await editor(page).click();
+  await insertTable(page, 4, 6);
+  await page.waitForTimeout(400);
+  // Borders and the Border Painter are on screen, not pushed past the ribbon's edge.
+  for (const title of ['Apply the line style, weight and pen colour to the selected cells', 'Draw borders by clicking cell edges with the pen']) {
+    const box = await page.getByTitle(title).boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 1420, `${title} is in view`);
+  }
+  await page.getByTitle('Line weight').click();
+  await page.getByRole('menuitemradio', { name: '6 pt' }).click();
+  await page.waitForTimeout(300);
+  const table = editor(page).locator('table');
+  const cell = (r, c) => table.locator('tr').nth(r).locator('td,th').nth(c);
+  const a = await cell(0, 0).boundingBox(); const b = await cell(0, 2).boundingBox();
+  const y = a.y + a.height - 1;
+  await page.mouse.move(a.x + 10, y); await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 10, y, { steps: 20 }); await page.mouse.up();
+  await page.waitForTimeout(500);
+  const widths = await table.evaluate((t) => [...t.rows[0].cells].map((c) => parseFloat(getComputedStyle(c).borderBottomWidth)));
+  assert.deepEqual(widths.slice(0, 3).map((w) => w >= 7), [true, true, true], `the line under the first three cells is drawn (${widths})`);
+  assert.ok(widths[3] < 3, 'the rest of the line is left alone');
+  // Esc stops the painter; then select two cells and use Borders ▸ All Borders.
+  await page.keyboard.press('Escape');
+  await cell(2, 3).click();
+  await page.keyboard.down('Shift'); await cell(3, 4).click(); await page.keyboard.up('Shift');
+  await page.getByTitle('Apply the line style, weight and pen colour to the selected cells').click();
+  await page.getByRole('menuitemcheckbox', { name: 'All Borders' }).click();
+  await page.waitForTimeout(500);
+  const all = await table.evaluate((t) => { const c = t.rows[3].cells[4]; const s = getComputedStyle(c); return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].map(parseFloat); });
+  assert.ok(all.every((w) => w >= 7), `All Borders draws every line of the selected cells (${all})`);
+  await context.close();
+});
