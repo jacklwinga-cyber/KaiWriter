@@ -1,9 +1,11 @@
 /* Table Design: Word's style gallery, a framed row of previews */
-.kw-td-gallery{display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--border-color);border-radius:6px;max-width:760px;overflow-x:auto;scrollbar-width:thin}
+.kw-td-gallery{min-width:0;flex:1 1 auto;display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--border-color);border-radius:6px;max-width:760px;overflow-x:auto;scrollbar-width:thin}
 .kw-td-style{flex-shrink:0;padding:3px;border:1px solid transparent;border-radius:4px;background:#fff;cursor:pointer;line-height:0}
 .kw-td-style:hover{border-color:var(--accent-primary)}
 .kw-td-style[aria-pressed="true"]{border:2px solid var(--accent-primary);padding:2px}
 .kw-td-pen{display:inline-block;width:28px;height:14px;margin-top:8px;background:#fff;border-radius:2px}
+/* The style gallery gives up room first, so Shading, the pen and Borders always fit beside it. */
+.kw-td-styles{flex:1 1 auto!important;flex-shrink:1!important;min-width:170px}
 /* Table Layout: Word's groups */
 .kw-tl-size{display:grid;grid-template-columns:auto auto auto;align-items:center;column-gap:6px;row-gap:4px;font-size:12px}
 .kw-tl-size input{width:84px;min-height:24px;padding:2px 6px;border:1px solid var(--border-color);border-radius:5px;background:var(--bg-primary);color:var(--text-primary);font-size:12px}

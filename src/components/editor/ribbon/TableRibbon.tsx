@@ -106,6 +106,12 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
   const [ticks, setTicks] = useState<Partial<Record<BorderPreset, boolean>>>({});
   const { guides, update: updateGuides } = usePageGuides();
   const stopPainting = useCallback(() => setPainting(false), []);
+  // Choosing a line style, weight or colour picks up the pen, as in Word: say so, and how to use it.
+  const pickPen = (next: { width: number; color: string; style: BorderStyle }) => {
+    setBorder(next);
+    setPainting(true);
+    showEditorNotice(`Border Painter is on (${penLabel(next)}): click or drag along cell lines to draw them. Borders ▸ All Borders draws every line of the selected cells. Press Esc to stop.`);
+  };
   useBorderPainter(editor, painting && part === 'design', border, stopPainting);
   const [erasing, setErasing] = useState(false);
   const [bordersDialog, setBordersDialog] = useState(false);
@@ -209,7 +215,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
       </div>
 
       {/* Table Styles gallery, with the rest under its arrow */}
-      <div className={styles.compactRibbonGroup} role="group" aria-label="Table styles" style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
+      <div className={`${styles.compactRibbonGroup} kw-td-styles`} role="group" aria-label="Table styles" style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
         <div className="kw-td-gallery">
           {TABLE_STYLE_IDS.map((id) => styleButton(id))}
         </div>
@@ -243,7 +249,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
             <div role="menu" aria-label="Border Styles" style={{ padding: 6, width: 260 }}>
               {BORDER_STYLES_GALLERY.map((pen) => (
                 <button key={`${pen.style}-${pen.width}-${pen.color}`} type="button" role="menuitem" title={penLabel(pen)} aria-label={`Border style: ${penLabel(pen)}`}
-                  onMouseDown={(e) => e.preventDefault()} onClick={() => { setBorder(pen); setPainting(true); close(); }}
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => { pickPen(pen); close(); }}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '6px 8px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12 }}>
                   <span aria-hidden style={{ width: 70, borderTop: borderCss(pen) }} />{penLabel(pen)}
                 </button>
@@ -258,7 +264,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
                 <button type="button" role="menuitem" style={lineItem} onMouseDown={(e) => e.preventDefault()} onClick={() => { update(() => $applyBorders('none', border)); close(); }}>No Border</button>
                 {LINE_STYLES.map(([v, l]) => (
                   <button key={v} type="button" role="menuitemradio" aria-checked={border.style === v} aria-label={l} title={l} style={{ ...lineItem, outline: border.style === v ? '2px solid var(--accent-primary)' : undefined }}
-                    onMouseDown={(e) => e.preventDefault()} onClick={() => { setBorder({ ...border, style: v }); setPainting(true); close(); }}>
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => { pickPen({ ...border, style: v }); close(); }}>
                     <span style={lineSample({ ...border, style: v, width: Math.max(1, border.width) }, 110)} />
                   </button>
                 ))}
@@ -270,7 +276,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
               <div role="menu" aria-label="Line weight" style={{ width: 150, padding: 4 }}>
                 {WEIGHTS.map(([w, l]) => (
                   <button key={w} type="button" role="menuitemradio" aria-checked={border.width === w} aria-label={l} style={{ ...lineItem, outline: border.width === w ? '2px solid var(--accent-primary)' : undefined }}
-                    onMouseDown={(e) => e.preventDefault()} onClick={() => { setBorder({ ...border, width: w }); setPainting(true); close(); }}>
+                    onMouseDown={(e) => e.preventDefault()} onClick={() => { pickPen({ ...border, width: w }); close(); }}>
                     <span style={{ minWidth: 40, textAlign: 'right' }}>{l}</span><span style={lineSample({ ...border, width: w, style: 'solid' }, 70)} />
                   </button>
                 ))}
@@ -279,7 +285,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
           </Dropdown>
         </div>
         <Dropdown label="Pen Colour" icon={<span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}><PenLine size={20} aria-hidden /><span style={{ width: 22, height: 4, background: border.color, marginTop: 1 }} /></span>} title="Pen colour for borders">
-          {(close) => <ColourPalette label="Pen colour" value={border.color} onPick={(c) => { setBorder({ ...border, color: c ?? '#000000' }); setPainting(true); close(); }} />}
+          {(close) => <ColourPalette label="Pen colour" value={border.color} onPick={(c) => { pickPen({ ...border, color: c ?? '#000000' }); close(); }} />}
         </Dropdown>
         <Dropdown label="Borders" icon={<Grid3x3 size={24} />} title="Apply the line style, weight and pen colour to the selected cells">
           {(close) => {

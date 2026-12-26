@@ -69,7 +69,8 @@ import { loadBusinessLibrary } from '../lib/businessLibrary';
 import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
 import { checkDocument } from '../lib/documentChecks';
 import { recordEvent } from '../lib/productMetrics';
-import { $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
+import { $getRoot, $getSelection, $createParagraphNode, $createTextNode } from 'lexical';
+import { $isTableSelection } from '@lexical/table';
 import type { TemplateAssistResult } from '../lib/aiTemplateAssist';
 import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName } from '../lib/documentStore';
 import editorStyles from '../components/editor/Editor.module.css';
@@ -258,7 +259,9 @@ function EditorLayout({
   // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
   const [inTable, setInTable] = useState(false);
   useEffect(() => {
-    const read = () => { setInTable(editor.read(() => $tableContext() !== null)); };
+    // An update that leaves no selection (a ribbon tool editing the table, the page losing focus)
+    // isn't leaving the table, so the table tabs, and a tool like the Border Painter, stay.
+    const read = () => { editor.read(() => { const sel = $getSelection(); if (sel !== null) setInTable($isTableSelection(sel) || $tableContext() !== null); }); };
     read();
     return editor.registerUpdateListener(() => { read(); });
   }, [editor]);
