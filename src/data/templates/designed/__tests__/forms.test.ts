@@ -43,6 +43,24 @@ describe('expenses and cash ledger', () => {
     const t = text('expenses-ledger');
     expect(t[t.indexOf('Closing balance carried forward') + 1]).toBe('£263.27');
   });
+  it('blank ledger lines remember the table’s small type, so a typed date fits the Date column', () => {
+    const cells: { children: unknown[]; textStyle?: string }[] = [];
+    const walk = (n: { type?: string; children?: unknown[] }) => {
+      if (n.type === 'table' && (n.children?.length ?? 0) > 10) {
+        for (const row of (n.children as { children: { children: { children: unknown[]; textStyle?: string }[] }[] }[]).slice(1)) {
+          for (const cell of row.children) cells.push(cell.children[0]);
+        }
+        return;
+      }
+      (n.children ?? []).forEach((c) => walk(c as never));
+    };
+    walk(JSON.parse(getTemplateContent('expenses-ledger', 'placeholders')!).root);
+    expect(cells.length).toBe(12 * LEDGER_HEADER.length);
+    for (const p of cells) {
+      expect(p.children).toEqual([]);
+      expect(p.textStyle).toBe('font-size: 12px');
+    }
+  });
   it('works out the day and the number of days', () => {
     const van = ledger(0, LEDGER_SAMPLE).rows[2];
     expect(van.slice(0, 3)).toEqual(['03/12/2026', 'Thu', '3']);
