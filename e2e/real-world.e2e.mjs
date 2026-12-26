@@ -657,3 +657,42 @@ test('picking a border weight turns on the Border Painter; dragging along a line
   assert.ok(all.every((w) => w >= 7), `All Borders draws every line of the selected cells (${all})`);
   await context.close();
 });
+
+test('Calendar: import an .ics file from another calendar, preview it, undo it, and import again without copies', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=calendar`, { waitUntil: 'networkidle' });
+  const y = new Date().getFullYear(), m = String(new Date().getMonth() + 1).padStart(2, '0');
+  const file = { name: 'work.ics', mimeType: 'text/calendar', buffer: Buffer.from([
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
+    'BEGIN:VEVENT', `DTSTART:${y}${m}15T090000Z`, `DTEND:${y}${m}15T100000Z`, 'UID:visit@google.com', 'SUMMARY:Site visit\\, Patel kitchen', 'END:VEVENT',
+    'BEGIN:VEVENT', `DTSTART;VALUE=DATE:${y}${m}20`, `DTEND;VALUE=DATE:${y}${m}21`, 'UID:day@google.com', 'SUMMARY:Tile delivery', 'END:VEVENT',
+    'END:VCALENDAR', ''].join('\r\n')) };
+  await page.getByLabel('Import a calendar file (.ics)').setInputFiles(file);
+  const dialog = page.getByRole('dialog', { name: 'Import calendar' });
+  await dialog.getByText('has 2 events: 2 new').waitFor();
+  await dialog.getByRole('button', { name: 'Import 2 events' }).click();
+  await page.getByText('Imported 2 new events from work.ics.').waitFor();
+  assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: 'Site visit, Patel kitchen' }).count(), 1);
+  await page.getByRole('button', { name: 'Undo import' }).click();
+  await page.getByText('Import undone.').waitFor();
+  assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: 'Site visit' }).count(), 0);
+  // Importing the same file twice updates the events instead of adding copies.
+  for (const n of [1, 2]) {
+    await page.getByLabel('Import a calendar file (.ics)').setInputFiles(file);
+    await dialog.getByRole('button', { name: 'Import 2 events' }).click();
+    await page.getByText(n === 1 ? 'Imported 2 new events' : 'Imported 0 new events and updated 2').waitFor();
+  }
+  assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: 'Site visit' }).count(), 1);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: 'Tile delivery' }).count(), 1);
+  // And back out again as a file other calendars read.
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export .ics' }).click()]);
+  const dir = mkdtempSync(join(tmpdir(), 'ics-')); const to = join(dir, 'out.ics'); await d.saveAs(to);
+  const out = readFileSync(to, 'utf8');
+  assert.match(out, /SUMMARY:Site visit\\, Patel kitchen/); assert.match(out, /DTSTART;VALUE=DATE:\d{8}/);
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
