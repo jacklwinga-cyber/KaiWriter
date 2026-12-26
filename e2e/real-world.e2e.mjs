@@ -408,8 +408,8 @@ test('a table running onto the next page breaks cleanly, and the rows by the bre
   }));
   assert.ok(split > 0, 'the ledger runs onto page 2');
   const cell = ledger.locator('tr').nth(split).locator('td').first();
-  // Not by padding the row: that stretched its lines down the page like one huge row.
-  assert.ok(parseFloat(await cell.evaluate((c) => getComputedStyle(c).paddingTop)) < 10, 'the row at the break is not stretched');
+  // The room page view adds above that row is cut out of the table, so no lines run down the page.
+  assert.match(await ledger.evaluate((t) => getComputedStyle(t).clipPath), /evenodd/, 'the space between the pages is cut out of the table');
   // Dragging that row's bottom line up a little makes it a little shorter, not 150px tall.
   await cell.evaluate((c) => c.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(400);
@@ -574,11 +574,12 @@ test('a table with very tall rows breaks between rows instead of running through
   const r = await page.evaluate(() => {
     const t = document.querySelector('[contenteditable="true"] table');
     const gaps = [...document.querySelectorAll('.kw-page-gap')].map((g) => g.getBoundingClientRect());
-    // Each row's drawn part: inside its own lines (a row starting a page has the gap as a see-through top border).
+    // Each row's drawn part: a row starting a page gets the room between the pages as extra top
+    // padding, which is cut out of the table, so its drawn part starts where that padding ends.
     const rows = [...t.rows].map((row) => {
       const c = row.cells[1]; const cs = getComputedStyle(c); const rc = c.getBoundingClientRect();
-      const bt = parseFloat(cs.borderTopWidth); const bb = parseFloat(cs.borderBottomWidth);
-      return { top: rc.top + (bt > 4 ? bt / 2 : 0), bottom: rc.bottom - (bb > 4 ? bb / 2 : 0), height: parseFloat(row.style.height) };
+      const pt = parseFloat(cs.paddingTop);
+      return { top: rc.top + (pt > 20 ? pt - 12 : 0), bottom: rc.bottom, height: parseFloat(row.style.height) };
     });
     return { rows, gaps: gaps.map((g) => ({ top: g.top, bottom: g.bottom })) };
   });
