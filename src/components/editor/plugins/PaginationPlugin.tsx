@@ -67,7 +67,7 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
  * resized.) The space is a wide transparent top border on the row's cells; the lines either side
  * of it are redrawn with inset shadows in each cell's own border colour and width.
  */
-function tableBreakRules(tsel: string, prev: HTMLElement, row: HTMLElement, k: number, gap: number): string[] {
+function tableBreakRules(tsel: string, trs: HTMLElement[], breaks: Array<{ k: number; gap: number }>): string[] {
   const rowSel = (n: number) => [`${tsel} > tr:nth-of-type(${n + 1})`, `${tsel} > tbody > tr:nth-of-type(${n + 1})`];
   const line = (cell: Element, side: 'Top' | 'Bottom') => {
     const cs = getComputedStyle(cell);
@@ -75,26 +75,46 @@ function tableBreakRules(tsel: string, prev: HTMLElement, row: HTMLElement, k: n
     const style = cs[`border${side}Style`];
     return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs[`border${side}Color`] };
   };
+  // A row can start one page and end the next (tall rows), so everything is worked out per row
+  // and per cell first, then written once: each cell's top and bottom lines, and the row's height.
+  const extra = new Map<number, number>();
+  const cellTop = new Map<string, string>();
+  const cellShadows = new Map<string, string[]>();
+  const shadowOf = (k: number, j: number) => { const key = `${k}:${j}`; if (!cellShadows.has(key)) cellShadows.set(key, []); return cellShadows.get(key)!; };
+  for (const { k, gap } of breaks) {
+    const row = trs[k];
+    const prev = trs[k - 1];
+    if (!row || !prev) continue;
+    const cells = Array.from(row.children);
+    // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
+    const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
+    cells.forEach((cell, j) => {
+      const top = line(cell, 'Top');
+      cellTop.set(`${k}:${j}`, (gap + shared).toFixed(2));
+      if (top.width) shadowOf(k, j).push(`inset 0 ${top.width}px 0 ${top.color}`);
+    });
+    Array.from(prev.children).forEach((cell, j) => {
+      const bottom = line(cell, 'Bottom');
+      if (bottom.width) shadowOf(k - 1, j).push(`inset 0 -${bottom.width}px 0 ${bottom.color}`);
+    });
+    // In a table with shared (collapsed) borders, half of a border counts towards each of the two
+    // rows it separates. A row with a set height would squeeze that half of the gap into its
+    // height and come out short, so each row either side of the break gets half the gap added.
+    const half = (gap + shared) / 2;
+    extra.set(k, (extra.get(k) ?? 0) + half);
+    extra.set(k - 1, (extra.get(k - 1) ?? 0) + half);
+  }
   const rules: string[] = [];
-  const cells = Array.from(row.children);
-  // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
-  const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
-  cells.forEach((cell, j) => {
-    const top = line(cell, 'Top');
-    const shadow = top.width ? `box-shadow:inset 0 ${top.width}px 0 ${top.color} !important;` : '';
-    rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{border-top:${(gap + shared).toFixed(2)}px solid transparent !important;background-clip:padding-box !important;${shadow}}`);
-  });
-  // In a table with shared (collapsed) borders, half of a border counts towards each of the two
-  // rows it separates. A row with a set height would squeeze that half of the gap into its
-  // height and come out short, so each row either side of the break gets half the gap added.
-  const half = (gap + shared) / 2;
-  rules.push(`${rowSel(k).join(',')}{height:${(row.offsetHeight + half).toFixed(2)}px !important}`);
-  rules.push(`${rowSel(k - 1).join(',')}{height:${(prev.offsetHeight + half).toFixed(2)}px !important}`);
-  Array.from(prev.children).forEach((cell, j) => {
-    const bottom = line(cell, 'Bottom');
-    const shadow = bottom.width ? `box-shadow:inset 0 -${bottom.width}px 0 ${bottom.color} !important;` : '';
-    rules.push(`${rowSel(k - 1).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{background-clip:padding-box !important;${shadow}}`);
-  });
+  for (const [n, add] of extra) {
+    rules.push(`${rowSel(n).join(',')}{height:${(trs[n].offsetHeight + add).toFixed(2)}px !important}`);
+  }
+  const cellKeys = new Set([...cellTop.keys(), ...cellShadows.keys()]);
+  for (const key of cellKeys) {
+    const [n, j] = key.split(':').map(Number);
+    const top = cellTop.get(key);
+    const shadows = cellShadows.get(key) ?? [];
+    rules.push(`${rowSel(n).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{${top ? `border-top:${top}px solid transparent !important;` : ''}background-clip:padding-box !important;${shadows.length ? `box-shadow:${shadows.join(',')} !important;` : ''}}`);
+  }
   return rules;
 }
 
@@ -244,9 +264,10 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             isPageBreak: child.classList.contains('kw-page-break') || section === 'nextPage',
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
-            // A table keeps its heading row with at least one row below it, and leaves at least
-            // two rows for the next page; a list keeps one item.
-            minPerPage: isTable ? 2 : isList ? 1 : 2,
+            // A table breaks between any rows, as in Word, but keeps its heading row with at least
+            // one row below it; a list breaks between items.
+            minPerPage: isTable || isList ? 1 : 2,
+            minFirst: isTable ? 2 : undefined,
           };
         });
         const contentTops = new Map<number, number>();
@@ -273,11 +294,11 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             const rows = boxesOf(el, tableRows(table), scale);
             const trs = tableRows(table);
             const tsel = table === el ? sel(i) : `${sel(i)} > table`;
-            for (const { at, gap } of splits) {
+            const breaks = splits.flatMap(({ at, gap }) => {
               const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
-              if (k <= 0) continue;
-              rules.push(...tableBreakRules(tsel, trs[k - 1], trs[k], k, gap));
-            }
+              return k > 0 ? [{ k, gap }] : [];
+            });
+            rules.push(...tableBreakRules(tsel, trs, breaks));
             continue;
           }
           if (el.tagName === 'UL' || el.tagName === 'OL') {

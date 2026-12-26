@@ -536,3 +536,54 @@ test('a long table keeps its corner handle in view and grows evenly, breaking ac
   assert.ok(heights.every((h) => h >= typical - 2), `no row is squashed at the page break (${heights})`);
   await context.close();
 });
+
+test('a table with very tall rows breaks between rows instead of running through the page gap', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-tall-${Date.now()}?template=blank`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await ed.click();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const rows = Array.from({ length: 3 }, () => `<tr>${'<td><br></td>'.repeat(10)}</tr>`).join('');
+    const dt = new DataTransfer(); dt.setData('text/html', `<table>${rows}</table>`); dt.setData('text/plain', 'x');
+    document.querySelector('[contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await page.waitForTimeout(1500);
+  const table = ed.locator('table').first();
+  for (let round = 0; round < 4; round++) {
+    const cell = table.locator('tr').last().locator('td').nth(3);
+    // Scroll so the bottom of the table is in view and point at the cell just above it.
+    await cell.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await page.mouse.move(640, 450);
+    await page.mouse.wheel(0, 150);
+    await page.waitForTimeout(400);
+    const cb = await cell.boundingBox();
+    await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height - 20);
+    await page.waitForTimeout(400);
+    const hb = await page.locator('[data-table-handle="resize"]').boundingBox();
+    await page.mouse.move(hb.x + 3, hb.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + 3, hb.y + 503, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(1500);
+  }
+  const r = await page.evaluate(() => {
+    const t = document.querySelector('[contenteditable="true"] table');
+    const gaps = [...document.querySelectorAll('.kw-page-gap')].map((g) => g.getBoundingClientRect());
+    // Each row's drawn part: inside its own lines (a row starting a page has the gap as a see-through top border).
+    const rows = [...t.rows].map((row) => {
+      const c = row.cells[1]; const cs = getComputedStyle(c); const rc = c.getBoundingClientRect();
+      const bt = parseFloat(cs.borderTopWidth); const bb = parseFloat(cs.borderBottomWidth);
+      return { top: rc.top + (bt > 4 ? bt / 2 : 0), bottom: rc.bottom - (bb > 4 ? bb / 2 : 0), height: parseFloat(row.style.height) };
+    });
+    return { rows, gaps: gaps.map((g) => ({ top: g.top, bottom: g.bottom })) };
+  });
+  const tall = r.rows[0].height;
+  assert.ok(tall > 450, `the rows were made tall (${tall}px)`);
+  for (const [i, row] of r.rows.entries()) {
+    for (const g of r.gaps) assert.ok(row.bottom <= g.top + 2 || row.top >= g.bottom - 2, `row ${i + 1} does not run through the page gap`);
+  }
+  await context.close();
+});
