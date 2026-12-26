@@ -1,3 +1,4 @@
+import { MAX_ARTBOARDS } from '../../lib/design/designStore';
 import { resizeArtboards } from '../../lib/design/exportPlan';
 import { useState } from 'react';
 import { CanvasRewrite } from './CanvasRewrite';
@@ -30,7 +31,7 @@ export function ArtboardsPanel({ api, zoomTo }: { api: EditorApi; zoomTo: (a: Ar
         <select aria-label="Artboard size" value={preset} onChange={(e) => setPreset(e.target.value)}>
           {groups.map((g) => <optgroup key={g} label={g}>{ARTBOARD_PRESETS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</optgroup>)}
         </select>
-        <button type="button" onClick={() => {
+        <button type="button" disabled={api.design.artboards.length >= MAX_ARTBOARDS} title={api.design.artboards.length >= MAX_ARTBOARDS ? `A design can hold up to ${MAX_ARTBOARDS} artboards.` : undefined} onClick={() => {
           const p = ARTBOARD_PRESETS.find((x) => x.id === preset)!;
           const a = newArtboard(p, p.label, nextArtboardX(api.design));
           api.commit((d) => ({ ...d, artboards: [...d.artboards, a] }));
@@ -43,7 +44,7 @@ export function ArtboardsPanel({ api, zoomTo }: { api: EditorApi; zoomTo: (a: Ar
             <button type="button" className="kw-ds-board-name" onClick={() => { api.setActiveArtboard(a.id); api.select([]); zoomTo(a); }}>{a.name}</button>
             <small>{toUnit(a.w, a.unit)} × {toUnit(a.h, a.unit)} {a.unit}</small>
             <span className="kw-ds-row">
-              <button type="button" className="kw-ds-mini" onClick={() => {
+              <button type="button" className="kw-ds-mini" disabled={api.design.artboards.length >= MAX_ARTBOARDS} onClick={() => {
                 const copy: Artboard = JSON.parse(JSON.stringify(a));
                 const fresh = (ns: DesignNode[]): DesignNode[] => ns.map((n) => (n.type === 'group' ? { ...n, id: newId(), children: fresh(n.children) } : { ...n, id: newId() }));
                 const b = { ...copy, id: newId(), name: `${a.name} copy`, x: nextArtboardX(api.design), children: fresh(copy.children) };

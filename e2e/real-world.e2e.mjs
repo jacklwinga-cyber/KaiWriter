@@ -657,3 +657,47 @@ test('picking a border weight turns on the Border Painter; dragging along a line
   assert.ok(all.every((w) => w >= 7), `All Borders draws every line of the selected cells (${all})`);
   await context.close();
 });
+
+test('KaiPresent: a blank presentation with text, a shape, a photo and notes survives closing and reopening; slides delete, undo and reorder', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('radio', { name: /Standard 4:3/ }).click();
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.getByRole('button', { name: /^Heading/ }).first().waitFor();
+  await page.getByRole('button', { name: /^Heading/ }).first().click();
+  await page.getByRole('button', { name: 'Rectangle' }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles(f('photo1.jpg'));
+  await page.getByText('Added 1 picture.').waitFor();
+  await page.getByPlaceholder(/Add notes for this slide/).fill('Welcome everyone');
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Ellipse' }).first().click();
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 3, 'all three slides came back');
+  await page.locator('.kw-kp-pick').first().click();
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 1 of 3 · 3 objects/, 'the heading, rectangle and photo came back');
+  assert.equal(await page.getByPlaceholder(/Add notes/).inputValue(), 'Welcome everyone', 'speaker notes came back');
+  // Delete a slide from the slide list with the Delete key, then Undo.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Delete');
+  assert.equal(await page.locator('.kw-kp-item').count(), 2);
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('.kw-kp-item').count(), 3, 'Undo brings the slide back');
+  // Drag the last slide to the top.
+  await page.locator('.kw-kp-item').nth(2).dragTo(page.locator('.kw-kp-item').nth(0), { targetPosition: { x: 40, y: 5 } });
+  assert.match(await page.locator('.kw-kp-pick').first().getAttribute('aria-label'), /^Slide 1: Slide 3/);
+  // Deleting an object on the canvas removes only that object, not the slide.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.locator('.kw-kp-stage').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 2 of 3 · 0 objects/);
+  assert.equal(await page.locator('.kw-kp-item').count(), 3);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

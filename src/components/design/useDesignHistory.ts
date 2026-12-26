@@ -1,14 +1,14 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import type { Design } from '../../lib/design/model';
 
-interface State { past: Design[]; present: Design; future: Design[] }
-type Action =
-  | { t: 'set'; d: Design; push: boolean }
+interface State<T> { past: T[]; present: T; future: T[] }
+type Action<T> =
+  | { t: 'set'; d: T; push: boolean }
   | { t: 'undo' } | { t: 'redo' }
-  | { t: 'reset'; d: Design }
-  | { t: 'checkpoint'; before: Design };
+  | { t: 'reset'; d: T }
+  | { t: 'checkpoint'; before: T };
 const LIMIT = 150;
-function reducer(s: State, a: Action): State {
+function reducer<T>(s: State<T>, a: Action<T>): State<T> {
   switch (a.t) {
     case 'set': return a.d === s.present ? s : a.push ? { past: [...s.past, s.present].slice(-LIMIT), present: a.d, future: [] } : { ...s, present: a.d };
     case 'checkpoint': return a.before === s.present ? s : { past: [...s.past, a.before].slice(-LIMIT), present: s.present, future: [] };
@@ -18,14 +18,17 @@ function reducer(s: State, a: Action): State {
   }
 }
 
-/** Undo and redo for the design. Drags change the design live and add one undo step at the end. */
-export function useDesignHistory(initial: Design) {
-  const [s, dispatch] = useReducer(reducer, { past: [], present: initial, future: [] });
-  const gesture = useRef<Design | null>(null);
+/**
+ * Undo and redo for the design (or, in KaiPresent, the whole presentation). Drags change the
+ * document live and add one undo step at the end.
+ */
+export function useDesignHistory<T = Design>(initial: T) {
+  const [s, dispatch] = useReducer(reducer<T>, { past: [], present: initial, future: [] });
+  const gesture = useRef<T | null>(null);
   const present = useRef(s.present);
   useLayoutEffect(() => { present.current = s.present; }, [s.present]);
-  const commit = useCallback((next: Design | ((d: Design) => Design)) => {
-    const d = typeof next === 'function' ? next(present.current) : next;
+  const commit = useCallback((next: T | ((d: T) => T)) => {
+    const d = typeof next === 'function' ? (next as (d: T) => T)(present.current) : next;
     present.current = d;
     dispatch({ t: 'set', d, push: !gesture.current });
   }, []);
@@ -36,9 +39,9 @@ export function useDesignHistory(initial: Design) {
     commit, begin, end,
     undo: useCallback(() => dispatch({ t: 'undo' }), []),
     redo: useCallback(() => dispatch({ t: 'redo' }), []),
-    reset: useCallback((d: Design) => { present.current = d; dispatch({ t: 'reset', d }); }, []),
+    reset: useCallback((d: T) => { present.current = d; dispatch({ t: 'reset', d }); }, []),
     current: () => present.current,
     gestureStart: () => gesture.current ?? present.current,
   };
 }
-export type DesignHistory = ReturnType<typeof useDesignHistory>;
+export type DesignHistory = ReturnType<typeof useDesignHistory<Design>>;

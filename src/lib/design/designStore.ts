@@ -6,6 +6,11 @@ import { normaliseRuns } from './richText';
 import { BLEND_MODES, LABEL_HEX, normalizeEffects, normalizePaint, type LabelColour } from './style';
 
 const MAX_NODES = 50000;
+/**
+ * The most artboards (or slides) a file may hold. Files used to be cut to 50 when they were opened,
+ * silently losing the rest; editors now refuse to add more than this instead.
+ */
+export const MAX_ARTBOARDS = 500;
 const MAX_IMAGE = 12_000_000;
 const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
@@ -101,7 +106,7 @@ export function normalizeDesign(v: unknown): Design | null {
   const d = v as Record<string, unknown>;
   if (d.format !== 'kaiwriter-design' || !Array.isArray(d.artboards)) return null;
   const budget = { left: MAX_NODES };
-  const artboards: Artboard[] = d.artboards.slice(0, 50).map((a: Record<string, unknown>) => ({
+  const artboards: Artboard[] = d.artboards.slice(0, MAX_ARTBOARDS).map((a: Record<string, unknown>) => ({
     id: typeof a?.id === 'string' && /^[\w-]{1,64}$/.test(a.id) ? a.id : newId(),
     name: str(a?.name, 120, 'Artboard'),
     x: num(a?.x, -1e6, 1e6, 0), y: num(a?.y, -1e6, 1e6, 0), w: num(a?.w, 1, 20000, 595), h: num(a?.h, 1, 20000, 842),
