@@ -72,6 +72,18 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
         </span>
       </label>
       <label className="kw-ds-check"><input type="checkbox" checked={meta.hidden} onChange={(e) => { const hidden = e.target.checked; change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), hidden } } })); }} />Hide in the slideshow</label>
+      <label>In the slideshow
+        <span className="kw-kp-row">
+          <select aria-label="Transition to this slide" value={meta.transition === 'none' ? 'none' : 'fade'}
+            onChange={(e) => { const transition = e.target.value as 'none' | 'fade'; change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), transition } } })); }}>
+            <option value="none">No transition</option><option value="fade">Fade in</option>
+          </select>
+          <select aria-label="When to move on" value={String(meta.advanceAfter)}
+            onChange={(e) => { const advanceAfter = Number(e.target.value); change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), advanceAfter } } })); }}>
+            {[...new Set([0, 3, 5, 10, 15, 20, 30, 60, meta.advanceAfter])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s ? `After ${s} seconds` : 'On click'}</option>)}
+          </select>
+        </span>
+      </label>
 
       <section aria-label="Layout">
         <h4>Layout</h4>
