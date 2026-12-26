@@ -110,19 +110,42 @@ Not yet: tables and charts on slides, diagrams, slide sorter view, saving a pres
 user template, brand masters saved per brand, light/dark logo variants beyond the automatic
 choice, hyperlinks and highlights in slide text.
 
+## 4c. Milestone 3 — status
+
+| Item | Status | Evidence |
+|---|---|---|
+| Slideshow: full screen, keys, black/white screen, slide grid, hidden slides skipped, end screen, timed advance, transitions (fade, push, wipe, zoom; none when reduced motion is on) | Implemented and verified | Browser test; offline run of the renovation template (all 7 slides, no network) |
+| Presenter view: current and next slide, notes, timer, in a second window | Implemented and verified | Browser test |
+| PDF export (vector text, embedded fonts), handout, outline, PNG/JPEG pictures | Implemented and verified | 7-page PDF inspected page by page; fonts embedded (`pdffonts`) |
+| `.kaipresent` file: ZIP with the presentation and its pictures stored once; size, path and ratio checks; always opens as a new copy | Implemented and verified | Unit tests, browser test (save, reopen) |
+| PowerPoint export (PptxGenJS 4.0.1, MIT): editable text, shapes, pictures with descriptions, notes, hidden slides, transitions, native tables and charts with their data | Implemented; checked in LibreOffice only | Unit tests; files converted by LibreOffice and viewed |
+| PowerPoint import: text and bullets, theme colours and fonts, layout and master inheritance, shapes, pictures, groups, backgrounds, notes, hidden slides, transitions, tables and charts as editable blocks; warnings listed before opening; macros and embedded programs never run | Implemented and verified on two files | Fixtures: a file made from PowerPoint's own template (python-pptx) and one saved by LibreOffice |
+| Tables: insert, type, paste rows from a spreadsheet, CSV/TSV/Excel import, add/remove rows and columns, column widths, alignment, header row, banded rows, colour, text size; select on the slide and delete, with undo | Implemented and verified | `dataBlock.test.ts`, browser test, acceptance test 2 |
+| Charts: column, bar, line, area, pie, doughnut; title, legend, data labels, gridlines, series colours, number formats (plain, decimals, £, $, €, %); new charts hold labelled placeholder values only | Implemented and verified | Unit tests, browser test (Chromium), WebKit check |
+
+Not yet (later milestones or follow-ups): merging and splitting table cells, per-row heights,
+scatter, combination, waterfall, Gantt, timeline and KPI chart types, rotated tables and charts
+(these export to PowerPoint as drawn shapes, not native tables or charts), animations inside a
+slide. PowerPoint, Keynote and Google Slides have **not** been tested: only LibreOffice was
+available. The PPTX export option says nothing about other applications for that reason.
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |
 |---|---|---|
 | 1 | Blank presentation, text and pictures, save, close, reopen without loss | **Pass** (automated browser test) |
-| 2 | Select an inserted table and delete it | Blocked: slide tables are milestone 3 |
+| 2 | Select an inserted table and delete it | **Pass** (browser check: click the table on the slide, Delete removes all of it, Undo brings it back) |
 | 13 | User data isolation | **Pass** (unit test: a second workspace sees none of the first's presentations) |
-| 14 | Existing document, design and export workflows still work | **Pass**: all earlier browser tests and unit tests still pass (19 browser tests, 1,557 unit tests in total) |
+| 6 | Import a representative PowerPoint file | **Partly pass**: two files (PowerPoint's own template via python-pptx, and a LibreOffice-saved file) import with warnings shown; no file saved by PowerPoint itself was available |
+| 7 | Export an editable PowerPoint file and check it opens | **Partly pass**: opens and looks right in LibreOffice; PowerPoint, Keynote and Google Slides not available to test |
+| 8 | Export a professional PDF and inspect every page | **Pass**: renovation template, 7 pages at 960 × 540 pt, every page viewed, fonts embedded |
+| 9 | Presentation playback without an internet connection | **Pass**: browser set offline, all 7 slides played |
+| 14 | Existing document, design and export workflows still work | **Pass**: all unit tests (1,577) and the KaiPresent browser tests pass |
 | 10 | Brand profile applied to a presentation (colours, fonts, logo) | **Partly pass**: brand theme and logo are built and unit tested, not yet in a browser test with a real brand profile |
-| 3–9, 11, 12, 15 | | Not started (later milestones) |
+| 3–5, 10–12, 15 | | Not started (later milestones) |
 
 ## 6. Decisions waiting for approval
 - The name KaiPresent and the `.kaipresent` extension.
 - The packaged file format (ZIP with shared assets), before it is built.
-- PptxGenJS (MIT licence) as the PPTX writer, to be checked for licence, maintenance and bundle
-  size at the start of milestone 3.
+- PptxGenJS 4.0.1 (MIT licence) is now used as the PPTX writer. It loads only when someone
+  exports (a separate 272 KB file), so the editor does not get bigger.
