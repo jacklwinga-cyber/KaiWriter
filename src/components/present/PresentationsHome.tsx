@@ -1,6 +1,6 @@
 /** KaiPresent's start page: new presentation (blank, any size) and the presentations in this workspace. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SLIDE_SIZES, customSize, newPresentation, type Presentation, type SlideSize } from '../../lib/present/model';
 import { deletePresentation, duplicatePresentation, listPresentations, savePresentation, searchPresentations } from '../../lib/present/store';
 import { getStorageOwner } from '../../lib/idb';
@@ -9,6 +9,7 @@ import { PRESENTATION_TEMPLATES, presentationFromTemplate } from '../../lib/pres
 import { canvasMeasure } from '../../lib/design/render';
 import { fitText } from '../design/fitText';
 import { SlideThumb } from './SlideThumb';
+import { PlanPanel } from './PlanPanel';
 import './present.css';
 
 /** Re-encodes a picture the editor can't keep as it is (a GIF, or one that is very large) as a JPEG of at most 3000 px. */
@@ -32,6 +33,9 @@ const when = (t: number) => new Date(t).toLocaleString('en-GB', { dateStyle: 'me
 
 export function PresentationsHome() {
   const navigate = useNavigate();
+  // “Convert to presentation” in the document editor opens this page with the document chosen.
+  const [params] = useSearchParams();
+  const convertDocId = params.get('convert');
   const [list, setList] = useState<Presentation[] | null>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'recent' | 'name'>('recent');
@@ -119,6 +123,7 @@ export function PresentationsHome() {
             {importNote.id && <button type="button" className="kw-ds-primary" onClick={() => navigate(`/present/${importNote.id}`)}>Open it</button>}
           </div>
         )}
+        <PlanPanel key={convertDocId ?? ''} size={size} fit={fit} convertDocId={convertDocId} onCreate={(p) => void open(p)} />
         <div className="kw-kp-tpl">
           <h3>Start from a template</h3>
           <p className="kw-ds-hint">Original layouts with example text to replace. Everything stays editable and works offline.</p>

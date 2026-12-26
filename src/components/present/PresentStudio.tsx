@@ -33,6 +33,8 @@ import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
+import { CheckPanel } from './CheckPanel';
+import { AssistPanel } from './AssistPanel';
 import { drawDataBlock, isDataBlock } from '../../lib/design/dataBlock';
 import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
 import { PLACEHOLDER as PROMPTS, addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
@@ -57,7 +59,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [snapping, setSnapping] = useState(true);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
-  const [side, setSide] = useState<'insert' | 'layers'>('insert');
+  const [side, setSide] = useState<'insert' | 'layers' | 'check' | 'assist'>('insert');
   const [status, setStatus] = useState('');
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
@@ -382,9 +384,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       </div>
       <div className="kw-kp-main">
         <SlidePanel p={p} activeId={slide.id} selected={slideSel} onSelect={selectSlide} cmd={cmd} onFocus={() => setArea('slides')} />
-        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert and layers" onMouseDown={() => setArea('canvas')}>
+        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, check and assist" onMouseDown={() => setArea('canvas')}>
           <div className="kw-ds-tabs" role="tablist">
-            {([['insert', 'Insert'], ['layers', 'Layers']] as const).map(([id, label]) =>
+            {([['insert', 'Insert'], ['layers', 'Layers'], ['check', 'Check'], ['assist', 'Assist']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
           {side === 'insert' ? (
@@ -403,7 +405,11 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
                   setStatus(`Added a ${g.name.toLowerCase()}. Edit its data on the right.`);
                 }} />
             </>
-          ) : <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />}
+          ) : side === 'layers' ? <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />
+            : side === 'check' ? <CheckPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
+              goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
+              : <AssistPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus} fit={(n) => fitText(n, measure)}
+                goTo={(id) => { setSelectedSlides([id]); goTo(id); }} />}
         </aside>
         <nav className="kw-ks-rail" aria-label="Drawing tools" onMouseDown={() => setArea('canvas')}>
           <div role="radiogroup" aria-label="Tools">

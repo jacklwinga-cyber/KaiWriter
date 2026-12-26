@@ -45,7 +45,7 @@ interface MainLayoutProps {
   onExportPdf?: (mode?: 'print' | 'export') => void;
   onRequestUpgrade?: () => void;
   onOpenVersionHistory?: () => void;
-  onConvert?:()=>void;onShare?:()=>void;onSendExport?:()=>void;shareReady?:boolean;shareError?:string;
+  onConvert?:()=>void;onMakePresentation?:()=>void;onShare?:()=>void;onSendExport?:()=>void;shareReady?:boolean;shareError?:string;
   onExportReview?:()=>void;
   onOpenImport?:()=>void;
   onOpenLibrary?:()=>void;
@@ -76,7 +76,7 @@ export function MainLayout({
   onExportTxt, onExportFormat,
   onExportPdf,
   onRequestUpgrade,
-  onOpenVersionHistory, onConvert, onShare, onSendExport, shareReady=true, shareError, onExportReview, onOpenImport, onOpenLibrary, onCheckDocument,
+  onOpenVersionHistory, onConvert, onMakePresentation, onShare, onSendExport, shareReady=true, shareError, onExportReview, onOpenImport, onOpenLibrary, onCheckDocument,
 }: MainLayoutProps) {
   const { user } = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -237,6 +237,7 @@ export function MainLayout({
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('html');}}>Export web document (.html)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('md');}}>Export Markdown (.md)…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportFormat?.('rtf');}}>Export Rich Text (.rtf)…</button>
+                    {onMakePresentation&&<button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onMakePresentation();}}>Make a presentation from this document…</button>}
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onSendExport?.();}}>Send &amp; Export…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onShare?.();}}>Share…</button>
                     <button type="button" className={styles.fileMenuItem} onClick={()=>{setIsFileMenuOpen(false);onExportReview?.();}}>Save review copy…</button>

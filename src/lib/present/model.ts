@@ -31,6 +31,8 @@ export interface SlideMeta {
   advanceAfter: number;
   /** What the layout's objects are for (title, body, picture…), keyed by object id; themes and layout changes use it. */
   roles?: Record<string, SlideRole>;
+  /** Figures on the slide that came from an AI reply and were not in what was sent: listed by the review until checked. */
+  check?: string[];
 }
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
@@ -286,6 +288,8 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     };
     const roles = rolesOf(m.roles, a);
     if (roles) slides[a.id].roles = roles;
+    const check = Array.isArray(m.check) ? m.check.filter((c): c is string => typeof c === 'string').map((c) => c.slice(0, 60)).slice(0, 30) : [];
+    if (check.length) slides[a.id].check = check;
   }
   const ids = new Set(deck.artboards.map((a) => a.id));
   const sections: Section[] = (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)

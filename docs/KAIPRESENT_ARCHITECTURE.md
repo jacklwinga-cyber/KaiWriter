@@ -129,6 +129,24 @@ scatter, combination, waterfall, Gantt, timeline and KPI chart types, rotated ta
 slide. PowerPoint, Keynote and Google Slides have **not** been tested: only LibreOffice was
 available. The PPTX export option says nothing about other applications for that reason.
 
+## 4d. Milestone 4 — status (Kai AI and offline intelligence)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Plan from an idea, on this device: reads slide count, purpose and topics from a description, plans the slides, and puts [bracketed] placeholders where facts are needed. No prices, dates or results are made up | Implemented and verified | Unit tests (an 8-slide bathroom brief gives 8 planned slides with no figures outside brackets); browser test |
+| Plan from a document: a KaiWriter document or a file (Word, PDF, Markdown, text and more), in 7 kinds (executive, detailed, teaching, proposal, visual, sales, client). Headings become slides, and tables become tables or charts. Pictures come along with their alt text, and the full text goes into the speaker notes with a source line. The document is only read | Implemented and verified | Unit tests; browser test with a Markdown file |
+| Outline editor: change kind, title, points, table rows and notes; reorder, add and remove slides before any are made | Implemented and verified | Browser test (rename, remove a slide, make 7 slides) |
+| “Make a presentation from this document…” in the document editor's File menu | Implemented | Type-checked; opens the planner with the document chosen. Not yet in a browser test |
+| Layout engine: picks a layout from the content (picture, figures, comparison, timeline, table, chart, quote), fits text to its box and removes empty boxes | Implemented and verified | Unit tests; slides inspected in screenshots |
+| Slide review (Check tab): placeholders, cut-off text, text off the slide, overlaps, contrast (WCAG), too much text, small text, empty picture frames, missing fonts, unchecked AI figures; go to the item, ignore | Implemented and verified | Unit tests; browser test |
+| Proofreading on slides and speaker notes (selected boxes, slide, notes, whole presentation), UK English by default, US optional, apply, dismiss, add to dictionary. Each fix is undoable and keeps the text styling | Implemented and verified | Browser test: “Allways” corrected, then undone |
+| Thesaurus: look up a word and use a synonym in the selected text box | Implemented | Type-checked; reuses the tested KaiLexicon thesaurus. Not yet in a browser test |
+| Offline assistant (Assist tab): speaker notes from the slide, layout suggestion, split a crowded slide, summary slide; each previewed before Apply | Implemented and verified | Unit tests; browser test (notes previewed, applied, undone) |
+| Kai AI first-party service | **Not available**, and the app says so | No such service exists yet; the tested neural model was not shipped (see the KaiProofread neural evaluation) |
+| Optional AI with the person's own key (Anthropic or OpenAI): plan a presentation; improve, rewrite, shorten, expand, simplify, change tone, write notes, translate, correct, or offer an alternative for a slide. It shows exactly what will be sent, asks consent, previews before and after, and Accept/Reject is undoable. Replies are checked (plain text only, only the boxes that were sent). Figures the AI added are flagged, and the review lists them until checked | Implemented; tested with a stand-in AI service only | Unit tests with a fake client. **No real AI request was made**: no key was used in testing |
+| Usage controls: daily request limit (default 20, 0 turns AI off), at least 8 s between requests, the same request within 30 minutes reuses the answer, a history of the last 50, and token figures clearly marked as estimates. No AI request comes from typing, moving or resizing, and nothing falls back to another service automatically | Implemented and verified | Unit tests |
+| Theme colours: muted text in 5 built-in themes was below the 4.5 : 1 contrast guideline and has been darkened slightly (new presentations only; saved ones keep their colours) | Fixed | Unit test checks every theme |
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |
@@ -140,9 +158,13 @@ available. The PPTX export option says nothing about other applications for that
 | 7 | Export an editable PowerPoint file and check it opens | **Partly pass**: opens and looks right in LibreOffice; PowerPoint, Keynote and Google Slides not available to test |
 | 8 | Export a professional PDF and inspect every page | **Pass**: renovation template, 7 pages at 960 × 540 pt, every page viewed, fonts embedded |
 | 9 | Presentation playback without an internet connection | **Pass**: browser set offline, all 7 slides played |
-| 14 | Existing document, design and export workflows still work | **Pass**: all unit tests (1,577) and the KaiPresent browser tests pass |
+| 4 | Turn a KaiWriter document into a presentation | **Pass** for a Markdown file in the browser test, and for Word-structured content in unit tests; the File-menu route is not yet browser-tested |
+| 5 | Plan a presentation from an idea, offline | **Pass** (browser test; no request to any AI service was made) |
+| 12 | Proofread slides and speaker notes | **Pass** (browser test: a fix applied and undone) |
+| 14 | Existing document, design and export workflows still work | **Pass**: all unit tests (1,600) and all 7 KaiPresent browser tests pass |
 | 10 | Brand profile applied to a presentation (colours, fonts, logo) | **Partly pass**: brand theme and logo are built and unit tested, not yet in a browser test with a real brand profile |
-| 3–5, 10–12, 15 | | Not started (later milestones) |
+| 3, 11, 15 | | Not started (later milestones) |
+| AI with a real key | | **Not tested**: needs your own key; only a stand-in service was used |
 
 ## 6. Decisions waiting for approval
 - The name KaiPresent and the `.kaipresent` extension.

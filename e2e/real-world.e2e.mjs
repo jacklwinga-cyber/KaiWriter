@@ -888,3 +888,81 @@ test('KaiPresent files: open a PowerPoint file as a new presentation, then save 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent planning: an idea and a document become editable slides on this device, with nothing sent to an AI service', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Describe the presentation').fill('An eight-slide client presentation for a bathroom renovation, showing the existing bathroom, proposed design, materials, scope of work, timeline and quotation.');
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  const review = page.getByLabel('Review the plan');
+  await review.waitFor();
+  assert.equal(await review.locator('.kw-kp-outline-slide').count(), 8);
+  assert.equal(await page.getByLabel('Slide 8 title').inputValue(), 'Next steps');
+  // Change the plan before any slides are made.
+  await page.getByLabel('Slide 2 title').fill('The bathroom today');
+  await page.getByRole('button', { name: 'Remove slide 5' }).click();
+  await page.getByRole('button', { name: 'Make 7 slides' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 7);
+  // The review lists the placeholders still to fill in.
+  await page.getByRole('tab', { name: 'Check' }).click();
+  await page.locator('.kw-kp-issues li').first().waitFor();
+  assert.ok(await page.locator('.kw-kp-issues li').filter({ hasText: 'Placeholder' }).count() >= 3);
+
+  // From a document: a Markdown file with a heading, a list and a table.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From a document' }).click();
+  await page.getByLabel('Choose a document file to convert').setInputFiles({ name: 'kitchen.md', mimeType: 'text/markdown', buffer: Buffer.from(
+    '# Kitchen refit proposal\n\nA new kitchen for the Patel family.\n\n## Scope of works\n\n- Strip out the old units\n- Fit new units and worktops\n- Tile the splashback\n\n## Costs\n\n| Item | Cost |\n| --- | --- |\n| Units | £6,200 |\n| Worktops | £2,100 |\n\n## Programme\n\nWork starts in the first week of March and takes three weeks.\n') });
+  await page.getByText('Using kitchen.md.').waitFor();
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  await review.waitFor();
+  const titles = await review.locator('.kw-kp-outline-head input').evaluateAll((els) => els.map((e) => e.value));
+  assert.ok(titles.includes('Scope of works') && titles.includes('Costs'), titles.join(' | '));
+  assert.match(await review.locator('textarea[aria-label$="table rows"]').first().inputValue(), /£6,200/);
+  await review.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  assert.deepEqual(aiCalls, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent check and assist: proofread a slide and apply a fix, speaker notes from the slide, then undo', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Describe the presentation').fill('A three-slide talk about site safety covering ladders and dust');
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  await page.getByLabel('Slide 2 title').fill('Ladders');
+  await page.getByLabel('Slide 2 points').fill('Allways check the feet\nKeep three points of contact');
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(1).click();
+  await page.getByRole('tab', { name: 'Check' }).click();
+  await page.getByLabel('What to proofread').selectOption('slide');
+  await page.getByRole('button', { name: 'Proofread' }).click();
+  const fix = page.getByRole('button', { name: 'Change “Allways” to “Always”' });
+  await fix.waitFor({ timeout: 30000 });
+  await fix.click();
+  await page.locator('.kw-ds-canvas').getByText('Always check the feet').first().waitFor();
+  // Speaker notes made from the slide's own points, previewed first.
+  await page.getByRole('tab', { name: 'Assist' }).click();
+  await page.getByRole('button', { name: 'Speaker notes from this slide' }).click();
+  await page.getByRole('region', { name: 'Preview' }).getByText('2. Keep three points of contact').waitFor();
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Apply' }).click();
+  await page.getByText(/Added the speaker notes/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.locator('.kw-ds-canvas').getByText('Allways check the feet').first().waitFor();
+  // The AI layers are described honestly and nothing is sent without a key and consent.
+  assert.ok(await page.getByText('Not available for KaiPresent yet.').isVisible());
+  assert.deepEqual(errors, []);
+  await context.close();
+});

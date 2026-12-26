@@ -19,12 +19,12 @@ export const PLACEHOLDER: Record<string, string> = {
 };
 
 export const THEMES: Theme[] = [
-  { id: 'clean', name: 'Clean', background: '#FFFFFF', text: '#1F2933', heading: '#102A43', accent: '#2F6FED', muted: '#7B8794', headingFont: 'Inter', bodyFont: 'Inter' },
+  { id: 'clean', name: 'Clean', background: '#FFFFFF', text: '#1F2933', heading: '#102A43', accent: '#2F6FED', muted: '#6B7581', headingFont: 'Inter', bodyFont: 'Inter' },
   { id: 'slate', name: 'Slate (dark)', background: '#14202E', text: '#D9E2EC', heading: '#FFFFFF', accent: '#3EBD93', muted: '#829AB1', headingFont: 'Inter', bodyFont: 'Inter' },
-  { id: 'ivory', name: 'Ivory serif', background: '#FBF7EF', text: '#3B3326', heading: '#1F1A12', accent: '#A4622B', muted: '#8C7F6B', headingFont: 'Tinos', bodyFont: 'Arimo' },
-  { id: 'forest', name: 'Forest', background: '#F4F7F3', text: '#26332A', heading: '#183A27', accent: '#2F855A', muted: '#6B7F70', headingFont: 'Caladea', bodyFont: 'Carlito' },
-  { id: 'sunrise', name: 'Sunrise', background: '#FFF8F3', text: '#3A2A28', heading: '#7A1E2C', accent: '#E8743B', muted: '#9A817B', headingFont: 'Inter', bodyFont: 'Arimo' },
-  { id: 'mono', name: 'Monochrome', background: '#FFFFFF', text: '#222222', heading: '#000000', accent: '#000000', muted: '#777777', headingFont: 'Arimo', bodyFont: 'Arimo' },
+  { id: 'ivory', name: 'Ivory serif', background: '#FBF7EF', text: '#3B3326', heading: '#1F1A12', accent: '#A4622B', muted: '#7A6E5D', headingFont: 'Tinos', bodyFont: 'Arimo' },
+  { id: 'forest', name: 'Forest', background: '#F4F7F3', text: '#26332A', heading: '#183A27', accent: '#2F855A', muted: '#617466', headingFont: 'Caladea', bodyFont: 'Carlito' },
+  { id: 'sunrise', name: 'Sunrise', background: '#FFF8F3', text: '#3A2A28', heading: '#7A1E2C', accent: '#E8743B', muted: '#816C67', headingFont: 'Inter', bodyFont: 'Arimo' },
+  { id: 'mono', name: 'Monochrome', background: '#FFFFFF', text: '#222222', heading: '#000000', accent: '#000000', muted: '#757575', headingFont: 'Arimo', bodyFont: 'Arimo' },
 ];
 export const DEFAULT_THEME = THEMES[0];
 export const themeOfPresentation = (p: Presentation): Theme => p.theme ?? DEFAULT_THEME;
