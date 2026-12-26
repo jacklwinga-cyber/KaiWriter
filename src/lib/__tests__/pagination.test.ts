@@ -73,3 +73,36 @@ describe('flowPages', () => {
     expect(flow.pages).toBe(3);
   });
 });
+
+describe('flowPages: tables', () => {
+  const C = 1000;
+  const S = 1100;
+  const rows = (n: number, h: number) => Array.from({ length: n }, (_, i) => ({ top: i * h, bottom: (i + 1) * h }));
+  const table = (top: number, n: number, h: number) => ({ top, bottom: top + n * h, splittable: true, minPerPage: 1, minFirst: 2 });
+
+  it('breaks a table of tall rows between rows when only one row fits on each page', () => {
+    // Three 600-tall rows starting at the top of page 1: one row per page, never across the gap.
+    const flow = flowPages([table(0, 3, 600)], C, S, () => rows(3, 600));
+    expect(flow.splits.get(0)?.map((s) => s.at)).toEqual([600, 1200]);
+    expect(flow.pages).toBe(3);
+  });
+
+  it('moves a table whose heading row would be left alone at the bottom of a page', () => {
+    const flow = flowPages([{ top: 0, bottom: 900 }, table(900, 5, 60)], C, S, () => rows(5, 60));
+    expect(flow.pushes.get(1)).toBe(200);
+    expect(flow.splits.get(1)).toBeUndefined();
+  });
+
+  it('splits after the heading and one row when two rows fit', () => {
+    const flow = flowPages([{ top: 0, bottom: 870 }, table(870, 5, 60)], C, S, () => rows(5, 60));
+    expect(flow.splits.get(1)?.[0].at).toBe(120);
+  });
+});
+
+describe('flowPages: tall table rows lower on a page', () => {
+  it('breaks after the first row when the heading and a row together are taller than a page', () => {
+    const rows = Array.from({ length: 3 }, (_, i) => ({ top: i * 650, bottom: (i + 1) * 650 }));
+    const flow = flowPages([{ top: 0, bottom: 137 }, { top: 137, bottom: 137 + 1950, splittable: true, minPerPage: 1, minFirst: 2 }], 1000, 1100, (i) => (i === 1 ? rows : []));
+    expect(flow.splits.get(1)?.map((s) => s.at)).toEqual([650, 1300]);
+  });
+});
