@@ -7,6 +7,7 @@
  * a picture of itself, and every such change is listed in the report. The whole presentation is
  * never flattened to pictures.
  */
+import { EFFECTS, liveAnimations } from './animation';
 import type PptxGenJS from 'pptxgenjs';
 import { type DesignNode, type ImageNode, type PathNode, type ShapeNode, type TextNode, type PathPoint } from '../design/model';
 import { polygonPoints } from '../design/model';
@@ -239,6 +240,9 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
     if (meta.hidden) slide.hidden = true;
     for (const n of a.children) await place(slide, n, `Slide ${i + 1}`);
     if (meta.notes.trim()) slide.addNotes(meta.notes);
+    const anims = liveAnimations(meta.animations, a);
+    if (anims.length) report.push(`Slide ${i + 1}: its ${anims.length} animation${anims.length === 1 ? '' : 's'} (${[...new Set(anims.map((x) => EFFECTS[x.effect].label.toLowerCase()))].join(', ')}) ${anims.length === 1 ? 'is' : 'are'} not included; the objects appear with the slide.`);
+    if (meta.transition === 'rise') report.push(`Slide ${i + 1}: PowerPoint has no “rise” transition, so it fades in instead.`);
   }
   const nonStandard = [...fonts].filter((f) => !STANDARD_FONTS.has(f.trim().toLowerCase()));
   if (nonStandard.length) report.push(`Fonts used that may not be installed where the file is opened: ${nonStandard.join(', ')}. PowerPoint shows a similar font in their place.`);
@@ -248,7 +252,8 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
   return { name: fileName(p, 'pptx'), blob: new Blob([out.slice().buffer], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), report };
 }
 
-const TRANSITION_XML: Record<string, string> = { fade: '<p:fade/>', push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>' };
+/** PowerPoint's own transitions; KaiPresent's “rise” has no equivalent and is written as a fade (and reported). */
+const TRANSITION_XML: Record<string, string> = { fade: '<p:fade/>', dissolve: '<p:dissolve/>', push: '<p:push dir="l"/>', cover: '<p:cover dir="l"/>', wipe: '<p:wipe dir="r"/>', zoom: '<p:zoom/>', rise: '<p:fade/>' };
 /** Writes each slide's transition and automatic timing, which PptxGenJS has no option for. */
 export async function withTransitions(bytes: Uint8Array, metas: SlideMeta[]): Promise<Uint8Array> {
   if (!metas.some((m) => m.transition !== 'none' || m.advanceAfter > 0)) return bytes;

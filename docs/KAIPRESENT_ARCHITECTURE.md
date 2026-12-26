@@ -114,7 +114,7 @@ choice, hyperlinks and highlights in slide text.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Slideshow: full screen, keys, black/white screen, slide grid, hidden slides skipped, end screen, timed advance, transitions (fade, push, wipe, zoom; none when reduced motion is on) | Implemented and verified | Browser test; offline run of the renovation template (all 7 slides, no network) |
+| Slideshow: full screen, keys, black/white screen, slide grid, hidden slides skipped, end screen, timed advance, transitions (fade, push, wipe, zoom; none when reduced motion is on) | Implemented and verified, **corrected in M5**: in M3 every transition except “none” actually played as a fade, and the test only checked that a transition was set. M5 draws each one properly (see §4e) | Browser test; offline run of the renovation template (all 7 slides, no network) |
 | Presenter view: current and next slide, notes, timer, in a second window | Implemented and verified | Browser test |
 | PDF export (vector text, embedded fonts), handout, outline, PNG/JPEG pictures | Implemented and verified | 7-page PDF inspected page by page; fonts embedded (`pdffonts`) |
 | `.kaipresent` file: ZIP with the presentation and its pictures stored once; size, path and ratio checks; always opens as a new copy | Implemented and verified | Unit tests, browser test (save, reopen) |
@@ -147,6 +147,20 @@ available. The PPTX export option says nothing about other applications for that
 | Usage controls: daily request limit (default 20, 0 turns AI off), at least 8 s between requests, the same request within 30 minutes reuses the answer, a history of the last 50, and token figures clearly marked as estimates. No AI request comes from typing, moving or resizing, and nothing falls back to another service automatically | Implemented and verified | Unit tests |
 | Theme colours: muted text in 5 built-in themes was below the 4.5 : 1 contrast guideline and has been darkened slightly (new presentations only; saved ones keep their colours) | Fixed | Unit test checks every theme |
 
+## 4e. Milestone 5 — status (in progress)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Transitions drawn properly: fade, dissolve, push, slide in (cover), wipe, zoom and rise; the previous slide stays on screen while the next one comes in; none with reduced motion | Implemented and verified | Browser test catches the push half-way (both slides on screen); screenshot checked |
+| Transitions in PowerPoint files: dissolve and cover written as PowerPoint's own; “rise” has no PowerPoint equivalent, so it is written as a fade and the export report says so. Imported files map PowerPoint's dissolve, cover, split, strips, wheel and others to the nearest KaiPresent transition | Implemented and verified | Unit tests read the slide XML |
+| Object animations (Animate tab): entrance (appear, fade, fly in, zoom, rise), emphasis (pulse, spin, grow), motion (move along a line), exit (disappear, fade out, fly out); start on click, with or after the previous; duration, delay, direction; reorder and remove; preview | Implemented and verified | Unit tests; browser test (add, preview, reopen, play) |
+| Slideshow plays animations click by click; Back undoes the last click; going back to a slide shows it finished; timed advance waits for the last animation; the counter shows the clicks left. Each animated object is drawn on its own layer, in the slide's drawing order | Implemented and verified | Browser test checks which layers are shown after each click; screenshots checked |
+| Reduced motion: movement becomes a short fade and emphasis effects do not play | Implemented and verified | Unit test |
+| Animations are kept with their objects when slides are copied, and dropped when their object is deleted | Implemented and verified | Unit tests |
+| Animations in PowerPoint files | **Not included yet**: the export report lists each slide that loses its animations, and the objects simply appear with the slide | Unit test checks the report |
+| KaiPresent in the KaiWriter side panel, near the top, labelled KaiPresent; the side panel can be placed left, right, top or bottom and remembers the choice on this device | Implemented and verified | Browser test; screenshots in all four positions |
+| Diagrams, master and theme editor, presenter view on a second screen, accessibility checks | Not started yet | |
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |
@@ -161,7 +175,7 @@ available. The PPTX export option says nothing about other applications for that
 | 4 | Turn a KaiWriter document into a presentation | **Pass** for a Markdown file in the browser test, and for Word-structured content in unit tests; the File-menu route is not yet browser-tested |
 | 5 | Plan a presentation from an idea, offline | **Pass** (browser test; no request to any AI service was made) |
 | 12 | Proofread slides and speaker notes | **Pass** (browser test: a fix applied and undone) |
-| 14 | Existing document, design and export workflows still work | **Pass**: all unit tests (1,600) and all 7 KaiPresent browser tests pass |
+| 14 | Existing document, design and export workflows still work | **Pass**: all unit tests (1,611) and all KaiPresent browser tests pass |
 | 10 | Brand profile applied to a presentation (colours, fonts, logo) | **Partly pass**: brand theme and logo are built and unit tested, not yet in a browser test with a real brand profile |
 | 3, 11, 15 | | Not started (later milestones) |
 | AI with a real key | | **Not tested**: needs your own key; only a stand-in service was used |

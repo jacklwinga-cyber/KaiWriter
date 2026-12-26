@@ -35,6 +35,7 @@ import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
 import { CheckPanel } from './CheckPanel';
 import { AssistPanel } from './AssistPanel';
+import { AnimatePanel } from './AnimatePanel';
 import { drawDataBlock, isDataBlock } from '../../lib/design/dataBlock';
 import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
 import { PLACEHOLDER as PROMPTS, addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
@@ -59,7 +60,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [snapping, setSnapping] = useState(true);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
-  const [side, setSide] = useState<'insert' | 'layers' | 'check' | 'assist'>('insert');
+  const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
   const [status, setStatus] = useState('');
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
@@ -384,9 +385,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       </div>
       <div className="kw-kp-main">
         <SlidePanel p={p} activeId={slide.id} selected={slideSel} onSelect={selectSlide} cmd={cmd} onFocus={() => setArea('slides')} />
-        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, check and assist" onMouseDown={() => setArea('canvas')}>
+        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, animate, check and assist" onMouseDown={() => setArea('canvas')}>
           <div className="kw-ds-tabs" role="tablist">
-            {([['insert', 'Insert'], ['layers', 'Layers'], ['check', 'Check'], ['assist', 'Assist']] as const).map(([id, label]) =>
+            {([['insert', 'Insert'], ['layers', 'Layers'], ['animate', 'Animate'], ['check', 'Check'], ['assist', 'Assist']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
           {side === 'insert' ? (
@@ -406,6 +407,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
                 }} />
             </>
           ) : side === 'layers' ? <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />
+            : side === 'animate' ? <AnimatePanel p={p} slide={slide} selection={liveSelection} change={change} select={setSelection} status={setStatus} />
             : side === 'check' ? <CheckPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
               goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
               : <AssistPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus} fit={(n) => fitText(n, measure)}

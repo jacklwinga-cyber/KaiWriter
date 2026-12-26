@@ -23,6 +23,7 @@ import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
   CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, X, Presentation,
+  PanelLeft,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
@@ -58,6 +59,12 @@ import { useSearchPalette } from '../components/ui/useSearchPalette';
 const PresentationsHome = lazy(() => import('../components/present/PresentationsHome').then((m) => ({ default: m.PresentationsHome })));
 const LogoStudio = lazy(() => import('../components/ui/LogoStudio').then((m) => ({ default: m.LogoStudio })));
 
+type PanelSide = 'left' | 'right' | 'top' | 'bottom';
+const PANEL_SIDE_KEY = 'kw.dashboard.panelSide';
+const PANEL_SIDES: Array<[PanelSide, string]> = [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom']];
+function readPanelSide(): PanelSide {
+  try { const v = localStorage.getItem(PANEL_SIDE_KEY); return v === 'right' || v === 'top' || v === 'bottom' ? v : 'left'; } catch { return 'left'; }
+}
 type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present';
 
 function getInitials(name?: string | null): string {
@@ -127,6 +134,10 @@ export function DashboardView() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('blank');
   const [populateSample, setPopulateSample] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // Where the side panel sits: left (the usual place), right, top or bottom. Kept on this device.
+  const [panelSide, setPanelSideState] = useState<PanelSide>(() => readPanelSide());
+  const [panelMenu, setPanelMenu] = useState(false);
+  const setPanelSide = (v: PanelSide) => { setPanelSideState(v); setPanelMenu(false); try { localStorage.setItem(PANEL_SIDE_KEY, v); } catch { /* private mode: still moves for now */ } };
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profileDefaultView, setProfileDefaultView] = useState<'main' | 'signin'>('main');
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -429,7 +440,7 @@ export function DashboardView() {
   });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
-    present:{title:'Presentations',subtitle:'KaiPresent slides, kept privately in this workspace on this device.'},
+    present:{title:'KaiPresent',subtitle:'Presentations and slideshows, kept privately in this workspace on this device.'},
     logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork. Everything stays on this device.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
     home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
@@ -452,8 +463,8 @@ export function DashboardView() {
   const lastEdited = recentDocs.reduce<StoredDocument | undefined>((a, d) => (!a || d.lastModified > a.lastModified ? d : a), undefined);
 
   return (
-    <div className={styles.galleryShell}>
-      <aside className={styles.iconSidebar}>
+    <div className={styles.galleryShell} data-panel={panelSide}>
+      <aside className={styles.iconSidebar} aria-label="Side panel">
         <div className={styles.userBlock}>
           <div className={styles.avatar} title={user?.displayName ?? 'Guest'}>
             {user ? getInitials(user.displayName) : <img src="/icons/icon-192.png" alt="KaiWriter" width="40" height="40"/>}
@@ -486,6 +497,7 @@ export function DashboardView() {
             <Clock size={22} />
             Recents
           </button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
           <button
             type="button"
             className={`${styles.sidebarBtn} ${activeView === 'trash' ? styles.sidebarBtnActive : ''}`}
@@ -497,7 +509,6 @@ export function DashboardView() {
           </button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button><button type="button" className={styles.sidebarBtn} onClick={()=>setTravelOpen(true)} title="Carry your documents on a flash disk in a password-locked file"><Usb size={22}/>Travel mode</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')}><Presentation size={22}/>Presentations</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Brand Studio</button>
         </nav>
 
@@ -613,6 +624,19 @@ export function DashboardView() {
             <User size={20} />
             Account
           </button>
+          <div className={styles.panelPlace}>
+            <button type="button" className={styles.sidebarBtn} onClick={() => setPanelMenu((o) => !o)} aria-expanded={panelMenu} aria-haspopup="true" title="Move this panel to the left, right, top or bottom">
+              <PanelLeft size={20} />
+              Panel
+            </button>
+            {panelMenu && (
+              <div className={styles.panelMenu} role="group" aria-label="Panel position">
+                {PANEL_SIDES.map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={panelSide === id} onClick={() => setPanelSide(id)}>{label}</button>
+                ))}
+              </div>
+            )}
+          </div>
           <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings">
             <Settings size={20} />
           </button>

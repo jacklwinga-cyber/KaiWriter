@@ -781,10 +781,11 @@ test('KaiPresent slideshow: hidden slides are skipped, keys, black screen, prese
   await page.locator('.kw-kp-notes textarea').fill('Mention the underfloor heating.');
   await page.getByRole('button', { name: '▶ Play' }).click();
   const shown = page.locator('.kw-kp-show-slide');
+  const slideLabel = () => shown.evaluate((el) => el.getAttribute('aria-label') ?? el.getAttribute('alt'));
   await shown.waitFor();
-  assert.equal(await shown.getAttribute('alt'), 'Slide 1 of 6: Kitchen and bathroom renovation');
+  assert.equal(await slideLabel(), 'Slide 1 of 6: Kitchen and bathroom renovation');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await shown.getAttribute('alt'), 'Slide 2 of 6: Scope of works', 'the hidden slide was skipped');
+  assert.equal(await slideLabel(), 'Slide 2 of 6: Scope of works', 'the hidden slide was skipped');
   await page.keyboard.press('b');
   assert.equal(await page.locator('.kw-kp-show-black').count(), 1);
   await page.keyboard.press('b');
@@ -794,7 +795,7 @@ test('KaiPresent slideshow: hidden slides are skipped, keys, black screen, prese
   await page.keyboard.press('s');
   await page.keyboard.press('g');
   await page.locator('.kw-kp-show-picker [role=option]').nth(4).click();
-  assert.equal(await shown.getAttribute('alt'), 'Slide 5 of 6: Recent work');
+  assert.equal(await slideLabel(), 'Slide 5 of 6: Recent work');
   await page.keyboard.press('End');
   await page.keyboard.press('ArrowRight');
   await page.getByText('End of slideshow').waitFor();
@@ -963,6 +964,117 @@ test('KaiPresent check and assist: proofread a slide and apply a fix, speaker no
   await page.locator('.kw-ds-canvas').getByText('Allways check the feet').first().waitFor();
   // The AI layers are described honestly and nothing is sent without a key and consent.
   assert.ok(await page.getByText('Not available for KaiPresent yet.').isVisible());
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent animations and transitions: objects enter click by click, Back undoes a click, and the push transition draws both slides', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  // Slide 2: the title flies in on the first click, the list fades in on the second.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByLabel('Transition to this slide').selectOption('push');
+  await page.getByRole('tab', { name: 'Animate' }).click();
+  const title = await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'What you asked for' }).last().boundingBox();
+  await page.mouse.click(title.x + 10, title.y + title.height / 2);
+  await page.getByLabel('Animation to add').selectOption('fly');
+  await page.getByRole('button', { name: 'Add to selected' }).click();
+  await page.getByText(/Added fly in to/).waitFor();
+  const body = await page.locator('.kw-ds-canvas-wrap svg tspan').filter({ hasText: /kitchen/i }).first().boundingBox();
+  await page.mouse.click(body.x + 10, body.y + body.height / 2);
+  await page.getByLabel('Animation to add').selectOption('fade');
+  await page.getByRole('button', { name: 'Add to selected' }).click();
+  assert.equal(await page.locator('.kw-kp-anim').count(), 2);
+  await page.getByText('2 clicks, about 1.1 s of animation.', { exact: false }).waitFor();
+  // The preview plays them.
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Animation preview' }).getByText('Finished.').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  // Reopen: the animations were saved with the slide.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByRole('tab', { name: 'Animate' }).click();
+  assert.equal(await page.locator('.kw-kp-anim').count(), 2);
+
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  const shown = page.locator('.kw-kp-show-slide');
+  await shown.waitFor();
+  await page.keyboard.press('ArrowRight');
+  // The push transition keeps the previous slide on screen while the new one slides in.
+  await page.locator('.kw-kp-slidestage[data-transition=push] .kw-kp-slidestage-out').waitFor({ timeout: 3000 });
+  await page.screenshot({ path: '/home/user/kaipresent-m4/m5-push-transition.png' });
+  await page.locator('.kw-kp-slidestage[data-transition=none]').waitFor({ timeout: 3000 });
+  assert.equal(await shown.getAttribute('aria-label'), 'Slide 2 of 7: What you asked for');
+  await page.getByText('2 / 7 · 2 clicks left').waitFor();
+  const layers = page.locator('.kw-kp-show-slide img.kw-kp-layer');
+  await layers.nth(1).waitFor({ state: 'attached' });
+  const opacities = () => layers.evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)));
+  // Before any click: the title and the list are hidden; the rest of the slide is there.
+  await page.waitForTimeout(300);
+  let o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 2, `two hidden layers before the clicks: ${o}`);
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('2 / 7 · 1 click left').waitFor();
+  await page.waitForTimeout(900);
+  o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 1, `the title came in: ${o}`);
+  await page.screenshot({ path: '/home/user/kaipresent-m4/m5-after-first-click.png' });
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('2 / 7 · 0 clicks left').waitFor();
+  await page.waitForTimeout(800);
+  o = await opacities();
+  assert.ok(o.every((x) => x === 1), `everything is shown: ${o}`);
+  // Back undoes the last click, without leaving the slide.
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('2 / 7 · 1 click left').waitFor();
+  await page.waitForTimeout(200);
+  o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 1, `the list is hidden again: ${o}`);
+  // The next arrow moves on to slide 3 only once every click has played.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await shown.getAttribute('aria-label'), 'Slide 3 of 7: Scope of works');
+  // Going back to slide 2 shows it with all its animations played.
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('2 / 7 · 0 clicks left').waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Dashboard: the side panel moves to the right, top or bottom, stays there after a reload, and KaiPresent is near the top of it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const labels = await page.locator('aside[aria-label="Side panel"] nav button').allInnerTexts();
+  assert.ok(labels.findIndex((t) => t.includes('KaiPresent')) <= 3, `KaiPresent is among the first items: ${labels}`);
+  const panel = page.locator('aside[aria-label="Side panel"]');
+  const main = page.locator('main').first();
+  for (const [side, check] of [
+    ['Right', (p, m) => p.x > m.x],
+    ['Top', (p, m) => p.y + p.height <= m.y + 1 && p.width > 1000],
+    ['Bottom', (p, m) => p.y >= m.y + m.height - 1 && p.width > 1000],
+    ['Left', (p, m) => p.x + p.width <= m.x + 1],
+  ]) {
+    await page.getByTitle('Move this panel to the left, right, top or bottom').click();
+    await page.getByRole('group', { name: 'Panel position' }).getByRole('button', { name: side, exact: true }).click();
+    assert.ok(check(await panel.boundingBox(), await main.boundingBox()), `the panel is on the ${side.toLowerCase()}`);
+  }
+  await page.getByTitle('Move this panel to the left, right, top or bottom').click();
+  await page.getByRole('group', { name: 'Panel position' }).getByRole('button', { name: 'Bottom', exact: true }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.ok((await panel.boundingBox()).y > 600, 'still at the bottom after a reload');
+  await page.getByRole('button', { name: 'KaiPresent presentations' }).click();
+  await page.getByRole('heading', { name: 'KaiPresent' }).first().waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -19,7 +19,8 @@ export const MAX_SLIDES = MAX_ARTBOARDS;
 const MAX_NOTES = 20_000;
 const MAX_SECTIONS = 100;
 
-export type TransitionKind = 'none' | 'fade' | 'push' | 'wipe' | 'zoom';
+import { normalizeAnimations, TRANSITIONS as TRANSITION_LIST, type Animation, type TransitionKind } from './animation';
+export type { TransitionKind } from './animation';
 export interface SlideMeta {
   /** Speaker notes, plain text. */
   notes: string;
@@ -33,6 +34,8 @@ export interface SlideMeta {
   roles?: Record<string, SlideRole>;
   /** Figures on the slide that came from an AI reply and were not in what was sent: listed by the review until checked. */
   check?: string[];
+  /** Object animations, in playing order. */
+  animations?: Animation[];
 }
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
@@ -155,6 +158,11 @@ export function copySlides(p: Presentation, ids: string[]): Array<{ artboard: Ar
       a.children.forEach((n, i) => { const r = meta.roles![n.id]; if (r) roles[children[i].id] = r; });
       meta.roles = roles;
     }
+    // Animations follow their objects to the new ids, and get ids of their own.
+    if (meta.animations) {
+      const to = new Map(a.children.map((n, i) => [n.id, children[i].id]));
+      meta.animations = meta.animations.filter((x) => to.has(x.nodeId)).map((x) => ({ ...x, id: newId(), nodeId: to.get(x.nodeId)! }));
+    }
     for (let i = 0; i < children.length; i++) {
       const m = /-kpm-(footer|number|logo)$/.exec(a.children[i].id);
       if (m) { delete meta.roles?.[children[i].id]; children[i] = { ...children[i], id: `${id}-kpm-${m[1]}` }; (meta.roles ??= {})[children[i].id] = m[1] as SlideRole; }
@@ -251,7 +259,7 @@ export function mergeSlideView(p: Presentation, view: Design): Presentation {
 
 const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
 const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
-const TRANSITIONS: TransitionKind[] = ['none', 'fade', 'push', 'wipe', 'zoom'];
+const TRANSITIONS: TransitionKind[] = TRANSITION_LIST.map((t) => t.id);
 const THUMB = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const ID = /^[\w-]{1,64}$/;
 
@@ -290,6 +298,8 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     if (roles) slides[a.id].roles = roles;
     const check = Array.isArray(m.check) ? m.check.filter((c): c is string => typeof c === 'string').map((c) => c.slice(0, 60)).slice(0, 30) : [];
     if (check.length) slides[a.id].check = check;
+    const animations = normalizeAnimations(m.animations, a);
+    if (animations) slides[a.id].animations = animations;
   }
   const ids = new Set(deck.artboards.map((a) => a.id));
   const sections: Section[] = (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)

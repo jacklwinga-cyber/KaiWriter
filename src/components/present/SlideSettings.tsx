@@ -3,6 +3,7 @@
  * presentation's theme and the items repeated on every slide (footer, slide number, logo).
  * Layout and theme changes show a preview first and can be undone.
  */
+import { TRANSITIONS, type TransitionKind } from '../../lib/present/animation';
 import { useEffect, useState } from 'react';
 import type { Artboard, TextNode } from '../../lib/design/model';
 import { artboardCanvas } from '../../lib/design/designExport';
@@ -74,9 +75,9 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
       <label className="kw-ds-check"><input type="checkbox" checked={meta.hidden} onChange={(e) => { const hidden = e.target.checked; change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), hidden } } })); }} />Hide in the slideshow</label>
       <label>In the slideshow
         <span className="kw-kp-row">
-          <select aria-label="Transition to this slide" value={meta.transition === 'none' ? 'none' : 'fade'}
-            onChange={(e) => { const transition = e.target.value as 'none' | 'fade'; change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), transition } } })); }}>
-            <option value="none">No transition</option><option value="fade">Fade in</option>
+          <select aria-label="Transition to this slide" value={meta.transition}
+            onChange={(e) => { const transition = e.target.value as TransitionKind; change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), transition } } })); }}>
+            {TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
           <select aria-label="When to move on" value={String(meta.advanceAfter)}
             onChange={(e) => { const advanceAfter = Number(e.target.value); change((pp) => ({ ...pp, slides: { ...pp.slides, [slide.id]: { ...metaOf(pp, slide.id), advanceAfter } } })); }}>

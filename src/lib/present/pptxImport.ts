@@ -61,7 +61,12 @@ interface ParaStyle { size: number; colour: string | null; bold: boolean; italic
 function transitionOf(tr: Element | null): SlideMeta['transition'] {
   const k = Array.from(tr?.children ?? []).find((x) => x.localName !== 'sndAc' && x.localName !== 'extLst')?.localName;
   if (!k) return 'none';
-  return k === 'push' || k === 'cover' || k === 'pull' ? 'push' : k === 'wipe' || k === 'split' ? 'wipe' : k === 'zoom' || k === 'newsflash' ? 'zoom' : 'fade';
+  if (k === 'push' || k === 'pull') return 'push';
+  if (k === 'cover') return 'cover';
+  if (k === 'dissolve' || k === 'randomBar' || k === 'checker') return 'dissolve';
+  if (k === 'wipe' || k === 'split' || k === 'strips' || k === 'wedge' || k === 'wheel' || k === 'circle' || k === 'diamond' || k === 'plus') return 'wipe';
+  if (k === 'zoom' || k === 'newsflash') return 'zoom';
+  return 'fade';
 }
 
 /* ---------- Colour ---------- */

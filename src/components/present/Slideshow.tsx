@@ -6,24 +6,10 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Artboard } from '../../lib/design/model';
-import { artboardCanvas } from '../../lib/design/designExport';
 import { metaOf, visibleSlides, type Presentation } from '../../lib/present/model';
-
-/** Slide pictures, keyed by the slide state and size, so going back and forth never redraws. */
-const pictures = new WeakMap<Artboard, Map<string, Promise<string>>>();
-function slidePicture(a: Artboard, w: number): Promise<string> {
-  const h = Math.max(1, Math.round((w * a.h) / a.w));
-  const key = `${w}x${h}`;
-  let m = pictures.get(a);
-  if (!m) { m = new Map(); pictures.set(a, m); }
-  let hit = m.get(key);
-  if (!hit) {
-    hit = artboardCanvas(a, { w, h }).then((c) => c.toDataURL('image/png'));
-    hit.catch(() => m!.delete(key));
-    m.set(key, hit);
-  }
-  return hit;
-}
+import { buildSteps, liveAnimations } from '../../lib/present/animation';
+import { SlideStage } from './SlideStage';
+import { slidePicture } from '../../lib/present/slidePictures';
 
 function SlideImage({ slide, width, label, className }: { slide: Artboard | undefined; width: number; label: string; className?: string }) {
   const [shown, setShown] = useState<{ slide: Artboard; w: number; url: string } | null>(null);
@@ -62,14 +48,38 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   const reduced = useMemo(() => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const slide = slides[i] as Artboard | undefined;
   const ended = i >= slides.length;
+  // Object animations: step 0 plays as the slide appears, each later step on a click.
+  const anims = useMemo(() => (slide ? liveAnimations(metaOf(p, slide.id).animations, slide) : []), [p, slide]);
+  const steps = useMemo(() => buildSteps(anims), [anims]);
+  const [step, setStep] = useState(0);
+  const [instant, setInstant] = useState(false);
+  const [stepDone, setStepDone] = useState(false);
+  const [shown, setShown] = useState(0); // how many slides have been shown, so the first one has no transition
 
   const exit = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     onExit(slides[Math.min(i, slides.length - 1)]?.id ?? null);
   }, [i, onExit, slides]);
-  const go = useCallback((n: number) => { setScreen('slide'); setPicker(false); setI(Math.max(0, Math.min(slides.length, n))); }, [slides.length]);
-  const next = useCallback(() => { if (screen !== 'slide') { setScreen('slide'); return; } if (ended) exit(); else go(i + 1); }, [ended, exit, go, i, screen]);
-  const prev = useCallback(() => { if (screen !== 'slide') { setScreen('slide'); return; } go(i - 1); }, [go, i, screen]);
+  /** Goes to a slide, at its start, or with all its animations played (going back). */
+  const go = useCallback((n: number, atEnd = false) => {
+    setScreen('slide'); setPicker(false);
+    const to = Math.max(0, Math.min(slides.length, n));
+    const target = slides[to];
+    const last = target ? buildSteps(liveAnimations(metaOf(p, target.id).animations, target)).length - 1 : 0;
+    setStep(atEnd ? last : 0); setInstant(atEnd); setStepDone(false); setShown((c) => c + 1);
+    setI(to);
+  }, [slides, p]);
+  const next = useCallback(() => {
+    if (screen !== 'slide') { setScreen('slide'); return; }
+    if (ended) { exit(); return; }
+    if (step < steps.length - 1) { setStep(step + 1); setInstant(false); setStepDone(false); return; }
+    go(i + 1);
+  }, [ended, exit, go, i, screen, step, steps.length]);
+  const prev = useCallback(() => {
+    if (screen !== 'slide') { setScreen('slide'); return; }
+    if (!ended && step > 0) { setStep(step - 1); setInstant(true); return; }
+    if (i > 0) go(i - 1, true);
+  }, [ended, go, i, screen, step]);
 
   const exitRef = useRef(exit);
   useEffect(() => { exitRef.current = exit; });
@@ -90,10 +100,10 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   // Automatic advance: the slide's own timing, paused while a black or white screen or the picker shows.
   const after = slide ? metaOf(p, slide.id).advanceAfter : 0;
   useEffect(() => {
-    if (!after || paused || screen !== 'slide' || picker || ended) return;
+    if (!after || paused || screen !== 'slide' || picker || ended || step < steps.length - 1 || !(stepDone || instant)) return;
     const t = window.setTimeout(() => go(i + 1), after * 1000);
     return () => window.clearTimeout(t);
-  }, [after, paused, screen, picker, ended, go, i]);
+  }, [after, paused, screen, picker, ended, go, i, step, steps.length, stepDone, instant]);
 
   // Draw the next slide ahead of time.
   const slideW = presenter ? Math.round(size.w * 0.62 * devicePixelRatio) : Math.round(Math.min(size.w, (size.h * (slide?.w ?? 16)) / (slide?.h ?? 9)) * devicePixelRatio);
@@ -131,12 +141,12 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   }
 
   const label = slide ? `Slide ${i + 1} of ${slides.length}: ${slide.name}` : 'End of slideshow';
-  const counter = ended ? `End · ${slides.length} slides` : `${i + 1} / ${slides.length}`;
+  const counter = ended ? `End · ${slides.length} slides` : `${i + 1} / ${slides.length}${steps.length > 1 ? ` · ${steps.length - 1 - step} click${steps.length - 1 - step === 1 ? '' : 's'} left` : ''}`;
   const controls = (
     <div className={`kw-kp-show-bar${chrome || presenter ? '' : ' is-hidden'}`} role="toolbar" aria-label="Slideshow controls" onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={prev} aria-label="Previous slide" disabled={i === 0 && screen === 'slide'}>‹</button>
+      <button type="button" onClick={prev} aria-label="Previous" disabled={i === 0 && step === 0 && screen === 'slide'}>‹</button>
       <span aria-live="polite">{counter}</span>
-      <button type="button" onClick={next} aria-label={ended ? 'End the slideshow' : 'Next slide'}>›</button>
+      <button type="button" onClick={next} aria-label={ended ? 'End the slideshow' : 'Next'}>›</button>
       <button type="button" onClick={() => setPicker((v) => !v)} aria-expanded={picker} title="All slides (G)">Slides</button>
       <button type="button" onClick={() => setScreen((s) => (s === 'black' ? 'slide' : 'black'))} aria-pressed={screen === 'black'} title="Black screen (B)">Black</button>
       <button type="button" onClick={() => setScreen((s) => (s === 'white' ? 'slide' : 'white'))} aria-pressed={screen === 'white'} title="White screen (W)">White</button>
@@ -148,7 +158,10 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   );
   const stage = screen !== 'slide'
     ? <div className={`kw-kp-show-${screen}`} role="img" aria-label={screen === 'black' ? 'Black screen' : 'White screen'} />
-    : <SlideImage key={reduced ? undefined : slide?.id ?? 'end'} slide={slide} width={slideW} label={label} className={`kw-kp-show-slide${!reduced && slide && metaOf(p, slide.id).transition !== 'none' ? ' is-fade' : ''}`} />;
+    : slide
+      ? <SlideStage slide={slide} anims={anims} step={step} instant={instant} width={slideW} label={label} reduced={reduced}
+          transition={metaOf(p, slide.id).transition} from={shown > 0 ? slide : null} onStepDone={() => setStepDone(true)} className="kw-kp-show-slide" />
+      : <SlideImage slide={undefined} width={slideW} label={label} className="kw-kp-show-slide" />;
 
   return (
     <div className={`kw-kp-show${presenter ? ' is-presenter' : ''}`} ref={root} tabIndex={-1} role="dialog" aria-label="Slideshow" aria-roledescription="slideshow"

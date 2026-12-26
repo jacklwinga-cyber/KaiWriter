@@ -209,3 +209,50 @@
 .kw-kp-usage summary{cursor:pointer}
 .kw-kp-usage-table{width:100%;border-collapse:collapse;margin:6px 0}
 .kw-kp-usage-table th,.kw-kp-usage-table td{border-bottom:1px solid var(--border-color);padding:3px 4px;text-align:left}
+
+/* ---- Slide stage: transitions and animated layers ---- */
+.kw-kp-slidestage{position:relative;overflow:hidden;display:block;flex:none}
+.kw-kp-show>.kw-kp-slidestage.kw-kp-show-slide{height:auto;width:min(100vw,calc(100vh * var(--kp-ar,1.7778)));max-height:100vh}
+.kw-kp-pres-now .kw-kp-slidestage.kw-kp-show-slide{width:100%;height:auto;max-height:100%}
+.kw-kp-slidestage-in,.kw-kp-slidestage-out{position:absolute;inset:0}
+.kw-kp-layers{position:absolute;inset:0}
+.kw-kp-layer{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;will-change:transform,opacity}
+img.kw-kp-layer{pointer-events:none;user-select:none}
+.kw-kp-slidestage[data-transition=fade] .kw-kp-slidestage-in.is-entering{animation:kp-t-fade .55s ease-out both}
+.kw-kp-slidestage[data-transition=dissolve] .kw-kp-slidestage-in.is-entering{animation:kp-t-dissolve .55s ease-out both}
+.kw-kp-slidestage[data-transition=dissolve] .kw-kp-slidestage-out{animation:kp-t-dissolve-out .55s ease-in both}
+.kw-kp-slidestage[data-transition=push] .kw-kp-slidestage-in.is-entering{animation:kp-t-push-in .55s cubic-bezier(.3,.7,.2,1) both}
+.kw-kp-slidestage[data-transition=push] .kw-kp-slidestage-out{animation:kp-t-push-out .55s cubic-bezier(.3,.7,.2,1) both}
+.kw-kp-slidestage[data-transition=cover] .kw-kp-slidestage-in.is-entering{animation:kp-t-push-in .55s cubic-bezier(.3,.7,.2,1) both;box-shadow:-12px 0 30px rgba(0,0,0,.35)}
+.kw-kp-slidestage[data-transition=wipe] .kw-kp-slidestage-in.is-entering{animation:kp-t-wipe .55s ease-in-out both}
+.kw-kp-slidestage[data-transition=zoom] .kw-kp-slidestage-in.is-entering{animation:kp-t-zoom .55s cubic-bezier(.2,.7,.2,1) both}
+.kw-kp-slidestage[data-transition=rise] .kw-kp-slidestage-in.is-entering{animation:kp-t-rise .55s cubic-bezier(.2,.7,.2,1) both}
+.kw-kp-slidestage[data-transition=rise] .kw-kp-slidestage-out{animation:kp-t-sink .55s ease-in both}
+@keyframes kp-t-fade{from{opacity:0}to{opacity:1}}
+@keyframes kp-t-dissolve{from{opacity:0;filter:blur(6px) saturate(.6)}to{opacity:1;filter:none}}
+@keyframes kp-t-dissolve-out{from{opacity:1;filter:none}to{opacity:0;filter:blur(6px)}}
+@keyframes kp-t-push-in{from{transform:translateX(100%)}to{transform:none}}
+@keyframes kp-t-push-out{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes kp-t-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes kp-t-zoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+@keyframes kp-t-rise{from{opacity:0;transform:translateY(8%)}to{opacity:1;transform:none}}
+@keyframes kp-t-sink{from{opacity:1;transform:none}to{opacity:0;transform:scale(.96)}}
+@media (prefers-reduced-motion: reduce){.kw-kp-slidestage-in.is-entering,.kw-kp-slidestage-out{animation:none!important}}
+/* ---- Animate tab ---- */
+.kw-kp-animate{display:flex;flex-direction:column;gap:8px;padding:10px 12px;overflow:auto}
+.kw-kp-animate h3{font-size:14px;margin:0}
+.kw-kp-anims{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.kw-kp-anim{border:1px solid var(--kw-ds-line,rgba(255,255,255,.14));border-left:4px solid #5fd4b4;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+.kw-kp-anim-emphasis{border-left-color:#f0b54a}.kw-kp-anim-motion{border-left-color:#7aa7ff}.kw-kp-anim-exit{border-left-color:#ef7a7a}
+.kw-kp-anim-head{display:flex;gap:4px;align-items:center}
+.kw-kp-anim-head button{background:none;border:1px solid transparent;color:inherit;border-radius:5px;padding:2px 6px;cursor:pointer;font:inherit}
+.kw-kp-anim-head button:hover:not(:disabled){border-color:var(--kw-ds-line,rgba(255,255,255,.25))}
+.kw-kp-anim-head button:disabled{opacity:.35}
+.kw-kp-anim-click{min-width:20px;height:20px;border-radius:10px;background:rgba(95,212,180,.18);font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.kw-kp-anim-name{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.kw-kp-anim-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kw-kp-anim-grid label{display:flex;flex-direction:column;font-size:11px;gap:2px;opacity:.95}
+.kw-kp-anim-grid select,.kw-kp-anim-grid input{min-width:0;width:100%}
+.kw-kp-anim-preview{width:min(780px,100%)}
+.kw-kp-anim-stage{width:100%;border-radius:6px;background:#000}
+.kw-kp-animate>.kw-kp-row:first-of-type select{flex:1 1 100%}
