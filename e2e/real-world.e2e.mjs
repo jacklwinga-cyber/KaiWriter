@@ -804,3 +804,43 @@ test('KaiPresent slideshow: hidden slides are skipped, keys, black screen, prese
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+
+test('KaiPresent files: open a PowerPoint file as a new presentation, then save it as PowerPoint, PDF and a .kaipresent file that opens again', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(new URL('../src/lib/__tests__/fixtures/pptx/powerpoint-template.pptx', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Open it' }).waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.kw-kp-new .kw-kp-ok').innerText(), /4 slides[\s\S]*1 chart/);
+  await page.getByRole('button', { name: 'Open it' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  const dir = mkdtempSync(join(tmpdir(), 'kp-'));
+  const save = async (format) => {
+    await page.getByRole('button', { name: 'Export / share' }).click();
+    await page.getByRole('radio', { name: new RegExp('^' + format) }).first().check();
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+    const to = join(dir, d.suggestedFilename()); await d.saveAs(to);
+    await page.locator('.kw-kp-dialog [role=status]').waitFor();
+    await page.getByRole('button', { name: 'Close' }).click();
+    return to;
+  };
+  const pptx = await JSZip.loadAsync(readFileSync(await save('PowerPoint')));
+  assert.equal(Object.keys(pptx.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length, 4);
+  assert.match(await pptx.file('ppt/slides/slide2.xml').async('string'), /Two new regions/);
+  assert.match(await pptx.file('ppt/notesSlides/notesSlide2.xml').async('string'), /Pause for questions here/);
+  const pdf = readFileSync(await save('PDF'));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  const native = await save('KaiPresent');
+  assert.match(native, /\.kaipresent$/);
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(native);
+  await page.waitForURL(/\/present\//, { timeout: 20000 });
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 4);
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});

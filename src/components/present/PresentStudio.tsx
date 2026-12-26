@@ -31,6 +31,7 @@ import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
+import { ExportDialog } from './ExportDialog';
 import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
 import { addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
 import { fitText } from '../design/fitText';
@@ -60,6 +61,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [recovery, setRecovery] = useState<PresentationDraft | null>(null);
   const [show, setShow] = useState<{ startId?: string; presenter: boolean } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [studioPrefs] = usePrefs();
   // The minimap helps on KaiStudio's large canvas; a slide always fits, so it would only cover the slide.
   const prefs = useMemo(() => ({ ...studioPrefs, minimap: false }), [studioPrefs]);
@@ -258,7 +260,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   // ---- Keyboard ----
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   const onKey = (e: KeyboardEvent) => {
-    if (!p || recovery || show || isTyping(e.target) || editingTextId) return;
+    if (!p || recovery || show || exporting || isTyping(e.target) || editingTextId) return;
     if (e.key === 'F5') { e.preventDefault(); setShow({ startId: e.shiftKey ? activeId : undefined, presenter: false }); return; }
     if (e.target instanceof HTMLElement && !root.current?.contains(e.target) && e.target !== document.body) return;
     const k = e.key.toLowerCase();
@@ -341,12 +343,14 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
         <span className="kw-ds-spacer" />
         <span className={`kw-kp-save is-${saveState}`} role="status" aria-live="polite">{saveText}</span>
         <button type="button" onClick={() => void saveVersionNow()}>Save version</button>
+        <button type="button" onClick={() => setExporting(true)} title="PowerPoint, PDF, pictures, outline or a KaiPresent file">Export / share</button>
         <span className="kw-kp-play" role="group" aria-label="Slideshow">
           <button type="button" className="kw-ds-primary" onClick={() => setShow({ presenter: false })} title="Play from the first slide (F5)">▶ Play</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: false })} title="Play from this slide (Shift+F5)">From this slide</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: true })} title="Your view: the next slide, notes and a timer">Presenter view</button>
         </span>
       </div>
+      {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
       {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}
       {recovery && (
         <div className="kw-ds-recover" role="alert">

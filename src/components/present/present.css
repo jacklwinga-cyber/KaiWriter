@@ -120,3 +120,16 @@
 .kw-kp-pres-clock{display:flex;justify-content:space-between;font-size:18px;font-variant-numeric:tabular-nums}
 .kw-kp-pres-notes{flex:1;overflow:auto;background:#1b222c;border-radius:8px;padding:12px;font-size:18px;line-height:1.5;white-space:pre-wrap}
 @media (prefers-reduced-motion: reduce){.kw-kp-show-slide.is-fade{animation:none}}
+/* ---- Export dialog ---- */
+.kw-kp-modal{position:fixed;inset:0;z-index:1500;background:rgba(5,10,16,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.kw-kp-dialog{background:var(--kw-ds-panel,#1b2430);color:inherit;border-radius:12px;padding:20px 22px;width:min(560px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.kw-kp-dialog h2{margin:0 0 12px;font-size:20px}
+.kw-kp-dialog fieldset{border:0;padding:0;margin:0 0 12px}
+.kw-kp-dialog legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin-bottom:6px}
+.kw-kp-choice{display:flex;gap:10px;align-items:flex-start;padding:6px 4px;border-radius:6px;cursor:pointer}
+.kw-kp-choice:hover{background:rgba(255,255,255,.05)}
+.kw-kp-choice span{display:flex;flex-direction:column}
+.kw-kp-choice small{opacity:.75}
+.kw-kp-dialog-buttons{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.kw-kp-ok{border:1px solid #3c9f7d;background:rgba(60,159,125,.15);border-radius:8px;padding:8px 10px;margin:8px 0}
+.kw-kp-ok ul,.kw-kp-warn ul{margin:6px 0 0;padding-left:18px}

@@ -11,6 +11,23 @@ import { fitText } from '../design/fitText';
 import { SlideThumb } from './SlideThumb';
 import './present.css';
 
+/** Re-encodes a picture the editor can't keep as it is (a GIF, or one that is very large) as a JPEG of at most 3000 px. */
+const shrinkImage = (url: string) => new Promise<string | null>((resolve) => {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext('2d');
+    if (!g) { resolve(null); return; }
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL(url.startsWith('data:image/png') || url.startsWith('data:image/gif') ? 'image/png' : 'image/jpeg', 0.88);
+    resolve(out.length < 12_000_000 ? out : c.toDataURL('image/jpeg', 0.8));
+  };
+  img.onerror = () => resolve(null);
+  img.src = url;
+});
+
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function PresentationsHome() {
@@ -42,6 +59,24 @@ export function PresentationsHome() {
     const s = layoutSlide(base, 'title', 'Slide 1');
     return open({ ...base, deck: { ...base.deck, artboards: [s.artboard] }, slides: { [s.artboard.id]: s.meta } });
   };
+  const [importNote, setImportNote] = useState<{ ok: boolean; text: string; list: string[]; id?: string } | null>(null);
+  // A file always becomes a new presentation; nothing on the device is replaced.
+  const openFile = async (f: File) => {
+    setImportNote({ ok: true, text: `Reading “${f.name}”…`, list: [] });
+    try {
+      const isPptx = /\.pptx$/i.test(f.name) || f.type.includes('presentationml');
+      const r = isPptx
+        ? await (await import('../../lib/present/pptxImport')).readPptxNamed(f, { shrinkImage })
+        : await (await import('../../lib/present/nativeFile')).readNativeFile(f);
+      const saved = await savePresentation(r.presentation);
+      await refresh();
+      const n = saved.deck.artboards.length;
+      if (!r.warnings.length) { navigate(`/present/${saved.id}`); return; }
+      setImportNote({ ok: true, text: `Opened “${f.name}” as a new presentation with ${n} slide${n === 1 ? '' : 's'}. Please check these:`, list: r.warnings, id: saved.id });
+    } catch (e) {
+      setImportNote({ ok: false, text: e instanceof Error ? e.message : 'That file could not be opened.', list: [] });
+    }
+  };
   const measure = useMemo(() => canvasMeasure(), []);
   const fit = useCallback((n: Parameters<typeof fitText>[0]) => fitText(n, measure), [measure]);
   // The templates at the chosen size, for their previews; a fresh copy is made when one is used.
@@ -69,7 +104,21 @@ export function PresentationsHome() {
             <label>Height (px)<input type="number" min={100} max={5000} value={custom.h} onChange={(e) => setCustom({ ...custom, h: Number(e.target.value) })} /></label>
           </div>
         )}
-        <button type="button" className="kw-kp-create" onClick={() => void create()}>Create blank presentation</button>
+        <div className="kw-kp-row">
+          <button type="button" className="kw-kp-create" onClick={() => void create()}>Create blank presentation</button>
+          <label className="kw-ds-filebtn">Open a file…
+            <input type="file" accept=".kaipresent,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="Open a KaiPresent or PowerPoint file"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void openFile(f); }} />
+          </label>
+        </div>
+        <p className="kw-ds-hint">Opening a file makes a new presentation on this device; the file itself is not changed.</p>
+        {importNote && (
+          <div className={importNote.ok ? 'kw-kp-ok' : 'kw-kp-warn'} role={importNote.ok ? 'status' : 'alert'}>
+            {importNote.text}
+            {importNote.list.length > 0 && <ul>{importNote.list.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+            {importNote.id && <button type="button" className="kw-ds-primary" onClick={() => navigate(`/present/${importNote.id}`)}>Open it</button>}
+          </div>
+        )}
         <div className="kw-kp-tpl">
           <h3>Start from a template</h3>
           <p className="kw-ds-hint">Original layouts with example text to replace. Everything stays editable and works offline.</p>
