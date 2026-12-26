@@ -590,3 +590,32 @@ test('a table with very tall rows breaks between rows instead of running through
   }
   await context.close();
 });
+
+test('inserting a table opens Table Design, clicking back into text returns to the tab before, and no tab is cut off', async () => {
+  const context = await browser.newContext({ viewport: { width: 1420, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/doc/e2e-tabs-${Date.now()}`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  await editor(page).click();
+  await page.keyboard.type('Intro');
+  await page.keyboard.press('Enter');
+  const active = () => page.evaluate(() => document.querySelector('[data-kw-tab][class*="tabActive"]')?.getAttribute('data-kw-tab') ?? null);
+  const cutOff = () => page.evaluate(() => {
+    const strip = document.querySelector('[data-kw-tab]').closest('div[class*="ribbonTabs"]');
+    const s = strip.getBoundingClientRect();
+    return [...strip.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.left < s.left - 1 || r.right > s.right + 1); }).map((b) => b.textContent);
+  });
+  await insertTable(page, 3, 4);
+  await page.waitForTimeout(400);
+  assert.equal(await active(), 'Table Design', 'Insert ▸ Table opens Table Design');
+  assert.deepEqual(await cutOff(), [], 'every tab is fully in view');
+  await editor(page).locator('p', { hasText: 'Intro' }).click();
+  await page.waitForTimeout(400);
+  assert.equal(await active(), 'Insert', 'clicking back into text returns to the tab that was open');
+  assert.equal(await page.locator('[data-kw-tab="Table Design"]').count(), 0, 'the table tabs go away outside the table');
+  await editor(page).locator('table td').nth(5).click();
+  await page.waitForTimeout(400);
+  assert.equal(await active(), 'Table Design', 'clicking into the table opens Table Design again');
+  assert.deepEqual(await cutOff(), [], 'every tab is fully in view');
+  await context.close();
+});

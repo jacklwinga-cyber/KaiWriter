@@ -4,7 +4,7 @@ import { useRibbonFit } from './useRibbonFit';
 import { setShortcutsDialogOpen } from '../editor/shortcuts/shortcutsDialogState';
 import {ResizablePanel} from './ResizablePanel';
 import { dispatchFileAction } from '../../lib/useFileActions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
 import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail } from 'lucide-react';
@@ -117,15 +117,41 @@ export function MainLayout({
     window.addEventListener(TOGGLE_RIBBON_EVENT, toggle);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(TOGGLE_RIBBON_EVENT, toggle); };
   }, []);
-  const crowded = contextTabs.length > 0;
+  // When the tabs don't all fit (Table Design and Table Layout added), the less used ones move
+  // into a More menu at the end, as in Word for the web, so nothing is cut off or scrolled away.
+  const [moreTabs, setMoreTabs] = useState<string[]>([]);
+  const [moreOpen, setMoreOpen] = useState<{ top: number; left: number } | null>(null);
+  const tabWidths = useRef(new Map<string, number>());
+  const [fitTick, setFitTick] = useState(0);
   useEffect(() => {
     const strip = tabStrip.current;
-    if (!strip || !crowded) return;
-    // Show the table tabs at the end, but never scroll the active tab out of view.
-    const active = [...strip.querySelectorAll('button')].find((b) => b.textContent === activeTab);
-    const activeLeft = active ? active.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft : Infinity;
-    strip.scrollLeft = Math.min(activeLeft, strip.scrollWidth - strip.clientWidth);
-  }, [crowded, activeTab, contextTabs]);
+    if (!strip || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setFitTick((n) => n + 1));
+    ro.observe(strip);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const strip = tabStrip.current;
+    if (!strip) return;
+    for (const b of strip.querySelectorAll<HTMLButtonElement>('button[data-kw-tab]')) tabWidths.current.set(b.dataset.kwTab!, b.offsetWidth);
+    const all = [...RIBBON_TABS, ...contextTabs] as string[];
+    const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+    // The strip also holds Tell Me and the ribbon toggle; leave room for them.
+    const others = [...strip.children].filter((el) => !el.querySelector('button[data-kw-tab]') && !(el as HTMLElement).dataset.kwMore)
+      .reduce((sum, el) => sum + (el as HTMLElement).offsetWidth + gap, 0);
+    const room = strip.clientWidth - others - 4;
+    const width = (tabs: string[], more: boolean) => tabs.reduce((sum, t) => sum + (tabWidths.current.get(t) ?? 60) + gap, 0) + (more ? 64 + gap : 0);
+    // Least used first; File, Home, the open tab and the table and picture tabs always stay.
+    const order = ['Mathematics', 'Mailings', 'References', 'Review', 'View', 'Design', 'Layout', 'Insert'].filter((t) => t !== activeTab);
+    const hidden: string[] = [];
+    if (width(all, false) > room) {
+      for (const t of order) {
+        hidden.push(t);
+        if (width(all.filter((x) => !hidden.includes(x)), true) <= room) break;
+      }
+    }
+    setMoreTabs((prev) => (prev.join() === hidden.join() ? prev : hidden));
+  }, [activeTab, contextTabs, fitTick]);
 
   return (
     <div className={styles.appContainer}>
@@ -155,10 +181,11 @@ export function MainLayout({
         </div>
 
         <div ref={tabStrip} data-kw-equation-tool="" className={`${styles.ribbonTabs} ${contextTabs.length ? styles.tabsCrowded : ''}`}>
-          {[...RIBBON_TABS, ...contextTabs].map((tab) => (
+          {[...RIBBON_TABS, ...contextTabs].filter((tab) => !moreTabs.includes(tab)).map((tab) => (
             <div key={tab} style={{ position: 'relative' }}>
               <button
                 type="button"
+                data-kw-tab={tab}
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
                 style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : contextTabs.includes(tab) ? { color: 'var(--accent-primary)', fontWeight: 600 } : {}}
                 onClick={(event) => {
@@ -221,6 +248,28 @@ export function MainLayout({
               )}
             </div>
           ))}
+          {moreTabs.length > 0 && (
+            <button type="button" data-kw-more="" className={`${styles.tab} ${moreTabs.includes(activeTab) ? styles.tabActive : ''}`} aria-haspopup="menu" aria-expanded={Boolean(moreOpen)}
+              title={`More tabs: ${moreTabs.join(', ')}`}
+              onClick={(event) => {
+                const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                setMoreOpen(moreOpen ? null : { top: Math.round(r.bottom + 4), left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 200))) });
+              }}>
+              More ▾
+            </button>
+          )}
+          {moreOpen && moreTabs.length > 0 && createPortal(
+            <>
+              <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setMoreOpen(null)} />
+              <div className={styles.fileDropdown} role="menu" aria-label="More tabs" style={{ position: 'fixed', top: moreOpen.top, left: moreOpen.left, marginTop: 0, minWidth: 180 }}>
+                {RIBBON_TABS.filter((t) => moreTabs.includes(t)).map((t) => (
+                  <button key={t} type="button" role="menuitem" className={styles.fileMenuItem}
+                    onClick={() => { setMoreOpen(null); onTabChange?.(t); if (ribbonCollapsed) setRibbonCollapsed(false); }}>{t}</button>
+                ))}
+              </div>
+            </>,
+            document.body,
+          )}
           <button type="button" className={styles.tab} onClick={() => setTellMeOpen(true)} title="Tell me what you want to do (Alt+Q)" aria-label="Tell me what you want to do"
             style={{ display: 'flex', alignItems: 'center', marginLeft: 4, color: 'var(--text-secondary)' }}>
             <Search size={15} aria-hidden />
