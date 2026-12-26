@@ -32,8 +32,10 @@ import { SlidePanel, type SlideCommands } from './SlidePanel';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
+import { DataBlockEditor, DataInsert } from './DataBlockPanel';
+import { drawDataBlock, isDataBlock } from '../../lib/design/dataBlock';
 import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
-import { addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
+import { PLACEHOLDER as PROMPTS, addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
 import { fitText } from '../design/fitText';
 import '../design/design.css';
 import './present.css';
@@ -385,7 +387,23 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
             {([['insert', 'Insert'], ['layers', 'Layers']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
-          {side === 'insert' ? <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} /> : <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />}
+          {side === 'insert' ? (
+            <>
+              <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} />
+              <DataInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size}
+                add={(g) => {
+                  // An empty body box on the slide (“Click twice to add text”) gives the table or chart its place.
+                  const roles = metaOf(p, slide.id).roles ?? {};
+                  const box = slide.children.find((n) => roles[n.id] === 'body' && n.type === 'text' && n.text === PROMPTS.body);
+                  if (box && isDataBlock(g)) {
+                    const placed = drawDataBlock(g, { x: box.x, y: box.y, w: box.w, h: Math.min(box.h, p.size.h - box.y) });
+                    commitView((d) => addNodes(removeNodes(d, [box.id]), d.artboards[0].id, [placed]));
+                    setSelection([placed.id]);
+                  } else addToArtboard([g]);
+                  setStatus(`Added a ${g.name.toLowerCase()}. Edit its data on the right.`);
+                }} />
+            </>
+          ) : <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />}
         </aside>
         <nav className="kw-ks-rail" aria-label="Drawing tools" onMouseDown={() => setArea('canvas')}>
           <div role="radiogroup" aria-label="Tools">
@@ -418,6 +436,10 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
               }} /></label>
               <p className="kw-ds-hint">The picture fills this frame and is cropped to fit. You can also delete the placeholder and insert a picture anywhere.</p>
             </div>
+          )}
+          {single && isDataBlock(single.node) && (
+            <DataBlockEditor key={`data-${single.node.id}`} g={single.node} status={setStatus}
+              update={(g) => commitView((d) => updateNodes(d, [g.id], () => g))} />
           )}
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
             : sel.length > 1 && selBox ? <SelectionOps api={api} />

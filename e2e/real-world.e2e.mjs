@@ -806,6 +806,50 @@ test('KaiPresent slideshow: hidden slides are skipped, keys, black screen, prese
 });
 
 
+test('KaiPresent tables and charts: type and paste data, survive reopening, and go to PowerPoint as native tables and charts', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').first().waitFor();
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Insert a table' }).click();
+  const cell = (r, c) => page.getByLabel(`Row ${r}, column ${c}`, { exact: true });
+  await cell(1, 1).fill('Room'); await cell(1, 2).fill('Days'); await cell(1, 3).fill('Cost');
+  await cell(2, 1).focus();
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Kitchen\t12\t£14,000\nBathroom\t8\t£9,500'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await page.getByLabel('Row 3, column 3', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Row 3, column 3', { exact: true }).inputValue(), '£9,500');
+  // The empty body box gave the table its place.
+  assert.equal(await page.locator('.kw-ds-canvas text, .kw-ds-canvas foreignObject').filter({ hasText: 'Click twice to add text' }).count(), 0);
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Insert a column chart' }).click();
+  await page.getByText('Paste or import data').click();
+  await page.getByLabel('Paste rows from a spreadsheet or CSV').fill('\tQuoted\tActual\nKitchen\t14000\t13200\nBathroom\t9500\t9900');
+  await page.getByRole('button', { name: 'Use pasted data' }).click();
+  await page.getByLabel('Title').fill('Quoted and actual cost');
+  await page.getByText('Saved on this device').waitFor({ timeout: 15000 });
+  // Reopen: the exported file below is made from what was saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  await page.getByRole('button', { name: 'Export / share' }).click();
+  await page.getByRole('radio', { name: /^PowerPoint/ }).check();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+  const dir = mkdtempSync(join(tmpdir(), 'kp-')); const to = join(dir, 'deck.pptx'); await d.saveAs(to);
+  const zip = await JSZip.loadAsync(readFileSync(to));
+  const slide2 = await zip.file('ppt/slides/slide2.xml').async('string');
+  assert.match(slide2, /<a:tbl>/); assert.match(slide2, /£14,000/);
+  const charts = Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f));
+  assert.equal(charts.length, 1);
+  const chart = await zip.file(charts[0]).async('string');
+  assert.match(chart, /Quoted and actual cost/); assert.match(chart, /<c:v>13200<\/c:v>/);
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('KaiPresent files: open a PowerPoint file as a new presentation, then save it as PowerPoint, PDF and a .kaipresent file that opens again', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();

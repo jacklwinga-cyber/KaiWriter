@@ -13,6 +13,7 @@ import { polygonPoints } from '../design/model';
 import { segments } from '../design/richText';
 import { needsRaster } from '../design/style';
 import { metaOf, type Presentation, type SlideMeta } from './model';
+import { formatCode, isDataBlock, isLight, parseNumber, sliceColours, tint, type DataBlock } from '../design/dataBlock';
 import { fileName } from './exportPresentation';
 
 type Slide = PptxGenJS.Slide;
@@ -26,7 +27,8 @@ export interface PptxOptions {
 
 const IN = 72;
 const inch = (pt: number) => Math.round((pt / IN) * 1e6) / 1e6;
-const hex = (c: string | null | undefined) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c.slice(1).toUpperCase() : c && /^#[0-9a-f]{3}$/i.test(c) ? c.slice(1).split('').map((x) => x + x).join('').toUpperCase() : null);
+const hexOf = (c: string | null | undefined) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c.slice(1).toUpperCase() : c && /^#[0-9a-f]{3}$/i.test(c) ? c.slice(1).split('').map((x) => x + x).join('').toUpperCase() : null);
+const hex = hexOf;
 const transparency = (opacity: number) => Math.round(Math.max(0, Math.min(100, (1 - opacity) * 100)));
 const b64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 /** PptxGenJS wants "image/png;base64,…" without the "data:" prefix. */
@@ -131,6 +133,44 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
   const report: string[] = [];
   const fonts = new Set<string>();
 
+  /** Tables and charts go in as PowerPoint's own tables and charts, so their data stays editable. */
+  const addDataBlock = (slide: Slide, d: DataBlock, b: { x: number; y: number; w: number; h: number }) => {
+    const pos = { x: inch(b.x), y: inch(b.y), w: inch(b.w), h: inch(b.h) };
+    const hex = (c: string) => hexOf(c) ?? 'FFFFFF';
+    fonts.add(d.fontFamily);
+    if (d.kind === 'table') {
+      const rh = b.h / Math.max(1, d.rows.length);
+      const band = (ri: number) => (d.header && ri === 0 ? d.accent : d.banded ? ((ri - (d.header ? 1 : 0)) % 2 === 0 ? tint(d.accent, 0.86) : tint(d.accent, 0.94)) : '#FFFFFF');
+      const fs = Math.max(4, Math.min(d.fontSize, rh * 0.62));
+      const rows = d.rows.map((r, ri) => r.map((cell, ci) => {
+        const head = d.header && ri === 0;
+        return { text: cell, options: {
+          fill: { color: hex(band(ri)) }, color: head ? (isLight(d.accent) ? '111111' : 'FFFFFF') : hex(d.colour), bold: head, fontFace: d.fontFamily, fontSize: fs,
+          align: d.align?.[ci] ?? (!head && parseNumber(cell) !== null ? 'right' : 'left'), valign: 'middle' as const,
+          border: [0, 1, 2, 3].map(() => ({ type: 'solid' as const, pt: 0.75, color: hex(head ? d.accent : tint(d.accent, 0.6)) })) as [PptxGenJS.BorderProps, PptxGenJS.BorderProps, PptxGenJS.BorderProps, PptxGenJS.BorderProps],
+          // Cell margins are in inches here (PptxGenJS reads values under 1 as inches).
+          margin: [0.02, 0.06, 0.02, 0.06] as [number, number, number, number],
+        } };
+      }));
+      slide.addTable(rows, { ...pos, colW: d.cols.map((c) => inch(c * b.w)), rowH: d.rows.map(() => inch(rh)), autoPage: false });
+      return;
+    }
+    const pie = d.chart === 'pie' || d.chart === 'doughnut';
+    const series = (pie ? d.series.slice(0, 1) : d.series).map((s) => ({ name: s.name, labels: d.categories, values: s.values }));
+    const type = d.chart === 'column' || d.chart === 'bar' ? 'bar' : d.chart;
+    const code = formatCode(d.format);
+    slide.addChart(type as PptxGenJS.CHART_NAME, series, {
+      ...pos, ...(type === 'bar' ? { barDir: d.chart === 'bar' ? 'bar' : 'col', barGrouping: 'clustered' } : {}),
+      chartColors: (pie ? sliceColours(d) : d.series.map((s) => s.colour)).map(hex),
+      showLegend: d.legend, legendPos: 'b', legendFontFace: d.fontFamily, legendFontSize: 10,
+      ...(d.title.trim() ? { showTitle: true, title: d.title, titleFontFace: d.fontFamily, titleFontSize: 14 } : { showTitle: false }),
+      showValue: d.dataLabels && !(pie && d.format === 'percent'), showPercent: d.dataLabels && pie && d.format === 'percent', dataLabelFormatCode: pie && d.format === 'percent' ? '0%' : code, dataLabelFontSize: 9,
+      ...(pie ? { holeSize: d.chart === 'doughnut' ? 55 : undefined } : {
+        valAxisLabelFormatCode: code, valAxisLabelFontSize: 9, catAxisLabelFontSize: 9, catAxisLabelFontFace: d.fontFamily, valAxisLabelFontFace: d.fontFamily,
+        valGridLine: d.gridlines ? { color: 'D9DEE4', size: 0.5 } : { style: 'none' }, catGridLine: { style: 'none' },
+      }),
+    });
+  };
   const place = async (slide: Slide, n: DesignNode, label: string) => {
     if (n.hidden) return;
     const why = flattenReason(n);
@@ -143,6 +183,7 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
       return;
     }
     const pos = { x: inch(n.x), y: inch(n.y), w: inch(Math.max(n.w, 0.01)), h: inch(Math.max(n.h, 0.01)), ...(n.rotation ? { rotate: n.rotation } : {}) };
+    if (isDataBlock(n) && !n.rotation) { addDataBlock(slide, n.data, n); return; }
     if (n.type === 'group') { for (const c of n.children) await place(slide, c, label); return; }
     if (n.type === 'text') {
       fonts.add(n.fontFamily);

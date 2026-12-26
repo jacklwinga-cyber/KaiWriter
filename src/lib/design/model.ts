@@ -101,6 +101,8 @@ export interface GroupNode extends NodeBase {
   collapsed?: boolean;
   /** A top-level layer (Sky, Mountains…) rather than an ordinary group. */
   layer?: boolean;
+  /** A table or chart: the children are drawn from this data (see dataBlock.ts). */
+  data?: import('./dataBlock').DataBlock;
   /**
    * A reusable component: the master holds the artwork; linked instances are redrawn from it
    * whenever it changes (hash is the master content the instance was last drawn from).

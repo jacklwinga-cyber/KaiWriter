@@ -9,6 +9,7 @@
  */
 import { newId } from '../brand/brandProfile';
 import { MAX_ARTBOARDS, normalizeDesign } from '../design/designStore';
+import { refreshDataBlocks } from '../design/dataBlock';
 import { PT_PER_PX, cloneNode, type Artboard, type Design, type DesignNode } from '../design/model';
 
 export const PRESENTATION_FORMAT = 'kaipresent';
@@ -239,7 +240,8 @@ export function slideView(p: Presentation, slideId: string): Design {
 export function mergeSlideView(p: Presentation, view: Design): Presentation {
   const edited = view.artboards[0];
   if (!edited) return p;
-  const artboards = p.deck.artboards.map((a) => (a.id === edited.id ? { ...edited, x: 0, y: 0 } : a));
+  // Tables and charts that were moved or resized are drawn again for their new box.
+  const artboards = p.deck.artboards.map((a) => (a.id === edited.id ? { ...edited, x: 0, y: 0, children: refreshDataBlocks(edited.children) } : a));
   return { ...p, deck: { ...p.deck, artboards } };
 }
 

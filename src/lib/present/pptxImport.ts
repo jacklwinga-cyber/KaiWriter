@@ -12,6 +12,7 @@
 import { newId } from '../brand/brandProfile';
 import { makeImage, makeShape, makeText, withGroupBounds, type DesignNode, type GroupNode, type PathPoint, type TextNode } from '../design/model';
 import type { TextRun } from '../design/richText';
+import { PALETTE, makeDataBlock, parseNumber, type ChartData, type ChartKind, type NumberFormat, type TableData } from '../design/dataBlock';
 import { MAX_SLIDES, defaultMeta, normalizePresentation, type Presentation, type SlideMeta, type SlideSize } from './model';
 
 const MAX_FILE = 250 * 1024 * 1024;
@@ -199,7 +200,7 @@ export async function readPptxFile(file: Blob, o: PptxImportOptions = {}): Promi
   }
   const fontName = (f: string | null) => (!f ? null : f === '+mj-lt' || f === '+mj-ea' ? fonts.major : f === '+mn-lt' || f === '+mn-ea' ? fonts.minor : f);
 
-  const counts = { shapes: 0, pictures: 0, unsupportedPictures: 0, presets: new Set<string>(), smartArt: 0, charts: 0, media: 0, links: 0, ole: 0, gradients: 0, big: 0, tableStyles: 0 };
+  const counts = { shapes: 0, pictures: 0, unsupportedPictures: 0, presets: new Set<string>(), smartArt: 0, charts: 0, media: 0, links: 0, ole: 0, gradients: 0, big: 0, tableStyles: 0, chartsIn: 0 };
 
   /* ---------- Picture bytes ---------- */
   const pictureUrl = async (pt: Part, embed: string | null): Promise<string | null> => {
@@ -494,7 +495,14 @@ export async function readPptxFile(file: Blob, o: PptxImportOptions = {}): Promi
         const data = deep(c, 'graphicData');
         const uri = attr(data, 'uri') ?? '';
         const tbl = deep(data, 'tbl');
-        if (tbl) { const t = tableNodes(tbl, box); if (t) out.push(t); continue; }
+        if (tbl) { const t = tableBlock(tbl, box) ?? tableNodes(tbl, box); if (t) out.push(t); continue; }
+        if (uri.endsWith('/chart')) {
+          const chartRel = rid(deep(data, 'chart'), 'id');
+          const target = chartRel ? pt.rels.get(chartRel) : undefined;
+          const chartPart = target && !target.external ? await part(target.target) : null;
+          const chart = chartPart ? chartBlock(chartPart.doc, box) : null;
+          if (chart) { out.push(chart); counts.chartsIn++; continue; }
+        }
         const label = uri.endsWith('/chart') ? 'Chart' : uri.endsWith('/diagram') ? 'SmartArt diagram' : uri.includes('ole') ? 'Embedded object' : 'Object';
         if (label === 'Chart') counts.charts++; else if (label === 'SmartArt diagram') counts.smartArt++; else counts.ole++;
         const holder = makeShape('rect', box, '#F3F4F6', '#9CA3AF');
@@ -504,6 +512,111 @@ export async function readPptxFile(file: Blob, o: PptxImportOptions = {}): Promi
       }
     }
     return out;
+  };
+
+  /** A plain PowerPoint table (no merged cells, no cell colours of its own) as an editable KaiPresent table. */
+  const tableBlock = (tbl: Element, box: Box): GroupNode | null => {
+    const cols = kids(kid(tbl, 'tblGrid'), 'gridCol').map((g) => emu(attr(g, 'w')));
+    const trs = kids(tbl, 'tr');
+    if (!cols.length || !trs.length || trs.length > 60 || cols.length > 20) return null;
+    const tblPr = kid(tbl, 'tblPr');
+    const styled = Boolean(kid(tblPr, 'tableStyleId'));
+    let size = 0, font: string | null = null, colour: string | null = null;
+    const rows: string[][] = [];
+    // A table without a style can still have a plain look: one colour per row (a header, banded rows).
+    const rowFills: Array<string | null> = [];
+    for (const tr of trs) {
+      const tcs = kids(tr, 'tc');
+      if (tcs.length !== cols.length) return null;
+      const row: string[] = [];
+      const fills = new Set<string | null>();
+      for (const tc of tcs) {
+        if (attr(tc, 'gridSpan') || attr(tc, 'rowSpan') || attr(tc, 'hMerge') || attr(tc, 'vMerge')) return null;
+        const tcPr = kid(tc, 'tcPr');
+        fills.add(styled ? null : fillOf(tcPr, colours)?.hex ?? null);
+        const paras = kids(kid(tc, 'txBody'), 'p');
+        row.push(paras.map((p) => Array.from(p.getElementsByTagNameNS(A, 't')).map((t) => t.textContent ?? '').join('')).join('\n').trim().slice(0, 2000));
+        const rPr = paras.flatMap((p) => kids(p, 'r')).map((r) => kid(r, 'rPr')).find(Boolean) ?? null;
+        if (!size && attr(rPr, 'sz')) size = num(attr(rPr, 'sz')) / 100;
+        font ??= fontName(attr(kid(rPr, 'latin'), 'typeface'));
+        colour ??= trs.indexOf(tr) > 0 ? colourOf(kid(rPr, 'solidFill'), colours)?.hex ?? null : null;
+      }
+      if (fills.size > 1) return null;
+      rowFills.push([...fills][0] ?? null);
+      rows.push(row);
+    }
+    let header = styled && attr(tblPr, 'firstRow') === '1', banded = styled && attr(tblPr, 'bandRow') === '1';
+    let accent = colours.scheme.accent1 ?? '#4472C4';
+    if (!styled && rowFills.some(Boolean)) {
+      const [f0, f1, f2] = rowFills;
+      header = Boolean(f0) && rows.length > 1 && f0 !== f1;
+      if (header && f0) accent = f0;
+      const body = rowFills.slice(header ? 1 : 0);
+      banded = body.length > 1 && body.every((f, i) => f === body[i % 2]) && body[0] !== body[1];
+      // Anything else (one colour per row with no pattern) can't be kept as an editable table's look.
+      if (!header && !banded && new Set(rowFills).size > 1) return null;
+      if (!banded && body.some((f) => f && f !== '#FFFFFF')) return null;
+      void f2;
+    }
+    const total = cols.reduce((a, b) => a + b, 0) || 1;
+    const data: TableData = {
+      kind: 'table', rows, header, banded, accent, cols: cols.map((c) => c / total), fontFamily: font ?? fonts.minor, fontSize: size || 18,
+      colour: colour ?? colours.scheme[colours.map.tx1 ?? 'dk1'] ?? '#000000',
+    };
+    const h = trs.reduce((a, tr) => a + emu(attr(tr, 'h')), 0) || box.h;
+    if (styled) counts.tableStyles++;
+    return makeDataBlock(data, { x: box.x, y: box.y, w: box.w, h: Math.max(h, box.h) });
+  };
+
+  /** A PowerPoint chart (column, bar, line, area, pie or doughnut) as an editable KaiPresent chart, with its numbers. */
+  const chartBlock = (doc: Document, box: Box): GroupNode | null => {
+    const root3 = doc.documentElement;
+    const plot = deep(root3, 'plotArea');
+    if (!plot) return null;
+    const kinds: Record<string, ChartKind> = { barChart: 'column', bar3DChart: 'column', lineChart: 'line', line3DChart: 'line', areaChart: 'area', area3DChart: 'area', pieChart: 'pie', pie3DChart: 'pie', ofPieChart: 'pie', doughnutChart: 'doughnut' };
+    const group = Array.from(plot.children).find((c) => kinds[c.localName]);
+    if (!group) return null;
+    let chart = kinds[group.localName];
+    if (chart === 'column' && attr(kid(group, 'barDir'), 'val') === 'bar') chart = 'bar';
+    const points = (ref: Element | null): string[] => {
+      const cache = ref ? (deep(ref, 'strCache') ?? deep(ref, 'numCache') ?? deep(ref, 'multiLvlStrCache') ?? deep(ref, 'strLit') ?? deep(ref, 'numLit')) : null;
+      const n = num(attr(kid(cache, 'ptCount'), 'val'), 0);
+      const out: string[] = Array.from({ length: Math.min(200, n) }, () => '');
+      // Multi-level category labels: the first level holds the labels shown next to the axis.
+      const holder = cache?.localName === 'multiLvlStrCache' ? kid(cache, 'lvl') : cache;
+      for (const pt2 of kids(holder, 'pt')) { const i = num(attr(pt2, 'idx'), -1); if (i >= 0 && i < out.length) out[i] = kid(pt2, 'v')?.textContent ?? ''; }
+      return out;
+    };
+    const sers = kids(group, 'ser').slice(0, 12);
+    if (!sers.length) return null;
+    const categories = points(kid(sers[0], 'cat'));
+    let fmt = '';
+    const series = sers.map((s, i) => {
+      const vals = points(kid(s, 'val'));
+      const code = deep(kid(s, 'val'), 'formatCode')?.textContent ?? '';
+      if (code && code !== 'General') fmt ||= code;
+      // Pie slices carry their colours on each data point.
+      const point0 = kid(kids(s, 'dPt')[0] ?? null, 'spPr');
+      const own = colourOf(kid(kid(s, 'spPr'), 'solidFill'), colours)?.hex, first = colourOf(kid(point0, 'solidFill'), colours)?.hex;
+      const col = (chart === 'pie' || chart === 'doughnut' ? first ?? own : own ?? first) ?? colours.scheme[`accent${(i % 6) + 1}`] ?? PALETTE[i % PALETTE.length];
+      return { name: (deep(kid(s, 'tx'), 'v')?.textContent ?? '').slice(0, 200) || `Series ${i + 1}`, colour: col, values: vals.map((v) => parseNumber(v) ?? 0) };
+    });
+    const n = Math.max(categories.length, ...series.map((s) => s.values.length));
+    if (!n) return null;
+    const cats = Array.from({ length: n }, (_, i) => categories[i] || `Item ${i + 1}`);
+    const numFmt = (el: Element | null) => { const c = attr(kid(el, 'numFmt'), 'formatCode'); return c && c !== 'General' ? c : ''; };
+    fmt ||= numFmt(kid(plot, 'valAx')) || numFmt(kid(group, 'dLbls')) || numFmt(kid(sers[0], 'dLbls'));
+    const format: NumberFormat = /%/.test(fmt) ? 'percent' : /£/.test(fmt) ? 'gbp' : /\$/.test(fmt) ? 'usd' : /€/.test(fmt) ? 'eur' : /0\.00/.test(fmt) ? 'decimal' : 'plain';
+    const titleEl = kid(kid(root3, 'chart'), 'title');
+    const title = titleEl ? Array.from(titleEl.getElementsByTagNameNS(A, 't')).map((t) => t.textContent ?? '').join('').trim() : '';
+    const dl = kid(group, 'dLbls') ?? kid(sers[0], 'dLbls');
+    const data: ChartData = {
+      kind: 'chart', chart, title: title.slice(0, 300), categories: cats,
+      series: series.map((s) => ({ ...s, values: cats.map((_, i) => s.values[i] ?? 0) })),
+      legend: Boolean(kid(kid(root3, 'chart'), 'legend')), dataLabels: attr(kid(dl, 'showVal'), 'val') === '1' || attr(kid(dl, 'showPercent'), 'val') === '1',
+      gridlines: Boolean(deep(kid(plot, 'valAx'), 'majorGridlines')), format, fontFamily: fonts.minor, colour: colours.scheme[colours.map.tx1 ?? 'dk1'] ?? '#404040',
+    };
+    return makeDataBlock(data, box, title ? `Chart: ${title.slice(0, 40)}` : 'Chart');
   };
 
   /** A PowerPoint table as cell rectangles and cell text, grouped. */
@@ -611,6 +724,7 @@ export async function readPptxFile(file: Blob, o: PptxImportOptions = {}): Promi
   }
   if (!artboards.length) throw new Error('No slides could be read from this file.');
 
+  if (counts.chartsIn) warnings.push(`${counts.chartsIn} chart${counts.chartsIn === 1 ? ' was' : 's were'} brought in as editable KaiPresent charts with their data; check the colours and labels.`);
   if (counts.charts) warnings.push(`${counts.charts} chart${counts.charts === 1 ? '' : 's'} could not be brought in yet; a labelled box marks where each one was.`);
   if (counts.smartArt) warnings.push(`${counts.smartArt} SmartArt diagram${counts.smartArt === 1 ? '' : 's'} could not be brought in; a labelled box marks where each one was.`);
   if (counts.ole) warnings.push(`${counts.ole} embedded object${counts.ole === 1 ? '' : 's'} could not be brought in; a labelled box marks where each one was.`);

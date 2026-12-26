@@ -3,6 +3,7 @@ import { newId } from '../brand/brandProfile';
 import { deleteDesignRecord, listDesigns, saveDesignRecord } from '../brand/brandStore';
 import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type SubPath, type TextNode, type TextPathSpec, type Unit } from './model';
 import { normaliseRuns } from './richText';
+import { normalizeDataBlock, type DataBlock } from './dataBlock';
 import { BLEND_MODES, LABEL_HEX, normalizeEffects, normalizePaint, type LabelColour } from './style';
 
 const MAX_NODES = 50000;
@@ -90,10 +91,15 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
     case 'group': {
       const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
       return children.length ? withGroupBounds({ ...common, type: 'group', children,
-        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}), ...componentOf(n.component) }) : null;
+        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}), ...componentOf(n.component), ...dataOf(n.data) }) : null;
     }
     default: return null;
   }
+}
+
+function dataOf(v: unknown): { data?: DataBlock } {
+  const d = normalizeDataBlock(v);
+  return d ? { data: d } : {};
 }
 
 function componentOf(c: unknown): { component?: { id: string; name: string; master: boolean; hash?: string } } {

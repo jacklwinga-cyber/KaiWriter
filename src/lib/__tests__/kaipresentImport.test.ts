@@ -6,6 +6,7 @@ import { presentationFromTemplate } from '../present/templates';
 import { SLIDE_SIZES, metaOf, updateSlideMeta, type Presentation } from '../present/model';
 import { applyMaster, DEFAULT_MASTER } from '../present/layouts';
 import { makeImage, type DesignNode, type TextNode } from '../design/model';
+import { makeDataBlock, newChart, newTable } from '../design/dataBlock';
 import { presentationPptx } from '../present/pptxExport';
 import { readPptxFile, readPptxNamed } from '../present/pptxImport';
 
@@ -73,13 +74,46 @@ describe('PowerPoint import', () => {
     expect(body.text).toBe('Revenue up 12%\n\tTwo new regions\nCosts held flat');
     expect(body.runs?.some((r) => r.colour === '#C02020' && r.weight === 700)).toBe(true);
     expect(metaOf(p, p.deck.artboards[1].id).notes).toBe('Pause for questions here.');
-    const table = p.deck.artboards[2].children.find((n) => n.type === 'group' && n.name === 'Table');
-    expect(table && table.type === 'group' && table.children.filter((n) => n.type === 'text').map((n) => (n as TextNode).text)).toEqual(['Region', 'Q1', 'Q2', 'North', '10', '12', 'South', '8', '9']);
+    // The table comes in as an editable table, and the chart as an editable chart with its numbers.
+    const table = p.deck.artboards[2].children.find((n) => n.type === 'group' && n.data?.kind === 'table');
+    expect(table && table.type === 'group' && table.data).toMatchObject({ rows: [['Region', 'Q1', 'Q2'], ['North', '10', '12'], ['South', '8', '9']], header: true, banded: true, accent: '#4F81BD', fontSize: 18 });
+    const chart = p.deck.artboards[3].children.find((n) => n.type === 'group' && n.data?.kind === 'chart');
+    expect(chart && chart.type === 'group' && chart.data).toMatchObject({ chart: 'column', categories: ['Q1', 'Q2'], series: [{ name: 'Sales', values: [10, 12] }] });
     const img = p.deck.artboards[3].children.find((n) => n.type === 'image');
     expect(img && img.type === 'image' && img.alt).toBe('Company logo');
     expect(texts(p, 3).find((t) => t.text === 'Box')?.colour).toBe('#FFFFFF');
-    expect(warnings.join(' ')).toMatch(/1 chart/);
+    expect(warnings.join(' ')).toMatch(/1 chart was brought in as an editable|1 chart was brought in as editable/);
     expect(warnings.join(' ')).not.toMatch(/embedded objects/);
+  });
+
+  it('sends tables and charts to PowerPoint as native, editable ones, and reads them back with their data', async () => {
+    let p = deck();
+    const table = makeDataBlock({ ...newTable(3, 3), rows: [['Room', 'Days', 'Cost'], ['Kitchen', '12', '£14,000'], ['Bathroom', '8', '£9,500']] }, { x: 60, y: 120, w: 500, h: 120 });
+    const chart = makeDataBlock({ ...newChart('bar'), title: 'Days on site', format: 'gbp', categories: ['Kitchen', 'Bathroom'], series: [{ name: 'Cost', values: [14000, 9500], colour: '#2F6FDE' }] }, { x: 580, y: 120, w: 320, h: 240 });
+    const pie = makeDataBlock({ ...newChart('doughnut'), categories: ['A', 'B', 'C'], series: [{ name: 'Share', values: [50, 30, 20], colour: '#E4572E' }], format: 'percent' }, { x: 60, y: 280, w: 240, h: 200 });
+    const slide = p.deck.artboards[4];
+    p = { ...p, deck: { ...p.deck, artboards: p.deck.artboards.map((a) => (a.id === slide.id ? { ...a, children: [...a.children, table, chart, pie] } : a)) } };
+    const out = await presentationPptx(p, { rasterise: async () => null });
+    const zip = await JSZip.loadAsync(await bytesOf(out.blob));
+    const xml = await zip.file('ppt/slides/slide5.xml')!.async('string');
+    expect(xml).toContain('<a:tbl>');
+    expect(xml).toContain('£14,000');
+    // Cell margins stay small (PptxGenJS reads them in inches): 0.06 in = 54864 EMU.
+    expect(xml).toMatch(/marL="54864"/);
+    expect(xml).not.toMatch(/marL="3657600"/);
+    const charts = Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f));
+    expect(charts).toHaveLength(2);
+    const bar = await zip.file(charts.find((f) => f.endsWith('chart1.xml')) ?? charts[0])!.async('string');
+    expect(bar).toMatch(/<c:barDir val="bar"\/>/);
+    expect(bar).toContain('Days on site');
+    const back = (await readPptxFile(asFile(await bytesOf(out.blob), 'r.pptx'))).presentation.deck.artboards[4].children;
+    const t2 = back.find((n) => n.type === 'group' && n.data?.kind === 'table');
+    expect(t2 && t2.type === 'group' && t2.data && t2.data.kind === 'table' && t2.data.rows).toEqual([['Room', 'Days', 'Cost'], ['Kitchen', '12', '£14,000'], ['Bathroom', '8', '£9,500']]);
+    const c2 = back.filter((n) => n.type === 'group' && n.data?.kind === 'chart').map((n) => (n.type === 'group' ? n.data : null));
+    expect(c2).toEqual(expect.arrayContaining([
+      expect.objectContaining({ chart: 'bar', title: 'Days on site', format: 'gbp', categories: ['Kitchen', 'Bathroom'], series: [expect.objectContaining({ name: 'Cost', values: [14000, 9500] })] }),
+      expect.objectContaining({ chart: 'doughnut', format: 'percent', categories: ['A', 'B', 'C'], series: [expect.objectContaining({ colour: '#E4572E', values: [50, 30, 20] })] }),
+    ]));
   });
 
   it('refuses files that are not presentations, unsafe paths and XML entities, and reports what it leaves out', async () => {
