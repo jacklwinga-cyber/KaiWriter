@@ -181,6 +181,28 @@ export function $deleteFullySelectedTable(): boolean {
   return true;
 }
 
+/**
+ * Clear the text (and pictures) from the selected cells, or the cursor's cell, as Word's Delete
+ * does on selected cells: the table, its rows, columns, sizes, shading and lines stay. Each cell
+ * keeps one empty line with the alignment its first paragraph had. Returns how many cells were cleared.
+ */
+export function $clearCellText(): number {
+  const ctx = $tableContext();
+  if (!ctx) return 0;
+  for (const cell of ctx.cells) {
+    const first = cell.getFirstChild();
+    const line = $createParagraphNode();
+    if ($isElementNode(first)) {
+      line.setFormat(first.getFormatType());
+      line.setIndent(first.getIndent());
+    }
+    cell.clear();
+    cell.append(line);
+  }
+  ctx.anchor.selectStart();
+  return ctx.cells.length;
+}
+
 // ── Merge and split ───────────────────────────────────────────────────────
 
 export function $mergeSelectedCells(): boolean {

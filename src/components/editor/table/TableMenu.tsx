@@ -39,6 +39,7 @@ const ITEMS: TableMenuItem[] = [
   { label: 'Sort A → Z', command: 'sortAsc' },
   { label: 'Sort Z → A', command: 'sortDesc' },
   { label: '', separator: true },
+  { label: 'Clear cell text', command: 'clearCells' },
   { label: 'Delete row', command: 'deleteRow', danger: true },
   { label: 'Delete column', command: 'deleteColumn', danger: true },
   { label: 'Delete table', command: 'deleteTable', danger: true },

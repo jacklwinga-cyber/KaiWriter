@@ -11,7 +11,7 @@ import {
   $autofitWindow,
   $deleteColumns,
   $deleteRows,
-  $deleteTable,
+  $clearCellText, $deleteTable,
   $distributeColumns,
   $distributeRows,
   $insertColumn,
@@ -34,7 +34,7 @@ const TRACKING_MESSAGE = 'Table rows, columns and merges can’t be tracked as c
 
 export type TableCommand =
   | 'insertRowAbove' | 'insertRowBelow' | 'insertColumnLeft' | 'insertColumnRight'
-  | 'deleteRow' | 'deleteColumn' | 'deleteTable'
+  | 'deleteRow' | 'deleteColumn' | 'deleteTable' | 'clearCells'
   | 'merge' | 'split'
   | 'distributeRows' | 'distributeColumns' | 'autofitContents' | 'autofitWindow'
   | 'sortAsc' | 'sortDesc' | 'splitTable' | 'toText'
@@ -44,7 +44,7 @@ export type TableCommand =
 
 const STRUCTURAL: ReadonlySet<TableCommand> = new Set([
   'insertRowAbove', 'insertRowBelow', 'insertColumnLeft', 'insertColumnRight',
-  'deleteRow', 'deleteColumn', 'deleteTable', 'merge', 'split', 'sortAsc', 'sortDesc', 'splitTable', 'toText',
+  'deleteRow', 'deleteColumn', 'deleteTable', 'clearCells', 'merge', 'split', 'sortAsc', 'sortDesc', 'splitTable', 'toText',
   'cutTable', 'duplicateTable', 'moveTableUp', 'moveTableDown', 'moveRowUp', 'moveRowDown',
 ]);
 
@@ -84,6 +84,7 @@ export function useTableCommand(trackChanges: boolean) {
         case 'deleteRow': $deleteRows(); break;
         case 'deleteColumn': $deleteColumns(); break;
         case 'deleteTable': $deleteTable(); break;
+        case 'clearCells': $clearCellText(); break;
         case 'merge':
           if (!$mergeSelectedCells()) message = 'Select two or more cells to merge (drag across them).';
           break;

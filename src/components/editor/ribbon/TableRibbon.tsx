@@ -359,6 +359,7 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
               <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteColumn'); }}><Columns3 size={14} /> Delete Columns</button>
               <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteRow'); }}><Rows3 size={14} /> Delete Rows</button>
               <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteTable'); }}><Trash2 size={14} /> Delete Table</button>
+              <button type="button" className="kw-tl-small" title="Empty the selected cells; the table, its sizes, colours and lines stay" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('clearCells'); }}><Eraser size={14} /> Clear Cell Text</button>
             </>
           )}
         </Dropdown>
