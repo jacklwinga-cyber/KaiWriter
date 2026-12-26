@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { $createParagraphNode, $createTextNode, $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, $setSelection, createEditor, type LexicalEditor } from 'lexical';
 import { $createTableCellNode, $createTableNode, $createTableRowNode, $createTableSelectionFrom, $isTableNode, type TableCellNode, type TableNode } from '@lexical/table';
 import { EDITOR_NODES } from '../nodes/editorNodes';
-import { $deleteFullySelectedTable, $deleteTable } from '../table/tableActions';
+import { $clearCellText, $deleteFullySelectedTable, $deleteTable } from '../table/tableActions';
 
 /** Before / 3×3 table / After, or only the table when `alone`. */
 function setup(alone = false): { editor: LexicalEditor; table: string; cells: string[][] } {
@@ -94,5 +94,46 @@ describe('Deleting a whole table', () => {
     editor.update(() => { $deleteTable(); }, { discrete: true });
     editor.getEditorState().read(() => expect($getRoot().getChildrenSize()).toBe(2));
     expect(caret(editor)).toEqual({ text: 'After', offset: 0 });
+  });
+});
+
+describe('Clear cell text', () => {
+  const texts = (editor: LexicalEditor, table: string) => editor.getEditorState().read(() =>
+    ($getNodeByKey(table) as TableNode).getChildren().map((row) => (row as TableNode).getChildren().map((c) => c.getTextContent())));
+
+  it('empties the selected cells and keeps the table, its rows and the other cells', () => {
+    const { editor, table, cells } = setup();
+    select(editor, table, cells[0][0], cells[1][1]);
+    let n = 0;
+    editor.update(() => { n = $clearCellText(); }, { discrete: true });
+    expect(n).toBe(4);
+    expect(hasTable(editor)).toBe(true);
+    expect(texts(editor, table)).toEqual([['', '', 'r0c2'], ['', '', 'r1c2'], ['r2c0', 'r2c1', 'r2c2']]);
+  });
+
+  it('clears every cell but keeps the table when the whole table is selected', () => {
+    const { editor, table, cells } = setup();
+    select(editor, table, cells[0][0], cells[2][2]);
+    editor.update(() => { $clearCellText(); }, { discrete: true });
+    expect(hasTable(editor)).toBe(true);
+    expect(texts(editor, table).flat().every((t) => t === '')).toBe(true);
+  });
+
+  it('clears only the cursor cell when no cells are selected, keeping its alignment and cell colour', () => {
+    const { editor, table, cells } = setup();
+    editor.update(() => {
+      const cell = $getNodeByKey(cells[1][2]) as TableCellNode;
+      cell.setBackgroundColor('#ffcc00');
+      (cell.getFirstChild() as ReturnType<typeof $createParagraphNode>).setFormat('right');
+      cell.selectEnd();
+    }, { discrete: true });
+    editor.update(() => { $clearCellText(); }, { discrete: true });
+    expect(texts(editor, table)[1]).toEqual(['r1c0', 'r1c1', '']);
+    editor.getEditorState().read(() => {
+      const cell = $getNodeByKey(cells[1][2]) as TableCellNode;
+      expect(cell.getBackgroundColor()).toBe('#ffcc00');
+      expect(cell.getChildrenSize()).toBe(1);
+      expect((cell.getFirstChild() as ReturnType<typeof $createParagraphNode>).getFormatType()).toBe('right');
+    });
   });
 });
