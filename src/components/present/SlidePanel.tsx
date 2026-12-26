@@ -1,10 +1,13 @@
 /** The slide list: previews in order and by section, with selecting, reordering and the slide commands. */
 import { useState } from 'react';
 import { metaOf, sectionGroups, type Presentation } from '../../lib/present/model';
+import { LAYOUTS } from '../../lib/present/layouts';
 import { SlideThumb } from './SlideThumb';
 
 export interface SlideCommands {
   add: () => void;
+  /** A new slide from a layout, after the current slide. */
+  addLayout: (layout: string) => void;
   duplicate: () => void;
   remove: () => void;
   toggleHidden: () => void;
@@ -28,6 +31,7 @@ interface Props {
 
 export function SlidePanel({ p, activeId, selected, onSelect, cmd, onFocus }: Props) {
   const [dropAt, setDropAt] = useState<number | null>(null);
+  const [layoutsOpen, setLayoutsOpen] = useState(false);
   const order = p.deck.artboards.map((a) => a.id);
   const groups = sectionGroups(p);
   const numberOf = (id: string) => order.indexOf(id) + 1;
@@ -38,7 +42,15 @@ export function SlidePanel({ p, activeId, selected, onSelect, cmd, onFocus }: Pr
   return (
     <aside className="kw-kp-slides" aria-label="Slides" onFocus={onFocus} onMouseDown={onFocus}>
       <div className="kw-kp-slides-bar" role="toolbar" aria-label="Slide commands">
-        <button type="button" className="kw-ds-primary" onClick={cmd.add} title="New slide (Ctrl+M)">+ New slide</button>
+        <span className="kw-kp-split">
+          <button type="button" className="kw-ds-primary" onClick={cmd.add} title="New slide (Ctrl+M)">+ New slide</button>
+          <button type="button" className="kw-ds-primary" aria-haspopup="menu" aria-expanded={layoutsOpen} aria-label="New slide from a layout" title="Choose a layout" onClick={() => setLayoutsOpen((o) => !o)}>▾</button>
+          {layoutsOpen && (
+            <div className="kw-kp-menu" role="menu" aria-label="Layouts" onKeyDown={(e) => { if (e.key === 'Escape') setLayoutsOpen(false); }}>
+              {LAYOUTS.map((l) => <button key={l.id} type="button" role="menuitem" onClick={() => { setLayoutsOpen(false); cmd.addLayout(l.id); }}><b>{l.label}</b><small>{l.hint}</small></button>)}
+            </div>
+          )}
+        </span>
         <button type="button" onClick={cmd.duplicate} title="Duplicate (Ctrl+D)">Duplicate</button>
         <button type="button" onClick={cmd.remove} disabled={selected.length >= order.length} title="Delete the selected slides (Delete)">Delete</button>
         <button type="button" onClick={cmd.toggleHidden} aria-pressed={allHidden} title="Hidden slides are skipped in the slideshow">{allHidden ? 'Unhide' : 'Hide'}</button>

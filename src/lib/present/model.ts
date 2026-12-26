@@ -28,6 +28,24 @@ export interface SlideMeta {
   transition: TransitionKind;
   /** Advance automatically after this many seconds in the slideshow (0: on click). */
   advanceAfter: number;
+  /** What the layout's objects are for (title, body, picture…), keyed by object id; themes and layout changes use it. */
+  roles?: Record<string, SlideRole>;
+}
+export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
+export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
+/** Colours and fonts shared by every slide. */
+export interface Theme {
+  id: string; name: string;
+  background: string; text: string; heading: string; accent: string; muted: string;
+  headingFont: string; bodyFont: string;
+}
+/** Items repeated on every slide, like a slide master's footer. */
+export interface Master {
+  footer: string; showFooter: boolean; showNumber: boolean;
+  /** A logo picture (data URL) in the top-right corner. */
+  logo?: string; logoW?: number; logoH?: number; showLogo: boolean;
+  /** Leave the footer, number and logo off title and section slides. */
+  skipTitle: boolean;
 }
 /** A named section starting at a slide; it runs until the next section. */
 export interface Section { id: string; name: string; startSlideId: string; collapsed?: boolean }
@@ -52,6 +70,8 @@ export interface Presentation {
   favourite?: boolean;
   /** A small picture of the first slide, for the list of presentations. */
   thumb?: string;
+  theme?: Theme;
+  master?: Master;
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -122,10 +142,22 @@ export function addBlankSlide(p: Presentation, afterId?: string | null): { prese
 
 /** Deep copies of slides with new ids for every slide and object. */
 export function copySlides(p: Presentation, ids: string[]): Array<{ artboard: Artboard; meta: SlideMeta }> {
-  return p.deck.artboards.filter((a) => ids.includes(a.id)).map((a) => ({
-    artboard: { ...JSON.parse(JSON.stringify(a)) as Artboard, id: newId(), children: a.children.map((n) => cloneNode(n)) },
-    meta: { ...metaOf(p, a.id) },
-  }));
+  return p.deck.artboards.filter((a) => ids.includes(a.id)).map((a) => {
+    const id = newId();
+    const children = a.children.map((n) => cloneNode(n));
+    const meta = { ...metaOf(p, a.id) };
+    // Roles follow the copied objects to their new ids; repeated master items get the new slide's ids.
+    if (meta.roles) {
+      const roles: Record<string, SlideRole> = {};
+      a.children.forEach((n, i) => { const r = meta.roles![n.id]; if (r) roles[children[i].id] = r; });
+      meta.roles = roles;
+    }
+    for (let i = 0; i < children.length; i++) {
+      const m = /-kpm-(footer|number|logo)$/.exec(a.children[i].id);
+      if (m) { delete meta.roles?.[children[i].id]; children[i] = { ...children[i], id: `${id}-kpm-${m[1]}` }; (meta.roles ??= {})[children[i].id] = m[1] as SlideRole; }
+    }
+    return { artboard: { ...JSON.parse(JSON.stringify(a)) as Artboard, id, children }, meta };
+  });
 }
 
 export function duplicateSlides(p: Presentation, ids: string[]): { presentation: Presentation; ids: string[] } {
@@ -250,6 +282,8 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
       notes: str(m.notes, MAX_NOTES), hidden: m.hidden === true, layout: str(m.layout, 40, 'blank') || 'blank',
       transition: TRANSITIONS.find((t) => t === m.transition) ?? 'none', advanceAfter: num(m.advanceAfter, 0, 3600, 0),
     };
+    const roles = rolesOf(m.roles, a);
+    if (roles) slides[a.id].roles = roles;
   }
   const ids = new Set(deck.artboards.map((a) => a.id));
   const sections: Section[] = (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)
@@ -268,5 +302,33 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.folder === 'string' && p.folder.trim() ? { folder: p.folder.trim().slice(0, 60) } : {}),
     ...(p.favourite === true ? { favourite: true } : {}),
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
+    ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
+    ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
   };
+}
+
+function rolesOf(v: unknown, a: Artboard): Record<string, SlideRole> | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const ids = new Set(a.children.map((n) => n.id));
+  const out = Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([id, r]) => ids.has(id) && SLIDE_ROLES.includes(r as SlideRole))) as Record<string, SlideRole>;
+  return Object.keys(out).length ? out : undefined;
+}
+const HEX = /^#[0-9a-f]{6}$/i;
+const FONT = (v: unknown, d: string) => (typeof v === 'string' ? v.slice(0, 80).replace(/[^\w .'-]/g, '') || d : d);
+export function themeOf(v: unknown): Theme | null {
+  if (!v || typeof v !== 'object') return null;
+  const t = v as Record<string, unknown>;
+  const c = (k: string) => (typeof t[k] === 'string' && HEX.test(t[k] as string) ? t[k] as string : null);
+  const cols = ['background', 'text', 'heading', 'accent', 'muted'].map(c);
+  if (cols.some((x) => !x)) return null;
+  return { id: str(t.id, 40, 'custom') || 'custom', name: str(t.name, 60, 'Custom') || 'Custom', background: cols[0]!, text: cols[1]!, heading: cols[2]!, accent: cols[3]!, muted: cols[4]!,
+    headingFont: FONT(t.headingFont, 'Inter'), bodyFont: FONT(t.bodyFont, 'Inter') };
+}
+const LOGO = /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/;
+export function masterOf(v: unknown): Master | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  const logo = typeof m.logo === 'string' && LOGO.test(m.logo) && m.logo.length < 6_000_000 ? m.logo : undefined;
+  return { footer: str(m.footer, 200), showFooter: m.showFooter === true, showNumber: m.showNumber === true, showLogo: m.showLogo === true && Boolean(logo), skipTitle: m.skipTitle !== false,
+    ...(logo ? { logo, logoW: num(m.logoW, 1, 50000, 100), logoH: num(m.logoH, 1, 50000, 100) } : {}) };
 }

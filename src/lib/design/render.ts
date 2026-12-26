@@ -21,7 +21,23 @@ export function fontStack(family: string): string {
   return `"${safe}", ${mono ? 'monospace' : serif ? 'serif' : 'sans-serif'}`;
 }
 
-export interface TextLine { text: string; width: number; baseline: number; x: number; last: boolean; start: number; end: number }
+export interface TextLine {
+  text: string; width: number; baseline: number; x: number; last: boolean; start: number; end: number;
+  /** List text: how far this line starts from the box's left edge, and the bullet or number on a paragraph's first line. */
+  indent?: number; marker?: { text: string; x: number };
+}
+
+/** List markers by nesting level. */
+const BULLETS = ['•', '–', '▪', '•', '–'];
+const roman = (n: number) => { let s = ''; for (const [v, r] of [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']] as const) while (n >= v) { s += r; n -= v; } return s; };
+const alpha = (n: number) => { let s = ''; while (n > 0) { n--; s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return s; };
+export function listMarker(kind: 'bullet' | 'number', level: number, n: number): string {
+  if (kind === 'bullet') return BULLETS[level % BULLETS.length];
+  const l = level % 3;
+  return `${l === 0 ? n : l === 1 ? alpha(n) : roman(n)}.`;
+}
+/** The width of one list level: the marker's column, and the step for each nested level. */
+export const listStep = (t: Pick<TextNode, 'fontSize'>) => t.fontSize * 1.3;
 export interface TextLayout { lines: TextLine[]; height: number; lineAdvance: number }
 
 /** The text as drawn (capitals applied). */
@@ -46,14 +62,30 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
     }
     return w + Math.max(0, parts - 1) * t.letterSpacing;
   };
-  const lines: Array<{ text: string; width: number; last: boolean; start: number; end: number }> = [];
+  type Raw = { text: string; width: number; last: boolean; start: number; end: number; indent: number; marker?: string };
+  const lines: Raw[] = [];
   const trimEnd = (a: number, b: number) => { while (b > a && /\s/.test(content[b - 1])) b--; return b; };
-  const push = (a: number, b: number, last: boolean) => { const e = trimEnd(a, b); lines.push({ text: content.slice(a, e), width: mr(a, e), last, start: a, end: e }); };
+  let indent = 0, marker: string | undefined;
+  const push = (a: number, b: number, last: boolean) => { const e = trimEnd(a, b); lines.push({ text: content.slice(a, e), width: mr(a, e), last, start: a, end: e, indent, marker }); marker = undefined; };
+  const step = listStep(t), counters: number[] = [];
   let p0 = 0;
-  for (const para of content.split('\n')) {
+  for (const rawPara of content.split('\n')) {
+    // List paragraphs: leading tabs give the level; the text starts after the marker's column.
+    let lead = 0;
+    if (t.list) while (lead < rawPara.length && lead < 4 && rawPara[lead] === '\t') lead++;
+    const para = rawPara.slice(lead);
+    const q0 = p0 + lead;
+    if (t.list && para.trim()) {
+      counters.length = lead + 1;
+      counters[lead] = (counters[lead] ?? 0) + 1;
+      for (let i = 0; i < lead; i++) counters[i] ??= 1;
+      marker = listMarker(t.list, lead, counters[lead]);
+      indent = (lead + 1) * step;
+    } else { marker = undefined; indent = t.list ? (lead + 1) * step : 0; }
+    const width = Math.max(1, t.w - indent);
     const words: Array<[number, number]> = [];
-    for (const m of para.matchAll(/\s+|\S+/g)) words.push([p0 + m.index!, p0 + m.index! + m[0].length]);
-    if (!words.length) lines.push({ text: '', width: 0, last: true, start: p0, end: p0 });
+    for (const m of para.matchAll(/\s+|\S+/g)) words.push([q0 + m.index!, q0 + m.index! + m[0].length]);
+    if (!words.length) lines.push({ text: '', width: 0, last: true, start: q0, end: q0, indent });
     else {
       let a = words[0][0], b = a;
       for (const [wa, wb] of words) {
@@ -71,7 +103,7 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
       }
       push(a, b, true);
     }
-    p0 += para.length + 1;
+    p0 += rawPara.length + 1;
   }
   const lineAdvance = t.fontSize * t.lineHeight;
   // Each line is as tall as its largest text (mixed sizes); a line of one size matches the box's own.
@@ -86,7 +118,10 @@ export function layoutText(t: TextNode, measure: Measure): TextLayout {
     const size = sizeOf(l), adv = size * t.lineHeight;
     const baseline = t.y + top + (adv - size) / 2 + size * ASCENT;
     top += adv;
-    return { ...l, baseline, x: t.align === 'center' ? t.x + (width - l.width) / 2 : t.align === 'right' ? t.x + width - l.width : t.x };
+    const left = t.x + l.indent, avail = Math.max(1, width - l.indent);
+    const { marker: mk, indent: ind, ...rest } = l;
+    return { ...rest, baseline, x: t.align === 'center' ? left + (avail - l.width) / 2 : t.align === 'right' ? left + avail - l.width : left,
+      ...(t.list ? { indent: ind, ...(mk ? { marker: { text: mk, x: t.x + ind - step } } : {}) } : {}) };
   });
   return { lineAdvance, height: Math.max(lines.length ? 0 : lineAdvance, top), lines: placed };
 }
@@ -114,15 +149,18 @@ export function richPieces(t: TextNode, measure: Measure): TextNode[] {
     const spaces = (lineText.match(/ /g) ?? []).length;
     if (t.align === 'justify' && !l.last && spaces) {
       const natural = parts.reduce((sum, p) => sum + measure(content.slice(p.lo, Math.min(p.hi, l.start + lineText.length)), segFont(t, p.s), t.letterSpacing) + t.letterSpacing, -t.letterSpacing);
-      gap = Math.max(0, (t.w - natural) / spaces);
+      gap = Math.max(0, (t.w - (l.indent ?? 0) - natural) / spaces);
     }
+    // A list marker is drawn in the box's own style.
+    if (l.marker) out.push({ ...t, id: `${t.id}:m${l.start}`, runs: undefined, list: undefined, text: l.marker.text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
+      x: l.marker.x, y: l.baseline - firstBaseline(t), w: measure(l.marker.text, cssFont(t), t.letterSpacing) + t.fontSize, align: 'left' });
     let x = l.x;
     for (const { s, lo, hi } of parts) {
       const piece = { fontFamily: s.style.family, fontSize: s.style.size, lineHeight: t.lineHeight };
       const place = (text: string, at: number) => {
         const w = measure(text, segFont(t, s), t.letterSpacing);
         out.push({
-          ...t, id: `${t.id}:${at}`, runs: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
+          ...t, id: `${t.id}:${at}`, runs: undefined, list: undefined, text, transform: 'none', textPath: undefined, vertical: false, autoFit: false, rotation: 0,
           x, y: l.baseline - firstBaseline(piece), w: w + piece.fontSize, align: 'left', fontFamily: piece.fontFamily, fontSize: piece.fontSize,
           fontWeight: s.style.weight, italic: s.style.italic, underline: s.style.underline, colour: s.style.colour,
           ...(s.own.colour ? { fillPaint: undefined } : {}),
@@ -276,7 +314,8 @@ function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]
     case 'image': {
       const par = n.fit === 'fill' ? 'none' : n.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
       const safe = /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/i.test(n.src) ? n.src : '';
-      return safe ? `<image href="${esc(safe)}" x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}" preserveAspectRatio="${par}"/>` : '';
+      const alt = n.alt?.trim() ? ` role="img" aria-label="${esc(n.alt.trim())}"` : '';
+      return safe ? `<image href="${esc(safe)}" x="${n2(n.x)}" y="${n2(n.y)}" width="${n2(n.w)}" height="${n2(n.h)}" preserveAspectRatio="${par}"${alt}/>` : '';
     }
     case 'text': {
       let fill = colour(n.colour);
@@ -302,9 +341,10 @@ function elementSvg(n: DesignNode, o: RenderOptions, pre: string, defs: string[]
       const lay = layoutText(n, o.measure);
       const segs = hasRuns(n) ? segments(n) : null;
       const spans = lay.lines.map((l) => {
-        const justify = n.align === 'justify' && !l.last && /\s/.test(l.text) ? ` textLength="${n2(n.w)}" lengthAdjust="spacing"` : '';
+        const justify = n.align === 'justify' && !l.last && /\s/.test(l.text) ? ` textLength="${n2(n.w - (l.indent ?? 0))}" lengthAdjust="spacing"` : '';
         const inner = segs ? styledSpans(content, l.start, l.end, segs) : esc(l.text);
-        return `<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${inner || ' '}</tspan>`;
+        const mark = l.marker ? `<tspan x="${n2(l.marker.x)}" y="${n2(l.baseline)}">${esc(l.marker.text)}</tspan>` : '';
+        return `${mark}<tspan x="${n2(l.x)}" y="${n2(l.baseline)}"${justify}>${inner || ' '}</tspan>`;
       }).join('');
       return `${head}>${spans}</text>`;
     }

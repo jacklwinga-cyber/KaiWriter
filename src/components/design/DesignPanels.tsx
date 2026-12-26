@@ -1,3 +1,4 @@
+import { readPicture } from '../present/insertItems';
 import { MAX_ARTBOARDS } from '../../lib/design/designStore';
 import { resizeArtboards } from '../../lib/design/exportPlan';
 import { useState } from 'react';
@@ -130,6 +131,17 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
       {n.type === 'image' && <>
         <label className="kw-ds-text">Fit<select value={n.fit} onChange={(e) => set({ fit: e.target.value as 'contain' })}><option value="contain">Fit inside</option><option value="cover">Fill and crop</option><option value="fill">Stretch</option></select></label>
         <button type="button" onClick={() => { const r = n.naturalWidth / n.naturalHeight; set({ h: n.w / r }); }}>Original proportions</button>
+        <label className="kw-ds-filebtn">Replace picture…<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = '';
+          if (!f) return;
+          try {
+            const p = await readPicture(f);
+            // The new picture keeps the frame's width and position; its height follows its own proportions.
+            set({ src: p.url, naturalWidth: p.w, naturalHeight: p.h, h: n.fit === 'fill' ? n.h : n.w * (p.h / p.w), name: f.name.replace(/\.[^.]+$/, '').slice(0, 60) });
+            api.status('Picture replaced. Ctrl+Z brings the old one back.');
+          } catch (err) { api.status(err instanceof Error ? err.message : 'That picture could not be read.'); }
+        }} /></label>
+        <label className="kw-ds-text">Description (alt text)<textarea rows={2} maxLength={1000} value={n.alt ?? ''} placeholder="What the picture shows, for screen readers. Leave empty if it is decoration." onChange={(e) => set({ alt: e.target.value || undefined })} /></label>
         {/^data:image\/(png|jpeg|webp)/.test(n.src) && <p className="kw-ds-hint">{n.naturalWidth} × {n.naturalHeight} px · {Math.round(n.naturalWidth / (n.w / 72))} ppi at this size{Math.round(n.naturalWidth / (n.w / 72)) < 300 && a.unit !== 'px' ? ' — below 300 ppi for print' : ''}</p>}
       </>}
     </div>
@@ -163,6 +175,11 @@ function TextProps({ n, set, fonts, api }: { n: TextNode; set: (p: Partial<TextN
     <div className="kw-ds-row" role="radiogroup" aria-label="Alignment">
       {(['left', 'center', 'right', 'justify'] as const).map((al) => <button key={al} type="button" role="radio" className="kw-ds-mini" aria-checked={n.align === al} onClick={() => set({ align: al })}>{({ left: '⇤', center: '↔', right: '⇥', justify: '☰' })[al]}<span className="kw-sr">{al}</span></button>)}
     </div>
+    {!n.textPath && !n.vertical && <div className="kw-ds-row" role="group" aria-label="List">
+      <button type="button" className="kw-ds-mini" aria-pressed={n.list === 'bullet'} title="Bulleted list" onClick={() => set({ list: n.list === 'bullet' ? undefined : 'bullet' })}>• ≡<span className="kw-sr">Bulleted list</span></button>
+      <button type="button" className="kw-ds-mini" aria-pressed={n.list === 'number'} title="Numbered list" onClick={() => set({ list: n.list === 'number' ? undefined : 'number' })}>1. ≡<span className="kw-sr">Numbered list</span></button>
+      {n.list && <span className="kw-ds-hint">Tab nests a line while you type; Shift+Tab brings it back.</span>}
+    </div>}
     <PaintEditor label="Text colour" solid={n.colour} paint={n.fillPaint} onSolid={(v) => v && set({ colour: v })} onPaint={(p) => set({ fillPaint: p })} api={api} allowNone={false} />
     <TextExtras n={n} set={set} api={api} />
     <p className="kw-ds-hint">* Fonts marked with a star are not part of KaiWriter: PDF and image exports use Arimo in their place.</p>

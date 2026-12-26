@@ -42,9 +42,20 @@ Presentation
   id, name, description, author, brandId, createdAt, updatedAt, folder?, favourite?, thumb?
   size: { id, label, w, h }                         points; one size for every slide
   deck: Design                                      KaiStudio document; artboards = slides, in order
-  slides: { [slideId]: { notes, hidden, layout, transition, advanceAfter } }
+  slides: { [slideId]: { notes, hidden, layout, transition, advanceAfter, roles? } }
   sections: [{ id, name, startSlideId, collapsed? }]
+  theme?:  { background, text, heading, accent, muted, headingFont, bodyFont }
+  master?: { footer, showFooter, showNumber, logo?, showLogo, skipTitle }
 ```
+
+- `roles` says what each layout object is for (title, body, picture, accent…). Themes and layout
+  changes only touch objects with a role, so objects the user added keep their own look.
+- Master items (footer, slide number, logo) are ordinary locked objects with fixed ids
+  (`<slide>-kpm-footer` and so on), kept in step after every change. Exports and previews show
+  them with no extra code, and numbers follow the slides when they are reordered.
+- **Pictures are stored once.** On saving, each distinct picture goes into an `assets` table and
+  slides refer to it by key, so a photo used on ten slides, or a duplicated slide, is kept once
+  (`src/lib/present/assets.ts`). The editor always works with ordinary pictures.
 
 - One canonical document serves the editor, the slideshow and every export.
 - 16:9 is 13.333 × 7.5 in and 4:3 is 10 × 7.5 in, the same sizes PowerPoint uses, so PPTX export
@@ -55,10 +66,8 @@ Presentation
 - `transition`, `layout` and `advanceAfter` are stored but not yet used; the editor does not
   offer them until the slideshow plays them (milestones 3 and 5).
 - **Proposed file packaging (not yet built, needs approval):** a `.kaipresent` file as a ZIP
-  holding `presentation.json` and an `assets/` folder, with pictures stored once and referenced
-  by content hash. Today pictures are stored inside the slide objects as data URLs, as KaiStudio
-  does. Moving to shared assets is planned for milestone 2/3, to stop the same large picture being
-  copied on every slide.
+  holding `presentation.json` and an `assets/` folder, using the same picture keys as the
+  on-device storage above.
 
 ## 4. Milestone 1 — status
 
@@ -81,6 +90,26 @@ Slideshow and presenter mode, PPTX import and export, slide PDF and image export
 charts on slides, layouts and masters, templates, Kai AI, proofreading in slides, transitions and
 animations. Each is listed in the original plan's milestones 2–7.
 
+## 4b. Milestone 2 — status
+
+| Item | Status | Evidence |
+|---|---|---|
+| Bulleted, numbered and nested lists (Tab / Shift+Tab, Enter keeps the level), on screen, in SVG and in vector PDF text | Implemented and verified | `designLists.test.ts`, `kaistudioVectorText.test.ts`, browser test. KaiStudio designs get lists too |
+| 13 slide layouts (title, title and content, section, two and three columns, comparison, picture and text, full picture, timeline, quotation, statistics, conclusion, blank) | Implemented and verified | `kaipresentLayouts.test.ts` checks every layout fits the slide |
+| New slide from a layout menu; New slide follows the current layout | Implemented and verified | Browser test |
+| Change layout with a preview first; typed text moves across and nothing typed is lost | Implemented and verified | Unit and browser tests |
+| Picture placeholders: Add picture fills and crops to the frame | Implemented and verified | Browser test (survives reopening) |
+| Six themes plus one made from the chosen brand; preview first; all slides or one slide | Implemented and verified | Unit test (user's own objects keep their colours), browser tests in Chromium and WebKit |
+| Footer, slide numbers and brand logo on every slide, optionally not on title and section slides | Implemented and verified | Unit test (reordering, saving, copying), browser test |
+| Text running off the slide is reported, never hidden; fixes offered: continue on a new slide, shrink to fit (only when chosen), select it | Implemented and verified | Unit and browser tests |
+| Replace picture; picture description (alt text), written into SVG exports | Implemented; alt text in SVG verified by unit test | |
+| Six original templates (renovation proposal, progress report, business pitch, training session, product launch, photo portfolio) | Implemented; renovation proposal verified end to end | Browser test |
+| Pictures stored once per presentation | Implemented and verified | Unit test: ten slides with one photo store one copy |
+
+Not yet: tables and charts on slides, diagrams, slide sorter view, saving a presentation as a
+user template, brand masters saved per brand, light/dark logo variants beyond the automatic
+choice, hyperlinks and highlights in slide text.
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |
@@ -88,8 +117,9 @@ animations. Each is listed in the original plan's milestones 2–7.
 | 1 | Blank presentation, text and pictures, save, close, reopen without loss | **Pass** (automated browser test) |
 | 2 | Select an inserted table and delete it | Blocked: slide tables are milestone 3 |
 | 13 | User data isolation | **Pass** (unit test: a second workspace sees none of the first's presentations) |
-| 14 | Existing document, design and export workflows still work | **Pass**: all 17 earlier browser tests and all 1,532 earlier unit tests still pass |
-| 3–12, 15 | | Not started (later milestones) |
+| 14 | Existing document, design and export workflows still work | **Pass**: all earlier browser tests and unit tests still pass (19 browser tests, 1,557 unit tests in total) |
+| 10 | Brand profile applied to a presentation (colours, fonts, logo) | **Partly pass**: brand theme and logo are built and unit tested, not yet in a browser test with a real brand profile |
+| 3–9, 11, 12, 15 | | Not started (later milestones) |
 
 ## 6. Decisions waiting for approval
 - The name KaiPresent and the `.kaipresent` extension.

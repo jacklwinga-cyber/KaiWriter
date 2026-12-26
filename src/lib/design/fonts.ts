@@ -127,12 +127,21 @@ export function placeText(t: TextNode, stack: FontStack, measure: Measure): Plac
   const lay = layoutText(t, measure);
   const out: PlacedGlyphRun[] = [];
   for (const line of lay.lines) {
+    if (line.marker) {
+      let mx = line.marker.x;
+      for (const run of fontRuns(line.marker.text, stack)) {
+        out.push({ text: run.text, font: run.font, x: mx, y: line.baseline, size: t.fontSize, letterSpacing: t.letterSpacing, wordSpacing: 0 });
+        const f = stack.fonts[run.font];
+        mx += (f.layout(run.text).advanceWidth / f.unitsPerEm) * t.fontSize + [...run.text].length * t.letterSpacing;
+      }
+    }
     if (!line.text) continue;
     const width = stackWidth(line.text, stack, t.fontSize, t.letterSpacing);
     const spaces = (line.text.match(/ /g) ?? []).length;
     const justify = t.align === 'justify' && !line.last && spaces > 0;
-    const wordSpacing = justify ? (t.w - width) / spaces : 0;
-    let x = t.align === 'center' ? t.x + (t.w - width) / 2 : t.align === 'right' ? t.x + t.w - width : t.x;
+    const left = t.x + (line.indent ?? 0), avail = t.w - (line.indent ?? 0);
+    const wordSpacing = justify ? (avail - width) / spaces : 0;
+    let x = t.align === 'center' ? left + (avail - width) / 2 : t.align === 'right' ? left + avail - width : left;
     for (const run of fontRuns(line.text, stack)) {
       out.push({ text: run.text, font: run.font, x, y: line.baseline, size: t.fontSize, letterSpacing: t.letterSpacing, wordSpacing });
       const f = stack.fonts[run.font];

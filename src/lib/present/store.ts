@@ -2,6 +2,7 @@
  * KaiPresent storage: presentations, their version history and crash recovery. Everything stays
  * on this device, in the current workspace's own database, so one account never sees another's.
  */
+import { packAssets, unpackAssets } from './assets';
 import { newId } from '../brand/brandProfile';
 import { getStorageOwner } from '../idb';
 import { spillDelete, spillGet, spillPut } from '../recoverySpill';
@@ -14,16 +15,17 @@ import { copySlides, normalizePresentation, type Presentation } from './model';
 const MAX_BYTES = 120_000_000;
 
 export async function listPresentations(): Promise<Presentation[]> {
-  return (await listPresentationRecords<Presentation>()).map((r) => normalizePresentation(r)).filter((p): p is Presentation => Boolean(p));
+  return (await listPresentationRecords<Presentation>()).map((r) => normalizePresentation(unpackAssets(r))).filter((p): p is Presentation => Boolean(p));
 }
 export async function loadPresentation(id: string): Promise<Presentation | null> {
-  return normalizePresentation(await getPresentationRecord(id));
+  return normalizePresentation(unpackAssets(await getPresentationRecord(id)));
 }
 /** Saves a presentation. Refuses (rather than half-saving) when it is too large for the device. */
 export async function savePresentation(p: Presentation): Promise<Presentation> {
   const next = { ...p, updatedAt: Date.now() };
-  if (JSON.stringify(next).length > MAX_BYTES) throw new Error('This presentation is too large to save. Remove or shrink some pictures.');
-  await savePresentationRecord(next);
+  const stored = packAssets(next);
+  if (JSON.stringify(stored).length > MAX_BYTES) throw new Error('This presentation is too large to save. Remove or shrink some pictures.');
+  await savePresentationRecord(stored as unknown as Presentation);
   return next;
 }
 export const deletePresentation = deletePresentationRecord;
@@ -56,11 +58,11 @@ const MAX_VERSION_BYTES = 40_000_000;
 export type PresentationVersion = VersionRecord<Presentation>;
 
 export async function listPresentationVersions(id: string): Promise<PresentationVersion[]> {
-  return (await listVersionRecords<Presentation>(id)).filter((v) => normalizePresentation(v.design));
+  return (await listVersionRecords<Presentation>(id)).map((v) => ({ ...v, design: unpackAssets(v.design) as Presentation })).filter((v) => normalizePresentation(v.design));
 }
 let lastAt = 0;
 export async function savePresentationVersion(p: Presentation, label: string, auto = false): Promise<PresentationVersion | null> {
-  const copy = JSON.parse(JSON.stringify({ ...p, thumb: undefined })) as Presentation;
+  const copy = packAssets(JSON.parse(JSON.stringify({ ...p, thumb: undefined })) as Presentation);
   if (JSON.stringify(copy).length > MAX_VERSION_BYTES) {
     if (auto) return null;
     throw new Error('This presentation is too large to keep a version of. Remove or shrink some pictures.');
@@ -73,7 +75,7 @@ export async function savePresentationVersion(p: Presentation, label: string, au
     const keep = new Set([...all.filter((x) => !x.auto), ...all.filter((x) => x.auto)].slice(0, MAX_VERSIONS).map((x) => x.id));
     await deleteVersionRecords(all.filter((x) => !keep.has(x.id)).map((x) => x.id));
   }
-  return v;
+  return { ...v, design: unpackAssets(copy) as Presentation };
 }
 /** The presentation as it was in a version, keeping the current id, name and folder. */
 export function restoredPresentation(current: Presentation, v: PresentationVersion): Presentation {
@@ -91,7 +93,7 @@ export interface PresentationDraft { savedAt: number; presentation: Presentation
 export function writePresentationDraft(p: Presentation, now = Date.now()): void {
   const key = draftKey(p.id);
   let json: string;
-  try { json = JSON.stringify({ savedAt: now, presentation: { ...p, thumb: undefined } }); } catch { return; }
+  try { json = JSON.stringify({ savedAt: now, presentation: packAssets({ ...p, thumb: undefined }) }); } catch { return; }
   try {
     if (json.length <= MAX_DRAFT) { localStorage.setItem(key, json); void spillDelete(key); return; }
   } catch { /* full: use the overflow store */ }
@@ -102,7 +104,7 @@ function parse(raw: string | null): PresentationDraft | null {
   try {
     if (!raw) return null;
     const v = JSON.parse(raw) as { savedAt?: unknown; presentation?: unknown };
-    const presentation = normalizePresentation(v.presentation);
+    const presentation = normalizePresentation(unpackAssets(v.presentation));
     return presentation && typeof v.savedAt === 'number' ? { savedAt: v.savedAt, presentation } : null;
   } catch { return null; }
 }

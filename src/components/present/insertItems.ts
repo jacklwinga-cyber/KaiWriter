@@ -55,20 +55,26 @@ export async function nodeForItem(item: LibraryItem, a: Artboard, brand: BrandPr
   return null;
 }
 
+/** One picture file, checked (type and size) and, for SVG, cleaned. Throws a readable message. */
+export async function readPicture(f: File): Promise<{ url: string; w: number; h: number }> {
+  if (f.size > MAX_IMAGE_BYTES) throw new Error(`${f.name} is larger than 15 MB.`);
+  let url: string;
+  if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) url = svgDataUrl(sanitizeSvg(await f.text()));
+  else if (/^image\/(png|jpeg|webp)$/.test(f.type)) url = await readAsDataUrl(f);
+  else throw new Error(`${f.name} is not a PNG, JPEG, WebP or SVG picture.`);
+  const el = await loadImage(url);
+  return { url, w: el.naturalWidth, h: el.naturalHeight };
+}
+
 /** Pictures from files, each checked (type and size) and SVGs cleaned. Problems are reported, not thrown. */
 export async function nodesForFiles(files: File[], a: Artboard, at?: { x: number; y: number }): Promise<{ nodes: DesignNode[]; problems: string[] }> {
   const nodes: DesignNode[] = []; const problems: string[] = [];
   for (const f of files) {
     try {
-      if (f.size > MAX_IMAGE_BYTES) throw new Error(`${f.name} is larger than 15 MB.`);
-      let url: string;
-      if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) url = svgDataUrl(sanitizeSvg(await f.text()));
-      else if (/^image\/(png|jpeg|webp)$/.test(f.type)) url = await readAsDataUrl(f);
-      else throw new Error(`${f.name} is not a PNG, JPEG, WebP or SVG picture.`);
-      const el = await loadImage(url);
-      const k = Math.min(1, Math.min(a.w * 0.7 / el.naturalWidth, a.h * 0.7 / el.naturalHeight));
+      const { url, w, h } = await readPicture(f);
+      const k = Math.min(1, Math.min(a.w * 0.7 / w, a.h * 0.7 / h));
       const off = nodes.length * 16;
-      nodes.push(makeImage(url, place(a, el.naturalWidth * k, el.naturalHeight * k, at ? { x: at.x + off, y: at.y + off } : { x: a.w / 2 + off, y: a.h / 2 + off }), el.naturalWidth, el.naturalHeight, f.name.replace(/\.[^.]+$/, '').slice(0, 60)));
+      nodes.push(makeImage(url, place(a, w * k, h * k, at ? { x: at.x + off, y: at.y + off } : { x: a.w / 2 + off, y: a.h / 2 + off }), w, h, f.name.replace(/\.[^.]+$/, '').slice(0, 60)));
     } catch (e) { problems.push(e instanceof Error ? e.message : `Could not add ${f.name}.`); }
   }
   return { nodes, problems };

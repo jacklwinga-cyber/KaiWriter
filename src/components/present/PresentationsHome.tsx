@@ -1,9 +1,14 @@
 /** KaiPresent's start page: new presentation (blank, any size) and the presentations in this workspace. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SLIDE_SIZES, customSize, newPresentation, type Presentation, type SlideSize } from '../../lib/present/model';
 import { deletePresentation, duplicatePresentation, listPresentations, savePresentation, searchPresentations } from '../../lib/present/store';
 import { getStorageOwner } from '../../lib/idb';
+import { layoutSlide } from '../../lib/present/layouts';
+import { PRESENTATION_TEMPLATES, presentationFromTemplate } from '../../lib/present/templates';
+import { canvasMeasure } from '../../lib/design/render';
+import { fitText } from '../design/fitText';
+import { SlideThumb } from './SlideThumb';
 import './present.css';
 
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -27,11 +32,21 @@ export function PresentationsHome() {
     return () => { live = false; };
   }, [owner]);
 
-  const create = async () => {
-    const size: SlideSize = sizeId === 'custom' ? customSize(custom.w, custom.h) : SLIDE_SIZES.find((s) => s.id === sizeId)!;
-    const p = newPresentation('Untitled presentation', size);
+  const size: SlideSize = sizeId === 'custom' ? customSize(custom.w, custom.h) : SLIDE_SIZES.find((s) => s.id === sizeId)!;
+  const open = async (p: Presentation) => {
     try { await savePresentation(p); navigate(`/present/${p.id}`); } catch (e) { setStatus(e instanceof Error ? e.message : 'Could not create the presentation.'); }
   };
+  // A blank presentation starts with a title slide, as most talks do.
+  const create = () => {
+    const base = newPresentation('Untitled presentation', size);
+    const s = layoutSlide(base, 'title', 'Slide 1');
+    return open({ ...base, deck: { ...base.deck, artboards: [s.artboard] }, slides: { [s.artboard.id]: s.meta } });
+  };
+  const measure = useMemo(() => canvasMeasure(), []);
+  const fit = useCallback((n: Parameters<typeof fitText>[0]) => fitText(n, measure), [measure]);
+  // The templates at the chosen size, for their previews; a fresh copy is made when one is used.
+  const previews = useMemo(() => PRESENTATION_TEMPLATES.map((t) => ({ t, p: presentationFromTemplate(t.id, size, fit) })), [size, fit]);
+  const startFromTemplate = (id: string, name: string) => { const p = presentationFromTemplate(id, size, fit); if (p) void open({ ...p, name }); };
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try { await fn(); setStatus(done); await refresh(); } catch (e) { setStatus(e instanceof Error ? e.message : 'That did not work.'); }
   };
@@ -55,6 +70,22 @@ export function PresentationsHome() {
           </div>
         )}
         <button type="button" className="kw-kp-create" onClick={() => void create()}>Create blank presentation</button>
+        <div className="kw-kp-tpl">
+          <h3>Start from a template</h3>
+          <p className="kw-ds-hint">Original layouts with example text to replace. Everything stays editable and works offline.</p>
+          <ul>
+            {previews.map(({ t, p }) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => startFromTemplate(t.id, t.name)} aria-label={`Use the ${t.name} template (${t.category})`}>
+                  {p ? <SlideThumb slide={p.deck.artboards[0]} label="" /> : <span className="kw-kp-tplthumb" />}
+                  <span className="kw-kp-cat">{t.category}</span>
+                  <b>{t.name}</b>
+                  <small>{t.description} · {t.slides.length} slides</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="kw-kp-saved">
         <div className="kw-kp-saved-head">

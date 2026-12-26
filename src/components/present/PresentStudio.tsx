@@ -12,7 +12,7 @@ import { canvasMeasure } from '../../lib/design/render';
 import { listBrandProfiles } from '../../lib/brand/brandStore';
 import type { BrandProfile } from '../../lib/brand/brandProfile';
 import {
-  MAX_SLIDES, SlideLimitError, addBlankSlide, addSection, copySlides, deleteSlides, duplicateSlides, insertSlides, mergeSlideView, metaOf, moveSlides,
+  MAX_SLIDES, SlideLimitError, addSection, copySlides, deleteSlides, duplicateSlides, insertSlides, mergeSlideView, metaOf, moveSlides,
   removeSection, renameSection, slideView, toggleSection, updateSlideMeta, type Presentation, type SlideMeta,
 } from '../../lib/present/model';
 import {
@@ -29,7 +29,10 @@ import { TOOL_LIST, usePrefs } from '../design/studioPrefs';
 import type { EditorApi, Tool, View } from '../design/editorTypes';
 import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
-import { nodeForItem, nodesForFiles } from './insertItems';
+import { OverflowWarning, SlideSettings } from './SlideSettings';
+import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
+import { addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
+import { fitText } from '../design/fitText';
 import '../design/design.css';
 import './present.css';
 
@@ -86,7 +89,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentationId]);
 
-  const commitP = history.commit as (next: Presentation | ((p: Presentation) => Presentation)) => void;
+  // Every change keeps the repeated footer, numbers and logo in step (numbers follow reordering).
+  const rawCommit = history.commit as (next: Presentation | ((p: Presentation) => Presentation)) => void;
+  const commitP = useCallback((next: Presentation | ((p: Presentation) => Presentation)) => rawCommit((pp) => applyMaster(typeof next === 'function' ? next(pp) : next)), [rawCommit]);
   const change = useCallback((fn: (p: Presentation) => Presentation) => commitP(fn), [commitP]);
 
   const slide = p?.deck.artboards.find((a) => a.id === activeId) ?? p?.deck.artboards[0] ?? null;
@@ -174,7 +179,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const slideSel = selectedSlides.filter((id) => order.includes(id)).length ? selectedSlides.filter((id) => order.includes(id)) : [activeId];
   const guard = (fn: () => void) => { try { fn(); } catch (e) { setStatus(e instanceof SlideLimitError ? e.message : e instanceof Error ? e.message : 'That did not work.'); } };
   const cmd: SlideCommands = {
-    add: () => guard(() => { if (!p) return; const r = addBlankSlide(p, activeId); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); }),
+    // A new slide takes the current slide's layout; after a title or section slide, title and content.
+    add: () => guard(() => { if (!p) return; const l = metaOf(p, activeId).layout; const r = addLayoutSlide(p, !l || l === 'title' || l === 'section' ? 'title-content' : l, activeId); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); }),
+    addLayout: (layout) => guard(() => { if (!p) return; const r = addLayoutSlide(p, layout, activeId); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); }),
     duplicate: () => guard(() => { if (!p) return; const r = duplicateSlides(p, slideSel); commitP(r.presentation); setSelectedSlides(r.ids); goTo(r.ids[0]); setStatus(`Duplicated ${r.ids.length} slide${r.ids.length === 1 ? '' : 's'}.`); }),
     remove: () => {
       if (!p || slideSel.length >= order.length) { setStatus('A presentation keeps at least one slide.'); return; }
@@ -382,39 +389,35 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
           </label>
         </div>
         <aside className="kw-ds-propbar" aria-label="Properties" onMouseDown={() => setArea('canvas')}>
+          <OverflowWarning p={p} slide={slide} change={change} fit={(n) => fitText(n, measure)} status={setStatus} goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
+          {single && meta.roles?.[single.node.id] === 'picture' && single.node.type !== 'image' && (
+            <div className="kw-ds-props kw-kp-props">
+              <h3>Picture placeholder</h3>
+              <label className="kw-ds-filebtn kw-ds-primary">Add picture…<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={async (e) => {
+                const f = e.target.files?.[0]; e.target.value = '';
+                if (!f) return;
+                try {
+                  const pic = await readPicture(f);
+                  const id = single.node.id;
+                  commitP((pp) => fillPicture(pp, slide.id, id, pic.url, pic.w, pic.h, f.name.replace(/\.[^.]+$/, '').slice(0, 60)));
+                  setSelection([]); setStatus('Added the picture, filling its frame. Drag the corners to resize it.');
+                } catch (err) { setStatus(err instanceof Error ? err.message : 'That picture could not be read.'); }
+              }} /></label>
+              <p className="kw-ds-hint">The picture fills this frame and is cropped to fit. You can also delete the placeholder and insert a picture anywhere.</p>
+            </div>
+          )}
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />
             : sel.length > 1 && selBox ? <SelectionOps api={api} />
-              : <SlideProperties slide={slide} meta={meta} index={index} total={order.length}
+              : <SlideSettings key={slide.id} p={p} slide={slide} index={index} brand={brand} change={change}
                 onBackground={(c) => commitView((d) => updateArtboard(d, d.artboards[0].id, { background: c }))}
                 onRename={(name) => commitView((d) => updateArtboard(d, d.artboards[0].id, { name: name.slice(0, 120) }))}
-                onHidden={(hidden) => change((pp) => updateSlideMeta(pp, [slide.id], { hidden }))}
-                onBackgroundAll={() => change((pp) => ({ ...pp, deck: { ...pp.deck, artboards: pp.deck.artboards.map((a) => ({ ...a, background: slide.background })) } }))} />}
+                fit={(n) => fitText(n, measure)} status={setStatus} goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />}
         </aside>
       </div>
       <div className="kw-ds-status" role="status" aria-live="polite">
         <span>Slide {index + 1} of {order.length}{meta.hidden ? ' (hidden)' : ''} · {objectCount} object{objectCount === 1 ? '' : 's'}{brand ? ` · ${brand.name}` : ''}{order.length >= MAX_SLIDES ? ` · slide limit (${MAX_SLIDES}) reached` : ''}</span>
         <span>{status || (area === 'slides' ? 'Slides: Delete removes the selected slides, Ctrl+D duplicates, drag to reorder.' : tool === 'pen' ? 'Pen: click to add points, drag for curves, Enter to finish.' : 'Double-click text to edit it.')}</span>
       </div>
-    </div>
-  );
-}
-
-function SlideProperties({ slide, meta, index, total, onBackground, onRename, onHidden, onBackgroundAll }: {
-  slide: Artboard; meta: SlideMeta; index: number; total: number;
-  onBackground: (c: string | null) => void; onRename: (n: string) => void; onHidden: (h: boolean) => void; onBackgroundAll: () => void;
-}) {
-  return (
-    <div className="kw-ds-props">
-      <h3>Slide {index + 1} of {total}</h3>
-      <label className="kw-ds-text">Name<input value={slide.name} maxLength={120} onChange={(e) => onRename(e.target.value)} /></label>
-      <label className="kw-ds-text">Background
-        <span className="kw-ds-row">
-          <input type="color" value={slide.background ?? '#FFFFFF'} onChange={(e) => onBackground(e.target.value.toUpperCase())} aria-label="Background colour" />
-          <button type="button" className="kw-ds-mini" onClick={onBackgroundAll} disabled={total < 2}>Apply to all slides</button>
-        </span>
-      </label>
-      <label className="kw-ds-check"><input type="checkbox" checked={meta.hidden} onChange={(e) => onHidden(e.target.checked)} />Hide in the slideshow</label>
-      <p className="kw-ds-hint">Select an object to change it. Insert text, shapes and pictures from the Insert panel, or drop pictures onto the slide.</p>
     </div>
   );
 }

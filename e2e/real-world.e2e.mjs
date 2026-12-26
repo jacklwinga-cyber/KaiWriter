@@ -680,7 +680,7 @@ test('KaiPresent: a blank presentation with text, a shape, a photo and notes sur
   await page.locator('.kw-kp-item').nth(2).waitFor();
   assert.equal(await page.locator('.kw-kp-item').count(), 3, 'all three slides came back');
   await page.locator('.kw-kp-pick').first().click();
-  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 1 of 3 · 3 objects/, 'the heading, rectangle and photo came back');
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 1 of 3 · 6 objects/, 'the title slide’s three placeholders, plus the heading, rectangle and photo, came back');
   assert.equal(await page.getByPlaceholder(/Add notes/).inputValue(), 'Welcome everyone', 'speaker notes came back');
   // Delete a slide from the slide list with the Delete key, then Undo.
   await page.locator('.kw-kp-pick').nth(1).click();
@@ -698,6 +698,71 @@ test('KaiPresent: a blank presentation with text, a shape, a photo and notes sur
   await page.keyboard.press('Delete');
   assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 2 of 3 · 0 objects/);
   assert.equal(await page.locator('.kw-kp-item').count(), 3);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent: a template, nested bullets, a picture in its frame, a layout change, a theme and slide numbers all survive reopening', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 7);
+  // Slide numbers and a footer on every slide but the title slide.
+  await page.getByLabel('Footer text').fill('Example Builders · 14 Elm Road');
+  await page.getByLabel('Slide numbers').check();
+  // The "Recent work" slide: put a photo into its picture frame.
+  await page.locator('.kw-kp-pick').nth(5).click();
+  const frame = await page.locator('.kw-ds-canvas-wrap svg g[opacity="0.25"] rect').first().boundingBox();
+  await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.getByText('Add picture…').waitFor();
+  await page.locator('.kw-kp-props input[type=file]').setInputFiles(f('photo2.jpg'));
+  await page.getByText('Added the picture, filling its frame.').waitFor();
+  // A new slide from the layout menu; type a list with a nested line.
+  await page.getByRole('button', { name: 'New slide from a layout' }).click();
+  await page.getByRole('menuitem', { name: /Title and content/ }).click();
+  const body = await page.locator('svg text', { hasText: 'Click twice to add text' }).first().boundingBox();
+  await page.mouse.dblclick(body.x + 40, body.y + body.height / 2);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Survey'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab'); await page.keyboard.type('Measure every room'); await page.keyboard.press('Enter');
+  await page.keyboard.type('Photograph services'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.type('Design');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // Change that slide to two columns: the typed list moves across.
+  await page.getByLabel('Layout of this slide').selectOption('two-column');
+  await page.getByRole('img', { name: /Preview of this slide as Two columns/ }).waitFor();
+  await page.getByRole('button', { name: 'Change layout' }).click();
+  // The dark theme on every slide.
+  await page.getByRole('button', { name: /^Slate/ }).click();
+  await page.getByRole('button', { name: 'Apply to all slides' }).last().click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1200);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(7).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 8);
+  await page.locator('.kw-kp-pick').nth(6).click();
+  const texts = await page.locator('.kw-ds-canvas-wrap svg tspan').evaluateAll((els) => els.map((e) => [e.textContent, Number(e.getAttribute('x'))]));
+  const at = (t) => texts.find(([s]) => s === t)?.[1];
+  assert.ok(at('Survey') !== undefined && at('Measure every room') > at('Survey'), 'the nested line is indented further than its parent');
+  assert.equal(at('Design'), at('Survey'), 'Shift+Tab brought the line back');
+  assert.equal(texts.filter(([s]) => s === '•').length, 3, 'two typed top-level lines, plus the empty second column’s prompt');
+  assert.equal(texts.filter(([s]) => s === '–').length, 2);
+  assert.ok(texts.some(([s]) => s === '7'), 'the slide number follows its position');
+  assert.ok(texts.some(([s]) => s === 'Example Builders · 14 Elm Road'), 'the footer is on the slide');
+  assert.equal(await page.getByLabel('Layout of this slide').inputValue(), 'two-column');
+  await page.locator('.kw-kp-pick').nth(5).click();
+  assert.equal(await page.locator('.kw-ds-canvas-wrap svg image').count(), 1, 'the photo came back in its frame');
+  await page.locator('.kw-kp-pick').first().click();
+  assert.equal(await page.locator('.kw-ds-canvas-wrap svg tspan', { hasText: 'Example Builders' }).count(), 0, 'no footer on the title slide');
+  const bg = await page.locator('.kw-ds-canvas-wrap svg rect').evaluateAll((els) => els.map((e) => e.getAttribute('fill')));
+  assert.ok(bg.includes('#14202E'), 'the dark theme came back');
   assert.deepEqual(errors, []);
   await context.close();
 });
