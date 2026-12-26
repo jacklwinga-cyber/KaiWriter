@@ -111,6 +111,9 @@
   "overrides": {
     "mammoth": {
       "argparse": "^2.0.1"
+    },
+    "pptxgenjs": {
+      "image-size": "^2.4.0"
     }
   },
   "buildNumber": 36
