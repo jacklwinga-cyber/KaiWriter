@@ -62,58 +62,53 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
 /**
  * Moves table row `k` (0-based) and the rows after it `gap` px down, onto the next page, as Word
  * does: the table ends with its bottom line on one page and carries on with a top line on the
- * next, and the space between is blank. (Padding the row instead stretched its cell lines down
- * the rest of the page and across the page gap, so it looked like one huge row that could not be
- * resized.) The space is a wide transparent top border on the row's cells; the lines either side
- * of it are redrawn with inset shadows in each cell's own border colour and width.
+ * next, and the space between is blank.
+ *
+ * Only things every browser engine draws the same way are used (Safari and the Mac app draw wide
+ * borders and shadows on table cells differently from Chrome, which made the row look stretched
+ * across the page gap):
+ * - row `k` gets `gap` px of extra top padding (and that much more height), so it starts on the
+ *   next page; the line between rows k-1 and k stays where it was, as the bottom line of page one;
+ * - the table is clipped (clip-path, even-odd holes) over the added space, so no lines or shading
+ *   cross between the pages and the page shows through, headers and footers included;
+ * - row `k`'s new top line is painted at the end of that space as part of each cell's own
+ *   background, in the cell's border colour and width.
  */
-function tableBreakRules(tsel: string, trs: HTMLElement[], breaks: Array<{ k: number; gap: number }>): string[] {
+function tableBreakRules(tsel: string, table: HTMLElement, trs: HTMLElement[], breaks: Array<{ k: number; gap: number }>, scale: number): string[] {
   const rowSel = (n: number) => [`${tsel} > tr:nth-of-type(${n + 1})`, `${tsel} > tbody > tr:nth-of-type(${n + 1})`];
-  const line = (cell: Element, side: 'Top' | 'Bottom') => {
+  const line = (cell: Element) => {
     const cs = getComputedStyle(cell);
-    const width = parseFloat(cs[`border${side}Width`]) || 0;
-    const style = cs[`border${side}Style`];
-    return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs[`border${side}Color`] };
+    const width = parseFloat(cs.borderTopWidth) || 0;
+    const style = cs.borderTopStyle;
+    return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs.borderTopColor };
   };
-  // A row can start one page and end the next (tall rows), so everything is worked out per row
-  // and per cell first, then written once: each cell's top and bottom lines, and the row's height.
-  const extra = new Map<number, number>();
-  const cellTop = new Map<string, string>();
-  const cellShadows = new Map<string, string[]>();
-  const shadowOf = (k: number, j: number) => { const key = `${k}:${j}`; if (!cellShadows.has(key)) cellShadows.set(key, []); return cellShadows.get(key)!; };
-  for (const { k, gap } of breaks) {
-    const row = trs[k];
-    const prev = trs[k - 1];
-    if (!row || !prev) continue;
-    const cells = Array.from(row.children);
-    // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
-    const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
-    cells.forEach((cell, j) => {
-      const top = line(cell, 'Top');
-      cellTop.set(`${k}:${j}`, (gap + shared).toFixed(2));
-      if (top.width) shadowOf(k, j).push(`inset 0 ${top.width}px 0 ${top.color}`);
-    });
-    Array.from(prev.children).forEach((cell, j) => {
-      const bottom = line(cell, 'Bottom');
-      if (bottom.width) shadowOf(k - 1, j).push(`inset 0 -${bottom.width}px 0 ${bottom.color}`);
-    });
-    // In a table with shared (collapsed) borders, half of a border counts towards each of the two
-    // rows it separates. A row with a set height would squeeze that half of the gap into its
-    // height and come out short, so each row either side of the break gets half the gap added.
-    const half = (gap + shared) / 2;
-    extra.set(k, (extra.get(k) ?? 0) + half);
-    extra.set(k - 1, (extra.get(k - 1) ?? 0) + half);
-  }
+  const tableTop = table.getBoundingClientRect().top;
   const rules: string[] = [];
-  for (const [n, add] of extra) {
-    rules.push(`${rowSel(n).join(',')}{height:${(trs[n].offsetHeight + add).toFixed(2)}px !important}`);
+  const holes: string[] = [];
+  let added = 0;
+  for (const { k, gap } of [...breaks].sort((a, b) => a.k - b.k)) {
+    const row = trs[k];
+    if (!row || k <= 0) continue;
+    const cells = Array.from(row.children) as HTMLElement[];
+    const shared = Math.max(0, ...cells.map((c) => line(c).width));
+    rules.push(`${rowSel(k).join(',')}{height:${(row.offsetHeight + gap).toFixed(2)}px !important}`);
+    cells.forEach((cell, j) => {
+      const { width, color } = line(cell);
+      const pad = (parseFloat(getComputedStyle(cell).paddingTop) || 0) + gap;
+      const topLine = width
+        ? `background-image:linear-gradient(${color},${color}) !important;background-repeat:no-repeat !important;background-size:100% ${width}px !important;background-position:0 ${Math.max(0, gap - width).toFixed(2)}px !important;`
+        : '';
+      rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{padding-top:${pad.toFixed(2)}px !important;${topLine}}`);
+    });
+    // Where the row starts (with the earlier breaks in this table added) and the blank between pages.
+    const top = (row.getBoundingClientRect().top - tableTop) / scale + added;
+    const y1 = top + shared / 2;
+    const y2 = top + gap - shared / 2;
+    if (y2 > y1) holes.push(`M-2000 ${y1.toFixed(2)} H100000 V${y2.toFixed(2)} H-2000 Z`);
+    added += gap;
   }
-  const cellKeys = new Set([...cellTop.keys(), ...cellShadows.keys()]);
-  for (const key of cellKeys) {
-    const [n, j] = key.split(':').map(Number);
-    const top = cellTop.get(key);
-    const shadows = cellShadows.get(key) ?? [];
-    rules.push(`${rowSel(n).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{${top ? `border-top:${top}px solid transparent !important;` : ''}background-clip:padding-box !important;${shadows.length ? `box-shadow:${shadows.join(',')} !important;` : ''}}`);
+  if (holes.length) {
+    rules.push(`${tsel}{clip-path:path(evenodd,"M-2000 -2000 H100000 V100000 H-2000 Z ${holes.join(' ')}") !important}`);
   }
   return rules;
 }
@@ -298,7 +293,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
               const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
               return k > 0 ? [{ k, gap }] : [];
             });
-            rules.push(...tableBreakRules(tsel, trs, breaks));
+            rules.push(...tableBreakRules(tsel, table, trs, breaks, scale));
             continue;
           }
           if (el.tagName === 'UL' || el.tagName === 'OL') {
