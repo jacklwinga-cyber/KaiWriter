@@ -666,8 +666,8 @@ test('KaiPresent: a blank presentation with text, a shape, a photo and notes sur
   await page.getByRole('radio', { name: /Standard 4:3/ }).click();
   await page.getByRole('button', { name: 'Create blank presentation' }).click();
   await page.waitForURL(/\/present\//);
-  await page.getByRole('button', { name: /^Heading/ }).first().waitFor();
-  await page.getByRole('button', { name: /^Heading/ }).first().click();
+  await page.getByRole('button', { name: 'Add a heading' }).first().waitFor();
+  await page.getByRole('button', { name: 'Add a heading' }).first().click();
   await page.getByRole('button', { name: 'Rectangle' }).first().click();
   await page.locator('input[type=file]').first().setInputFiles(f('photo1.jpg'));
   await page.getByText('Added 1 picture.').waitFor();
@@ -1615,5 +1615,99 @@ test('after a pasted table there is always a line below to click into, so a seco
   // And there is still a line after the third table.
   assert.equal(await ed.locator('table').last().evaluate((t) => { let el = t; while (el.parentElement && !el.parentElement.isContentEditable) el = el.parentElement; while (el && !el.nextElementSibling && el.parentElement && !el.parentElement.matches('[contenteditable="true"]')) el = el.parentElement; return el?.nextElementSibling?.tagName ?? null; }), 'P');
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent offline: with the network cut after loading, a presentation is made, edited, rehearsed, played and saved as .kaipresent, PowerPoint and PDF', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const failed = []; page.on('requestfailed', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) failed.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  // As for a returning user: the offline copy is installed and looks after the page.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), 'the offline copy is not in charge of the page');
+  await context.setOffline(true);
+  // Opening KaiWriter again with no network at all.
+  await page.reload({ waitUntil: 'load' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('Offline kitchen pitch');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-pick').nth(3).click();
+  await page.getByRole('tab', { name: 'Comments' }).click();
+  await page.getByRole('region', { name: 'Comments' }).getByLabel('Comment on slide 4').fill('Check the price offline');
+  await page.getByRole('region', { name: 'Comments' }).getByRole('button', { name: 'Add comment' }).click();
+  await page.getByRole('tab', { name: 'Comments (1)' }).waitFor();
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Rehearse' }).getByRole('button', { name: 'Start rehearsing' }).click();
+  const show = page.getByRole('dialog', { name: 'Slideshow' });
+  await show.waitFor();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Rehearse' }).getByRole('button', { name: 'Close' }).click();
+  const dir = mkdtempSync(join(tmpdir(), 'kp-off-'));
+  const save = async (format) => {
+    await page.getByRole('button', { name: 'Export / share' }).click();
+    await page.getByRole('radio', { name: new RegExp('^' + format) }).first().check();
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+    const to = join(dir, d.suggestedFilename()); await d.saveAs(to);
+    await page.locator('.kw-kp-dialog [role=status]').waitFor();
+    await page.getByRole('button', { name: 'Close' }).click();
+    return to;
+  };
+  const pptx = await JSZip.loadAsync(readFileSync(await save('PowerPoint')));
+  assert.ok(Object.keys(pptx.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length >= 5);
+  assert.equal(readFileSync(await save('PDF')).subarray(0, 5).toString(), '%PDF-');
+  const native = await JSZip.loadAsync(readFileSync(await save('KaiPresent')));
+  assert.match(await native.file('presentation.json').async('string'), /Check the price offline/);
+  assert.deepEqual(failed, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent accessibility: no serious or critical axe-core problems on the home screen, editor, comments, rehearsal, Refresh Studio and slideshow', async () => {
+  const axe = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const scan = async (where, include) => {
+    await page.addScriptTag({ content: axe });
+    const r = await page.evaluate(async (sel) => {
+      const res = await axe.run(sel ? { include: [[sel]] } : document, { resultTypes: ['violations'] });
+      return res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    }, include ?? null);
+    return r.map((x) => `${where}: ${x}`);
+  };
+  const problems = [];
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  problems.push(...await scan('Home'));
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('Accessible kitchen pitch');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  problems.push(...await scan('Storyboard'));
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-pick').nth(2).waitFor();
+  problems.push(...await scan('Editor'));
+  await page.getByRole('tab', { name: 'Comments' }).click();
+  problems.push(...await scan('Comments', '.kw-kp-comments'));
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Rehearse' }).waitFor();
+  problems.push(...await scan('Rehearse', '.kw-kp-modal'));
+  await page.getByRole('dialog', { name: 'Rehearse' }).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Refresh Studio' }).waitFor();
+  problems.push(...await scan('Refresh Studio', '.kw-kp-modal'));
+  await page.getByRole('dialog', { name: 'Refresh Studio' }).getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  const show = page.getByRole('dialog', { name: 'Slideshow' });
+  await show.waitFor();
+  problems.push(...await scan('Slideshow', '[role=dialog][aria-label="Slideshow"]'));
+  await page.keyboard.press('Escape');
+  assert.deepEqual(problems, []);
   await context.close();
 });

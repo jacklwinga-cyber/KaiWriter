@@ -44,6 +44,9 @@ export function filledSlide(p: Presentation, layout: string, fill: Fill, name: s
     children.push(drawDataBlock(block as typeof block & { data: NonNullable<typeof block.data> }));
     if (fill.tableNote) children.push(fit(makeText(fill.tableNote, { x: box.x, y: box.y + h + p.size.h * 0.025, w: box.w, h: p.size.h * 0.06 }, { fontFamily: th.bodyFont, fontSize: p.size.h * 0.026, colour: th.muted, name: 'Note' })));
   }
+  // Roles only for the boxes that are still on the slide.
+  const kept = new Set(children.map((n) => n.id));
+  for (const id of Object.keys(roles)) if (!kept.has(id)) delete roles[id];
   return { artboard: { ...s.artboard, children }, meta: { ...s.meta, roles, notes: fill.notes ?? '' } };
 }
 
