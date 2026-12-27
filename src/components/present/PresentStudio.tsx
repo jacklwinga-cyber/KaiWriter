@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  addNodes, alignNodes, cloneNode, findNode, groupNodes, moveNode, nodeBounds, removeNodes, reorder, ungroup, unionBounds, updateArtboard, updateNodes, walk,
+  addNodes, alignNodes, cloneNode, distributeNodes, findNode, groupNodes, moveNode, nodeBounds, removeNodes, reorder, ungroup, unionBounds, updateArtboard, updateNodes, walk,
   type AlignMode, type Artboard, type Design, type DesignNode, type GroupNode, type OrderMove,
 } from '../../lib/design/model';
 import { canvasMeasure } from '../../lib/design/render';
@@ -240,6 +240,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const doUngroup = () => { if (!viewDesign) return; let d = viewDesign; const ids: string[] = []; for (const id of sel) { const r = ungroup(d, id); d = r.design; ids.push(...(r.ids.length ? r.ids : [id])); } if (d !== viewDesign) { commitView(d); setSelection(ids); } };
   const order2 = (m: OrderMove) => { if (sel.length) commitView((d) => sel.reduce((dd, id) => reorder(dd, id, m), d)); };
   const align = (m: AlignMode) => { if (sel.length) commitView((d) => alignNodes(d, sel, m, sel.length === 1)); };
+  const distribute = (axis: 'h' | 'v') => { if (sel.length >= 3) commitView((d) => distributeNodes(d, sel, axis)); };
   const nudge = (dx: number, dy: number) => { if (sel.length) commitView((d) => updateNodes(d, sel, (n) => (n.locked ? n : moveNode(n, dx, dy)))); };
   const selectAll = () => { if (slide) setSelection(slide.children.filter((n) => !n.locked && !n.hidden).map((n) => n.id)); };
 
@@ -417,6 +418,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
         <span className="kw-ds-sep" />
         {([['left', '⇤', 'Align left'], ['hcenter', '↔', 'Align centre'], ['right', '⇥', 'Align right'], ['top', '⤒', 'Align top'], ['vcenter', '↕', 'Align middle'], ['bottom', '⤓', 'Align bottom']] as Array<[AlignMode, string, string]>).map(([m, icon, label]) =>
           <button key={m} type="button" disabled={!sel.length} onClick={() => align(m)} title={`${label}${sel.length === 1 ? ' (to the slide)' : ''}`} aria-label={label}>{icon}</button>)}
+        <button type="button" disabled={sel.length < 3} onClick={() => distribute('h')} title="Distribute horizontally: equal gaps between three or more objects" aria-label="Distribute horizontally">⇹</button>
+        <button type="button" disabled={sel.length < 3} onClick={() => distribute('v')} title="Distribute vertically: equal gaps between three or more objects" aria-label="Distribute vertically">⇳</button>
         <span className="kw-ds-sep" />
         <button type="button" disabled={!sel.length} onClick={() => order2('front')} title="Bring to front" aria-label="Bring to front">⇈</button>
         <button type="button" disabled={!sel.length} onClick={() => order2('back')} title="Send to back" aria-label="Send to back">⇊</button>

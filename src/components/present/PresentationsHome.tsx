@@ -70,9 +70,15 @@ export function PresentationsHome() {
     setImportNote({ ok: true, text: `Reading “${f.name}”…`, list: [] });
     try {
       const isPptx = /\.pptx$/i.test(f.name) || f.type.includes('presentationml');
+      // The same file checks as opening a document: disguised programs, damaged files, zip bombs.
+      const { inspectFile, safetySummary } = await import('../../lib/fileSafety');
+      const safety = await inspectFile(f);
+      if (safety.level === 'blocked') { setImportNote({ ok: false, text: `“${f.name}” was not opened. ${safetySummary(safety)}`, list: [] }); return; }
+      const cautions = safety.findings.map((x) => x.message);
       const r = isPptx
         ? await (await import('../../lib/present/pptxImport')).readPptxNamed(f, { shrinkImage })
         : await (await import('../../lib/present/nativeFile')).readNativeFile(f);
+      r.warnings = [...cautions, ...r.warnings];
       const saved = await savePresentation(r.presentation);
       await refresh();
       const n = saved.deck.artboards.length;

@@ -12,7 +12,8 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PRESENTATION_TEMPLATES, presentationFromTemplate } from '../present/templates';
-import { SLIDE_SIZES, updateSlideMeta, type Presentation } from '../present/model';
+import { SLIDE_SIZES, newPresentation, updateSlideMeta, type Presentation } from '../present/model';
+import { makeText } from '../design/model';
 import { presentationPptx } from '../present/pptxExport';
 import { readPptxFile } from '../present/pptxImport';
 import { slideTitle } from '../present/exportPresentation';
@@ -20,6 +21,7 @@ import { slideTitle } from '../present/exportPresentation';
 const has = (cmd: string, args: string[]) => { try { return spawnSync(cmd, args, { timeout: 60_000 }).status === 0; } catch { return false; } };
 const PYTHON = has('python3', ['-c', 'import pptx']);
 const SOFFICE = has('soffice', ['--version']);
+const PDFTOTEXT = has('pdftotext', ['-v']);
 if (!PYTHON) console.warn('Interop: python-pptx is not installed; the python-pptx checks are skipped.');
 if (!SOFFICE) console.warn('Interop: LibreOffice (soffice) is not installed; the LibreOffice checks are skipped.');
 
@@ -89,6 +91,28 @@ describe.skipIf(!SOFFICE)('PowerPoint files opened by LibreOffice Impress', () =
     }
     expect(problems).toEqual([]);
   }, 300_000);
+
+  it.skipIf(!PDFTOTEXT)('line spacing in LibreOffice matches KaiPresent (an exact spacing, not a multiple of the font\'s own line height)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kp-lo-spacing-'));
+    const p = newPresentation('Spacing', SLIDE_SIZES[0]);
+    p.deck.artboards[0].children = [
+      makeText('Line one\nLine two\nLine three\nLine four\nLine five', { x: 80, y: 60, w: 700, h: 420 }, { fontSize: 24, lineHeight: 1.5, fontFamily: 'Liberation Sans', colour: '#111111' }),
+    ];
+    const file = await exportDeck(p, dir, 'spacing');
+    const xml = await (await import('jszip')).default.loadAsync(readFileSync(file)).then((z) => z.file('ppt/slides/slide1.xml')!.async('string'));
+    expect(xml).toMatch(/<a:spcPts val="3600"\/>/);
+    execFileSync('soffice', ['--headless', `-env:UserInstallation=file://${dir}/profile`, '--convert-to', 'pdf', '--outdir', dir, file], { timeout: 120_000, stdio: 'pipe' });
+    // pdftotext -bbox gives each word's box; the gap between lines should be 1.5 × 24 = 36 points.
+    const html = execFileSync('pdftotext', ['-bbox', join(dir, 'spacing.pdf'), '-'], { encoding: 'utf8' });
+    const tops = [...html.matchAll(/<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>Line<\/word>/g)].map((m) => Number(m[1]));
+    expect(tops).toHaveLength(5);
+    const gaps = tops.slice(1).map((t, i) => t - tops[i]);
+    for (const g of gaps) expect(Math.abs(g - 36)).toBeLessThan(1.5);
+    // And KaiPresent reads its own exact spacing back as the same line height.
+    const back = (await readPptxFile(new Blob([readFileSync(file)]))).presentation;
+    const t = back.deck.artboards[0].children.find((n) => n.type === 'text') as { lineHeight: number } | undefined;
+    expect(t?.lineHeight).toBeCloseTo(1.5, 2);
+  }, 150_000);
 
   it('KaiPresent opens the copy LibreOffice saves, with the same slides and titles', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kp-lo-pptx-'));
