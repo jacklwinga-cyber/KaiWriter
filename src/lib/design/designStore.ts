@@ -87,7 +87,7 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
     case 'image':
       if (typeof n.src !== 'string' || n.src.length > MAX_IMAGE || !IMG.test(n.src)) return null;
       return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain',
-        ...(typeof n.alt === 'string' && n.alt.trim() ? { alt: n.alt.slice(0, 1000) } : {}) };
+        ...(typeof n.alt === 'string' && n.alt.trim() ? { alt: n.alt.slice(0, 1000) } : {}), ...(n.decorative === true ? { decorative: true } : {}) };
     case 'group': {
       const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
       return children.length ? withGroupBounds({ ...common, type: 'group', children,

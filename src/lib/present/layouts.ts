@@ -6,6 +6,7 @@
  * and objects they added themselves are never lost. Everything here is local and deterministic.
  */
 import { makeImage, makeShape, makeText, type Artboard, type DesignNode, type TextNode } from '../design/model';
+import { contrastRatio } from './contrast';
 import type { BrandProfile } from '../brand/brandProfile';
 import { defaultMeta, insertSlides, metaOf, newSlide, type Master, type Presentation, type SlideMeta, type SlideRole, type Theme } from './model';
 
@@ -258,7 +259,7 @@ export function applyMaster(p: Presentation): Presentation {
   const slides = { ...p.slides };
   const artboards = p.deck.artboards.map((a, i) => {
     const meta = metaOf(p, a.id);
-    const skip = !m || (m.skipTitle && (meta.layout === 'title' || meta.layout === 'section'));
+    const skip = !m || meta.hideMaster === true || (m.skipTitle && (meta.layout === 'title' || meta.layout === 'section'));
     const want: Array<{ role: SlideRole; node: DesignNode }> = [];
     const onDark = luminance(a.background ?? th.background) < 0.4;
     const ink = onDark ? '#D9E2EC' : th.muted;
@@ -326,4 +327,15 @@ export function splitOverflow(p: Presentation, slideId: string, nodeId: string, 
   const artboards = p.deck.artboards.map((x) => (x.id === slideId ? { ...x, children: x.children.map((c) => (c.id === nodeId ? first : c)) } : x));
   const withFirst = { ...p, deck: { ...p.deck, artboards } };
   return { presentation: applyMaster(insertSlides(withFirst, [next], slideId)), id: next.artboard.id };
+}
+
+/** Plain-words warnings for theme colours that are hard to read on the background. */
+export function themeWarnings(t: Theme): string[] {
+  const out: string[] = [];
+  const check = (fg: string, what: string, min: number) => {
+    const r = contrastRatio(fg, t.background);
+    if (r !== null && r < min) out.push(`${what} is hard to read on the background (${r.toFixed(1)} : 1; aim for ${min} : 1 or more).`);
+  };
+  check(t.text, 'Text', 4.5); check(t.heading, 'Titles', 3); check(t.muted, 'Quiet text', 3);
+  return out;
 }

@@ -259,3 +259,12 @@ img.kw-kp-layer{pointer-events:none;user-select:none}
 .kw-kp-diagram .kw-kp-tick{display:flex;align-items:center;gap:6px;font-size:13px}
 .kw-kp-diagram textarea{width:100%;font:inherit;font-size:13px}
 .kw-kp-diagram .kw-kp-warn{color:#B45309;font-size:12px;margin:0}
+.kw-kp-theme-edit{margin:8px 0}
+.kw-kp-theme-edit summary{cursor:pointer;font-size:13px}
+.kw-kp-theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
+.kw-kp-theme-grid .kw-kp-field{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.kw-kp-theme-grid input[type=color]{width:100%;height:28px;padding:0;border:1px solid var(--kw-ds-line,#ccc);border-radius:4px;background:none}
+.kw-kp-theme-edit .kw-kp-warn{color:#B45309;font-size:12px;margin:6px 0 0}
+/* Six tabs in a narrow panel: two rows, full names, instead of pushing the panel sideways. */
+.kw-kp .kw-ds-tabs{flex-wrap:wrap}
+.kw-kp .kw-ds-tabs button{flex:1 1 30%;min-width:0;padding:6px 4px;font-size:12.5px;white-space:nowrap}

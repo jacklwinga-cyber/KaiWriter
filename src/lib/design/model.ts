@@ -89,8 +89,10 @@ export interface ImageNode extends NodeBase {
   naturalWidth: number;
   naturalHeight: number;
   fit: 'fill' | 'contain' | 'cover';
-  /** A description for screen readers and exported files; empty marks the picture as decoration. */
+  /** A description for screen readers and exported files. */
   alt?: string;
+  /** Decoration only: screen readers skip it, and the accessibility check does not ask for a description. */
+  decorative?: boolean;
 }
 export interface GroupNode extends NodeBase {
   type: 'group';

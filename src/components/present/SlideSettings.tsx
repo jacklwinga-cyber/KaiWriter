@@ -8,10 +8,16 @@ import { useEffect, useState } from 'react';
 import type { Artboard, TextNode } from '../../lib/design/model';
 import { artboardCanvas } from '../../lib/design/designExport';
 import type { BrandProfile } from '../../lib/brand/brandProfile';
-import { metaOf, type Master, type Presentation, type Theme } from '../../lib/present/model';
-import { DEFAULT_MASTER, LAYOUTS, THEMES, applyMaster, applyTheme, changeLayout, overflowingText, splitOverflow, themeFromBrand, themeOfPresentation } from '../../lib/present/layouts';
+import { metaOf, updateSlideMeta, type Master, type Presentation, type Theme } from '../../lib/present/model';
+import { DEFAULT_MASTER, LAYOUTS, THEMES, applyMaster, applyTheme, changeLayout, themeWarnings, overflowingText, splitOverflow, themeFromBrand, themeOfPresentation } from '../../lib/present/layouts';
 import { nodeForItem } from './insertItems';
 
+/** The fonts that come with KaiWriter: they work offline and exports always use the real font. */
+const THEME_FONTS = ['Inter', 'Arimo', 'Tinos', 'Carlito', 'Caladea', 'Cousine'];
+const COLOUR_ROLES: Array<{ key: 'background' | 'heading' | 'text' | 'accent' | 'muted'; label: string }> = [
+  { key: 'background', label: 'Background' }, { key: 'heading', label: 'Titles' }, { key: 'text', label: 'Text' },
+  { key: 'accent', label: 'Accent' }, { key: 'muted', label: 'Quiet text and lines' },
+];
 interface Props {
   p: Presentation; slide: Artboard; index: number; brand: BrandProfile | null;
   change: (fn: (p: Presentation) => Presentation) => void;
@@ -50,6 +56,11 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
   const themeUrl = usePreview(themePreview);
   const pickLayout = (id: string) => { setLayout(id); setLayoutPreview(id === meta.layout ? null : changeLayout(p, slide.id, id).deck.artboards.find((a) => a.id === slide.id) ?? null); };
   const pickTheme = (t: Theme) => { setTheme(t); setThemePreview(applyTheme(p, t, [slide.id]).deck.artboards.find((a) => a.id === slide.id) ?? null); };
+  const same = (a: Theme, b: Theme) => JSON.stringify({ ...a, id: '', name: '' }) === JSON.stringify({ ...b, id: '', name: '' });
+  /** Editing the colours or fonts makes a custom theme, previewed before it is applied. */
+  const editTheme = (patch: Partial<Theme>) => pickTheme({ ...(theme ?? current), ...patch, id: 'custom', name: 'Custom' });
+  const draft = theme ?? current;
+  const warnings = themeWarnings(draft);
   const master: Master = p.master ?? DEFAULT_MASTER;
   const setMaster = (patch: Partial<Master>) => change((pp) => applyMaster({ ...pp, master: { ...(pp.master ?? DEFAULT_MASTER), ...patch } }));
 
@@ -110,7 +121,25 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
             </button>
           ))}
         </div>
-        {theme && theme.id !== current.id && <>
+        <details className="kw-kp-theme-edit">
+          <summary>Customise colours and fonts</summary>
+          <div className="kw-kp-theme-grid">
+            {COLOUR_ROLES.map((r) => (
+              <label key={r.key} className="kw-kp-field">{r.label}
+                <input type="color" aria-label={`Theme colour: ${r.label}`} value={draft[r.key]} onChange={(e) => editTheme({ [r.key]: e.target.value.toUpperCase() })} />
+              </label>
+            ))}
+            {(['headingFont', 'bodyFont'] as const).map((k) => (
+              <label key={k} className="kw-kp-field">{k === 'headingFont' ? 'Title font' : 'Text font'}
+                <select aria-label={k === 'headingFont' ? 'Theme title font' : 'Theme text font'} value={draft[k]} onChange={(e) => editTheme({ [k]: e.target.value })}>
+                  {[...new Set([draft[k], ...THEME_FONTS])].map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {warnings.map((w) => <p key={w} className="kw-kp-warn" role="status">{w}</p>)}
+        </details>
+        {theme && !same(theme, current) && <>
           {themeUrl && <img className="kw-kp-preview" src={themeUrl} alt={`Preview of this slide in ${theme.name}`} />}
           <p className="kw-ds-hint">Changes backgrounds and the layout’s own text and shapes. Your text and objects you added keep their look.</p>
           <div className="kw-ds-row">
@@ -129,6 +158,8 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
           ? <label className="kw-ds-check"><input type="checkbox" checked={master.showLogo} onChange={(e) => setMaster({ showLogo: e.target.checked })} />Logo in the corner</label>
           : <button type="button" className="kw-ds-mini" disabled={!brand} title={brand ? '' : 'Choose a brand at the top first'} onClick={() => void addBrandLogo()}>Add the brand logo</button>}
         <label className="kw-ds-check"><input type="checkbox" checked={master.skipTitle} onChange={(e) => setMaster({ skipTitle: e.target.checked })} />Not on title and section slides</label>
+        <label className="kw-ds-check"><input type="checkbox" checked={meta.hideMaster === true}
+          onChange={(e) => change((pp) => applyMaster(updateSlideMeta(pp, [slide.id], { hideMaster: e.target.checked || undefined })))} />Leave them off this slide</label>
       </section>
     </div>
   );

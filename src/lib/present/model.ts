@@ -36,6 +36,8 @@ export interface SlideMeta {
   check?: string[];
   /** Object animations, in playing order. */
   animations?: Animation[];
+  /** Leave the master items (footer, number, logo) off this slide only. */
+  hideMaster?: boolean;
 }
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
@@ -300,6 +302,7 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     if (check.length) slides[a.id].check = check;
     const animations = normalizeAnimations(m.animations, a);
     if (animations) slides[a.id].animations = animations;
+    if (m.hideMaster === true) slides[a.id].hideMaster = true;
   }
   const ids = new Set(deck.artboards.map((a) => a.id));
   const sections: Section[] = (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)

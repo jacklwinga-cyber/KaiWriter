@@ -141,7 +141,8 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
             api.status('Picture replaced. Ctrl+Z brings the old one back.');
           } catch (err) { api.status(err instanceof Error ? err.message : 'That picture could not be read.'); }
         }} /></label>
-        <label className="kw-ds-text">Description (alt text)<textarea rows={2} maxLength={1000} value={n.alt ?? ''} placeholder="What the picture shows, for screen readers. Leave empty if it is decoration." onChange={(e) => set({ alt: e.target.value || undefined })} /></label>
+        <label className="kw-ds-text">Description (alt text)<textarea rows={2} maxLength={1000} value={n.alt ?? ''} disabled={n.decorative} placeholder="What the picture shows, for screen readers." onChange={(e) => set({ alt: e.target.value || undefined })} /></label>
+        <label className="kw-ds-check"><input type="checkbox" checked={Boolean(n.decorative)} onChange={(e) => set({ decorative: e.target.checked || undefined })} />Decoration only (screen readers skip it)</label>
         {/^data:image\/(png|jpeg|webp)/.test(n.src) && <p className="kw-ds-hint">{n.naturalWidth} × {n.naturalHeight} px · {Math.round(n.naturalWidth / (n.w / 72))} ppi at this size{Math.round(n.naturalWidth / (n.w / 72)) < 300 && a.unit !== 'px' ? ' — below 300 ppi for print' : ''}</p>}
       </>}
     </div>

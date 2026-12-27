@@ -1152,3 +1152,55 @@ test('KaiPresent diagrams: insert into the empty body box, type the items, chang
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent theme editor, a slide without the footer, and accessibility fixes in the Check tab', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Escape');
+  // A custom theme: a hard-to-read colour is called out before anything changes.
+  await page.getByText('Customise colours and fonts').click();
+  await page.getByLabel('Theme colour: Text').fill('#E8E2D6');
+  await page.getByText(/^Text is hard to read on the background/).waitFor();
+  await page.getByLabel('Theme colour: Text').fill('#2B2B2B');
+  assert.equal(await page.getByText(/^Text is hard to read on the background/).count(), 0);
+  await page.getByLabel('Theme title font').selectOption('Caladea');
+  await page.getByRole('img', { name: /Preview of this slide in Custom/ }).waitFor();
+  await page.getByRole('region', { name: 'Theme' }).getByRole('button', { name: 'Apply to all slides' }).click();
+  await page.getByText('Applied Custom to every slide.', { exact: false }).waitFor();
+  // Footer and numbers on every slide, except this one.
+  await page.getByLabel('Footer text').fill('JL Interiors');
+  await page.getByLabel('Slide numbers').check();
+  const footers = () => page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).count();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).first().waitFor();
+  await page.getByLabel('Leave them off this slide').check();
+  await page.waitForTimeout(300);
+  assert.equal(await footers(), 0);
+  await page.locator('.kw-kp-pick').nth(2).click();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).first().waitFor();
+  // A picture with no description: the Check tab asks for one and can mark it as decoration.
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(f('photo1.jpg'));
+  await page.getByRole('tab', { name: 'Check' }).click();
+  const issue = page.locator('.kw-kp-issues li', { hasText: 'Picture description' });
+  await issue.waitFor();
+  await issue.getByRole('button', { name: 'Mark as decoration' }).click();
+  await page.getByText('Marked as decoration', { exact: false }).waitFor();
+  assert.equal(await page.locator('.kw-kp-issues li', { hasText: 'Picture description' }).count(), 0);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Reopen: the theme, the slide's choice and the decoration mark were saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('heading', { name: /Theme · Custom/ }).waitFor();
+  assert.equal(await page.getByLabel('Leave them off this slide').isChecked(), true);
+  await page.getByRole('tab', { name: 'Check' }).click();
+  assert.equal(await page.locator('.kw-kp-issues li', { hasText: 'Picture description' }).count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

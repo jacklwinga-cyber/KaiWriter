@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import type { Artboard, TextNode } from '../../lib/design/model';
 import { remapRuns } from '../../lib/design/richText';
 import { offlineDocumentIssues } from '../../lib/offlineDocument';
+import { drawDataBlock, isDataBlock } from '../../lib/design/dataBlock';
 import { metaOf, updateSlideMeta, type Presentation } from '../../lib/present/model';
 import { REVIEW_LABEL, reviewPresentation, type ReviewIssue } from '../../lib/present/review';
 import { lookUp, matchCase, POS_LABELS, type ThesaurusEntry } from '../../lib/thesaurus';
@@ -121,6 +122,37 @@ export function CheckPanel({ p, slide, selection, change, goTo, select, status }
     status(`Replaced “${m[0]}” with “${next}”. Undo (Ctrl+Z) reverses it.`);
   };
 
+  /** Safe one-click fixes for some accessibility issues; each is an ordinary edit that Undo reverses. */
+  const onSlide = (slideId: string, fn: (a: Artboard) => Artboard) => change((pp) => ({ ...pp, deck: { ...pp.deck, artboards: pp.deck.artboards.map((a) => (a.id === slideId ? fn(a) : a)) } }));
+  const quickFix = (i: ReviewIssue): { label: string; run: () => void } | null => {
+    const id = i.nodeIds[0];
+    if (!id) return null;
+    if (i.kind === 'reading-order') return { label: 'Put the title first', run: () => {
+      // Moves the title before the other text in the reading order, without changing what is drawn over what.
+      onSlide(i.slideId, (a) => {
+        const t = a.children.find((n) => n.id === id);
+        const firstText = a.children.findIndex((n) => n.type === 'text' && !/-kpm-/.test(n.id));
+        if (!t || firstText < 0) return a;
+        const rest = a.children.filter((n) => n.id !== id);
+        const covers = (n: Artboard['children'][number]) => n.x < t.x + t.w && n.x + n.w > t.x && n.y < t.y + t.h && n.y + n.h > t.y;
+        // Only safe when nothing between its new and old place overlaps it.
+        const between = a.children.slice(firstText, a.children.indexOf(t)).filter((n) => n.id !== id && covers(n));
+        if (between.length) { status('The title can’t move first without changing how the slide looks: a shape overlaps it. Use the Layers tab to reorder.'); return a; }
+        return { ...a, children: [...rest.slice(0, firstText), t, ...rest.slice(firstText)] };
+      });
+      status('The title is now read first. Undo (Ctrl+Z) reverses it.');
+    } };
+    if (i.kind === 'alt-text') return { label: 'Mark as decoration', run: () => {
+      onSlide(i.slideId, (a) => ({ ...a, children: a.children.map((n) => (n.id === id && n.type === 'image' ? { ...n, decorative: true } : n)) }));
+      status('Marked as decoration: screen readers will skip it. To describe it instead, select it and fill in Description.');
+    } };
+    if (i.kind === 'table-header') return { label: 'Turn on the header row', run: () => {
+      onSlide(i.slideId, (a) => ({ ...a, children: a.children.map((n) => (n.id === id && isDataBlock(n) && n.data.kind === 'table' ? drawDataBlock({ ...n, data: { ...n.data, header: true } }) : n)) }));
+      status('The first row is now the header row.');
+    } };
+    return null;
+  };
+
   const fixes = shown.filter((i) => i.severity === 'fix').length;
   return (
     <div className="kw-kp-check">
@@ -133,6 +165,7 @@ export function CheckPanel({ p, slide, selection, change, goTo, select, status }
               <button type="button" className="kw-kp-issue-go" onClick={() => show(i)}>
                 <b>Slide {i.slideNumber} · {REVIEW_LABEL[i.kind]}</b><span>{i.message}</span>
               </button>
+              {(() => { const f = quickFix(i); return f ? <button type="button" onClick={f.run}>{f.label}</button> : null; })()}
               {i.kind === 'figure'
                 ? <button type="button" onClick={() => markChecked(i)}>I’ve checked it</button>
                 : <button type="button" onClick={() => setIgnored(new Set([...ignored, issueKey(i)]))}>Ignore</button>}
