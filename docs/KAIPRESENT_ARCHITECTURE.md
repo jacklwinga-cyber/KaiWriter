@@ -262,3 +262,14 @@ Refresh Studio's **Audience** tab (`src/lib/present/adapt.ts`) adapts the slides
 - **Speaker notes:** writes notes from each slide's own text, with the audience's advice and timing, only on slides that have none. Notes you wrote are never replaced.
 - All three use Refresh Studio's preview, version and undo, and skip locked slides.
 - **Optional AI:** "Adapt for an audience" on the Assist tab rewrites one slide for an audience, keeping every fact, figure, date and name. Like the other Assist actions, it shows what will be sent, asks first, and flags any new figure for checking.
+
+## Rehearsal (Story Studio module 14)
+
+**Rehearse** in the top bar (`src/lib/present/rehearse.ts`, `RehearseDialog.tsx`) runs on this device; nothing listens to a microphone.
+
+- **Practice run.** Plays in presenter view with your notes and a "this slide" timer, records the seconds on each slide, and turns automatic advance off. The last run is kept with the presentation (`rehearsal`) and checked when the file opens.
+- **Report.** Each slide's time against an estimate, section totals, and the total against the minutes you have. It flags slides passed in under 3 seconds and slides that took much longer than the rest.
+- **Estimate.** Notes written out as a script (40 words or more) at 130 words a minute; otherwise the audience's usual time per slide.
+- **Practise a different length.** 5, 10, 15 or 20 minutes, shared across the slides by the run (or the estimate, for slides passed quickly).
+- **Automatic advance.** The run's times or the plan can be used as each slide's automatic advance; Ctrl+Z undoes it.
+- **Questions to prepare for.** Fixed rules on what the slides contain (figures, dates, costs, risks, decisions, changes) plus what the chosen audience usually wants. They are labelled as suggestions, not audience feedback, and no facts are added.

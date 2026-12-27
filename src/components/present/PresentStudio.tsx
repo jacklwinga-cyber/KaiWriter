@@ -35,6 +35,7 @@ import { SlideLibraryDialog } from './SlideLibraryDialog';
 import { addLibrarySlide } from '../../lib/present/templates';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
+import { RehearseDialog } from './RehearseDialog';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
 import { DiagramEditor, DiagramInsert } from './DiagramPanel';
@@ -74,7 +75,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [recovery, setRecovery] = useState<PresentationDraft | null>(null);
-  const [show, setShow] = useState<{ startId?: string; presenter: boolean } | null>(null);
+  const [show, setShow] = useState<{ startId?: string; presenter: boolean; rehearse?: boolean } | null>(null);
+  const [rehearseOpen, setRehearseOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [studioPrefs] = usePrefs();
   // The minimap helps on KaiStudio's large canvas; a slide always fits, so it would only cover the slide.
@@ -378,6 +380,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
           <button type="button" className="kw-ds-primary" onClick={() => setShow({ presenter: false })} title="Play from the first slide (F5)">▶ Play</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: false })} title="Play from this slide (Shift+F5)">From this slide</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: true })} title="Your view: the next slide, notes and a timer">Presenter view</button>
+          <button type="button" onClick={() => setRehearseOpen(true)} title="Practise the talk and see how long each slide takes">Rehearse</button>
         </span>
       </div>
       {libraryOpen && <SlideLibraryDialog p={p} fit={(n) => fitText(n, measure)} onClose={() => setLibraryOpen(false)}
@@ -386,7 +389,16 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       {refreshOpen && <RefreshDialog p={p} change={change} brands={brands} status={setStatus} onClose={() => setRefreshOpen(false)}
         goTo={(id) => { setRefreshOpen(false); setSelectedSlides([id]); goTo(id); }} />}
       {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
-      {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}
+      {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} rehearse={show.rehearse}
+        onExit={(last, seconds) => {
+          setShow(null);
+          if (seconds && Object.keys(seconds).length) { change((pp) => ({ ...pp, rehearsal: { at: Date.now(), seconds } })); setRehearseOpen(true); return; }
+          if (show.rehearse) { setRehearseOpen(true); return; }
+          if (last) { setSelectedSlides([last]); goTo(last); }
+        }} />}
+      {rehearseOpen && !show && <RehearseDialog p={p} change={change} status={setStatus} onClose={() => setRehearseOpen(false)}
+        onStart={() => setShow({ presenter: true, rehearse: true })}
+        goTo={(id) => { setRehearseOpen(false); setSelectedSlides([id]); goTo(id); }} />}
       {recovery && (
         <div className="kw-ds-recover" role="alert">
           <span>Changes made {new Date(recovery.savedAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} weren’t saved before KaiWriter closed.</span>

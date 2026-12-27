@@ -95,6 +95,8 @@ export interface Presentation {
   template?: { category: string; savedAt: number };
   /** The Story Studio storyboard this presentation was planned with, linked to its slides. */
   story?: Story;
+  /** The last practice run: seconds spent on each slide. Kept on this device with the presentation. */
+  rehearsal?: { at: number; seconds: Record<string, number> };
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -347,9 +349,22 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
     ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
     ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
+    ...(rehearsalOf(p.rehearsal, deck.artboards) ? { rehearsal: rehearsalOf(p.rehearsal, deck.artboards)! } : {}),
     ...(p.story ? (() => { const st = normalizeStory(p.story); return st ? { story: st } : {}; })() : {}),
     ...(p.template && typeof p.template === 'object' ? { template: { category: str((p.template as Record<string, unknown>).category, 60) || 'My templates', savedAt: num((p.template as Record<string, unknown>).savedAt, 0, 1e14, now) } } : {}),
   };
+}
+
+function rehearsalOf(v: unknown, artboards: Artboard[]): Presentation['rehearsal'] | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as { at?: unknown; seconds?: unknown };
+  if (typeof r.at !== 'number' || !Number.isFinite(r.at) || !r.seconds || typeof r.seconds !== 'object') return null;
+  const ids = new Set(artboards.map((a) => a.id));
+  const seconds: Record<string, number> = {};
+  for (const [id, s] of Object.entries(r.seconds as Record<string, unknown>)) {
+    if (ids.has(id) && typeof s === 'number' && Number.isFinite(s) && s >= 0) seconds[id] = Math.min(1800, Math.round(s));
+  }
+  return Object.keys(seconds).length ? { at: r.at, seconds } : null;
 }
 
 function rolesOf(v: unknown, a: Artboard): Record<string, SlideRole> | undefined {
