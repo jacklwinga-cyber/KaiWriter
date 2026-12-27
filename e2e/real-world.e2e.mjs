@@ -1319,3 +1319,59 @@ test('KaiPresent Story Studio: audience and aim, a storyboard reordered and chec
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent template library: search in ordinary words, filter, preview, favourite, use a template and add a ready-made slide in its theme', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const external = []; page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  const lib = page.getByRole('region', { name: 'Template library' });
+  const cards = lib.getByRole('list', { name: 'Templates' }).locator(':scope > li');
+  assert.equal(await cards.count(), 12);
+  await lib.getByRole('button', { name: /Show all \d+ templates/ }).click();
+  assert.ok(await cards.count() >= 50);
+  // Ordinary words, with other words for the same thing.
+  await lib.getByLabel('Search templates').fill('who does what');
+  assert.match(await cards.first().innerText(), /Responsibility matrix/);
+  await lib.getByLabel('Search templates').fill('programme of work');
+  assert.ok(await lib.getByRole('button', { name: /Use the Gantt chart template/ }).count());
+  await lib.getByRole('button', { name: 'Clear' }).click();
+  await lib.getByLabel('Collection').selectOption('Personal and community');
+  const n = await cards.count();
+  assert.ok(n >= 6);
+  assert.match(await lib.getByRole('status').innerText(), new RegExp(`${n} templates found`));
+  await lib.getByLabel('Collection').selectOption('');
+  // Favourite one, and it survives a reload.
+  await lib.getByRole('button', { name: 'Add Charity fundraiser to favourites' }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  await lib.getByLabel('Favourites only').check();
+  assert.equal(await cards.count(), 1);
+  assert.match(await cards.first().innerText(), /Charity fundraiser/);
+  await lib.getByLabel('Favourites only').uncheck();
+  // Preview all the slides, then use it.
+  await lib.getByRole('button', { name: 'Preview the Gantt chart template' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Gantt chart' });
+  assert.equal(await dlg.getByRole('list', { name: 'Slides in Gantt chart' }).locator('li').count(), 4);
+  await dlg.getByRole('button', { name: 'Use this template' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 4);
+  // Change the theme, then add a ready-made slide: it comes in the new theme, after the current slide.
+  await page.getByRole('button', { name: /^Slate/ }).first().click();
+  await page.getByRole('region', { name: 'Theme' }).getByRole('button', { name: 'Apply to all slides' }).click();
+  await page.getByRole('button', { name: 'New slide from a layout' }).click();
+  await page.getByRole('menuitem', { name: /Ready-made slides/ }).click();
+  await page.getByRole('dialog', { name: 'Ready-made slides' }).getByRole('button', { name: 'Add a KPI dashboard slide' }).click();
+  await page.locator('.kw-kp-item').nth(4).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 5);
+  assert.match(await page.locator('.kw-kp-item').nth(1).getAttribute('class'), /is-active/);
+  assert.match(await page.getByRole('status').filter({ hasText: 'Added the slide' }).first().innerText(), /Ctrl\+Z/);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Back on the start page it is listed under Recently used.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  assert.match(await lib.getByRole('region', { name: 'Recently used templates' }).innerText(), /Gantt chart/);
+  assert.deepEqual(external.filter((u) => /anthropic|openai|googleapis/.test(u)), []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
