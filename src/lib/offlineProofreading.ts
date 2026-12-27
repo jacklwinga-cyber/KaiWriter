@@ -96,7 +96,12 @@ export function localGrammarIssues(text: string, language = 'en-GB', acceptedWor
     const fixed = Object.hasOwn(TYPO_CORRECTIONS, word) && !accepted.has(word) ? TYPO_CORRECTIONS[word] : null;
     if (fixed) add(match.index!, match[0], /^[A-Z]/.test(match[0]) ? fixed[0].toUpperCase() + fixed.slice(1) : fixed, 'Possible spelling error.');
   }
-  for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
+  for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) {
+    const second = match[0].slice(match[1].length + match[2].length);
+    if (/^[A-Z]/.test(second)) continue; // a title or name: "Really Really Love You", "Duran Duran"
+    if (/^(?:had|that)$/i.test(match[1])) continue; // "We had had the keys", "He said that that was all": good English
+    add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
+  }
   for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation');
   return issues;
 }

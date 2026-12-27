@@ -91,9 +91,16 @@ describe('KaiProofread benchmarks', () => {
     const rewrites = pudIssues.flatMap((list, k) => list.filter((i) => !CORRECTIONS.has(i.kind) && i.suggestions[0] !== undefined).map((i) => ({ i, text: pud[k].text })));
     const risky = rewrites.filter(({ i, text }) => critical(text) !== critical(`${text.slice(0, i.offset)}${i.suggestions[0]}${text.slice(i.offset + i.length)}`));
     const meaning = { rewrites: rewrites.length, changeNameNumberOrNegation: risky.length, examples: risky.slice(0, 5).map(({ i }) => `${i.original} → ${i.suggestions[0]}`) };
+    // PUD mixes British and American writing. A British spelling flagged in American English
+    // ("tumour", "programme") is the check doing its job for the chosen dialect, not a false
+    // alarm, so it is counted on its own line.
+    const otherDialect = await dictionaryFor('en-GB');
+    const dialect = corrections.filter((i) => i.kind === 'spelling' && otherDialect.correct(i.original));
     const clean = {
       sentences: pud.length, words: pudWords,
       correctionsPer1k: +(corrections.length / pudWords * 1000).toFixed(2),
+      falseAlarmsPer1k: +((corrections.length - dialect.length) / pudWords * 1000).toFixed(2),
+      dialectPer1k: +(dialect.length / pudWords * 1000).toFixed(2),
       suggestionsPer1k: +((flat.length - corrections.length) / pudWords * 1000).toFixed(2),
       sentencesWithCorrection: +(pudIssues.filter((l) => l.some((i) => CORRECTIONS.has(i.kind))).length / pud.length).toFixed(3),
     };
@@ -144,6 +151,8 @@ describe('KaiProofread benchmarks', () => {
     } else {
       const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as typeof result;
       expect(clean.correctionsPer1k).toBeLessThanOrEqual(base.clean.correctionsPer1k + 0.5);
+      const baseFalse = (base.clean as { falseAlarmsPer1k?: number }).falseAlarmsPer1k;
+      if (baseFalse !== undefined) expect(clean.falseAlarmsPer1k).toBeLessThanOrEqual(baseFalse + 0.5);
       expect(typos.recall).toBeGreaterThanOrEqual(base.typos.recall - 0.02);
       expect(typos.top1).toBeGreaterThanOrEqual(base.typos.top1 - 0.02);
       expect(grammar.recall).toBeGreaterThanOrEqual(base.grammar.recall - 0.02);
@@ -186,6 +195,8 @@ ${clean.sentences} edited news and Wikipedia sentences (${clean.words.toLocaleSt
 | Measure | Result |
 | --- | --- |
 | Corrections (spelling, grammar, punctuation) per 1,000 words | ${clean.correctionsPer1k} |
+| … of which British spellings flagged in American English (correct for the chosen dialect) | ${clean.dialectPer1k} |
+| **False alarms per 1,000 words** (everything else) | **${clean.falseAlarmsPer1k}** |
 | Sentences with at least one correction | ${pct(clean.sentencesWithCorrection)} |
 | Optional suggestions (clarity, style, tone) per 1,000 words | ${clean.suggestionsPer1k} |
 

@@ -116,11 +116,12 @@ describe('offline thesaurus', () => {
 
 describe('subject word packs', () => {
   it('installs a pack as a dictionary add-on whose words are then accepted', async () => {
-    expect((await check('The court granted certiorari.')).map((i) => i.original)).toContain('certiorari');
+    // "certiorari" is now in the built-in rare-word list; "counterplea" is only in the legal pack.
+    expect((await check('The defendant filed a counterplea.')).map((i) => i.original)).toContain('counterplea');
     const packs = await withSubjectPack([], 'legal', async (url) => publicJson(url.slice(1)));
     expect(isSubjectPackInstalled(packs, 'legal')).toBe(true);
-    expect(packs[0].words).toContain('certiorari');
-    expect(await check('The court granted certiorari.', packs[0].words)).toEqual([]);
+    expect(packs[0].words).toContain('counterplea');
+    expect(await check('The defendant filed a counterplea.', packs[0].words)).toEqual([]);
     expect(withoutSubjectPack(packs, 'legal')).toEqual([]);
   });
 

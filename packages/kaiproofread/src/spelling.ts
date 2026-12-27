@@ -23,6 +23,11 @@ export interface SpellingOptions {
    * distance first, then by this rank, so the likeliest common word comes first.
    */
   rank?: (word: string) => number | undefined;
+  /**
+   * The whole document when `text` is one part of it. Names are recognised across the whole
+   * document, so a name used on page 1 and page 9 counts as used twice.
+   */
+  document?: string;
   /** A cache shared between calls (for example across the chunks of one document). */
   cache?: Map<string, string[] | null>;
 }
@@ -92,6 +97,113 @@ function caseLike(word: string, s: string): string {
  * Company and business abbreviations the English dictionaries leave out ("Acme plc", "Smith & Co
  * LLP"). They are always accepted, in any case, so letters and invoices aren't flagged.
  */
+/** Whether the word starts a sentence (or a heading, list item or quotation). */
+function sentenceStart(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 4), at).replace(/[\s"“‘'([]+$/u, '');
+  return before === '' || /[.!?:;\n•–—-]$/u.test(before) || /\n\s*$/u.test(text.slice(Math.max(0, at - 4), at));
+}
+
+let lastEvidence: { text: string; evidence: NameEvidence } | null = null;
+interface NameEvidence { midSentence: Set<string>; repeated: Set<string> }
+/**
+ * Capitalised words that appear mid-sentence somewhere in the text. A word seen as a name
+ * there ("… the Qing dynasty") is treated as a name at the start of a sentence too.
+ */
+function nameEvidence(text: string): NameEvidence {
+  if (lastEvidence?.text === text) return lastEvidence.evidence; // the chunks of one document share it
+  const midSentence = new Set<string>(), count = new Map<string, number>();
+  for (const m of text.matchAll(/\p{Lu}\p{Ll}+/gu)) {
+    count.set(m[0], (count.get(m[0]) ?? 0) + 1);
+    if (!sentenceStart(text, m.index ?? 0)) midSentence.add(m[0]);
+  }
+  // A name written the same way twice or more, and never in lower case, is probably intended:
+  // writers repeat the names they write about.
+  const lower = new Set(text.match(/\p{Ll}+/gu) ?? []);
+  const repeated = new Set([...count].filter(([w, n]) => n >= 2 && !lower.has(w.toLowerCase())).map(([w]) => w));
+  const evidence = { midSentence, repeated };
+  lastEvidence = { text, evidence };
+  return evidence;
+}
+
+/** The word without a possessive ending: "Rona's" → "Rona". */
+const base = (w: string) => w.replace(/['’]s$/u, '');
+
+/**
+ * Whether an unknown capitalised word is probably a slip rather than a name: its closest
+ * suggestion is one edit away (a swapped pair counts as one). A name it resembles must
+ * keep the first letter ("Huston" → "Houston", not "Qing" → "King"). At the start of a
+ * sentence an everyday word counts too ("Becuase" → "Because").
+ */
+function looksLikeSlip(word: string, suggestions: string[], atStart: boolean, partOfName: boolean, repeated: boolean, rank?: (w: string) => number | undefined): boolean {
+  const close = (s: string) => !/[\s-]/.test(s) && (editDistance(word, s) <= 1 || (editDistance(word, s) === 2 && word.length >= 9));
+  const veryCommon = (s: string) => { const r = rank?.(s.toLowerCase()); return !rank || (r !== undefined && r <= 40); };
+  // The dictionary offers a capitalised word capitalised suggestions ("Casa" → "Case"); they are
+  // weighed like names, which keeps the checks below cautious.
+  const isName = (s: string) => /^\p{Lu}/u.test(s);
+  const firstEveryday = suggestions.find((s) => !isName(s));
+  // A repeated name stays unless it is one slip from a very common everyday word ("Arial" for "aerial").
+  if (repeated) return suggestions.slice(0, 3).some((s) => !isName(s) && close(s) && veryCommon(s));
+  for (const s of suggestions.slice(0, 3)) {
+    if (!close(s) || (!isName(s) && s !== firstEveryday)) continue;
+    const r = rank?.(s.toLowerCase());
+    if (isName(s)) {
+      // One slip from a name the dictionary knows, keeping the first letter ("Hoston" → "Houston").
+      // Inside a longer name ("Sigur Rós", "Roma Tre") only a very common word counts
+      // ("Portugese Jewish" → "Portuguese", "the Carribbean Sea" → "Caribbean").
+      if (s[0] === word[0] && (!partOfName || (r !== undefined && r <= 40))) return true;
+      continue;
+    }
+    // An everyday word suggested for a capitalised one: a slip at the start of a sentence
+    // ("Rcommended", "Becuase"), a long word, or a common word mid-sentence ("Unlce" → "uncle").
+    // A short, rarer lookalike is more likely a name's ("Isner" → "inner").
+    // Without a commonness list every word counts as common.
+    const common = (max: number) => !rank || (r !== undefined && r <= max);
+    if (word.length >= 7 || (atStart ? common(50) : common(35) && word.length >= 5)) return true;
+  }
+  return false;
+}
+
+/** Whether the word sits beside another capitalised word, as in "Sigur Rós" or "Roma Tre University". */
+function inLongerName(text: string, at: number, length: number): boolean {
+  if (/^(?:['’]s)?[ \t-]+\p{Lu}\p{Ll}/u.test(text.slice(at + length, at + length + 30))) return true;
+  const prev = /(\p{Lu}[\p{L}'’.]*)[ \t-]+$/u.exec(text.slice(Math.max(0, at - 30), at));
+  // The word before counts only if it is capitalised as a name, not because it starts the sentence.
+  return prev !== null && !sentenceStart(text, at - prev[0].length);
+}
+
+/** Words that are only words inside a set phrase: "per capita", "coup de grâce", "et al.", "wi-fi". */
+const PHRASES = ['per capita', 'coup de grâce', 'coup de grace', 'de facto', 'de jure', 'de rigueur', 'de luxe', 'en route', 'en masse', 'en suite', 'et al', 'ad hoc', 'ad infinitum', 'in situ', 'in vitro', 'in vivo', 'vice versa', 'wi-fi', 'hi-fi', 'sci-fi', 'lo-fi'];
+const PHRASE_WORDS = new Set(PHRASES.flatMap((p) => p.split(/[ -]/)));
+function inKnownPhrase(word: string, text: string, at: number): boolean {
+  const lower = word.toLowerCase();
+  if (!PHRASE_WORDS.has(lower)) return false;
+  const around = text.slice(Math.max(0, at - 20), at + word.length + 20).toLowerCase();
+  return PHRASES.some((p) => around.includes(p) && p.split(/[ -]/).includes(lower));
+}
+
+/** Forms that begin compound names: "Indo-European", "Anglo-Saxon", "Sino-Japanese". */
+const COMBINING_FORMS = new Set(['indo', 'anglo', 'afro', 'euro', 'sino', 'franco', 'greco', 'graeco', 'austro', 'judeo', 'russo', 'italo', 'hispano', 'luso', 'nippo', 'serbo', 'balto', 'finno', 'proto']);
+
+/** Small words that belong to names in other languages: "Ponce de León", "Gabriel García del Castillo", "et al." */
+const NAME_PARTICLES = new Set(['de', 'del', 'della', 'da', 'das', 'do', 'dos', 'du', 'des', 'di', 'la', 'las', 'le', 'les', 'los', 'van', 'von', 'der', 'den', 'ter', 'ten', 'al', 'el', 'bin', 'ibn', 'bint', 'y', 'e', 'zu', 'af', 'av', 'och', 'und']);
+function isNameParticle(word: string, text: string, at: number): boolean {
+  const lower = word.toLowerCase();
+  if (lower === 'al' && /\bet\s*$/i.test(text.slice(Math.max(0, at - 4), at))) return true;
+  if (!NAME_PARTICLES.has(lower)) return false;
+  const before = text.slice(Math.max(0, at - 40), at), after = text.slice(at + word.length, at + word.length + 40);
+  return /\p{Lu}\p{L}*[\s-]+$/u.test(before) || /^[\s-]+\p{Lu}/u.test(after);
+}
+
+/** A word that is part of a hyphenated compound the dictionary knows ("wi-fi", "co-written"). */
+function hyphenatedWordKnown(text: string, at: number, length: number, dictionary: SpellDictionary): boolean {
+  let start = at, end = at + length;
+  while (start > 0 && /[\p{L}-]/u.test(text[start - 1])) start -= 1;
+  while (end < text.length && /[\p{L}-]/u.test(text[end])) end += 1;
+  const whole = text.slice(start, end).replace(/^-+|-+$/g, '');
+  if (!whole.includes('-')) return false;
+  return [whole, whole.toLowerCase(), whole.replace(/-/g, ''), whole.toLowerCase().replace(/-/g, '')].some((w) => dictionary.correct(w));
+}
+
 const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc', 'gmbh', 'pty', 'cic', 'vat', 'ein', 'ebitda', 'kpi', 'kpis', 'roi', 'faq', 'faqs', 'eta', 'asap', 'hr', 'ceo', 'cfo', 'coo', 'cto']);
 
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
@@ -101,22 +213,36 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
   const cache = options.cache ?? new Map<string, string[] | null>();
   const prose = maskNonProse(text);
   const out: Finding[] = [];
+  const names = nameEvidence(options.document === undefined ? prose : maskNonProse(options.document));
   for (const m of prose.matchAll(WORD)) {
     const word = m[0], at = m.index ?? 0;
     if (skip(word, prose, at) || accepted.has(word.toLowerCase()) || BUSINESS_ABBREVIATIONS.has(word.toLowerCase())) continue;
+    if (isNameParticle(word, prose, at) || inKnownPhrase(word, prose, at)) continue;
+    if (COMBINING_FORMS.has(word.toLowerCase()) && prose[at + word.length] === '-') continue;
     // Try the word as written, then without a possessive or curly apostrophe.
     const plain = word.replace(/’/g, "'");
-    let result = cache.get(plain);
-    if (result === undefined) {
-      const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)));
-      result = ok ? null : rankSuggestions(plain, dictionary.suggest(plain), options.rank).slice(0, per).map((s) => caseLike(plain, s));
-      cache.set(plain, result);
+    let raw = cache.get(plain);
+    if (raw === undefined) {
+      const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)))
+        || hyphenatedWordKnown(prose, at, word.length, dictionary);
+      raw = ok ? null : rankSuggestions(plain, dictionary.suggest(plain), options.rank);
+      cache.set(plain, raw);
     }
-    if (result) {
-      out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: result,
-        message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
-      if (out.length >= limit) break;
+    if (!raw) continue;
+    // A capitalised word the dictionary doesn't know is far more often a name ("Qing", "Kesha")
+    // than a typo. Leave it alone unless it is one slip away from a word the dictionary knows
+    // as a name or an everyday word ("Febuary", "Huston", "Unlce").
+    if (/^\p{Lu}\p{Ll}/u.test(plain)) {
+      const stem = base(plain);
+      // Letters such as é, ü or ñ are almost never typed by mistake: an unknown capitalised
+      // word that has them is a name written correctly ("González", "Rhône").
+      if (/[^\p{ASCII}]/u.test(stem)) continue;
+      const suggestions = stem === plain ? raw : rankSuggestions(stem, dictionary.suggest(stem), options.rank);
+      if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank)) continue;
     }
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: raw.slice(0, per).map((s) => caseLike(plain, s)),
+      message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
+    if (out.length >= limit) break;
   }
   return out;
 }
