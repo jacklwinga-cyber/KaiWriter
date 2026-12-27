@@ -12,7 +12,7 @@ import { contrastRatio, hexRgb } from './contrast';
 export { contrastRatio } from './contrast';
 
 export type ReviewKind = 'placeholder' | 'clipped' | 'off-slide' | 'overlap' | 'contrast' | 'too-much-text' | 'small-text' | 'missing-picture' | 'fonts' | 'figure'
-  | 'alt-text' | 'no-title' | 'same-title' | 'reading-order' | 'table-header';
+  | 'alt-text' | 'no-title' | 'same-title' | 'reading-order' | 'table-header' | 'quote-figure';
 export interface ReviewIssue { slideId: string; slideNumber: number; kind: ReviewKind; nodeIds: string[]; message: string; severity: 'fix' | 'check' }
 
 const LAYOUT_PROMPTS = [...Object.values(PLACEHOLDER), 'SECTION', 'What the number means', '— Name, role', 'Thank you — questions welcome', 'Option A', 'Option B'];
@@ -120,6 +120,12 @@ export function reviewPresentation(p: Presentation, options: { maxWords?: number
       const first = texts[0];
       if (first && first.id !== titleNode!.id) add('reading-order', [titleNode!.id], `A screen reader reads “${first.text.trim().slice(0, 30)}” before the title. Use “Put the title first” to fix the reading order; the slide looks the same.`, 'check');
     }
+    // Exact figures from a quotation: each must still be on the slide, as written.
+    if (meta.figures) {
+      const shownText = [...texts.map((t) => t.text), ...a.children.filter((n) => isDataBlock(n)).flatMap((g) => (g.data.kind === 'table' ? g.data.rows.flat() : []))].join('\n');
+      const missing = [...new Set(meta.figures.values)].filter((v) => !shownText.includes(v));
+      if (missing.length) add('quote-figure', [], `${missing.slice(0, 3).map((v) => `“${v}”`).join(', ')}${missing.length > 3 ? ` and ${missing.length - 3} more` : ''} from ${meta.figures.source || 'the quotation'} ${missing.length === 1 ? 'is' : 'are'} no longer on this slide. Approved amounts should match the quotation exactly: put ${missing.length === 1 ? 'it' : 'them'} back, or change the quotation in KaiInvoice and bring it in again.`);
+    }
     // Figures that came from an AI reply.
     for (const f of meta.check ?? []) {
       const where = texts.filter((t) => t.text.includes(f)).map((t) => t.id);
@@ -142,5 +148,5 @@ export function reviewPresentation(p: Presentation, options: { maxWords?: number
 export const REVIEW_LABEL: Record<ReviewKind, string> = {
   placeholder: 'Placeholder', clipped: 'Cut-off text', 'off-slide': 'Off the slide', overlap: 'Overlap', contrast: 'Contrast',
   'too-much-text': 'Too much text', 'small-text': 'Small text', 'missing-picture': 'Empty picture', fonts: 'Fonts', figure: 'Check figure',
-  'alt-text': 'Picture description', 'no-title': 'No title', 'same-title': 'Same title', 'reading-order': 'Reading order', 'table-header': 'Table header',
+  'alt-text': 'Picture description', 'no-title': 'No title', 'same-title': 'Same title', 'reading-order': 'Reading order', 'table-header': 'Table header', 'quote-figure': 'Quotation figure',
 };

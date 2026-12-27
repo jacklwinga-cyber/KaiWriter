@@ -1,0 +1,14 @@
+{
+  "name": "@kainoter/kaiquote-kit",
+  "version": "1.0.0",
+  "description": "The KaiQuote file: one quotation or estimate (customer, lines, exact totals) shared between KaiHub apps, for example from KaiInvoice to KaiPresent. No network, no dependencies.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "scripts": { "build": "tsc -p tsconfig.build.json" }
+}

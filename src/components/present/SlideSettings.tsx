@@ -11,6 +11,7 @@ import type { BrandProfile } from '../../lib/brand/brandProfile';
 import { metaOf, updateSlideMeta, type Master, type Presentation, type Theme } from '../../lib/present/model';
 import { DEFAULT_MASTER, LAYOUTS, THEMES, applyMaster, applyTheme, changeLayout, themeWarnings, overflowingText, splitOverflow, themeFromBrand, themeOfPresentation } from '../../lib/present/layouts';
 import { nodeForItem } from './insertItems';
+import { BrandPanel } from './BrandPanel';
 
 /** The fonts that come with KaiWriter: they work offline and exports always use the real font. */
 const THEME_FONTS = ['Inter', 'Arimo', 'Tinos', 'Carlito', 'Caladea', 'Cousine'];
@@ -42,7 +43,7 @@ function usePreview(a: Artboard | null): string | null {
   return a && url?.a === a ? url.url : null;
 }
 
-export function SlideSettings({ p, slide, index, brand, change, onBackground, onRename, status }: Props) {
+export function SlideSettings({ p, slide, index, brand, change, onBackground, onRename, status, goTo }: Props) {
   const meta = metaOf(p, slide.id);
   const total = p.deck.artboards.length;
   const [layout, setLayout] = useState(meta.layout || 'blank');
@@ -148,6 +149,8 @@ export function SlideSettings({ p, slide, index, brand, change, onBackground, on
           </div>
         </>}
       </section>
+
+      <BrandPanel p={p} slide={slide} brand={brand} change={change} status={status} goTo={goTo} />
 
       <section aria-label="On every slide">
         <h4>On every slide</h4>

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SLIDE_SIZES, customSize, newPresentation, type Presentation, type SlideSize } from '../../lib/present/model';
-import { deletePresentation, duplicatePresentation, listPresentations, savePresentation, searchPresentations } from '../../lib/present/store';
+import { deletePresentation, duplicatePresentation, fromTemplate, listPresentations, savePresentation, searchPresentations } from '../../lib/present/store';
 import { getStorageOwner } from '../../lib/idb';
 import { layoutSlide } from '../../lib/present/layouts';
 import { PRESENTATION_TEMPLATES, presentationFromTemplate } from '../../lib/present/templates';
@@ -89,7 +89,9 @@ export function PresentationsHome() {
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try { await fn(); setStatus(done); await refresh(); } catch (e) { setStatus(e instanceof Error ? e.message : 'That did not work.'); }
   };
-  const shown = list ? searchPresentations(list, query, sort) : [];
+  const decks = list ? list.filter((p) => !p.template) : [];
+  const mine = list ? list.filter((p) => p.template).sort((a, b) => a.template!.category.localeCompare(b.template!.category) || a.name.localeCompare(b.name)) : [];
+  const shown = searchPresentations(decks, query, sort);
   return (
     <section className="kw-kp-home" aria-label="Presentations">
       <div className="kw-kp-new">
@@ -141,6 +143,28 @@ export function PresentationsHome() {
           </ul>
         </div>
       </div>
+      {mine.length > 0 && (
+        <div className="kw-kp-tpl kw-kp-mytpl" aria-label="Your templates" role="region">
+          <h2>Your templates</h2>
+          <p className="kw-ds-hint">Saved from your own presentations (in a presentation: Brand ▸ Save as a company template). Using one makes a new copy.</p>
+          <ul>
+            {mine.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => void open(fromTemplate(t))} aria-label={`Use your template ${t.name}`}>
+                  <span className="kw-kp-card-thumb" style={{ aspectRatio: `${t.size.w} / ${t.size.h}` }}>{t.thumb ? <img src={t.thumb} alt="" /> : <SlideThumb slide={t.deck.artboards[0]} label="" />}</span>
+                  <span className="kw-kp-cat">{t.template!.category}</span>
+                  <b>{t.name}</b>
+                  <small>{t.deck.artboards.length} slide{t.deck.artboards.length === 1 ? '' : 's'}</small>
+                </button>
+                <div className="kw-kp-card-actions">
+                  <button type="button" onClick={() => { const name = window.prompt('Rename template', t.name); if (name?.trim()) void act(() => savePresentation({ ...t, name: name.trim().slice(0, 120) }), 'Renamed.'); }}>Rename</button>
+                  <button type="button" onClick={() => { if (window.confirm(`Delete the template “${t.name}” from this device? Presentations made from it are not affected.`)) void act(() => deletePresentation(t.id), `Deleted the template ${t.name}.`); }}>Delete</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="kw-kp-saved">
         <div className="kw-kp-saved-head">
           <h2>Your presentations</h2>
@@ -150,7 +174,7 @@ export function PresentationsHome() {
           </select>
         </div>
         {status && <p className="kw-kp-status" role="status">{status}</p>}
-        {list === null ? <p role="status">Loading…</p> : !shown.length ? <p className="kw-kp-none">{list.length ? 'No presentations match that search.' : 'No presentations yet. Create one above.'}</p> : (
+        {list === null ? <p role="status">Loading…</p> : !shown.length ? <p className="kw-kp-none">{decks.length ? 'No presentations match that search.' : 'No presentations yet. Create one above.'}</p> : (
           <ul className="kw-kp-cards">
             {shown.map((p) => (
               <li key={p.id}>

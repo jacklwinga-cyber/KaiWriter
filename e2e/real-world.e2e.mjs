@@ -1204,3 +1204,52 @@ test('KaiPresent theme editor, a slide without the footer, and accessibility fix
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent from KaiHub apps: a KaiInvoice quotation becomes slides with its exact figures, and a company template is saved and used', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const quote = {
+    format: 'kaihub-quote', version: 1, createdAt: 1, createdBy: 'KaiInvoice', kind: 'estimate', reference: 'EST-0042',
+    date: '2026-12-01', validUntil: '2026-12-31', currency: 'GBP', title: 'Bathroom renovation', description: 'Full refit of the family bathroom.', notes: '',
+    company: { name: 'JL Interiors', address: '', phone: '07700 900123', email: '', website: '', vatNumber: '' },
+    customer: { name: 'Mrs Smith', address: '', phone: '', email: '', website: '', vatNumber: '' },
+    lines: [
+      { description: 'Strip out', detail: '', category: 'labour', quantity: 1, unitPence: 45000, amountPence: 45000 },
+      { description: 'Tiles', detail: '', category: 'parts', quantity: 12.5, unitPence: 2399, amountPence: 29988 },
+    ],
+    totals: { subtotalPence: 74988, vatRate: 20, vatPence: 14998, cisRate: null, cisPence: 0, totalPence: 89986, depositPence: 20000 },
+  };
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From KaiHub apps' }).click();
+  await page.getByLabel('Open a KaiInvoice quotation file').setInputFiles({ name: 'Estimate-EST-0042.kaiquote.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(quote)) });
+  await page.getByRole('region', { name: 'Review the plan' }).or(page.getByLabel('Review the plan')).getByText('Planned from KaiInvoice estimate EST-0042', { exact: false }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').first().waitFor();
+  const slides = await page.locator('.kw-kp-item').count();
+  // Open the slide with the totals and check the exact figures are on it.
+  let found = false;
+  for (let i = 0; i < slides && !found; i++) {
+    await page.locator('.kw-kp-pick').nth(i).click();
+    const text = (await page.locator('.kw-ds-canvas-wrap svg').first().textContent()) ?? '';
+    if (text.includes('Estimate total')) {
+      for (const v of ['£749.88', '£149.98', '£899.86', '£200.00']) assert.ok(text.includes(v), `${v} on the total slide`);
+      found = true;
+    }
+  }
+  assert.ok(found, 'a total slide was made');
+  // Save it as a company template from Slide settings, and make a new presentation from it.
+  await page.locator('.kw-ds-canvas-wrap').click({ position: { x: 5, y: 5 } });
+  await page.getByText('Save as a company template').click();
+  await page.getByLabel('Template name').fill('JL bathroom proposal');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await page.getByText(/saved|Saved/).first().waitFor();
+  await page.getByRole('link', { name: 'Back to presentations' }).click();
+  const mine = page.getByRole('region', { name: 'Your templates' });
+  await mine.getByRole('button', { name: 'Use your template JL bathroom proposal' }).click();
+  await page.waitForURL(/\/present\//);
+  assert.equal(await page.locator('.kw-kp-item').count(), slides);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
