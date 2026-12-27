@@ -10,7 +10,7 @@
  * Lexical editor, so typing, selection and undo work as before. Printing and
  * the exports are unaffected (the style sheet is for the screen only).
  */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { mergeRegister } from '@lexical/utils';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND } from 'lexical';
@@ -67,7 +67,7 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
  * resized.) The space is a wide transparent top border on the row's cells; the lines either side
  * of it are redrawn with inset shadows in each cell's own border colour and width.
  */
-function tableBreakRules(tsel: string, trs: HTMLElement[], breaks: Array<{ k: number; gap: number }>): string[] {
+function tableBreakRules(tsel: string, prev: HTMLElement, row: HTMLElement, k: number, gap: number): string[] {
   const rowSel = (n: number) => [`${tsel} > tr:nth-of-type(${n + 1})`, `${tsel} > tbody > tr:nth-of-type(${n + 1})`];
   const line = (cell: Element, side: 'Top' | 'Bottom') => {
     const cs = getComputedStyle(cell);
@@ -75,52 +75,68 @@ function tableBreakRules(tsel: string, trs: HTMLElement[], breaks: Array<{ k: nu
     const style = cs[`border${side}Style`];
     return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs[`border${side}Color`] };
   };
-  // A row can start one page and end the next (tall rows), so everything is worked out per row
-  // and per cell first, then written once: each cell's top and bottom lines, and the row's height.
-  const extra = new Map<number, number>();
-  const cellTop = new Map<string, string>();
-  const cellShadows = new Map<string, string[]>();
-  const shadowOf = (k: number, j: number) => { const key = `${k}:${j}`; if (!cellShadows.has(key)) cellShadows.set(key, []); return cellShadows.get(key)!; };
-  for (const { k, gap } of breaks) {
-    const row = trs[k];
-    const prev = trs[k - 1];
-    if (!row || !prev) continue;
-    const cells = Array.from(row.children);
-    // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
-    const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
-    cells.forEach((cell, j) => {
-      const top = line(cell, 'Top');
-      cellTop.set(`${k}:${j}`, (gap + shared).toFixed(2));
-      if (top.width) shadowOf(k, j).push(`inset 0 ${top.width}px 0 ${top.color}`);
-    });
-    Array.from(prev.children).forEach((cell, j) => {
-      const bottom = line(cell, 'Bottom');
-      if (bottom.width) shadowOf(k - 1, j).push(`inset 0 -${bottom.width}px 0 ${bottom.color}`);
-    });
-    // In a table with shared (collapsed) borders, half of a border counts towards each of the two
-    // rows it separates. A row with a set height would squeeze that half of the gap into its
-    // height and come out short, so each row either side of the break gets half the gap added.
-    const half = (gap + shared) / 2;
-    extra.set(k, (extra.get(k) ?? 0) + half);
-    extra.set(k - 1, (extra.get(k - 1) ?? 0) + half);
-  }
   const rules: string[] = [];
-  for (const [n, add] of extra) {
-    rules.push(`${rowSel(n).join(',')}{height:${(trs[n].offsetHeight + add).toFixed(2)}px !important}`);
-  }
-  const cellKeys = new Set([...cellTop.keys(), ...cellShadows.keys()]);
-  for (const key of cellKeys) {
-    const [n, j] = key.split(':').map(Number);
-    const top = cellTop.get(key);
-    const shadows = cellShadows.get(key) ?? [];
-    rules.push(`${rowSel(n).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{${top ? `border-top:${top}px solid transparent !important;` : ''}background-clip:padding-box !important;${shadows.length ? `box-shadow:${shadows.join(',')} !important;` : ''}}`);
-  }
+  const cells = Array.from(row.children);
+  // The row moves by the extra border width, so the border must be the gap plus the line it replaces.
+  const shared = Math.max(0, ...cells.map((c) => line(c, 'Top').width));
+  cells.forEach((cell, j) => {
+    const top = line(cell, 'Top');
+    const shadow = top.width ? `box-shadow:inset 0 ${top.width}px 0 ${top.color} !important;` : '';
+    rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{border-top:${(gap + shared).toFixed(2)}px solid transparent !important;background-clip:padding-box !important;${shadow}}`);
+  });
+  Array.from(prev.children).forEach((cell, j) => {
+    const bottom = line(cell, 'Bottom');
+    const shadow = bottom.width ? `box-shadow:inset 0 -${bottom.width}px 0 ${bottom.color} !important;` : '';
+    rules.push(`${rowSel(k - 1).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{background-clip:padding-box !important;${shadow}}`);
+  });
   return rules;
+}
+
+/** A copy of a table's header row, drawn at the top of a page the table runs onto (as in Word). */
+interface RepeatHead {
+  key: string;
+  top: number;
+  cells: Array<{ left: number; width: number; height: number; style: CSSProperties; text: string }>;
+}
+
+/** A header row's cells as plain boxes, in the cell's own look: measured with page view's rules off. */
+function headCells(row: HTMLElement, origin: DOMRect, scale: number): RepeatHead['cells'] {
+  return Array.from(row.children).map((cell) => {
+    const r = cell.getBoundingClientRect();
+    const cs = getComputedStyle(cell);
+    const side = (k: 'Top' | 'Right' | 'Bottom' | 'Left') => `${cs[`border${k}Width`]} ${cs[`border${k}Style`]} ${cs[`border${k}Color`]}`;
+    // The text's own look: Lexical sets the font on the paragraph and text inside the cell.
+    const textNode = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) }).nextNode();
+    const ts = getComputedStyle(textNode?.parentElement ?? cell);
+    const paragraph = textNode?.parentElement?.closest('p, h1, h2, h3, h4, h5, h6, li');
+    const textAlign = paragraph ? getComputedStyle(paragraph).textAlign : cs.textAlign;
+    const align = cs.verticalAlign === 'middle' ? 'center' : cs.verticalAlign === 'bottom' ? 'flex-end' : 'flex-start';
+    return {
+      left: (r.left - origin.left) / scale,
+      width: r.width / scale,
+      height: r.height / scale,
+      text: (cell as HTMLElement).innerText.trim(),
+      style: {
+        background: cs.backgroundColor, color: ts.color, fontFamily: ts.fontFamily, fontSize: ts.fontSize, fontWeight: ts.fontWeight as CSSProperties['fontWeight'],
+        fontStyle: ts.fontStyle, lineHeight: ts.lineHeight, letterSpacing: ts.letterSpacing, textAlign: textAlign as CSSProperties['textAlign'],
+        padding: cs.padding, borderTop: side('Top'), borderRight: side('Right'), borderBottom: side('Bottom'), borderLeft: side('Left'),
+        alignItems: align, justifyContent: textAlign === 'center' ? 'center' : textAlign === 'right' || textAlign === 'end' ? 'flex-end' : 'flex-start',
+      },
+    };
+  });
 }
 
 /** A table's own rows (not those of tables inside it). */
 function tableRows(el: HTMLElement): HTMLElement[] {
   return Array.from(el.querySelectorAll<HTMLElement>(':scope > tr, :scope > tbody > tr'));
+}
+
+/** The height of a table's header row when the table repeats it on each page (0 when it doesn't). */
+function repeatHeadHeight(block: HTMLElement, scale: number): number {
+  const table = tableOf(block);
+  if (!table?.hasAttribute('data-kw-repeat-header')) return 0;
+  const rows = tableRows(table);
+  return rows.length > 2 ? rows[0].getBoundingClientRect().height / scale : 0;
 }
 
 function boxesOf(parent: HTMLElement, items: Element[], scale: number): LineBoxes {
@@ -159,6 +175,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
   const [pageSections, setPageSections] = useState<number[]>([0]);
   const [breaksKey, setBreaksKey] = useState('[]');
   const [caretPage, setCaretPage] = useState(1);
+  const [repeatHeads, setRepeatHeads] = useState<RepeatHead[]>([]);
   const scope = useId().replace(/[^a-zA-Z0-9]/g, '');
   const { height, margins } = page;
   const contentHeight = Math.max(48, height - margins.top - margins.bottom);
@@ -195,6 +212,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
     sizeSheet.media = 'screen';
     document.head.append(sheet, sizeSheet);
     let css = '';
+    let headsKey = '[]';
     let sizeCss = '';
     let frame = 0;
     let timer = 0;
@@ -264,10 +282,8 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             isPageBreak: child.classList.contains('kw-page-break') || section === 'nextPage',
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
-            // A table breaks between any rows, as in Word, but keeps its heading row with at least
-            // one row below it; a list breaks between items.
-            minPerPage: isTable || isList ? 1 : 2,
-            minFirst: isTable ? 2 : undefined,
+            minPerPage: isList || isTable ? 1 : 2,
+            continuationHead: isTable ? repeatHeadHeight(child, scale) : undefined,
           };
         });
         const contentTops = new Map<number, number>();
@@ -287,6 +303,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
         const flow = flowPages(blocks, contentHeight, stride, getLines);
         const sel = (i: number) => `[data-kw-paged="${scope}"] > :nth-child(${i + 1})`;
         const rules: string[] = [];
+        const heads: Array<{ cells: RepeatHead['cells']; at: HTMLElement[]; key: number }> = [];
         for (const [i, splits] of flow.splits) {
           const el = children[i];
           const table = tableOf(el);
@@ -294,11 +311,15 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             const rows = boxesOf(el, tableRows(table), scale);
             const trs = tableRows(table);
             const tsel = table === el ? sel(i) : `${sel(i)} > table`;
-            const breaks = splits.flatMap(({ at, gap }) => {
+            const repeated: HTMLElement[] = [];
+            for (const { at, gap } of splits) {
               const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
-              return k > 0 ? [{ k, gap }] : [];
-            });
-            rules.push(...tableBreakRules(tsel, trs, breaks));
+              if (k <= 0) continue;
+              rules.push(...tableBreakRules(tsel, trs[k - 1], trs[k], k, gap));
+              if (blocks[i].continuationHead && k > 1) repeated.push(trs[k]);
+            }
+            const layerBox = layerRef.current?.getBoundingClientRect();
+            if (repeated.length && layerBox) heads.push({ cells: headCells(trs[0], layerBox, scale), at: repeated, key: i });
             continue;
           }
           if (el.tagName === 'UL' || el.tagName === 'OL') {
@@ -332,6 +353,19 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
         const changed = next !== css || flow.pages !== pageCount;
         if (next !== css) { css = next; sheet.textContent = css; }
         sheet.disabled = false;
+        // Each repeated header sits on the line the row starting the page is now drawn at.
+        const placed: RepeatHead[] = heads.flatMap(({ cells, at, key }) => {
+          const headHeight = Math.max(0, ...cells.map((c) => c.height));
+          return at.map((row, j) => {
+            const cell = row.firstElementChild as HTMLElement | null;
+            const r = cell?.getBoundingClientRect();
+            const layerTop = layerRef.current?.getBoundingClientRect().top ?? rootRect.top;
+            const lineTop = r && cell ? (r.top - layerTop) / scale + cell.clientTop : 0;
+            return { key: `${key}-${j}`, top: lineTop - headHeight, cells };
+          });
+        });
+        const placedKey = JSON.stringify(placed);
+        if (placedKey !== headsKey) { headsKey = placedKey; setRepeatHeads(placed); }
         pageCount = flow.pages;
         // Page and section breaks take no room on the page: they only end it (on while measuring too).
         const nextSize = `[data-kw-paged="${scope}"]{min-height:${((pageCount - 1) * stride + contentHeight).toFixed(2)}px !important}
@@ -451,7 +485,7 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
               const firstOfSection = k === 0 || pageSections[k - 1] !== pageSections[k];
               const { header, footer } = pageHeaderFooter(sec, firstOfSection, numbers[k] ?? k + 1);
               const ctx = { page: formatPageNumber(numbers[k] ?? k + 1, sec.pageNumberFormat), pages, title: title ?? '', date };
-              const line = (text: string, cls: string, pos: React.CSSProperties) => {
+              const line = (text: string, cls: string, pos: CSSProperties) => {
                 if (!text) return null;
                 const [a, b, c] = splitParts(fillFields(text, ctx));
                 return (
@@ -467,6 +501,15 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
                 </>
               );
             })()}
+          </div>
+        ))}
+        {repeatHeads.map((head) => (
+          <div key={head.key} className="kw-repeat-head" data-kw-repeat-head="" style={{ top: head.top }}>
+            {head.cells.map((cell, c) => (
+              <div key={c} style={{ ...cell.style, position: 'absolute', left: cell.left, width: cell.width, height: cell.height, boxSizing: 'border-box', display: 'flex', overflow: 'hidden', whiteSpace: 'pre-wrap' }}>
+                {cell.text}
+              </div>
+            ))}
           </div>
         ))}
       </div>

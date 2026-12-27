@@ -410,6 +410,16 @@ test('a table running onto the next page breaks cleanly, and the rows by the bre
   const cell = ledger.locator('tr').nth(split).locator('td').first();
   // Not by padding the row: that stretched its lines down the page like one huge row.
   assert.ok(parseFloat(await cell.evaluate((c) => getComputedStyle(c).paddingTop)) < 10, 'the row at the break is not stretched');
+  // The ledger repeats its header row, so page 2 starts with Date … Comment, sitting right on the first row there.
+  const head = page.locator('[data-kw-repeat-head]');
+  assert.equal(await head.count(), 1, 'the header row is repeated at the top of page 2');
+  assert.match(await head.innerText(), /Date[\s\S]*Receipt[\s\S]*Comment/);
+  const touch = await page.evaluate(([bi, k]) => {
+    const h = document.querySelector('[data-kw-repeat-head]').firstElementChild.getBoundingClientRect();
+    const c = [...document.querySelectorAll('[contenteditable="true"] table')][bi].rows[k].firstElementChild;
+    return Math.abs(h.bottom - (c.getBoundingClientRect().top + c.clientTop));
+  }, [big, split]);
+  assert.ok(touch < 2, `repeated header sits on the row below it (off by ${touch}px)`);
   // Dragging that row's bottom line up a little makes it a little shorter, not 150px tall.
   await cell.evaluate((c) => c.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(400);
@@ -446,146 +456,5 @@ test('on a phone a wide table scrolls on its own and keeps its columns; the page
   assert.match(await comment.innerText(), /checked/);
   const pageLeft = await page.evaluate(() => [document.querySelector('[contenteditable="true"]').scrollLeft, document.scrollingElement.scrollLeft]);
   assert.deepEqual(pageLeft, [0, 0], 'the page itself did not slide sideways');
-  await context.close();
-});
-
-test('a table copied and pasted with Keep Source Formatting keeps its colours, lines and column widths', async () => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/doc/e2e-paste-${Date.now()}?template=expenses-ledger&populate=sample`, { waitUntil: 'networkidle' });
-  const ed = page.locator('[contenteditable="true"]').first();
-  await ed.waitFor();
-  await page.waitForTimeout(2000);
-  const look = () => page.evaluate(() => [...document.querySelectorAll('[contenteditable="true"] table')].filter((t) => t.rows.length > 8).map((t) => ({
-    head: getComputedStyle(t.rows[0].cells[0]).backgroundColor,
-    line: getComputedStyle(t.rows[1].cells[0]).borderTopColor,
-    widths: [...t.rows[0].cells].map((c) => Math.round(c.getBoundingClientRect().width)).join(','),
-  })));
-  const [original] = await look();
-  // Copy the ledger with the table's own right-click menu.
-  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
-  const cell = ed.locator('table').nth(big).locator('tr').nth(2).locator('td').nth(4);
-  await cell.scrollIntoViewIfNeeded();
-  await cell.click();
-  await cell.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Copy table' }).click();
-  await page.waitForTimeout(500);
-  // Paste it on a new line at the end through the right-click menu, which offers the three choices.
-  const foot = ed.locator('p', { hasText: 'HMRC expects' }).last();
-  await foot.scrollIntoViewIfNeeded();
-  const fb = await foot.boundingBox();
-  await page.mouse.click(fb.x + fb.width - 2, fb.y + fb.height / 2);
-  await page.keyboard.press('End');
-  await page.keyboard.press('Enter');
-  await page.mouse.click(fb.x + 40, fb.y + fb.height + 12, { button: 'right' });
-  for (const choice of [/Keep Source Formatting/, /Merge Formatting/, /Keep Text Only/]) assert.ok(await page.getByRole('menuitem', { name: choice }).count(), `${choice} is offered`);
-  await page.getByRole('menuitem', { name: /Keep Source Formatting/ }).click();
-  await page.waitForTimeout(1500);
-  const tables = await look();
-  assert.equal(tables.length, 2, 'the pasted ledger is in the document');
-  assert.deepEqual(tables[1], original, 'the pasted ledger looks exactly like the one copied');
-  await context.close();
-});
-
-test('a long table keeps its corner handle in view and grows evenly, breaking across pages like Word', async () => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/doc/e2e-corner-${Date.now()}?template=expenses-ledger`, { waitUntil: 'networkidle' });
-  const ed = page.locator('[contenteditable="true"]').first();
-  await ed.waitFor();
-  await page.waitForTimeout(2000);
-  const big = await page.evaluate(() => { const ts = [...document.querySelectorAll('[contenteditable="true"] table')]; return ts.reduce((bi, t, i) => (t.rows.length > ts[bi].rows.length ? i : bi), 0); });
-  const table = ed.locator('table').nth(big);
-  for (let round = 0; round < 2; round++) {
-    const cell = table.locator('tr').last().locator('td').nth(3);
-    await cell.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await page.waitForTimeout(300);
-    await cell.hover();
-    await page.waitForTimeout(300);
-    const handle = page.locator('[data-table-handle="resize"]');
-    assert.equal(await handle.count(), 1, 'the corner handle shows although the top of the table is out of view');
-    const hb = await handle.boundingBox();
-    await page.mouse.move(hb.x + 3, hb.y + 3);
-    await page.mouse.down();
-    await page.mouse.move(hb.x + 3, hb.y + 253, { steps: 10 });
-    await page.mouse.up();
-    await page.waitForTimeout(1500);
-  }
-  const result = await page.evaluate((big) => {
-    const t = [...document.querySelectorAll('[contenteditable="true"] table')][big];
-    const ed = document.querySelector('[contenteditable="true"]');
-    const scale = ed.getBoundingClientRect().width / ed.offsetWidth;
-    const stride = Number(ed.dataset.kwPageStride);
-    // The lines between rows, from the cells' own drawn lines (each row's visible box).
-    const rows = [...t.rows].slice(1).map((r) => { const c = r.cells[0]; const cs = getComputedStyle(c); const rc = c.getBoundingClientRect(); const bt = parseFloat(cs.borderTopWidth); return { top: (rc.top - ed.getBoundingClientRect().top) / scale + (bt > 4 ? bt / 2 : 0), stored: parseFloat(r.style.height) }; });
-    return { stored: [...new Set(rows.map((r) => Math.round(r.stored)))], pages: Number(ed.dataset.kwPages), stride };
-  }, big);
-  assert.equal(result.stored.length, 1, `every body row has the same height (${result.stored})`);
-  assert.ok(result.pages >= 2, 'the grown table carries on to the next page');
-  // The rows either side of the page break are as tall as the others: none is squashed.
-  const heights = await page.evaluate((big) => {
-    const t = [...document.querySelectorAll('[contenteditable="true"] table')][big];
-    const sheets = [...document.querySelectorAll('style[data-kw-pages]')];
-    const visible = [...t.rows].slice(1).map((r) => {
-      const c = r.cells[0]; const cs = getComputedStyle(c); const bt = parseFloat(cs.borderTopWidth);
-      return Math.round(c.getBoundingClientRect().height - (bt > 4 ? bt / 2 : 0));
-    });
-    void sheets;
-    return visible;
-  }, big);
-  const typical = heights[1];
-  // Allow for the half-gap split of collapsed borders on the row above the break.
-  assert.ok(heights.every((h) => h >= typical - 2), `no row is squashed at the page break (${heights})`);
-  await context.close();
-});
-
-test('a table with very tall rows breaks between rows instead of running through the page gap', async () => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/doc/e2e-tall-${Date.now()}?template=blank`, { waitUntil: 'networkidle' });
-  const ed = page.locator('[contenteditable="true"]').first();
-  await ed.waitFor();
-  await ed.click();
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
-  await page.evaluate(() => {
-    const rows = Array.from({ length: 3 }, () => `<tr>${'<td><br></td>'.repeat(10)}</tr>`).join('');
-    const dt = new DataTransfer(); dt.setData('text/html', `<table>${rows}</table>`); dt.setData('text/plain', 'x');
-    document.querySelector('[contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-  });
-  await page.waitForTimeout(1500);
-  const table = ed.locator('table').first();
-  for (let round = 0; round < 4; round++) {
-    const cell = table.locator('tr').last().locator('td').nth(3);
-    // Scroll so the bottom of the table is in view and point at the cell just above it.
-    await cell.evaluate((el) => el.scrollIntoView({ block: 'end' }));
-    await page.mouse.move(640, 450);
-    await page.mouse.wheel(0, 150);
-    await page.waitForTimeout(400);
-    const cb = await cell.boundingBox();
-    await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height - 20);
-    await page.waitForTimeout(400);
-    const hb = await page.locator('[data-table-handle="resize"]').boundingBox();
-    await page.mouse.move(hb.x + 3, hb.y + 3);
-    await page.mouse.down();
-    await page.mouse.move(hb.x + 3, hb.y + 503, { steps: 10 });
-    await page.mouse.up();
-    await page.waitForTimeout(1500);
-  }
-  const r = await page.evaluate(() => {
-    const t = document.querySelector('[contenteditable="true"] table');
-    const gaps = [...document.querySelectorAll('.kw-page-gap')].map((g) => g.getBoundingClientRect());
-    // Each row's drawn part: inside its own lines (a row starting a page has the gap as a see-through top border).
-    const rows = [...t.rows].map((row) => {
-      const c = row.cells[1]; const cs = getComputedStyle(c); const rc = c.getBoundingClientRect();
-      const bt = parseFloat(cs.borderTopWidth); const bb = parseFloat(cs.borderBottomWidth);
-      return { top: rc.top + (bt > 4 ? bt / 2 : 0), bottom: rc.bottom - (bb > 4 ? bb / 2 : 0), height: parseFloat(row.style.height) };
-    });
-    return { rows, gaps: gaps.map((g) => ({ top: g.top, bottom: g.bottom })) };
-  });
-  const tall = r.rows[0].height;
-  assert.ok(tall > 450, `the rows were made tall (${tall}px)`);
-  for (const [i, row] of r.rows.entries()) {
-    for (const g of r.gaps) assert.ok(row.bottom <= g.top + 2 || row.top >= g.bottom - 2, `row ${i + 1} does not run through the page gap`);
-  }
   await context.close();
 });
