@@ -47,3 +47,12 @@
 @media(max-width:700px){.kw-pdf-organise header,.kw-pdf-organise nav{padding:8px 12px}.kw-pdf-organise-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding:12px}}
 
 .kw-attachment-safety{margin:6px 0 8px;padding:8px 12px;border-radius:8px;font-size:14px;border:1px solid}.kw-attachment-safety ul{margin:4px 0 0;padding-left:20px}.kw-attachment-safe{background:#e8f6ee;border-color:#2e8b57;color:#164a2e}.kw-attachment-caution{background:#fff7e0;border-color:#c98a00;color:#3b2a00}.kw-attachment-blocked{background:#fdecec;border-color:#c0392b;color:#5c1410}
+
+.kw-pdf-markup{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.kw-pdf-marks{position:absolute;inset:0;pointer-events:none;z-index:3}
+.kw-pdf-marks.placing{pointer-events:auto;cursor:crosshair;outline:2px dashed #2563eb;outline-offset:-2px}
+.kw-pdf-hl{position:absolute;mix-blend-mode:multiply;border-radius:1px}
+.kw-pdf-note{position:absolute;width:22px;height:22px;transform:translateY(-2px);display:grid;place-items:center;border:1px solid #0005;border-radius:4px;font-size:13px;color:#111;pointer-events:auto;cursor:help}
+.kw-pdf-note-form{position:absolute;pointer-events:auto;z-index:4;background:var(--kw-surface,#fff);color:inherit;border:1px solid #0003;border-radius:8px;padding:8px;box-shadow:0 6px 24px #0003;width:min(260px,80vw)}
+.kw-pdf-note-form textarea{width:100%;box-sizing:border-box;font:inherit}
+.kw-pdf-note-form div{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}

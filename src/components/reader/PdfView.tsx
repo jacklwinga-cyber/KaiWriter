@@ -3,7 +3,7 @@
  * search highlights), a sidebar of page thumbnails and the PDF's bookmarks,
  * and search across every page. Everything stays on the device.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
 import { loadPdfRuntime } from '../../lib/pdfRuntime';
 import { markMatches } from '../../lib/pdfSearch';
@@ -11,16 +11,19 @@ import { markMatches } from '../../lib/pdfSearch';
 type Pdf = pdfjs.PDFDocumentProxy;
 
 /** One page: drawn sharp for the screen, with a text layer you can select, copy and search. */
-export function PdfPage({ pdf, page, zoom, rotation, query, onRendering, onText, onError, onSize }: {
+export function PdfPage({ pdf, page, zoom, rotation, query, onRendering, onText, onError, onSize, onViewport, children }: {
   pdf: Pdf; page: number; zoom: number; rotation: number; query: string;
   onRendering: (busy: boolean) => void; onText: (text: string) => void; onError: (message: string) => void;
   onSize?: (size: { width: number; height: number }) => void;
+  /** The page as drawn on screen, for turning screen positions into PDF positions (highlights and notes). */
+  onViewport?: (viewport: pdfjs.PageViewport) => void;
+  children?: ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(0);
-  const cb = useRef({ onRendering, onText, onError, onSize });
-  useEffect(() => { cb.current = { onRendering, onText, onError, onSize }; });
+  const cb = useRef({ onRendering, onText, onError, onSize, onViewport });
+  useEffect(() => { cb.current = { onRendering, onText, onError, onSize, onViewport }; });
   useEffect(() => {
     if (!canvas.current || !layer.current) return;
     cb.current.onRendering(true);
@@ -49,6 +52,7 @@ export function PdfPage({ pdf, page, zoom, rotation, query, onRendering, onText,
         await render.promise;
         if (cancelled) return;
         cb.current.onRendering(false);
+        cb.current.onViewport?.(viewport);
         const content = await p.getTextContent();
         if (cancelled) return;
         cb.current.onText(content.items.map((i) => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('').replace(/ +\n/g, '\n').trim());
@@ -78,6 +82,7 @@ export function PdfPage({ pdf, page, zoom, rotation, query, onRendering, onText,
     <div className="kw-pdf-page">
       <canvas ref={canvas} aria-hidden="true" />
       <div ref={layer} className="kw-pdf-text textLayer" aria-label={`PDF page ${page} text`} />
+      {children}
     </div>
   );
 }

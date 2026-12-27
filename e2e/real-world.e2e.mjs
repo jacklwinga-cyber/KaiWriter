@@ -2073,3 +2073,153 @@ test('Kai AI: Settings shows where each kind of help runs, one shared AI limit, 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('PDF Studio: a scanned page becomes searchable, pictures are saved, the file is made smaller, and a disguised file is refused', async () => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  // A "scan": a picture of a typed letter, and a coloured photo-like picture.
+  await page.setContent('<body style="margin:0;background:#fff"><div id="s" style="width:1240px;height:1754px;padding:120px;box-sizing:border-box;font:44px Georgia,serif;color:#111">Dear Mrs Patel,<br><br>Thank you for choosing us for the kitchen refit at Rowan Cottage. The quotation total is 4,850 pounds.<br><br>Yours sincerely,<br>Jackson</div><canvas id="c" width="1600" height="1200"></canvas></body>');
+  const scan = await page.locator('#s').screenshot({ type: 'png' });
+  const photo = Buffer.from((await page.evaluate(() => { const c = document.getElementById('c'); const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1600, 1200); g.addColorStop(0, '#c33'); g.addColorStop(1, '#36c'); x.fillStyle = g; x.fillRect(0, 0, 1600, 1200); const d = x.getImageData(0, 0, 1600, 1200); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 60; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } x.putImageData(d, 0, 0); return c.toDataURL('image/jpeg', 0.97); })).split(',')[1], 'base64');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const p1 = doc.addPage([595, 842]);
+  p1.drawText('Kitchen refit: site photos', { x: 60, y: 760, size: 20, font });
+  p1.drawImage(await doc.embedJpg(photo), { x: 60, y: 420, width: 400, height: 300 });
+  const p2 = doc.addPage([595, 842]);
+  p2.drawImage(await doc.embedPng(scan), { x: 0, y: 0, width: 595, height: 842 });
+  const pdfPath = f('patel-scan.pdf');
+  writeFileSync(pdfPath, await doc.save({ useObjectStreams: false }));
+
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(pdfPath);
+  await page.getByRole('dialog', { name: 'Local file reader' }).waitFor();
+  await page.getByRole('button', { name: 'Organise pages…' }).click();
+  const studio = page.getByRole('dialog', { name: 'Organise pages' });
+  const status = studio.getByRole('status');
+
+  // Searchable: only the scanned page is recognised; its text can then be found in the PDF.
+  const [searchable] = await Promise.all([page.waitForEvent('download', { timeout: 180000 }), studio.getByRole('button', { name: 'Make searchable' }).click()]);
+  await searchable.saveAs(f('searchable.pdf'));
+  await status.filter({ hasText: 'Saved' }).waitFor({ timeout: 30000 });
+  assert.match(await status.innerText(), /recognised on 1 scanned page; 1 page already had text/);
+  const searchBytes = readFileSync(f('searchable.pdf'));
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const read = await pdfjs.getDocument({ data: new Uint8Array(searchBytes) }).promise;
+  assert.equal(read.numPages, 2);
+  const pageText = async (n) => (await (await read.getPage(n)).getTextContent()).items.map((i) => i.str).join(' ');
+  assert.match(await pageText(1), /Kitchen refit: site photos/, 'the page that already had text is unchanged');
+  const scanned = await pageText(2);
+  assert.match(scanned, /Patel/, 'recognised name');
+  assert.match(scanned, /Rowan\s+Cottage/, 'recognised address');
+  assert.match(scanned, /4,850/, 'recognised figure');
+
+  // Pictures: the photo and the scan come out as PNG files.
+  const [pics] = await Promise.all([page.waitForEvent('download'), studio.getByRole('button', { name: 'Save pictures' }).click()]);
+  await pics.saveAs(f('pictures.zip'));
+  const zip = await JSZip.loadAsync(readFileSync(f('pictures.zip')));
+  const names = Object.keys(zip.files).sort();
+  assert.deepEqual(names, ['page-001-picture-1.png', 'page-002-picture-1.png']);
+  const png = await zip.file('page-001-picture-1.png').async('nodebuffer');
+  assert.equal(png.readUInt32BE(16), 1600, 'the photo keeps its full width');
+
+  // Smaller: saved more compactly with the same pages.
+  const [small] = await Promise.all([page.waitForEvent('download'), studio.getByRole('button', { name: 'Make smaller' }).click()]);
+  await small.saveAs(f('smaller.pdf'));
+  assert.match(await status.innerText(), /KB instead of .* KB\. 1 photo was saved at a slightly lower quality; text and drawings are unchanged\./);
+  assert.equal((await PDFDocument.load(readFileSync(f('smaller.pdf')))).getPageCount(), 2);
+
+  // A Windows program renamed to .pdf is not added.
+  writeFileSync(f('invoice.pdf'), Buffer.concat([Buffer.from('MZ'), Buffer.alloc(4000)]));
+  await studio.locator('input[type=file]').setInputFiles(f('invoice.pdf'));
+  await status.filter({ hasText: 'was not added' }).waitFor();
+  assert.match(await studio.locator('small').first().innerText(), /^2 pages/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent file safety: a program renamed .pptx and a damaged .pptx are refused with a reason, and nothing is created', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  const before = await page.locator('.kw-kp-home button[aria-label^="Open "]').count();
+  writeFileSync(f('quarterly.pptx'), Buffer.concat([Buffer.from('MZ'), Buffer.alloc(4000)]));
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(f('quarterly.pptx'));
+  await page.getByText(/“quarterly\.pptx” was not opened\./).waitFor();
+  assert.match(await page.getByText(/“quarterly\.pptx” was not opened\./).innerText(), /Windows program/);
+  writeFileSync(f('broken.pptx'), Buffer.from('PK\u0003\u0004 this archive stops here'));
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(f('broken.pptx'));
+  await page.getByText(/“broken\.pptx” was not opened\./).waitFor();
+  assert.equal(await page.locator('.kw-kp-home button[aria-label^="Open "]').count(), before, 'no presentation was created');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('PDF highlights and notes: selected text is highlighted, a note is placed, and both are saved as standard PDF annotations', async () => {
+  const { PDFDocument, StandardFonts } = require('pdf-lib');
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const p = doc.addPage([595, 842]);
+  p.drawText('Payment is due within 30 days of the invoice date.', { x: 60, y: 700, size: 16, font });
+  p.drawText('Late payments may incur interest.', { x: 60, y: 660, size: 16, font });
+  const path = f('terms.pdf');
+  writeFileSync(path, await doc.save());
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(path);
+  const reader = page.getByRole('dialog', { name: 'Local file reader' });
+  const line = reader.locator('.kw-pdf-text span', { hasText: 'Payment is due' }).first();
+  await line.waitFor();
+  // Select the first line with the mouse, as a person would.
+  const box = await line.boundingBox();
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await reader.getByRole('button', { name: 'Highlight', exact: true }).click();
+  assert.equal(await reader.locator('.kw-pdf-hl').count() > 0, true, 'the highlight shows on the page');
+  await reader.getByRole('button', { name: 'Add note' }).click();
+  const stage = await reader.locator('.kw-pdf-marks').boundingBox();
+  await page.mouse.click(stage.x + 470, stage.y + 300);
+  await reader.getByLabel('Note text').fill('Check with Zoë: 14 days for trade customers?');
+  await reader.locator('.kw-pdf-note-form').getByRole('button', { name: 'Add note' }).click();
+  assert.equal(await reader.locator('.kw-pdf-note').count(), 1);
+  const [download] = await Promise.all([page.waitForEvent('download'), reader.getByRole('button', { name: 'Save with notes (2)' }).click()]);
+  assert.equal(download.suggestedFilename(), 'terms (with notes).pdf');
+  await download.saveAs(f('terms-notes.pdf'));
+  await reader.getByText(/with 1 highlight and 1 note/).waitFor();
+  // Read the saved copy with a different PDF reader (pdf.js in Node).
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const read = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(f('terms-notes.pdf'))) }).promise;
+  const annots = await (await read.getPage(1)).getAnnotations();
+  const hl = annots.find((a) => a.subtype === 'Highlight');
+  const note = annots.find((a) => a.subtype === 'Text');
+  assert.ok(hl, 'a Highlight annotation');
+  assert.ok(hl.rect[1] < 705 && hl.rect[3] > 700 && hl.rect[0] < 70, `the highlight covers the first line, got ${hl.rect.map(Math.round)}`);
+  assert.ok(hl.rect[2] > 300, 'the highlight spans the selected line');
+  assert.ok(note, 'a Text (sticky note) annotation');
+  assert.equal(note.contentsObj.str, 'Check with Zoë: 14 days for trade customers?');
+  assert.equal((await (await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)) }).promise.then((d) => d.getPage(1))).getAnnotations()).length, 0, 'the original file is untouched');
+  // Reopened, the saved copy draws the highlight itself (from the PDF, not from KaiWriter's memory).
+  await reader.getByRole('button', { name: 'Close reader' }).click();
+  const [again] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await again.setFiles(f('terms-notes.pdf'));
+  await reader.locator('.kw-pdf-text span', { hasText: 'Payment is due' }).first().waitFor();
+  await page.waitForTimeout(800);
+  const yellow = await reader.locator('.kw-pdf-page canvas').evaluate((c) => {
+    const x = c.getContext('2d'); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 220 && d[i + 1] > 200 && d[i + 2] < 120) n++;
+    return n;
+  });
+  assert.ok(yellow > 500, `yellow highlight pixels drawn from the saved PDF: ${yellow}`);
+  assert.equal(await reader.locator('.kw-pdf-hl').count(), 0, 'nothing left over from before');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
