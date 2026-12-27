@@ -189,6 +189,37 @@ test('a picture that cannot be read is reported and the rest still go in', async
   await context.close();
 });
 
+test('drag a table past the bottom of the window: the page scrolls, it moves, and it is shown where it went', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const { page } = await openNewDocument(context, 'table-move');
+  for (const label of ['AAA', 'BBB', 'CCC', 'DDD']) {
+    await toEnd(page);
+    await insertTable(page, 5, 9);
+    await page.keyboard.type(label);
+  }
+  const order = () => page.evaluate(() => [...document.querySelectorAll('[contenteditable="true"] table')].map((t) => t.querySelector('td,th').innerText.trim()).join(','));
+  assert.equal(await order(), 'AAA,BBB,CCC,DDD');
+  await page.setViewportSize({ width: 1400, height: 640 });
+  const first = page.locator('[contenteditable="true"] table').first();
+  await first.scrollIntoViewIfNeeded();
+  await first.locator('td').nth(3).click();
+  const handle = await page.getByRole('button', { name: 'Select the table (drag to move it)' }).boundingBox();
+  const bottomOfDDD = () => page.evaluate(() => [...document.querySelectorAll('[contenteditable="true"] table')].find((t) => t.querySelector('td,th').innerText.trim() === 'DDD').getBoundingClientRect().bottom);
+  assert.ok(await bottomOfDDD() > 640, 'the last table starts below the window');
+  await page.mouse.move(handle.x + 4, handle.y + 4);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(handle.x + 4, handle.y + (625 - handle.y) * i / 10);
+  // Holding the pointer at the bottom edge scrolls the page.
+  for (let i = 0; i < 100 && await bottomOfDDD() > 560; i++) { await page.mouse.move(handle.x + 4, 625 + (i % 2)); await page.waitForTimeout(40); }
+  await page.mouse.move(handle.x + 4, (await bottomOfDDD()) + 10);
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('table.kw-table-moved'));
+  assert.equal(await order(), 'BBB,CCC,DDD,AAA', 'the table moved to the end');
+  const box = await page.locator('table.kw-table-moved').boundingBox();
+  assert.ok(box.y >= 0 && box.y < 640, 'the moved table is on screen');
+  await context.close();
+});
+
 test('photos in a table; select and delete the whole table; Undo brings it back', async () => {
   const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
   const { page } = await openNewDocument(context, 'tables');

@@ -154,7 +154,24 @@ export function TableHandlesPlugin() {
       return el ? [{ key: n.getKey(), el }] : [];
     }));
     const ownIndex = editor.read(() => $getNodeByKey(key)?.getIndexWithinParent() ?? -1);
-    const onMove = (ev: PointerEvent) => {
+    // Near the top or bottom of the window the page scrolls, so a table can go anywhere.
+    const scroller = scrollParent(root);
+    let last: PointerEvent | null = null;
+    let frame = 0;
+    const autoScroll = () => {
+      frame = 0;
+      if (!last || !moved) return;
+      const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const edge = 48;
+      const y = last.clientY;
+      const step = y < view.top + edge ? -Math.ceil((view.top + edge - y) / 3) : y > view.bottom - edge ? Math.ceil((y - (view.bottom - edge)) / 3) : 0;
+      if (!step) return;
+      if (scroller) scroller.scrollTop += step; else window.scrollBy(0, step);
+      onMove(last, true);
+      frame = requestAnimationFrame(autoScroll);
+    };
+    const onMove = (ev: PointerEvent, fromScroll = false) => {
+      last = ev;
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
       moved = true;
       dragging.current = true;
@@ -185,9 +202,15 @@ export function TableHandlesPlugin() {
         const middle = left + width / 2 - textLeft;
         align = middle < third ? '' : middle < 2 * third ? 'center' : 'right';
       }
+      if (!fromScroll && !frame) frame = requestAnimationFrame(autoScroll);
     };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
+    const onPointerMove = (ev: PointerEvent) => onMove(ev);
+    const onUp = (ev?: Event) => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (frame) cancelAnimationFrame(frame);
+      if (ev?.type === 'pointercancel') { guide.remove(); ghost.remove(); document.body.style.cursor = ''; dragging.current = false; return; }
       guide.remove();
       ghost.remove();
       document.body.style.cursor = '';
@@ -213,10 +236,20 @@ export function TableHandlesPlugin() {
         }
         // The cursor goes with the table, into its first cell.
         table.selectStart();
+      }, {
+        // Show where it went: tables often look alike, and it may land off screen.
+        onUpdate: () => {
+          const el = editor.getElementByKey(key);
+          if (!el) return;
+          el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          el.classList.add('kw-table-moved');
+          window.setTimeout(() => el.classList.remove('kw-table-moved'), 1400);
+        },
       });
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp, { once: true });
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   /** Drag the corner handle: a dashed outline shows the new size. */
