@@ -30,6 +30,8 @@ import type { EditorApi, Tool, View } from '../design/editorTypes';
 import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
 import { StoryDialog } from './StoryStudio';
+import { SlideLibraryDialog } from './SlideLibraryDialog';
+import { addLibrarySlide } from '../../lib/present/templates';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
@@ -66,6 +68,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
   const [status, setStatus] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [recovery, setRecovery] = useState<PresentationDraft | null>(null);
@@ -195,6 +198,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
     // A new slide takes the current slide's layout; after a title or section slide, title and content.
     add: () => guard(() => { if (!p) return; const l = metaOf(p, activeId).layout; const r = addLayoutSlide(p, !l || l === 'title' || l === 'section' ? 'title-content' : l, activeId); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); }),
     addLayout: (layout) => guard(() => { if (!p) return; const r = addLayoutSlide(p, layout, activeId); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); }),
+    openLibrary: () => setLibraryOpen(true),
     duplicate: () => guard(() => { if (!p) return; const r = duplicateSlides(p, slideSel); commitP(r.presentation); setSelectedSlides(r.ids); goTo(r.ids[0]); setStatus(`Duplicated ${r.ids.length} slide${r.ids.length === 1 ? '' : 's'}.`); }),
     remove: () => {
       if (!p || slideSel.length >= order.length) { setStatus('A presentation keeps at least one slide.'); return; }
@@ -373,6 +377,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: true })} title="Your view: the next slide, notes and a timer">Presenter view</button>
         </span>
       </div>
+      {libraryOpen && <SlideLibraryDialog p={p} fit={(n) => fitText(n, measure)} onClose={() => setLibraryOpen(false)}
+        onAdd={(id) => guard(() => { const r = addLibrarySlide(p, id, slide.id, (n) => fitText(n, measure)); if (!r) return; setLibraryOpen(false); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); setStatus('Added the slide after the current one. Ctrl+Z undoes this.'); })} />}
       {storyOpen && <StoryDialog p={p} change={change} fit={(n) => fitText(n, measure)} status={setStatus} onClose={() => setStoryOpen(false)} />}
       {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
       {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}

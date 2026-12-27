@@ -7,6 +7,7 @@
  */
 import { makeImage, makeShape, makeText, type Artboard, type DesignNode, type TextNode } from '../design/model';
 import { contrastRatio } from './contrast';
+import { drawDataBlock, type DataBlock } from '../design/dataBlock';
 import type { BrandProfile } from '../brand/brandProfile';
 import { defaultMeta, insertSlides, metaOf, newSlide, type Master, type Presentation, type SlideMeta, type SlideRole, type Theme } from './model';
 
@@ -28,6 +29,8 @@ export const THEMES: Theme[] = [
   { id: 'mono', name: 'Monochrome', background: '#FFFFFF', text: '#222222', heading: '#000000', accent: '#000000', muted: '#757575', headingFont: 'Arimo', bodyFont: 'Arimo' },
 ];
 export const DEFAULT_THEME = THEMES[0];
+/** Table cells are always light, so on a dark theme their text uses a dark colour to stay readable. */
+export const tableTextColour = (th: Theme): string => ((contrastRatio(th.text, '#FFFFFF') ?? 21) >= 4.5 ? th.text : '#1F2933');
 export const themeOfPresentation = (p: Presentation): Theme => p.theme ?? DEFAULT_THEME;
 
 /** A theme from a brand profile: its colours by role and its heading and body fonts. */
@@ -228,6 +231,11 @@ export function applyTheme(p: Presentation, th: Theme, ids?: string[]): Presenta
     const roles = metaOf(p, a.id).roles ?? {};
     const children = a.children.map((n): DesignNode => {
       const r = roles[n.id];
+      // A table still in the old theme's colours follows the new theme; one coloured by hand keeps its colours.
+      const d = (n as DesignNode & { data?: DataBlock }).data;
+      if (n.type === 'group' && d?.kind === 'table' && d.accent.toUpperCase() === old.accent.toUpperCase()) {
+        return drawDataBlock({ ...n, data: { ...d, accent: th.accent, colour: tableTextColour(th), fontFamily: d.fontFamily === old.bodyFont ? th.bodyFont : d.fontFamily } } as Parameters<typeof drawDataBlock>[0]);
+      }
       if (!r) return n;
       if (isText(n)) {
         const heading = r === 'title' || r === 'stat' || r === 'quote';
