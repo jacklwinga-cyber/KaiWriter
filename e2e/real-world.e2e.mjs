@@ -2280,3 +2280,140 @@ test('KaiPresent arranging: distribute three shapes evenly, align them, group th
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Brand Studio to a letter: a logo and brand profile fill in a document’s branding, Word keeps the logo’s shape, and the backup brings the brand, logo and designs back on an empty device', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  // A logo of their own, saved to the logo archive.
+  await page.getByRole('button', { name: 'Logo designer' }).click();
+  const logo = page.locator('.kw-logo-studio');
+  await logo.getByLabel('Brand name', { exact: true }).fill('Harbour Joinery');
+  await logo.getByLabel('Tagline', { exact: true }).fill('Fitted kitchens since 1998');
+  await page.getByRole('button', { name: 'Save design' }).click();
+  // A brand profile using that logo and the company's real details.
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page.getByLabel('Profile name').fill('Harbour Joinery');
+  await page.getByLabel('Trading name').fill('Harbour Joinery Ltd');
+  await page.getByLabel('Address').fill('4 Quay Street\nBristol BS1 4DB');
+  await page.getByLabel('Phone').fill('0117 496 0123');
+  await page.getByLabel('E-mail').fill('hello@harbourjoinery.example');
+  await page.getByRole('tab', { name: 'Logos', exact: true }).or(page.getByRole('button', { name: 'Logos', exact: true })).first().click();
+  await page.getByRole('button', { name: 'Use Logo Designer artwork' }).click();
+  await page.getByText('Saved', { exact: false }).last().waitFor({ timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(800);
+
+  // A letter takes the brand in one step.
+  const { page: doc } = await openNewDocument(context, 'Brand letter');
+  doc.on('pageerror', (e) => errors.push(e.message));
+  await toEnd(doc); await doc.keyboard.type('Dear Mr Hughes, thank you for choosing us for your kitchen.');
+  await doc.getByRole('button', { name: 'Layout', exact: true }).first().click();
+  await doc.getByRole('button', { name: 'Document branding' }).click();
+  const dialog = doc.getByRole('dialog', { name: 'Document branding' });
+  await dialog.getByLabel('Use a brand profile').selectOption({ label: 'Harbour Joinery' });
+  await dialog.getByText(/^Filled in from Harbour Joinery\./).waitFor({ timeout: 15000 });
+  assert.equal(await dialog.getByPlaceholder('Acme Corp').inputValue(), 'Harbour Joinery Ltd');
+  assert.equal(await dialog.getByPlaceholder(/Confidential/).inputValue(), '4 Quay Street, Bristol BS1 4DB · 0117 496 0123 · hello@harbourjoinery.example');
+  assert.equal(await dialog.locator('input[type=color]').inputValue(), '#162c43', 'the profile’s primary colour');
+  const preview = dialog.getByAltText('Logo preview');
+  await preview.waitFor();
+  const shape = await preview.evaluate((i) => i.naturalWidth / i.naturalHeight);
+  assert.ok(shape > 3, `the wide logo, not a square: ${shape}`);
+  await dialog.getByRole('button', { name: 'Save branding' }).click();
+  await doc.getByText('Harbour Joinery Ltd').first().waitFor();
+  await waitSaved(doc);
+
+  // Word keeps the logo's own proportions in the header.
+  await doc.getByRole('button', { name: 'File', exact: true }).first().click();
+  const download = doc.waitForEvent('download');
+  await doc.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+  const wordFile = readFileSync(await (await download).path());
+  if (process.env.KW_E2E_SHOTS) writeFileSync(join(process.env.KW_E2E_SHOTS, 'brand-letter.docx'), wordFile);
+  const zip = await JSZip.loadAsync(wordFile);
+  const headers = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
+  const header = headers.find((h) => h.includes('Harbour Joinery Ltd'));
+  assert.ok(header, 'the company name is in the Word header');
+  const ext = header.match(/<wp:extent cx="(\d+)" cy="(\d+)"/);
+  assert.ok(ext, 'the logo is in the Word header');
+  const ratio = Number(ext[1]) / Number(ext[2]);
+  assert.ok(Math.abs(ratio - shape) / shape < 0.05, `Word header logo keeps its shape: ${ratio.toFixed(2)} vs ${shape.toFixed(2)}`);
+
+  // The backup carries the brand profile, the saved logo and the branded letter to an empty device.
+  await page.bringToFront();
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByTitle('Settings').first().click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup (unencrypted)' }).click()]);
+  const path = f('brand-backup.json');
+  await file.saveAs(path);
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(saved.brand.profiles.length, 1);
+  assert.equal(saved.assets.logoDraft?.name, 'Harbour Joinery', 'the logo design');
+  assert.equal(saved.documents.find((d) => /Dear Mr Hughes/.test(d.content))?.branding?.companyName, 'Harbour Joinery Ltd', 'the letter keeps its branding');
+  const fresh = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const target = await fresh.newPage();
+  target.on('pageerror', (e) => errors.push(e.message));
+  await target.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await target.getByTitle('Settings').first().click();
+  await target.locator('input[type=file][accept=".json,.kwbackup"]').setInputFiles(path);
+  await target.getByRole('status').filter({ hasText: 'Restored' }).first().waitFor({ timeout: 20000 });
+  await target.keyboard.press('Escape');
+  await target.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await target.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await target.getByRole('button', { name: /Harbour Joinery/ }).first().waitFor();
+  assert.equal(await target.getByLabel('Trading name').inputValue().catch(async () => { await target.getByRole('button', { name: /Harbour Joinery/ }).first().click(); return target.getByLabel('Trading name').inputValue(); }), 'Harbour Joinery Ltd');
+  await target.getByRole('button', { name: 'Logo designer' }).click();
+  assert.equal(await target.locator('.kw-logo-studio').getByLabel('Brand name', { exact: true }).inputValue(), 'Harbour Joinery', 'the logo design came back');
+  assert.deepEqual(errors, []);
+  await fresh.close();
+  await context.close();
+});
+
+test('KaiStudio vectors: two shapes united into one, then SVG and PDF exports that LibreOffice opens and draws as the same shape', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'KaiStudio', exact: true }).click();
+  await page.getByRole('button', { name: 'Rectangle' }).first().click();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Ellipse' }).first().click();
+  await page.keyboard.press('Control+a');
+  await page.locator('.kw-ds-status').filter({ hasText: '2 objects' }).first().waitFor();
+  await page.getByRole('group', { name: 'Combine shapes' }).getByRole('button', { name: /Unite/ }).click();
+  await page.locator('.kw-ds-status').filter({ hasText: '1 object' }).first().waitFor();
+  const save = async (format) => {
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export design' });
+    for (const [label, on] of [['PDF (vector)', format === 'pdf'], ['SVG (vector)', format === 'svg']]) await dialog.getByLabel(label, { exact: true }).setChecked(on);
+    await dialog.getByLabel('Export').selectOption('selection');
+    const [d] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export', exact: true }).click()]);
+    const to = f(`united.${format}`); await d.saveAs(to); return to;
+  };
+  const svgPath = await save('svg');
+  const svg = readFileSync(svgPath, 'utf8');
+  assert.match(svg, /^<\?xml|^<svg/, 'an SVG file');
+  assert.equal((svg.match(/<path\b/g) ?? []).length, 1, 'one united path, not two shapes');
+  assert.doesNotMatch(svg, /<rect\b|<ellipse\b|<script/i);
+  const pdfPath = await save('pdf');
+  assert.match(readFileSync(pdfPath).subarray(0, 5).toString(), /%PDF-/);
+  // LibreOffice, a separate program, draws both files; the dark shape covers about the same share of each.
+  const { execFileSync } = require('node:child_process');
+  const coverage = (file) => {
+    execFileSync('soffice', ['--headless', '--convert-to', 'png', '--outdir', dir, file], { stdio: 'ignore', timeout: 120000 });
+    const out = execFileSync('python3', ['-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("L");px=im.getdata();print(sum(1 for v in px if v<200)/len(px))', file.replace(/\.(svg|pdf)$/, '.png')]);
+    return Number(String(out));
+  };
+  let hasOffice = true;
+  try { execFileSync('soffice', ['--version'], { stdio: 'ignore' }); } catch { hasOffice = false; }
+  if (hasOffice) {
+    const a = coverage(svgPath), b = coverage(pdfPath);
+    assert.ok(a > 0.05 && b > 0.05, `LibreOffice drew the shape (SVG ${a.toFixed(3)}, PDF ${b.toFixed(3)})`);
+    assert.ok(Math.abs(a - b) / Math.max(a, b) < 0.15, `same shape in both files (SVG ${a.toFixed(3)}, PDF ${b.toFixed(3)})`);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});

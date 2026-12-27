@@ -1,0 +1,17 @@
+/** The profile's main logo as a PNG small enough for a document header (browser only). */
+import type { BrandProfile } from './brandProfile';
+import { canvasPng, cropCanvas, logoToCanvas, resolveLogo, variantPalette } from './logoArt';
+import { MAX_DOCUMENT_LOGO_BYTES } from './documentBranding';
+
+export async function profileLogoPng(p: BrandProfile): Promise<string | null> {
+  const palette = variantPalette(p);
+  const set = p.logos.primary;
+  const src = resolveLogo(set, 'horizontal', 'colour', palette) ?? resolveLogo(set, 'symbol', 'colour', palette);
+  if (!src) return null;
+  for (const width of [900, 600, 400, 260]) {
+    const url = canvasPng(cropCanvas(await logoToCanvas(src, width, palette)));
+    // Base64 is about 4/3 of the file size.
+    if (url.length * 0.75 <= MAX_DOCUMENT_LOGO_BYTES) return url;
+  }
+  return null;
+}
