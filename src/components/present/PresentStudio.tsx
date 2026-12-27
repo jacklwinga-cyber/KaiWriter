@@ -29,6 +29,7 @@ import { TOOL_LIST, usePrefs } from '../design/studioPrefs';
 import type { EditorApi, Tool, View } from '../design/editorTypes';
 import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
+import { StoryDialog } from './StoryStudio';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
@@ -64,6 +65,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
   const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
   const [status, setStatus] = useState('');
+  const [storyOpen, setStoryOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [recovery, setRecovery] = useState<PresentationDraft | null>(null);
@@ -363,6 +365,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
         <span className="kw-ds-spacer" />
         <span className={`kw-kp-save is-${saveState}`} role="status" aria-live="polite">{saveText}</span>
         <button type="button" onClick={() => void saveVersionNow()}>Save version</button>
+        <button type="button" onClick={() => setStoryOpen(true)} title="Plan the story: audience, key message and the order of the sections">Storyboard</button>
         <button type="button" onClick={() => setExporting(true)} title="PowerPoint, PDF, pictures, outline or a KaiPresent file">Export / share</button>
         <span className="kw-kp-play" role="group" aria-label="Slideshow">
           <button type="button" className="kw-ds-primary" onClick={() => setShow({ presenter: false })} title="Play from the first slide (F5)">▶ Play</button>
@@ -370,6 +373,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: true })} title="Your view: the next slide, notes and a timer">Presenter view</button>
         </span>
       </div>
+      {storyOpen && <StoryDialog p={p} change={change} fit={(n) => fitText(n, measure)} status={setStatus} onClose={() => setStoryOpen(false)} />}
       {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
       {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}
       {recovery && (

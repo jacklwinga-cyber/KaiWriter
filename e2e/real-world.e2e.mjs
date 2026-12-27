@@ -896,6 +896,7 @@ test('KaiPresent planning: an idea and a document become editable slides on this
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
   await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From an idea' }).click();
   await page.getByLabel('Describe the presentation').fill('An eight-slide client presentation for a bathroom renovation, showing the existing bathroom, proposed design, materials, scope of work, timeline and quotation.');
   await page.getByRole('button', { name: 'Plan the slides' }).click();
   const review = page.getByLabel('Review the plan');
@@ -938,6 +939,7 @@ test('KaiPresent check and assist: proofread a slide and apply a fix, speaker no
   const page = await context.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From an idea' }).click();
   await page.getByLabel('Describe the presentation').fill('A three-slide talk about site safety covering ladders and dust');
   await page.getByRole('button', { name: 'Plan the slides' }).click();
   await page.getByLabel('Slide 2 title').fill('Ladders');
@@ -1251,6 +1253,69 @@ test('KaiPresent from KaiHub apps: a KaiInvoice quotation becomes slides with it
   await page.waitForURL(/\/present\//);
   await page.locator('.kw-kp-item').nth(slides - 1).waitFor();
   assert.equal(await page.locator('.kw-kp-item').count(), slides);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent Story Studio: audience and aim, a storyboard reordered and checked, slides made, then the storyboard updates only unedited slides', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Audience', { exact: true }).selectOption('customers');
+  await page.getByLabel('Subject or title').fill('A new kitchen for the Patel family');
+  await page.getByLabel(/Key message/).fill('A kitchen that fits how your family cooks');
+  await page.getByLabel('What should they do afterwards?').fill('Approve the design by Friday');
+  await page.getByLabel(/Your evidence/).fill('Fitted 40 kitchens in Leeds since 2021');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  const board = page.getByRole('list', { name: 'Storyboard' });
+  await board.waitFor();
+  assert.equal(await board.locator(':scope > li').count(), 9);
+  // The story check is on this device and lists the price section needing real figures.
+  await page.getByRole('region', { name: 'Story check' }).waitFor();
+  assert.match(await page.getByLabel('Story check for section 7').innerText(), /needs your real figures/);
+  // Move "What you gain" before "How we would help", and fill the challenges.
+  await page.getByRole('button', { name: 'Move section 5 earlier' }).click();
+  assert.equal(await page.getByLabel('Title of section 4').inputValue(), 'What you gain');
+  await page.getByLabel('Points of section 3').fill('Small room\nOld units');
+  await page.getByRole('button', { name: 'Make 9 slides' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(8).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 9);
+  assert.match(await page.getByLabel('Slide 4: What you gain').getAttribute('aria-label'), /What you gain/);
+  // Change a slide by hand: slide 2's title.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  const t = await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'What you need' }).last().boundingBox();
+  await page.mouse.click(t.x + 10, t.y + t.height / 2);
+  await page.mouse.dblclick(t.x + 10, t.y + t.height / 2);
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('What the Patels need');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'What the Patels need' }).first().waitFor();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Open the storyboard, change sections 2 and 3, update the slides.
+  await page.getByRole('button', { name: 'Storyboard' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Storyboard' });
+  await dialog.getByLabel('Points of section 2').fill('Changed in the storyboard');
+  await dialog.getByLabel('Points of section 3').fill('Small room\nOld units\nNo storage');
+  await dialog.getByRole('button', { name: 'Update the slides' }).click();
+  const report = await dialog.getByRole('status').innerText();
+  assert.match(report, /Kept your own changes on 1 slide \(What the Patels need\)/);
+  assert.match(report, /Updated 1 slide/);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.locator('.kw-kp-pick').nth(2).click();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'No storage' }).first().waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  assert.equal(await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Changed in the storyboard' }).count(), 0);
+  // The storyboard is saved with the presentation.
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Storyboard' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Storyboard' }).getByLabel('Points of section 3').inputValue(), 'Small room\nOld units\nNo storage');
+  assert.deepEqual(aiCalls, []);
   assert.deepEqual(errors, []);
   await context.close();
 });
