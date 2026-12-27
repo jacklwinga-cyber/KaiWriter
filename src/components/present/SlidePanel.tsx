@@ -8,6 +8,8 @@ export interface SlideCommands {
   add: () => void;
   /** A new slide from a layout, after the current slide. */
   addLayout: (layout: string) => void;
+  /** Opens the ready-made slides. */
+  openLibrary: () => void;
   duplicate: () => void;
   remove: () => void;
   toggleHidden: () => void;
@@ -48,6 +50,7 @@ export function SlidePanel({ p, activeId, selected, onSelect, cmd, onFocus }: Pr
           {layoutsOpen && (
             <div className="kw-kp-menu" role="menu" aria-label="Layouts" onKeyDown={(e) => { if (e.key === 'Escape') setLayoutsOpen(false); }}>
               {LAYOUTS.map((l) => <button key={l.id} type="button" role="menuitem" onClick={() => { setLayoutsOpen(false); cmd.addLayout(l.id); }}><b>{l.label}</b><small>{l.hint}</small></button>)}
+              <button type="button" role="menuitem" onClick={() => { setLayoutsOpen(false); cmd.openLibrary(); }}><b>Ready-made slides…</b><small>Agenda, summary, case study, KPIs, team and more</small></button>
             </div>
           )}
         </span>

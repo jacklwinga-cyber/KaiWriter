@@ -201,6 +201,21 @@ Story Studio is part of KaiPresent: the first tab of “Plan a presentation”, 
 | An existing presentation can be planned from its own slides (“Plan from these slides”) without changing them | Implemented and verified | Unit test |
 | AI help in Story Studio (rewriting a section for another audience, alternative outlines) | Not in stage 1; the existing Assist tab still offers AI with consent | |
 
+## 4h. Template Library, stage 1 — status
+
+Part of KaiPresent: **Start from a template** on the KaiPresent start page, and **Ready-made slides…** in the editor's ▾ New slide menu. It is all local; nothing is sent anywhere. Code: `lib/present/templateCatalogue.ts` (the templates), `lib/present/slideLibrary.ts` (single slides), `lib/present/templates.ts` (making them, search and suggestions), `lib/present/templatePrefs.ts` (favourites and recently used), `components/present/TemplateLibrary.tsx`, `components/present/SlideLibraryDialog.tsx`.
+
+| Item | Status | Evidence |
+|---|---|---|
+| 55 original templates in six collections. Business (9): company introduction, business proposal, sales, business pitch, financial report, annual report, strategic plan, marketing proposal, product demonstration. Project planning (12): timeline, Gantt chart, roadmap, milestone tracker, resource plan, responsibility (RACI) matrix, risk register, status report, progress dashboard, action plan, sprint planning, implementation schedule. Construction and services (10): renovation proposal, kitchen and bathroom design, electrical project, property improvement, material specification, client quotation, before and after, handover, progress report, health and safety briefing. Creative (9): modern editorial, minimalist, photo portfolio, product launch, technology briefing, architectural, visual storytelling, infographic, creative business. Education (7): lesson, training session, research, workshop, course module, academic, knowledge sharing. Personal and community (8): charity fundraiser, community event, club AGM, wedding or celebration, travel recap, personal goals and budget, job interview, school information evening | Implemented and verified | Unit tests check every template: valid layouts and boxes, a title slide first, a known theme and audiences |
+| Nothing presented as real: in the new templates, figures, dates and names are [bracketed]; no money amount appears outside brackets. The six older templates keep their sample text | Implemented and verified | Unit test |
+| Gantt charts, risk registers, RACI matrices, budgets, quotations and similar use real editable tables in the presentation's colours | Implemented and verified | Unit tests |
+| Finding templates: search in ordinary words, with other words for the same thing ("programme of work" finds the Gantt chart, "who does what" finds the RACI matrix), best matches first; filters by collection, audience, style, colours and length; favourites; recently used; a preview of every slide before use | Implemented and verified | Unit tests; browser test (favourite survives a reload, recently used appears after use) |
+| Ready-made slides (19): title, agenda, executive summary, section, problem, solution, comparison, case study, testimonial, statistics, KPI dashboard, financial summary, table, timeline, milestones, roadmap, team, conclusion, call to action. Added after the current slide in the presentation's own theme, fonts, size and footer; Ctrl+Z undoes it | Implemented and verified | Unit test checks the theme colours and the slide order; browser test |
+| Changing the theme now recolours tables that were still in the old theme's colours (hand-coloured tables keep theirs). Table text on a dark theme is dark, because table cells are light | Implemented and verified | Unit test. Fixes tables made from documents and outlines too |
+| Saving your own templates (rename, duplicate, delete, use) | Already available as company templates (Brand ▸ Save as a company template) | Earlier milestone |
+| Still to do: tags and collections for your own templates, template packs to export and import, protected company elements, team sharing (needs a decision on hosting and cost first) | Not started | |
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |

@@ -5,7 +5,8 @@ import { SLIDE_SIZES, customSize, newPresentation, type Presentation, type Slide
 import { deletePresentation, duplicatePresentation, fromTemplate, listPresentations, savePresentation, searchPresentations } from '../../lib/present/store';
 import { getStorageOwner } from '../../lib/idb';
 import { layoutSlide } from '../../lib/present/layouts';
-import { PRESENTATION_TEMPLATES, presentationFromTemplate } from '../../lib/present/templates';
+import { presentationFromTemplate } from '../../lib/present/templates';
+import { TemplateLibrary } from './TemplateLibrary';
 import { canvasMeasure } from '../../lib/design/render';
 import { fitText } from '../design/fitText';
 import { SlideThumb } from './SlideThumb';
@@ -83,8 +84,6 @@ export function PresentationsHome() {
   };
   const measure = useMemo(() => canvasMeasure(), []);
   const fit = useCallback((n: Parameters<typeof fitText>[0]) => fitText(n, measure), [measure]);
-  // The templates at the chosen size, for their previews; a fresh copy is made when one is used.
-  const previews = useMemo(() => PRESENTATION_TEMPLATES.map((t) => ({ t, p: presentationFromTemplate(t.id, size, fit) })), [size, fit]);
   const startFromTemplate = (id: string, name: string) => { const p = presentationFromTemplate(id, size, fit); if (p) void open({ ...p, name }); };
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try { await fn(); setStatus(done); await refresh(); } catch (e) { setStatus(e instanceof Error ? e.message : 'That did not work.'); }
@@ -126,22 +125,7 @@ export function PresentationsHome() {
           </div>
         )}
         <PlanPanel key={convertDocId ?? ''} size={size} fit={fit} convertDocId={convertDocId} onCreate={(p) => void open(p)} />
-        <div className="kw-kp-tpl">
-          <h3>Start from a template</h3>
-          <p className="kw-ds-hint">Original layouts with example text to replace. Everything stays editable and works offline.</p>
-          <ul>
-            {previews.map(({ t, p }) => (
-              <li key={t.id}>
-                <button type="button" onClick={() => startFromTemplate(t.id, t.name)} aria-label={`Use the ${t.name} template (${t.category})`}>
-                  {p ? <SlideThumb slide={p.deck.artboards[0]} label="" /> : <span className="kw-kp-tplthumb" />}
-                  <span className="kw-kp-cat">{t.category}</span>
-                  <b>{t.name}</b>
-                  <small>{t.description} · {t.slides.length} slides</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <TemplateLibrary size={size} fit={fit} onUse={startFromTemplate} />
       </div>
       {mine.length > 0 && (
         <div className="kw-kp-tpl kw-kp-mytpl" aria-label="Your templates" role="region">

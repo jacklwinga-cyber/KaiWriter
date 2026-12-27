@@ -7,7 +7,7 @@
 import { drawDataBlock, chartFromGrid, makeDataBlock, newChart, newTable, type ChartData, type NumberFormat } from '../design/dataBlock';
 import { newId } from '../brand/brandProfile';
 import { makeText, type Artboard, type DesignNode, type TextNode } from '../design/model';
-import { applyMaster, fillPicture, layoutSlide, THEMES } from './layouts';
+import { applyMaster, fillPicture, layoutSlide, tableTextColour, THEMES } from './layouts';
 import { newPresentation, type Presentation, type SlideMeta, type SlideRole, type SlideSize, type Theme } from './model';
 import type { Outline, OutlineSlide } from './outline';
 import { unverifiedFigures } from './aiUsage';
@@ -96,7 +96,7 @@ export function presentationFromOutline(o: Outline, size: SlideSize, options: Ge
       } else {
         const t = newTable(rows.length, Math.max(...rows.map((r) => r.length)), theme.accent, theme.bodyFont);
         const width = Math.max(...rows.map((r) => r.length));
-        const data = { ...t, colour: theme.text, rows: rows.map((r) => Array.from({ length: width }, (_, c) => r[c] ?? '')), fontSize: rows.length > 10 ? 11 : 14 };
+        const data = { ...t, colour: tableTextColour(theme), rows: rows.map((r) => Array.from({ length: width }, (_, c) => r[c] ?? '')), fontSize: rows.length > 10 ? 11 : 14 };
         const rowH = data.fontSize * 2.2;
         const h = Math.min(box.h - (s.message ? size.h * 0.08 : 0), rowH * rows.length);
         block = makeDataBlock(data, { ...box, h }, 'Table');
