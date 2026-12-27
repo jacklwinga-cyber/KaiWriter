@@ -30,6 +30,7 @@ import type { EditorApi, Tool, View } from '../design/editorTypes';
 import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
 import { StoryDialog } from './StoryStudio';
+import { RefreshDialog } from './RefreshStudio';
 import { SlideLibraryDialog } from './SlideLibraryDialog';
 import { addLibrarySlide } from '../../lib/present/templates';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
@@ -68,6 +69,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
   const [status, setStatus] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
+  const [refreshOpen, setRefreshOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
@@ -370,6 +372,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
         <span className={`kw-kp-save is-${saveState}`} role="status" aria-live="polite">{saveText}</span>
         <button type="button" onClick={() => void saveVersionNow()}>Save version</button>
         <button type="button" onClick={() => setStoryOpen(true)} title="Plan the story: audience, key message and the order of the sections">Storyboard</button>
+        <button type="button" onClick={() => setRefreshOpen(true)} title="Improve this presentation without starting again: a report by slide, new designs, layouts, diagrams, charts and versions">Refresh</button>
         <button type="button" onClick={() => setExporting(true)} title="PowerPoint, PDF, pictures, outline or a KaiPresent file">Export / share</button>
         <span className="kw-kp-play" role="group" aria-label="Slideshow">
           <button type="button" className="kw-ds-primary" onClick={() => setShow({ presenter: false })} title="Play from the first slide (F5)">▶ Play</button>
@@ -380,6 +383,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       {libraryOpen && <SlideLibraryDialog p={p} fit={(n) => fitText(n, measure)} onClose={() => setLibraryOpen(false)}
         onAdd={(id) => guard(() => { const r = addLibrarySlide(p, id, slide.id, (n) => fitText(n, measure)); if (!r) return; setLibraryOpen(false); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); setStatus('Added the slide after the current one. Ctrl+Z undoes this.'); })} />}
       {storyOpen && <StoryDialog p={p} change={change} fit={(n) => fitText(n, measure)} status={setStatus} onClose={() => setStoryOpen(false)} />}
+      {refreshOpen && <RefreshDialog p={p} change={change} brands={brands} status={setStatus} onClose={() => setRefreshOpen(false)}
+        goTo={(id) => { setRefreshOpen(false); setSelectedSlides([id]); goTo(id); }} />}
       {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
       {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}
       {recovery && (

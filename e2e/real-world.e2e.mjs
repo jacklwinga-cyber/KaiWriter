@@ -1375,3 +1375,66 @@ test('KaiPresent template library: search in ordinary words, filter, preview, fa
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent Refresh Studio: a report by slide, a locked slide kept through a new design, a preview before applying, and a version restored', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('A new kitchen for the Patel family');
+  await page.getByLabel(/Key message/).fill('A kitchen that fits how your family cooks');
+  await page.getByLabel(/Your evidence/).fill('Fitted 40 kitchens in Leeds since 2021');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(8).waitFor();
+  const slides = await page.locator('.kw-kp-item').count();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Refresh Studio' });
+  await dialog.waitFor();
+  // A report for every slide, made on this device.
+  assert.equal(await dialog.locator('.kw-kp-refresh-slides > li').count(), slides);
+  assert.match(await dialog.innerText(), new RegExp(`${slides} slides: \\d+ with suggestions, 0 locked`));
+  // Lock slide 2 and give slide 3 a plan.
+  await dialog.locator('.kw-kp-refresh-slides > li').nth(1).getByLabel('Locked').check();
+  await dialog.getByLabel('Plan for slide 3').selectOption('redesign');
+  assert.match(await dialog.innerText(), /1 locked/);
+  assert.equal(await page.locator('.kw-kp-item .kw-kp-lock').count(), 1);
+
+  // A new design direction: previewed first, applied to every slide but the locked one.
+  await dialog.getByRole('tab', { name: 'Transform' }).click();
+  await dialog.getByRole('button', { name: /^Technology/ }).click();
+  const preview = dialog.getByRole('region', { name: 'Preview' });
+  await preview.waitFor();
+  assert.match(await preview.innerText(), new RegExp(`${slides - 1} slides would change\\. Before and after: 1 locked slide stays as it is\\.`));
+  assert.ok(await preview.locator('.kw-kp-refresh-pair').count() >= 1);
+  await preview.getByRole('button', { name: 'Apply this change' }).click();
+  await dialog.getByText(`Applied “Technology” on ${slides - 1} slides. 1 locked slide was left unchanged.`).waitFor();
+  await dialog.getByText('The slides as they were are kept under Versions.').waitFor();
+
+  // Versions: the slides before the change come back.
+  await dialog.getByRole('tab', { name: 'Versions' }).click();
+  const v = dialog.locator('.kw-kp-refresh-versions li', { hasText: 'Before refresh: Technology' });
+  await v.waitFor();
+  await v.getByRole('button', { name: 'Restore…' }).click();
+  await v.getByRole('button', { name: 'Restore', exact: true }).click();
+  await dialog.getByText(/Restored the version “Before refresh: Technology”/).waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  // The lock and the plan were saved with the presentation.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(slides - 1).waitFor();
+  assert.equal(await page.locator('.kw-kp-item .kw-kp-lock').count(), 1);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  assert.equal(await dialog.getByLabel('Plan for slide 3').inputValue(), 'redesign');
+  assert.equal(await dialog.locator('.kw-kp-refresh-slides > li').nth(1).getByLabel('Locked').isChecked(), true);
+  assert.deepEqual(aiCalls, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

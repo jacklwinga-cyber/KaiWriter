@@ -90,6 +90,7 @@ export function SlidePanel({ p, activeId, selected, onSelect, cmd, onFocus }: Pr
                       <span className="kw-kp-num">{n}</span>
                       <SlideThumb slide={s} label={`Preview of slide ${n}`} />
                       {m.hidden && <span className="kw-kp-badge">Hidden</span>}
+                      {m.locked && <span className="kw-kp-badge kw-kp-lock" title="Locked: Refresh Studio leaves this slide as it is">Locked</span>}
                       {m.notes.trim() && <span className="kw-kp-notes-dot" title="Has speaker notes" aria-hidden>✎</span>}
                     </button>
                   </li>

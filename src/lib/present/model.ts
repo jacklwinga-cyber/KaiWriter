@@ -41,7 +41,15 @@ export interface SlideMeta {
   hideMaster?: boolean;
   /** Exact figures from another app (a KaiInvoice quotation): the review lists any that are no longer on the slide. */
   figures?: { source: string; values: string[] };
+  /** Refresh Studio: a locked slide is left exactly as it is by every refresh change. */
+  locked?: boolean;
+  /** Refresh Studio: what to do with this slide in the refresh. */
+  plan?: RefreshPlan;
+  /** Refresh Studio: the section to move the slide to, when the plan is “move”. */
+  moveTo?: string;
 }
+export type RefreshPlan = 'keep' | 'improve' | 'redesign' | 'update' | 'rewrite' | 'remove' | 'replace' | 'move';
+export const REFRESH_PLANS: RefreshPlan[] = ['keep', 'improve', 'redesign', 'update', 'rewrite', 'remove', 'replace', 'move'];
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
 /** Colours and fonts shared by every slide. */
@@ -310,6 +318,10 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     const animations = normalizeAnimations(m.animations, a);
     if (animations) slides[a.id].animations = animations;
     if (m.hideMaster === true) slides[a.id].hideMaster = true;
+    if (m.locked === true) slides[a.id].locked = true;
+    const plan = REFRESH_PLANS.find((x) => x === m.plan);
+    if (plan) slides[a.id].plan = plan;
+    if (plan === 'move' && typeof m.moveTo === 'string' && m.moveTo) slides[a.id].moveTo = m.moveTo.slice(0, 60);
     const f = m.figures as { source?: unknown; values?: unknown } | undefined;
     if (f && typeof f === 'object' && Array.isArray(f.values)) {
       const values = f.values.filter((v): v is string => typeof v === 'string' && v.length > 0).map((v) => v.slice(0, 40)).slice(0, 40);

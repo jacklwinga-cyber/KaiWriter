@@ -320,3 +320,27 @@ img.kw-kp-layer{pointer-events:none;user-select:none}
 .kw-kp-tpl-slides b{display:block;margin-top:4px}
 .kw-kp-tpl-slides small{display:block;opacity:.75}
 .kw-kp-tpl-preview h3{margin:14px 0 4px;font-size:15px}
+/* Refresh Studio */
+.kw-kp-refresh{width:min(980px,100%)}
+.kw-kp-refresh h3{font-size:15px;margin:14px 0 6px}
+.kw-kp-refresh .kw-ds-tabs{margin:8px 0 12px}
+.kw-kp-lock{top:8px;bottom:auto}
+.kw-kp-refresh-slides{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.kw-kp-refresh-slides>li{border:1px solid var(--border-color,#3a4656);border-radius:8px;padding:8px 10px}
+.kw-kp-refresh-slides>li.is-locked{opacity:.8;border-style:dashed}
+.kw-kp-refresh-slides ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.kw-kp-refresh-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kw-kp-refresh-head>button{font-weight:600;flex:1;text-align:left;min-width:200px}
+.kw-kp-refresh-head label{display:flex;gap:4px;align-items:center;font-size:13px}
+.kw-kp-refresh-styles{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.kw-kp-refresh-styles button{display:grid;grid-template-columns:56px 1fr;grid-template-rows:auto auto;gap:2px 8px;width:100%;text-align:left;padding:8px;border-radius:8px;height:100%}
+.kw-kp-refresh-styles button>span:last-child{grid-column:2;font-size:12px;opacity:.8}
+.kw-kp-refresh-swatch{grid-row:1/3;position:relative;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid rgba(127,127,127,.4);font-weight:700;font-size:20px;height:48px}
+.kw-kp-refresh-swatch i{position:absolute;left:6px;right:6px;bottom:5px;height:4px;border-radius:2px}
+.kw-kp-refresh-ops{display:flex;flex-direction:column;gap:10px}
+.kw-kp-refresh-ops>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kw-kp-refresh-pairs{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px}
+.kw-kp-refresh-pair{display:flex;align-items:center;gap:8px}
+.kw-kp-refresh-pair>div{flex:1}
+.kw-kp-refresh-versions{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+.kw-kp-refresh-versions li{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#3a4656);padding:6px 0}
