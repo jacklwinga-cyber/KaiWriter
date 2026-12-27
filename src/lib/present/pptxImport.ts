@@ -312,6 +312,13 @@ export async function readPptxFile(file: Blob, o: PptxImportOptions = {}): Promi
       align ??= pal;
       const spc = attr(path(pPr, 'lnSpc', 'spcPct'), 'val');
       if (spc) lineHeight = Math.max(0.8, Math.min(3, (num(spc) / 100000) * 1.2));
+      // Exact spacing in points (hundredths): as a multiple of the paragraph's largest font size.
+      const pts = attr(path(pPr, 'lnSpc', 'spcPts'), 'val');
+      if (pts) {
+        const sizes = kids(p, 'r').map((r) => num(attr(kid(r, 'rPr'), 'sz'), 0) / 100).filter((n) => n > 0);
+        const size = sizes.length ? Math.max(...sizes) : ls.size ?? (isTitle ? 44 : 18);
+        lineHeight = Math.max(0.8, Math.min(3, num(pts) / 100 / size));
+      }
       let line = bullet && lvlN ? '\t'.repeat(Math.min(4, lvlN)) : '';
       at += line.length;
       for (const r of Array.from(p.children)) {

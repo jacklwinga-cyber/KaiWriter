@@ -78,7 +78,10 @@ export function textRuns(t: TextNode): TextProps[] {
     if (!para.length) para.push({ text: '', options: { fontFace: t.fontFamily, fontSize: t.fontSize, color: hex(t.colour) ?? '000000' } });
     const first = para[0].options!;
     first.align = t.align;
-    first.lineSpacingMultiple = Math.max(0.5, Math.min(5, t.lineHeight));
+    // An exact spacing in points. PowerPoint and Impress read a multiple as a multiple of the
+    // font's own line height (about 1.2 × its size), so 1.35 would come out about 20% looser.
+    const biggest = Math.max(...para.map((r) => r.options?.fontSize ?? t.fontSize));
+    first.lineSpacing = Math.round(Math.max(0.5, Math.min(5, t.lineHeight)) * biggest * 10) / 10;
     if (t.list) {
       first.bullet = t.list === 'number'
         ? { type: 'number', numberType: depth % 3 === 1 ? 'alphaLcPeriod' : depth % 3 === 2 ? 'romanLcPeriod' : 'arabicPeriod', indent: Math.round(t.fontSize * 1.3) }
@@ -160,14 +163,18 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
     const series = (pie ? d.series.slice(0, 1) : d.series).map((s) => ({ name: s.name, labels: d.categories, values: s.values }));
     const type = d.chart === 'column' || d.chart === 'bar' ? 'bar' : d.chart;
     const code = formatCode(d.format);
+    // The same text sizes and colour as KaiPresent draws the chart with (1 slide pixel = 1 point).
+    const fs = Math.max(7, Math.min(16, Math.min(b.w, b.h) / 22));
+    const pt = (k: number) => Math.round(fs * k * 10) / 10;
+    const ink = hex(d.colour);
     slide.addChart(type as PptxGenJS.CHART_NAME, series, {
       ...pos, ...(type === 'bar' ? { barDir: d.chart === 'bar' ? 'bar' : 'col', barGrouping: 'clustered' } : {}),
       chartColors: (pie ? sliceColours(d) : d.series.map((s) => s.colour)).map(hex),
-      showLegend: d.legend, legendPos: 'b', legendFontFace: d.fontFamily, legendFontSize: 10,
-      ...(d.title.trim() ? { showTitle: true, title: d.title, titleFontFace: d.fontFamily, titleFontSize: 14 } : { showTitle: false }),
-      showValue: d.dataLabels && !(pie && d.format === 'percent'), showPercent: d.dataLabels && pie && d.format === 'percent', dataLabelFormatCode: pie && d.format === 'percent' ? '0%' : code, dataLabelFontSize: 9,
+      showLegend: d.legend, legendPos: 'b', legendFontFace: d.fontFamily, legendFontSize: pt(0.9), legendColor: ink,
+      ...(d.title.trim() ? { showTitle: true, title: d.title, titleFontFace: d.fontFamily, titleFontSize: pt(1.25), titleBold: true, titleColor: ink } : { showTitle: false }),
+      showValue: d.dataLabels && !(pie && d.format === 'percent'), showPercent: d.dataLabels && pie && d.format === 'percent', dataLabelFormatCode: pie && d.format === 'percent' ? '0%' : code, dataLabelFontSize: pt(0.8), dataLabelColor: pie ? 'FFFFFF' : ink,
       ...(pie ? { holeSize: d.chart === 'doughnut' ? 55 : undefined } : {
-        valAxisLabelFormatCode: code, valAxisLabelFontSize: 9, catAxisLabelFontSize: 9, catAxisLabelFontFace: d.fontFamily, valAxisLabelFontFace: d.fontFamily,
+        valAxisLabelFormatCode: code, valAxisLabelFontSize: pt(0.85), catAxisLabelFontSize: pt(0.9), valAxisLabelColor: ink, catAxisLabelColor: ink, catAxisLabelFontFace: d.fontFamily, valAxisLabelFontFace: d.fontFamily,
         valGridLine: d.gridlines ? { color: 'D9DEE4', size: 0.5 } : { style: 'none' }, catGridLine: { style: 'none' },
       }),
     });
