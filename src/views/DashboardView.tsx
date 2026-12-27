@@ -57,6 +57,7 @@ import {useAuth} from '../contexts/useAuth';
 import { SearchPalette } from '../components/ui/SearchPalette';
 import { useSearchPalette } from '../components/ui/useSearchPalette';
 // Brand Studio and KaiStudio load only when opened, so the rest of the dashboard stays light.
+const AcademyCentre = lazy(() => import('../components/academy/AcademyCentre').then((m) => ({ default: m.AcademyCentre })));
 const PresentationsHome = lazy(() => import('../components/present/PresentationsHome').then((m) => ({ default: m.PresentationsHome })));
 const LogoStudio = lazy(() => import('../components/ui/LogoStudio').then((m) => ({ default: m.LogoStudio })));
 
@@ -66,7 +67,7 @@ const PANEL_SIDES: Array<[PanelSide, string]> = [['left', 'Left'], ['right', 'Ri
 function readPanelSide(): PanelSide {
   try { const v = localStorage.getItem(PANEL_SIDE_KEY); return v === 'right' || v === 'top' || v === 'bottom' ? v : 'left'; } catch { return 'left'; }
 }
-type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present';
+type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present' | 'academy';
 
 function getInitials(name?: string | null): string {
   if (!name?.trim()) return 'KW';
@@ -104,7 +105,7 @@ export function DashboardView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activePackId, setActivePackId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo','present'].includes(v??'')?v as DashboardView:'home';});
+  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo','present','academy'].includes(v??'')?v as DashboardView:'home';});
   // ── Folder state ──
   const [folders, setFolders] = useState<StoredFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -441,6 +442,7 @@ export function DashboardView() {
   });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
+    academy:{title:'KaiAcademy',subtitle:'Guides, courses and keyboard shortcuts for KaiWriter, on this device.'},
     present:{title:'KaiPresent',subtitle:'Presentations and slideshows, kept privately in this workspace on this device.'},
     logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork. Everything stays on this device.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
@@ -499,6 +501,7 @@ export function DashboardView() {
             Recents
           </button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='academy'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('academy')} title="KaiAcademy: learn KaiWriter step by step"><GraduationCap size={22}/>KaiAcademy</button>
           <button
             type="button"
             className={`${styles.sidebarBtn} ${activeView === 'trash' ? styles.sidebarBtnActive : ''}`}
@@ -710,6 +713,7 @@ export function DashboardView() {
           </p>
 
           {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
+          {activeView==='academy'&&<Suspense fallback={<p className="kw-muted" role="status">Opening KaiAcademy…</p>}><AcademyCentre key={getStorageOwner()}/></Suspense>}
           {activeView==='present'&&<Suspense fallback={<p className="kw-muted" role="status">Opening presentations…</p>}><PresentationsHome key={getStorageOwner()}/></Suspense>}
           {activeView==='logo'&&<Suspense fallback={<p className="kw-muted" role="status">Opening Brand Studio…</p>}><LogoStudio/></Suspense>}
           {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word (including templates and macro files), OpenDocument, RTF, KaiWriter, text, code, JSON/XML, Markdown, HTML and PowerPoint/ODP slides for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, EML and Outlook MSG e-mails (open their attachments in KaiWriter), PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setSafetyOpen(true)}>Check files for safety…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}

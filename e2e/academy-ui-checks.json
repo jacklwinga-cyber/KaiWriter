@@ -1,0 +1,300 @@
+[
+ {
+  "id": "gs-open-file",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   }
+  ]
+ },
+ {
+  "id": "gs-recents-trash",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Recents"
+   },
+   {
+    "at": "dashboard",
+    "button": "Trash"
+   }
+  ]
+ },
+ {
+  "id": "gs-backup",
+  "ui": [
+   {
+    "at": "dashboard",
+    "title": "Settings"
+   }
+  ]
+ },
+ {
+  "id": "doc-format-text",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Bold (Ctrl+B)"
+   },
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Text colour"
+   },
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Clear formatting"
+   }
+  ]
+ },
+ {
+  "id": "doc-styles",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Open styles panel"
+   }
+  ]
+ },
+ {
+  "id": "doc-lists",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Bullet list"
+   },
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Numbered list"
+   },
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Increase indent"
+   }
+  ]
+ },
+ {
+  "id": "doc-page-setup",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Layout",
+    "title": "Margins: the blank space around the text"
+   },
+   {
+    "at": "document",
+    "tab": "Layout",
+    "title": "Turn the page: portrait (tall) or landscape (wide)"
+   }
+  ]
+ },
+ {
+  "id": "doc-header-footer",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Insert",
+    "title": "Edit the header"
+   },
+   {
+    "at": "document",
+    "tab": "Insert",
+    "title": "Edit the footer"
+   },
+   {
+    "at": "document",
+    "tab": "Insert",
+    "title": "Show or hide page numbers"
+   }
+  ]
+ },
+ {
+  "id": "doc-contents",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "References",
+    "button": "Table of Contents"
+   }
+  ]
+ },
+ {
+  "id": "doc-print",
+  "ui": [
+   {
+    "at": "document",
+    "file": "Print… (Ctrl+P)"
+   },
+   {
+    "at": "document",
+    "file": "Export as PDF…"
+   }
+  ]
+ },
+ {
+  "id": "tbl-rows-columns",
+  "ui": [
+   {
+    "at": "document",
+    "context": "table",
+    "button": "Insert row below"
+   },
+   {
+    "at": "document",
+    "context": "table",
+    "button": "Insert column right"
+   },
+   {
+    "at": "document",
+    "context": "table",
+    "title": "Size the columns to their contents or to the page"
+   }
+  ]
+ },
+ {
+  "id": "tbl-borders",
+  "ui": [
+   {
+    "at": "document",
+    "context": "table",
+    "title": "Fill the selected cells with a colour"
+   },
+   {
+    "at": "document",
+    "context": "table",
+    "title": "Line style"
+   },
+   {
+    "at": "document",
+    "context": "table",
+    "title": "Line weight"
+   }
+  ]
+ },
+ {
+  "id": "tbl-formula",
+  "ui": [
+   {
+    "at": "document",
+    "context": "table",
+    "button": "Formula"
+   }
+  ]
+ },
+ {
+  "id": "img-insert",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Insert",
+    "button": "Picture"
+   }
+  ]
+ },
+ {
+  "id": "img-photo-scan",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Insert",
+    "button": "Take Photo"
+   },
+   {
+    "at": "document",
+    "tab": "Insert",
+    "button": "Scan Document"
+   }
+  ]
+ },
+ {
+  "id": "img-ocr",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Scan to text"
+   }
+  ]
+ },
+ {
+  "id": "pr-spelling",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "title": "Spelling & Grammar (F7)"
+   }
+  ]
+ },
+ {
+  "id": "pr-suggestions",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Writing Suggestions"
+   }
+  ]
+ },
+ {
+  "id": "pr-thesaurus",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "title": "Words with a similar meaning (Shift+F7)"
+   }
+  ]
+ },
+ {
+  "id": "pr-word-count",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "title": "Words, characters and readability (Ctrl+Shift+G)"
+   }
+  ]
+ },
+ {
+  "id": "files-formats",
+  "ui": [
+   {
+    "at": "document",
+    "file": "Export Word (.docx)…"
+   },
+   {
+    "at": "document",
+    "file": "Export plain text (.txt)…"
+   },
+   {
+    "at": "document",
+    "file": "Export Markdown (.md)…"
+   }
+  ]
+ },
+ {
+  "id": "files-safety",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "File safety"
+   }
+  ]
+ },
+ {
+  "id": "files-history",
+  "ui": [
+   {
+    "at": "document",
+    "file": "Browse version history…"
+   }
+  ]
+ }
+]

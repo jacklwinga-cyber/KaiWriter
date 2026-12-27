@@ -1407,6 +1407,124 @@ test('KaiPresent template library: search in ordinary words, filter, preview, fa
   await context.close();
 });
 
+test('KaiAcademy: search in ordinary words, open a guide, answer the check, finish it, and see feature health', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('region', { name: 'Quick guides' }).waitFor();
+  for (const q of ['delete table', 'remove table', 'get rid of table']) {
+    await page.getByLabel('Search KaiAcademy').fill(q);
+    await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().getByText('Delete a table, rows, columns or cell text').waitFor();
+  }
+  await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().click();
+  await page.getByRole('heading', { name: 'Delete a table, rows, columns or cell text' }).waitFor();
+  await page.getByText('Table Layout tab, then Delete', { exact: false }).waitFor();
+  await page.getByLabel('Delete Table').check();
+  await page.getByText('Not quite.', { exact: false }).waitFor();
+  await page.getByLabel('Clear Cell Text').check();
+  await page.getByText('Correct.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: /Mark as finished \(1 of 1 correct\)/ }).click();
+  await page.getByText('Finished on this device.').waitFor();
+  // Progress survives a reload.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('button', { name: 'Delete a table, rows, columns or cell text (finished)' }).waitFor();
+  await page.getByText(/^1 of \d+ guides finished on this device\.$/).waitFor();
+  await page.getByRole('tab', { name: 'Feature health' }).click();
+  await page.getByLabel('Filter features by status').selectOption('planned');
+  const rows = page.getByRole('tabpanel', { name: 'Feature health' }).locator('tbody tr');
+  assert.equal(await rows.count(), 2);
+  await page.getByRole('tab', { name: 'All courses' }).click();
+  assert.equal(await page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card').count(), 17);  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy guides only name controls that exist: every button, tab and File menu item a guide mentions is found in the app', async () => {
+  const checks = JSON.parse(readFileSync(new URL('./academy-ui-checks.json', import.meta.url), 'utf8'));
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page = await context.newPage();
+  const missing = [];
+  const found = async (loc) => { try { await loc.first().waitFor({ state: 'attached', timeout: 4000 }); return true; } catch { return false; } };
+  // Dashboard controls.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'dashboard')) {
+    // Dashboard cards are named by their heading and then a description, so a name may continue after the words the guide uses.
+    const loc = c.button ? page.getByRole('button', { name: new RegExp(`^${c.button.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) }) : page.getByTitle(c.title, { exact: true });
+    if (!(await found(loc))) missing.push(`${id}: dashboard ${c.button ?? c.title}`);
+  }
+  // Document controls, in a practice-style document with a table.
+  await page.goto(`${BASE}/doc/e2e-academy-ui-${Date.now()}?template=invoice&populate=sample`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await page.waitForTimeout(1500);
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'document')) {
+    const want = c.title ? page.getByTitle(c.title, { exact: true }) : page.getByRole('button', { name: c.button ?? c.file, exact: true });
+    let ok = false;
+    if (c.file) {
+      await page.getByRole('button', { name: 'File', exact: true }).first().click();
+      ok = await found(want);
+      await page.keyboard.press('Escape');
+    } else if (c.context === 'table') {
+      await ed.locator('table').first().locator('td').first().click();
+      for (const tab of ['Table Design', 'Table Layout']) {
+        await page.locator(`[data-kw-tab="${tab}"]`).first().click();
+        if ((ok = await found(want))) break;
+      }
+    } else {
+      await ed.locator('p').first().click();
+      await page.getByRole('button', { name: c.tab, exact: true }).first().click();
+      ok = await found(want);
+    }
+    if (!ok) missing.push(`${id}: ${c.file ? `File ▸ ${c.file}` : `${c.context === 'table' ? 'table tabs' : c.tab} ▸ ${c.title ?? c.button}`}`);
+  }
+  assert.deepEqual(missing, [], 'controls named in guides but not found in the app');
+  await context.close();
+});
+
+test('KaiAcademy practice: a guide opens its own practice document, the user’s documents are untouched, and Tell me opens the guide', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  // One of the user's own documents, which the guide must not change.
+  await page.goto(`${BASE}/doc/e2e-own-${Date.now()}`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await ed.click();
+  await page.keyboard.type('My own important letter.');
+  await page.waitForTimeout(1500);
+  const own = page.url();
+  // Tell me in the document offers the guide.
+  // Typing straight after Alt+Q, as a quick typist would: every letter must go into Tell me, none into the document.
+  await page.keyboard.press('Alt+q');
+  await page.keyboard.type('learn formula');
+  await page.getByRole('option', { name: 'Learn: Add up a column with a formula' }).click();
+  await page.waitForURL(/view=academy&lesson=tbl-formula/);
+  await page.getByRole('heading', { name: 'Add up a column with a formula' }).waitFor();
+  // The practice document.
+  await page.getByRole('button', { name: 'Open a practice document' }).click();
+  await page.waitForURL(/\/doc\/practice-tbl-formula-/);
+  const pe = page.locator('[contenteditable="true"]').first();
+  await pe.waitFor();
+  await page.waitForTimeout(1000);
+  assert.ok(await pe.locator('table').count() > 0, 'the practice invoice has its table');
+  assert.match(await page.locator('body').innerText(), /Practice: Add up a column with a formula/);
+  const first = page.url();
+  // Opening it again makes a fresh copy.
+  await page.goto(`${BASE}/app?view=academy&lesson=tbl-formula`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Open a practice document' }).click();
+  await page.waitForURL(/\/doc\/practice-tbl-formula-/);
+  assert.notEqual(page.url(), first, 'a second practice document is a new one');
+  // The user's own document is unchanged.
+  await page.goto(own, { waitUntil: 'networkidle' });
+  await page.locator('[contenteditable="true"]').first().waitFor();
+  await page.waitForTimeout(800);
+  assert.equal((await page.locator('[contenteditable="true"]').first().innerText()).trim(), 'My own important letter.');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('KaiPresent Refresh Studio: a report by slide, a locked slide kept through a new design, a preview before applying, and a version restored', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
