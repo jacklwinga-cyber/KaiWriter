@@ -13,3 +13,6 @@ export async function clearImportCache(){const d=await db();await new Promise<vo
 
 /** Delete a workspace's cached conversions, and any from before they were kept per workspace. */
 export async function clearImportCacheFor(scope:string):Promise<number>{try{const d=await db();const prefix='import-v8:'+encodeURIComponent(scope)+':';return await new Promise<number>((resolve,reject)=>{const tx=d.transaction('imports','readwrite');const store=tx.objectStore('imports');let n=0;const r=store.getAllKeys();r.onsuccess=()=>{for(const k of r.result)if(typeof k==='string'&&(k.startsWith(prefix)||!k.startsWith('import-v8:'))){store.delete(k);n++;}};tx.oncomplete=()=>resolve(n);tx.onerror=()=>reject(tx.error);});}catch{return 0;}}
+
+/** How many cached conversions a workspace has, and their size (for the bin's clean-up). */
+export async function importCacheUsage(scope:string):Promise<{count:number;bytes:number}>{try{const d=await db();const prefix='import-v8:'+encodeURIComponent(scope)+':';return await new Promise((resolve,reject)=>{const r=d.transaction('imports').objectStore('imports').getAll();r.onsuccess=()=>{let count=0,bytes=0;for(const e of r.result as Entry[])if(e.key.startsWith(prefix)||!e.key.startsWith('import-v8:')){count++;bytes+=e.bytes||0;}resolve({count,bytes});};r.onerror=()=>reject(r.error);});}catch{return{count:0,bytes:0};}}
