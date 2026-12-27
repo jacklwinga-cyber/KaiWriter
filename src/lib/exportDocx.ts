@@ -20,6 +20,7 @@ import { listLevels, type SavedList } from '../components/editor/lists/listStyle
 import { docxStyles, parseSavedStyles } from './documentStyles';
 import { DEFAULT_PAGE_LAYOUT, pageBorderOf, pageDimensions, type PageBorderStyle, type PageLayout } from './pageLayout';
 import { normalizeSectionSettings, normalizeSectionStart, sectionLayouts, type SectionBreakInfo, type SectionLayout } from './sections';
+import { fitLogo, imageSize } from './brand/documentBranding';
 export interface SerializedNode {
  $?:{kwFormula?:unknown;kwStyle?:string;kwStyles?:unknown;paragraphStyle?:string;generatedReference?:string;wordRevision?:import('./wordReview').WordRevision};
  offsetX?:number;offsetY?:number;
@@ -460,11 +461,13 @@ function buildBrandingHeader(branding: DocumentBranding): Header {
   if (branding.logoDataUrl) {
     try {
       const isPng = branding.logoDataUrl.includes('image/png');
+      const data = dataUrlToUint8Array(branding.logoDataUrl);
       runs.push(
         new ImageRun({
           type: isPng ? 'png' : 'jpg',
-          data: dataUrlToUint8Array(branding.logoDataUrl),
-          transformation: { width: 80, height: 40 },
+          data,
+          // Keeps the logo's own shape: a wide logo stays wide, a square one square.
+          transformation: fitLogo(imageSize(data)),
         }),
       );
     } catch {
