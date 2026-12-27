@@ -16,7 +16,7 @@ import { CalendarPanel } from '../components/ui/CalendarPanel';
 import { useFileActions } from '../lib/useFileActions';
 import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
 import { loadBusinessLibrary } from '../lib/businessLibrary';
-import { exportWorkspaceBackup, restoreWorkspaceBackup } from '../lib/workspaceBackup';
+import { exportWorkspaceBackup, restoreWorkspaceBackupDetailed, describeBackup, BACKUP_COVERAGE } from '../lib/workspaceBackup';
 import { importDeviceDocuments } from '../lib/documentStore';
 import { recordEvent } from '../lib/productMetrics';
 import { Link, useNavigate } from 'react-router-dom';
@@ -1127,11 +1127,12 @@ export function DashboardView() {
           <div className={`kw-tools ${styles.workspaceActions}`}>
             <button title="Manage reusable company details, clients and saved templates" onClick={()=>{setIsSettingsOpen(false);setIsLibraryOpen(true);}}>Business library</button>
             <button onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
-            <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().catch(e=>setToolMessage(String(e)))}>Download backup (unencrypted)</button>
+            <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().then(s=>setToolMessage(s?`Backup saved: ${describeBackup(s)}.`:'Save cancelled. No backup was saved.')).catch(e=>setToolMessage(e instanceof Error?e.message:String(e)))}>Download backup (unencrypted)</button>
             <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
-            <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const count=await restoreWorkspaceBackup(file);setToolMessage(`Restored ${count} documents as new copies.`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
+            <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const r=await restoreWorkspaceBackupDetailed(file);setToolMessage(`Restored ${r.documents} documents and ${r.presentations} presentations as new copies.${r.warnings.length?` Not restored: ${r.warnings.join('; ')}`:''}`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
             {user&&<button onClick={async()=>{try{const count=await importDeviceDocuments();setToolMessage(`Copied ${count} device documents into this workspace. Originals remain on this device.`);await reloadLibrary();}catch(error){setToolMessage(String(error));}}}>Copy guest documents into this account</button>}
           </div>
+          <details className={styles.backupCoverage}><summary>What a backup includes</summary><p>Included: {BACKUP_COVERAGE.included.join(', ')}.</p><p><strong>Not included:</strong> {BACKUP_COVERAGE.excluded.join('; ')}.</p></details>
           <WorkspaceHealth onRestore={file=>{setIsSettingsOpen(false);setProtectedBackup({file});}}/><FileSupport/>
 
 {toolMessage&&<p role="status">{toolMessage}</p>}

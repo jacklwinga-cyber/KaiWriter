@@ -5,6 +5,43 @@ import { getStorageOwner,openDb,storageKey } from './idb';
 import { loadBusinessLibrary, saveBusinessLibrary } from './businessLibrary';
 import { downloadBlob } from './exportPlainText';
 import { exportBrandBackup, prepareBrandRestore } from './brand/brandBackup';
+import { exportSettingsBackup, prepareSettingsRestore } from './backupSettings';
+import { MAX_BACKUP_BYTES, formatBackupSize } from './protectedBackup';
+
+/**
+ * What a workspace backup holds, and what it deliberately leaves out. Shown to people before
+ * they rely on a backup (brief Phase 3.1: an explicit coverage register).
+ */
+export const BACKUP_COVERAGE = {
+  included: [
+    'Documents, their version history and comments', 'Folders', 'Presentations (KaiPresent), with speaker notes and pictures',
+    'KaiStudio designs', 'Brand profiles', 'Logos, business cards and Print Studio drafts', 'Imported fonts',
+    'Business library (company details, clients, saved sections and templates)', 'Calendar',
+    'Personal dictionary and dictionary add-ons', 'AutoCorrect entries', 'Writing preferences', 'Saved signatures', 'KaiAcademy progress',
+  ],
+  excluded: [
+    'Version history of KaiStudio designs and presentations (the current version is kept)',
+    'AI service keys and sign-in details (never put in a backup, for safety)',
+    'Device settings such as theme, ribbon and AutoFormat options',
+    'Encrypted recovery checkpoints and temporary caches (they can be rebuilt)',
+  ],
+} as const;
+
+export interface BackupSummary {
+  documents: number; presentations: number; designs: number; brandProfiles: number; folders: number; versions: number;
+  calendarEvents: number; signatures: number; personalWords: number; bytes: number;
+}
+export interface RestoreSummary { documents: number; presentations: number; warnings: string[] }
+const len=(v:unknown)=>Array.isArray(v)?v.length:0;
+/** Counts what a backup holds, for the message shown after saving it. */
+export function summariseBackup(text:string):BackupSummary {
+ const b=JSON.parse(text);
+ return {documents:len(b.documents),presentations:len(b.brand?.presentations),designs:len(b.brand?.designs),brandProfiles:len(b.brand?.profiles),folders:len(b.stores?.folders),versions:len(b.stores?.versions),calendarEvents:len(b.calendar),signatures:len(b.settings?.signatures),personalWords:len(b.settings?.personalWords),bytes:new Blob([text]).size};
+}
+export function describeBackup(s:BackupSummary):string {
+ const parts=[[s.documents,'document'],[s.presentations,'presentation'],[s.designs,'design'],[s.brandProfiles,'brand profile'],[s.calendarEvents,'calendar event'],[s.signatures,'saved signature']] as const;
+ return `${parts.map(([n,w])=>`${n.toLocaleString('en-GB')} ${w}${n===1?'':'s'}`).join(', ')} (${formatBackupSize(s.bytes)})`;
+}
 export async function createWorkspaceBackup(scope=getStorageOwner()):Promise<string> {
  const library=loadBusinessLibrary(scope);const db=await openDb(scope);
  const snapshot=await new Promise<Record<string,unknown[]>>((resolve,reject)=>{
@@ -13,27 +50,35 @@ export async function createWorkspaceBackup(scope=getStorageOwner()):Promise<str
   tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
  });
  const {documents,...stores}=snapshot;
- const assets=await exportBackupAssets();const brand=await exportBrandBackup();
- const backup=JSON.stringify({format:'kaiwriter-backup',version:2,exportedAt:new Date().toISOString(),documents,stores,library,calendar:loadCalendar(scope),assets,brand});
- if(new TextEncoder().encode(backup).byteLength>60_000_000)throw new Error('Complete backup exceeds 60 MB. Export large fonts or artwork separately, then reduce the library before retrying.');
+ const assets=await exportBackupAssets();const brand=await exportBrandBackup();const settings=exportSettingsBackup(scope);
+ const backup=JSON.stringify({format:'kaiwriter-backup',version:3,exportedAt:new Date().toISOString(),documents,stores,library,calendar:loadCalendar(scope),assets,brand,settings,excluded:BACKUP_COVERAGE.excluded});
+ const bytes=new Blob([backup]).size;
+ if(bytes>MAX_BACKUP_BYTES)throw new Error(`This workspace is ${formatBackupSize(bytes)}, more than the ${formatBackupSize(MAX_BACKUP_BYTES)} a single backup can hold. Nothing was saved. Move some large presentations or pictures out (save them as .kaipresent or Word files), then try again.`);
  return backup;
 }
-export async function exportWorkspaceBackup() {
- return downloadBlob(new Blob([await createWorkspaceBackup()],{type:'application/json'}),`KaiWriter-backup-${new Date().toISOString().slice(0,10)}.json`);
+/** Saves an unencrypted backup. Returns what it holds, or null when the save was cancelled. */
+export async function exportWorkspaceBackup():Promise<BackupSummary|null> {
+ const text=await createWorkspaceBackup();
+ const saved=await downloadBlob(new Blob([text],{type:'application/json'}),`KaiWriter-backup-${new Date().toISOString().slice(0,10)}.json`);
+ return saved===false?null:summariseBackup(text);
 }
 const restoringScopes=new Set<string>();
 /** Restore a backup into the current workspace. `asCopies` (the default) marks names "(restored)". */
 export async function restoreWorkspaceBackup(file:File,options:{asCopies?:boolean}={}):Promise<number> {
+ return (await restoreWorkspaceBackupDetailed(file,options)).documents;
+}
+/** Like restoreWorkspaceBackup, and also says how many presentations came back and anything that could not be restored. */
+export async function restoreWorkspaceBackupDetailed(file:File,options:{asCopies?:boolean}={}):Promise<RestoreSummary> {
  const scope=getStorageOwner();
  if(restoringScopes.has(scope))throw new Error('A backup restore is already running. Wait for it to finish.');
  restoringScopes.add(scope);
  try{return await restoreBackup(file,scope,options.asCopies!==false);}finally{restoringScopes.delete(scope);}
 }
-async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<number> {
+async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<RestoreSummary> {
  const mark=asCopies?' (restored)':'';
- if(file.size>60_000_000)throw new Error('Backup exceeds 60 MB.');
+ if(file.size>MAX_BACKUP_BYTES)throw new Error(`This backup is larger than ${formatBackupSize(MAX_BACKUP_BYTES)}.`);
  const backup=JSON.parse(await file.text());
- if(backup.format!=='kaiwriter-backup'||![1,2].includes(backup.version)||!Array.isArray(backup.documents))throw new Error('Not a supported KaiWriter backup.');
+ if(backup.format!=='kaiwriter-backup'||![1,2,3].includes(backup.version)||!Array.isArray(backup.documents))throw new Error('Not a supported KaiWriter backup.');
  // Validate all documents before restoring; copies never overwrite current work.
  for(const d of backup.documents){if(typeof d.name!=='string'||typeof d.content!=='string'||typeof d.id!=='string')throw new Error('Backup contains an invalid document.');if(d.content)validateDocumentContent(d.content);validateDocumentBranding(d.branding);}
  if(backup.documents.length>5000)throw new Error('Backup contains too many documents.');
@@ -60,7 +105,7 @@ async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<nu
   }
  }
  if(new Set(backup.documents.map((d:{id:string})=>d.id)).size!==backup.documents.length)throw new Error('Backup contains duplicate document IDs.');
- const assets=await prepareBackupAssets(backup.assets);const brand=await prepareBrandRestore(backup.brand);
+ const assets=await prepareBackupAssets(backup.assets);const brand=await prepareBrandRestore(backup.brand,asCopies);const settings=prepareSettingsRestore(backup.settings,scope);
  const ids=new Map<string,string>();const folders=new Map<string,string>();
  for(const d of backup.documents)if(!d.purgedAt)ids.set(d.id,crypto.randomUUID());
  for(const f of stores.folders??[])folders.set(f.id,crypto.randomUUID());
@@ -96,5 +141,7 @@ async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<nu
   try{rollback();await assets.rollbackFonts();}catch{throw new Error('Documents were not restored. Workspace metadata could not be rolled back because device storage is unavailable. Keep your backup and retry after freeing space.');}
   throw error;
  }
- return ids.size;
+ // Settings are merged last and never block the documents; anything refused is reported, not hidden.
+ const warnings=settings.apply();
+ return {documents:ids.size,presentations:brand.presentations,warnings};
 }
