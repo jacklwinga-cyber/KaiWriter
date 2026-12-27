@@ -74,8 +74,8 @@ export function reviewPresentation(p: Presentation, options: { maxWords?: number
       fonts.set(t.fontFamily, [...(fonts.get(t.fontFamily) ?? []), a.id]);
     }
     for (const g of a.children.filter((n) => isDataBlock(n))) {
-      const d = (g as { data: { kind: string; rows?: string[][]; categories?: string[] } }).data;
-      const cells = d.kind === 'table' ? (d.rows ?? []).flat() : d.categories ?? [];
+      const d = (g as { data: { kind: string; rows?: string[][]; categories?: string[]; items?: Array<{ text: string; note?: string }> } }).data;
+      const cells = d.kind === 'table' ? (d.rows ?? []).flat() : d.kind === 'diagram' ? (d.items ?? []).flatMap((i) => [i.text, i.note ?? '']) : d.categories ?? [];
       const br = cells.filter((c) => /\[[^\]]{1,80}\]/.test(c));
       if (br.length) add('placeholder', [g.id], `The ${d.kind} has ${br.length} placeholder ${br.length === 1 ? 'cell' : 'cells'} to fill in (${br.slice(0, 2).join(', ')}).`);
     }

@@ -8,6 +8,7 @@
  * Nothing here invents figures: a new chart or table starts with plainly labelled example values
  * (“Item 1”, 10, 20…) for the user to replace, never realistic-looking business data.
  */
+import { diagramChildren, normalizeDiagram, type DiagramData } from './diagrams';
 import { makeShape, makeText, type Box, type DesignNode, type GroupNode, type PathNode, type PathPoint, type TextNode } from './model';
 
 export type ChartKind = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'doughnut';
@@ -54,7 +55,8 @@ export interface ChartData {
   colour: string;
   box?: Box;
 }
-export type DataBlock = TableData | ChartData;
+export type DataBlock = TableData | ChartData | DiagramData;
+export type { DiagramData } from './diagrams';
 
 export const PALETTE = ['#2F6FDE', '#E4572E', '#2BA84A', '#F2A541', '#7D5BA6', '#1B998B', '#C2185B', '#5D6D7E'];
 const MAX_ROWS = 60, MAX_COLS = 20, MAX_SERIES = 12, MAX_POINTS = 200;
@@ -178,6 +180,7 @@ export function normalizeDataBlock(v: unknown): DataBlock | undefined {
     return { kind: 'chart', chart, title: s(d.title, 300), categories, series, legend: d.legend !== false, dataLabels: d.dataLabels === true, gridlines: d.gridlines !== false,
       format: NUMBER_FORMATS.find((f) => f.id === d.format)?.id ?? 'plain', fontFamily: s(d.fontFamily, 80, 'Inter') || 'Inter', colour: hex(d.colour, '#3E4C59'), box: boxOf(d.box) };
   }
+  if (d.kind === 'diagram') return normalizeDiagram(d, boxOf(d.box));
   return undefined;
 }
 
@@ -384,10 +387,10 @@ export function drawDataBlock(g: GroupNode & { data: DataBlock }, box: Box = g):
   const b = { x: r2(box.x), y: r2(box.y), w: r2(Math.max(20, box.w)), h: r2(Math.max(20, box.h)) };
   // An invisible frame keeps the group's box exactly the box it was drawn for (a chart's marks can fall short of it).
   const frame = { ...makeShape('rect', b, null, null), id: `${g.id}-frame`, name: 'Frame', strokeWidth: 0, locked: true };
-  const children = g.data.kind === 'table' ? tableChildren(g.data, b, g.id) : chartChildren(g.data, b, g.id);
+  const children = g.data.kind === 'table' ? tableChildren(g.data, b, g.id) : g.data.kind === 'diagram' ? diagramChildren(g.data, b, g.id) : chartChildren(g.data, b, g.id);
   return { ...g, ...b, rotation: 0, children: [frame, ...children], data: { ...g.data, box: b } };
 }
-export function makeDataBlock(data: DataBlock, box: Box, name = data.kind === 'table' ? 'Table' : 'Chart'): GroupNode {
+export function makeDataBlock(data: DataBlock, box: Box, name = data.kind === 'table' ? 'Table' : data.kind === 'diagram' ? 'Diagram' : 'Chart'): GroupNode {
   return drawDataBlock({ id: crypto.randomUUID(), name, type: 'group', x: box.x, y: box.y, w: box.w, h: box.h, rotation: 0, opacity: 1, children: [], data }, box);
 }
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;

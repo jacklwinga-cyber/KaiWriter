@@ -159,7 +159,10 @@ available. The PPTX export option says nothing about other applications for that
 | Animations are kept with their objects when slides are copied, and dropped when their object is deleted | Implemented and verified | Unit tests |
 | Animations in PowerPoint files | **Not included yet**: the export report lists each slide that loses its animations, and the objects simply appear with the slide | Unit test checks the report |
 | KaiPresent in the KaiWriter side panel, near the top, labelled KaiPresent; the side panel can be placed left, right, top or bottom and remembers the choice on this device | Implemented and verified | Browser test; screenshots in all four positions |
-| Diagrams, master and theme editor, presenter view on a second screen, accessibility checks | Not started yet | |
+| Diagrams (Insert tab): process, steps (flowchart), cycle, hierarchy (org chart), timeline / roadmap, pyramid, Venn and comparison. They stay editable: the items are typed one per line (Tab nests a hierarchy item, a dash adds detail), the layout can be switched, and resizing redraws them. Drawn by fixed local layouts from the items, with no picture service; new diagrams hold plain placeholders (“Step 1”), never made-up facts | Implemented and verified | Unit tests (every layout stays inside its box, same items give the same drawing, hierarchy placement, saving); browser test (insert into the empty body box, type, switch layout, reopen); screenshots of all eight checked |
+| Diagrams in PowerPoint files: separate shapes, lines and text that can still be edited there, not a picture. They are not turned into PowerPoint SmartArt | Implemented and verified | Unit test reads the slide XML (text present, no pictures) |
+| Presenter view: built in M3 (current and next slide, notes and timer, in a second window; see §4c) | Already done | M3 browser test |
+| Master and theme editor, accessibility checks | Not started yet | |
 
 ## 5. Acceptance tests so far
 

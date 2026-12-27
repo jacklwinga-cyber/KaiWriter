@@ -1117,3 +1117,38 @@ test('Calendar: import an .ics file from another calendar, preview it, undo it, 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent diagrams: insert into the empty body box, type the items, change the layout, and they are saved', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.getByRole('button', { name: 'New slide from a layout' }).click();
+  await page.getByRole('menuitem', { name: /Title and content/ }).click();
+  await page.locator('svg text', { hasText: 'Click twice to add text' }).first().waitFor();
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page.getByRole('button', { name: 'Insert a process diagram' }).click();
+  await page.getByText('Added a process diagram.', { exact: false }).waitFor();
+  // It took the place of the empty body box.
+  assert.equal(await page.locator('svg text', { hasText: 'Click twice to add text' }).count(), 0);
+  await page.getByLabel('Diagram items, one per line').fill('Survey — measure every room\nQuote\nOrder\nFit');
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Survey' }).first().waitFor();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Fit' }).first().waitFor();
+  await page.getByLabel('Diagram layout').selectOption('cycle');
+  await page.getByLabel('Diagram items, one per line').fill('Survey — measure every room\nQuote\nOrder\nFit');
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Reopen: the diagram's items and layout were saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  // The new slide went in after the first one.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  const text = await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Order' }).last().boundingBox();
+  await page.mouse.click(text.x + 4, text.y + text.height / 2);
+  await page.getByRole('heading', { name: 'Diagram', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Diagram layout').inputValue(), 'cycle');
+  assert.match(await page.getByLabel('Diagram items, one per line').inputValue(), /^Survey — measure every room\nQuote\nOrder\nFit$/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

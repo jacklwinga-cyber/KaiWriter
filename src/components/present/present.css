@@ -256,3 +256,6 @@ img.kw-kp-layer{pointer-events:none;user-select:none}
 .kw-kp-anim-preview{width:min(780px,100%)}
 .kw-kp-anim-stage{width:100%;border-radius:6px;background:#000}
 .kw-kp-animate>.kw-kp-row:first-of-type select{flex:1 1 100%}
+.kw-kp-diagram .kw-kp-tick{display:flex;align-items:center;gap:6px;font-size:13px}
+.kw-kp-diagram textarea{width:100%;font:inherit;font-size:13px}
+.kw-kp-diagram .kw-kp-warn{color:#B45309;font-size:12px;margin:0}

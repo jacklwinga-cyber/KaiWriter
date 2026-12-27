@@ -6,7 +6,7 @@ import {
 } from '../../lib/design/dataBlock';
 import type { GroupNode } from '../../lib/design/model';
 
-type Block = GroupNode & { data: DataBlock };
+type Block = GroupNode & { data: TableData | ChartData };
 
 interface InsertProps { accent: string; font: string; size: { w: number; h: number }; add: (g: GroupNode) => void }
 /** The “Tables and charts” part of the Insert panel. */

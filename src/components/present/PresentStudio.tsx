@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import {
   addNodes, alignNodes, cloneNode, findNode, groupNodes, moveNode, nodeBounds, removeNodes, reorder, ungroup, unionBounds, updateArtboard, updateNodes, walk,
-  type AlignMode, type Artboard, type Design, type DesignNode, type OrderMove,
+  type AlignMode, type Artboard, type Design, type DesignNode, type GroupNode, type OrderMove,
 } from '../../lib/design/model';
 import { canvasMeasure } from '../../lib/design/render';
 import { listBrandProfiles } from '../../lib/brand/brandStore';
@@ -33,10 +33,11 @@ import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
+import { DiagramEditor, DiagramInsert } from './DiagramPanel';
 import { CheckPanel } from './CheckPanel';
 import { AssistPanel } from './AssistPanel';
 import { AnimatePanel } from './AnimatePanel';
-import { drawDataBlock, isDataBlock } from '../../lib/design/dataBlock';
+import { drawDataBlock, isDataBlock, type ChartData, type DiagramData, type TableData } from '../../lib/design/dataBlock';
 import { nodeForItem, nodesForFiles, readPicture } from './insertItems';
 import { PLACEHOLDER as PROMPTS, addLayoutSlide, applyMaster, fillPicture } from '../../lib/present/layouts';
 import { fitText } from '../design/fitText';
@@ -334,6 +335,19 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const index = order.indexOf(slide.id);
   const saveText = saveState === 'saved' ? 'Saved on this device' : saveState === 'saving' ? 'Saving…' : saveState === 'unsaved' ? 'Unsaved changes' : 'Not saved';
 
+  /** Puts a new table, chart or diagram in the slide's empty body box if there is one, else in the middle. */
+  const insertBlock = (g: GroupNode) => {
+    // An empty body box on the slide (“Click twice to add text”) gives the table, chart or diagram its place.
+    const roles = metaOf(p, slide.id).roles ?? {};
+    const box = slide.children.find((n) => roles[n.id] === 'body' && n.type === 'text' && n.text === PROMPTS.body);
+    if (box && isDataBlock(g)) {
+      const placed = drawDataBlock(g, { x: box.x, y: box.y, w: box.w, h: Math.min(box.h, p.size.h - box.y) });
+      commitView((d) => addNodes(removeNodes(d, [box.id]), d.artboards[0].id, [placed]));
+      setSelection([placed.id]);
+    } else addToArtboard([g]);
+    setStatus(`Added a ${g.name.toLowerCase()}. Edit it on the right.`);
+  };
+
   return (
     <div className="kw-ds kw-kp" ref={root} data-studio-theme={prefs.theme === 'auto' ? undefined : prefs.theme}>
       <div className="kw-ds-top" role="toolbar" aria-label="Presentation">
@@ -393,18 +407,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
           {side === 'insert' ? (
             <>
               <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} />
-              <DataInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size}
-                add={(g) => {
-                  // An empty body box on the slide (“Click twice to add text”) gives the table or chart its place.
-                  const roles = metaOf(p, slide.id).roles ?? {};
-                  const box = slide.children.find((n) => roles[n.id] === 'body' && n.type === 'text' && n.text === PROMPTS.body);
-                  if (box && isDataBlock(g)) {
-                    const placed = drawDataBlock(g, { x: box.x, y: box.y, w: box.w, h: Math.min(box.h, p.size.h - box.y) });
-                    commitView((d) => addNodes(removeNodes(d, [box.id]), d.artboards[0].id, [placed]));
-                    setSelection([placed.id]);
-                  } else addToArtboard([g]);
-                  setStatus(`Added a ${g.name.toLowerCase()}. Edit its data on the right.`);
-                }} />
+              <DataInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size} add={insertBlock} />
+              <DiagramInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size} add={insertBlock} />
             </>
           ) : side === 'layers' ? <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />
             : side === 'animate' ? <AnimatePanel p={p} slide={slide} selection={liveSelection} change={change} select={setSelection} status={setStatus} />
@@ -445,8 +449,12 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
               <p className="kw-ds-hint">The picture fills this frame and is cropped to fit. You can also delete the placeholder and insert a picture anywhere.</p>
             </div>
           )}
-          {single && isDataBlock(single.node) && (
-            <DataBlockEditor key={`data-${single.node.id}`} g={single.node} status={setStatus}
+          {single && isDataBlock(single.node) && single.node.data.kind === 'diagram' && (
+            <DiagramEditor key={`diagram-${single.node.id}`} g={single.node as GroupNode & { data: DiagramData }}
+              update={(g) => commitView((d) => updateNodes(d, [g.id], () => g))} />
+          )}
+          {single && isDataBlock(single.node) && single.node.data.kind !== 'diagram' && (
+            <DataBlockEditor key={`data-${single.node.id}`} g={single.node as GroupNode & { data: TableData | ChartData }} status={setStatus}
               update={(g) => commitView((d) => updateNodes(d, [g.id], () => g))} />
           )}
           {single ? <NodeProperties key={single.node.id} api={api} n={single.node} a={single.artboard} editPoints={() => setEditingPathId(single.node.id)} />

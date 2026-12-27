@@ -14,7 +14,7 @@ import { polygonPoints } from '../design/model';
 import { segments } from '../design/richText';
 import { needsRaster } from '../design/style';
 import { metaOf, type Presentation, type SlideMeta } from './model';
-import { formatCode, isDataBlock, isLight, parseNumber, sliceColours, tint, type DataBlock } from '../design/dataBlock';
+import { formatCode, isDataBlock, isLight, parseNumber, sliceColours, tint, type ChartData, type TableData } from '../design/dataBlock';
 import { fileName } from './exportPresentation';
 
 type Slide = PptxGenJS.Slide;
@@ -135,7 +135,7 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
   const fonts = new Set<string>();
 
   /** Tables and charts go in as PowerPoint's own tables and charts, so their data stays editable. */
-  const addDataBlock = (slide: Slide, d: DataBlock, b: { x: number; y: number; w: number; h: number }) => {
+  const addDataBlock = (slide: Slide, d: TableData | ChartData, b: { x: number; y: number; w: number; h: number }) => {
     const pos = { x: inch(b.x), y: inch(b.y), w: inch(b.w), h: inch(b.h) };
     const hex = (c: string) => hexOf(c) ?? 'FFFFFF';
     fonts.add(d.fontFamily);
@@ -184,7 +184,7 @@ export async function presentationPptx(p: Presentation, o: PptxOptions = {}): Pr
       return;
     }
     const pos = { x: inch(n.x), y: inch(n.y), w: inch(Math.max(n.w, 0.01)), h: inch(Math.max(n.h, 0.01)), ...(n.rotation ? { rotate: n.rotation } : {}) };
-    if (isDataBlock(n) && !n.rotation) { addDataBlock(slide, n.data, n); return; }
+    if (isDataBlock(n) && n.data.kind !== 'diagram' && !n.rotation) { addDataBlock(slide, n.data, n); return; }
     if (n.type === 'group') { for (const c of n.children) await place(slide, c, label); return; }
     if (n.type === 'text') {
       fonts.add(n.fontFamily);
