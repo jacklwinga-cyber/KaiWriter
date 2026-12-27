@@ -6,7 +6,7 @@
  */
 import { RewriteError } from '../aiRewrite';
 import { requestStructured, type AiProvider, type RequestOptions } from '../brand/aiStructured';
-import { blockedReason, cached, cacheKey, recordOutcome, recordSend, remember } from './aiUsage';
+import { guarded } from '../kaiAI/usage';
 import { clean, MAX_OUTLINE_SLIDES, OUTLINE_KINDS, validateOutline, type Outline } from './outline';
 
 export const AI_MAX_SLIDES = 20;
@@ -95,26 +95,7 @@ export function checkSlideReply(raw: string, r: SlideRequest): SlideReply {
   return { boxes, notes, summary: clean(o.summary, 300) };
 }
 
-interface Run { action: string; provider: AiProvider; sent: string; options?: RequestOptions }
-/** Sends one request through the usage controls: limit, gap, cache, history. */
-async function controlled(run: Run, send: () => Promise<string>): Promise<{ reply: string; fromCache: boolean }> {
-  const k = cacheKey(run.action, run.provider, run.sent);
-  const hit = cached(k);
-  if (hit) { recordOutcome({ action: run.action, provider: run.provider, sentChars: 0, receivedChars: 0, outcome: 'cached' }); return { reply: hit, fromCache: true }; }
-  const blocked = blockedReason();
-  if (blocked) throw new RewriteError('rate_limited', blocked);
-  recordSend();
-  try {
-    const reply = await send();
-    remember(k, reply);
-    recordOutcome({ action: run.action, provider: run.provider, sentChars: run.sent.length, receivedChars: reply.length, outcome: 'ok' });
-    return { reply, fromCache: false };
-  } catch (e) {
-    const cancelled = e instanceof DOMException && e.name === 'AbortError';
-    recordOutcome({ action: run.action, provider: run.provider, sentChars: run.sent.length, receivedChars: 0, outcome: cancelled ? 'cancelled' : 'failed' });
-    throw e;
-  }
-}
+const controlled = (run: { action: string; provider: AiProvider; sent: string }, send: () => Promise<string>) => guarded(run, send);
 
 export async function requestSlideHelp(provider: AiProvider, r: SlideRequest, options: RequestOptions = {}): Promise<SlideReply & { fromCache: boolean }> {
   const message = slideMessage(r);

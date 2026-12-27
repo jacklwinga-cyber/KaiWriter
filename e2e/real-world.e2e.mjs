@@ -2042,3 +2042,34 @@ test('workspace backup: a presentation and a document go into the backup file an
   await fresh.close();
   await context.close();
 });
+
+test('Kai AI: Settings shows where each kind of help runs, one shared AI limit, and nothing is sent to an AI service while writing and proofreading', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const outside = [];
+  context.on('request', (r) => { if (/anthropic\.com|openai\.com|languagetool/.test(r.url())) outside.push(r.url()); });
+  const { page: doc } = await openNewDocument(context, 'Kai AI routing');
+  const errors = []; doc.on('pageerror', (e) => errors.push(e.message));
+  await editor(doc).type('Their is a mistake in this sentense. ');
+  await doc.locator('.kw-proof-mark, [data-proof-issue]').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await waitSaved(doc);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByTitle('Settings').first().click();
+  await page.getByText('Where your text goes · Kai AI').click();
+  const table = page.getByRole('table', { name: 'Where each kind of help runs' });
+  const row = (name) => table.getByRole('row').filter({ hasText: name });
+  assert.match(await row('Spelling').innerText(), /KaiProofread rules on this device\s+Only if you add a key/);
+  assert.match(await row('Clarity and tone').innerText(), /Never$/);
+  assert.match(await row('Synonyms').innerText(), /KaiLexicon word data on this device\s+Never/);
+  assert.match(await row('Rewrite with AI').innerText(), /Your own AI account, when you choose\s+Only if you add a key/);
+  const limit = page.getByLabel(/Daily limit for all AI requests/);
+  await limit.fill('0');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTitle('Settings').first().click();
+  await page.getByText('Where your text goes · Kai AI').click();
+  assert.equal(await page.getByLabel(/Daily limit for all AI requests/).inputValue(), '0');
+  assert.deepEqual(outside, [], 'no request to an AI or LanguageTool service');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

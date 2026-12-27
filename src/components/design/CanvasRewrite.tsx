@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { guarded } from '../../lib/kaiAI/usage';
 import { REWRITE_STYLES, REWRITE_STYLE_LABELS, type RewriteStyle } from '../../lib/aiRewrite';
 import { getLocaleById, loadEditorPreferences } from '../../lib/editorPreferences';
 import { layoutText } from '../../lib/design/render';
@@ -40,7 +41,7 @@ export function CanvasRewrite({ n, api }: { n: TextNode; api: EditorApi }) {
           const { requestOpenAIRewrite } = await import('../../lib/aiRewriteOpenAI');
           const from = n.text;
           const sent = toRewriteText(from);
-          const r = provider === 'anthropic' ? await requestRewrite(sent, style, { language, signal }) : await requestOpenAIRewrite(sent, style, { language, signal });
+          const { reply: r } = await guarded({ action: `Rewrite (${style})`, provider, sent }, () => provider === 'anthropic' ? requestRewrite(sent, style, { language, signal }) : requestOpenAIRewrite(sent, style, { language, signal }), { cache: false });
           if (r.unchanged) { setResult(null); return 'The AI suggested no changes.'; }
           setResult({ from, text: fromRewriteText(r.rewrite) });
           return 'Suggestion ready below.';

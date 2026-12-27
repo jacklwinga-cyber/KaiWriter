@@ -5,14 +5,17 @@
  */
 import { useState } from 'react';
 import { findNode, makeImage, makeShape, updateArtboard, updateNodes, withGroupBounds, type DesignNode } from '../../lib/design/model';
-import { AI_COST, DEFAULT_IMAGE_MODEL, IMAGE_SIZES, MAX_DAILY_LIMIT, checkBudget, compositionFromReply, compositionMessage, readBudget, recordUse, requestComposition, requestImage, requestPalette, setDailyLimit, type AiTask, type ImageSize } from '../../lib/design/aiStudio';
+import { guarded } from '../../lib/kaiAI/usage';
+import { AI_COST, DEFAULT_IMAGE_MODEL, IMAGE_SIZES, MAX_DAILY_LIMIT, compositionFromReply, compositionMessage, readBudget, requestComposition, requestImage, requestPalette, setDailyLimit, type AiTask, type ImageSize } from '../../lib/design/aiStudio';
 import { TRACE_DEFAULTS, removeBackground, traceToGroup } from '../../lib/design/trace';
 import { AiAssist } from '../brand/AiAssist';
 import { imagePixels, pixelsToPng } from './imagePixels';
 import type { EditorApi } from './editorTypes';
 
-/** Spends budget before sending (the provider may charge even when a reply fails). */
-function spend(task: AiTask) { checkBudget(task); recordUse(task); }
+/** Sends through KaiWriter's shared AI limit, gap and history (counted before sending: the provider may charge even when a reply fails). */
+async function spend<T>(task: AiTask, provider: string, sent: string, send: () => Promise<T>): Promise<T> {
+  return (await guarded({ action: `KaiStudio ${task}`, provider, sent }, send, { cache: false, units: AI_COST[task] })).reply;
+}
 
 export function AiStudioPanel({ api }: { api: EditorApi }) {
   const artboard = api.design.artboards.find((a) => a.id === api.activeArtboardId) ?? api.design.artboards[0];
@@ -84,7 +87,7 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
 
       <section aria-labelledby="ks-ai-budget">
         <h3 id="ks-ai-budget">Usage limit</h3>
-        <p className="kw-ds-hint">Used today on this device: {budget.used} of {budget.limit}. A composition or palette counts {AI_COST.composition}, an image {AI_COST.image}. Requests are at least 8 seconds apart.</p>
+        <p className="kw-ds-hint">Used today on this device: {budget.used} of {budget.limit}. This is the one daily limit for all AI features in KaiWriter. A composition or palette counts {AI_COST.composition}, an image {AI_COST.image}. Requests are at least 8 seconds apart.</p>
         <label>Daily limit<input type="number" min={0} max={MAX_DAILY_LIMIT} value={budget.limit} onChange={(e) => setBudget(setDailyLimit(Number(e.target.value)))} /></label>
       </section>
 
@@ -97,8 +100,7 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         run={async (provider, signal) => {
           if (!artboard) throw new Error('Add an artboard first.');
           const message = compositionMessage(prompt, artboard, brandColours);
-          spend('composition'); refresh();
-          const raw = await requestComposition(provider, message, { signal });
+          const raw = await spend('composition', provider, message, () => requestComposition(provider, message, { signal })).finally(refresh);
           const { title, background, layer } = compositionFromReply(raw, { x: 0, y: 0, w: artboard.w, h: artboard.h });
           if (background) api.commit((d) => updateArtboard(d, artboard.id, { background }));
           api.addToArtboard([layer], artboard.id);
@@ -116,8 +118,7 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         actionLabel={(a) => `Suggest colours with ${a}`}
         blocked={!mood.trim() ? 'Describe the mood or subject first.' : ''}
         run={async (provider, signal) => {
-          spend('palette'); refresh();
-          const p = await requestPalette(provider, mood, { signal });
+          const p = await spend('palette', provider, mood, () => requestPalette(provider, mood, { signal })).finally(refresh);
           setPalette(p);
           return `${p.length} colours suggested. Click one to fill the selected objects.`;
         }}
@@ -138,8 +139,7 @@ export function AiStudioPanel({ api }: { api: EditorApi }) {
         run={async (provider, signal) => {
           if (provider !== 'openai') throw new Error('Choose OpenAI as the service: Anthropic’s models do not make images.');
           if (!artboard) throw new Error('Add an artboard first.');
-          spend('image'); refresh();
-          const src = await requestImage(imgPrompt, size, imgModel.trim(), { signal });
+          const src = await spend('image', provider, imgPrompt, () => requestImage(imgPrompt, size, imgModel.trim(), { signal })).finally(refresh);
           const [w, h] = size.split('x').map(Number);
           const k = Math.min(artboard.w / w, artboard.h / h, 1) * 0.8;
           const img = makeImage(src, { x: (artboard.w - w * k) / 2, y: (artboard.h - h * k) / 2, w: w * k, h: h * k }, w, h, `AI image (raster): ${imgPrompt.trim().slice(0, 40)}`);
