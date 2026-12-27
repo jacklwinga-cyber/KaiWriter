@@ -1,4 +1,5 @@
 import type { LogoConcept } from '../../lib/brand/creative';
+import { guarded } from '../../lib/kaiAI/usage';
 import type { LogoBrief } from '../../lib/brand/aiLogoIdeas';
 import { AiAssist } from './AiAssist';
 
@@ -11,8 +12,8 @@ export function AiLogoIdeas({ brief, onIdeas }: { brief: LogoBrief; onIdeas: (c:
       sent={[['Name', brief.name], ['Industry', brief.industry], ['Tagline', brief.tagline], ['Description', brief.description]]}
       actionLabel={(a) => `Get ideas from ${a}`}
       run={async (provider, signal) => {
-        const { requestLogoIdeas } = await import('../../lib/brand/aiLogoIdeas');
-        const ideas = await requestLogoIdeas(provider, brief, { signal });
+        const { requestLogoIdeas, briefMessage } = await import('../../lib/brand/aiLogoIdeas');
+        const { reply: ideas } = await guarded({ action: 'Logo ideas', provider, sent: briefMessage(brief) }, () => requestLogoIdeas(provider, brief, { signal }), { cache: false });
         onIdeas(ideas);
         return `${ideas.length} AI ideas added at the start of the logo concepts.`;
       }}

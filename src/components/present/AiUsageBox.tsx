@@ -1,4 +1,4 @@
-/** What KaiPresent's optional AI requests have used on this device, the daily limit, and a history. */
+/** What KaiWriter's optional AI requests have used on this device (one limit shared by every AI feature), and a history. */
 import { useState } from 'react';
 import { clearHistory, estimateTokens, MAX_DAILY_LIMIT, MIN_GAP_MS, readUsage, setDailyLimit } from '../../lib/present/aiUsage';
 

@@ -12,51 +12,36 @@
  */
 import { RewriteError } from '../aiRewrite';
 import { openAISessionKey } from '../aiRewriteOpenAI';
-import { getStorageOwner } from '../idb';
 import { requestStructured, type AiProvider, type RequestOptions } from '../brand/aiStructured';
 import { makePath, makeShape, makeText, withGroupBounds, type Artboard, type DesignNode, type GroupNode, type PathPoint } from './model';
 import { isHex } from './style';
+import { blockedReason, readUsage, recordSend, setDailyLimit as setSharedLimit } from '../kaiAI/usage';
 
 // ---- Usage budget ------------------------------------------------------------------------------
 
 export const AI_COST = { composition: 1, palette: 1, image: 4 } as const;
 export type AiTask = keyof typeof AI_COST;
-export const DEFAULT_DAILY_LIMIT = 20;
-export const MAX_DAILY_LIMIT = 200;
-export const MIN_GAP_MS = 8000;
+export { DEFAULT_DAILY_LIMIT, MAX_DAILY_LIMIT, MIN_GAP_MS } from '../kaiAI/usage';
 interface BudgetState { limit: number; day: string; used: number; last: number }
-const budgetKey = () => `kaiwriter-kaistudio-ai:${getStorageOwner()}`;
-const today = (now: number) => new Date(now).toISOString().slice(0, 10);
 
+// KaiStudio counts against KaiWriter's one shared daily AI limit (see ../kaiAI/usage).
 export function readBudget(now = Date.now()): BudgetState {
-  let s: Partial<BudgetState> = {};
-  try { s = JSON.parse(localStorage.getItem(budgetKey()) ?? '{}') as Partial<BudgetState>; } catch { /* fresh */ }
-  const limit = Number.isFinite(s.limit) ? Math.max(0, Math.min(MAX_DAILY_LIMIT, Math.round(s.limit!))) : DEFAULT_DAILY_LIMIT;
-  const day = today(now);
-  return { limit, day, used: s.day === day ? Math.max(0, Number(s.used) || 0) : 0, last: Number(s.last) || 0 };
-}
-function writeBudget(s: BudgetState) {
-  try { localStorage.setItem(budgetKey(), JSON.stringify(s)); } catch { /* storage full or blocked: the limit still applies this session */ }
+  const { limit, day, used, last } = readUsage(now);
+  return { limit, day, used, last };
 }
 export function setDailyLimit(limit: number, now = Date.now()): BudgetState {
-  const s = { ...readBudget(now), limit: Math.max(0, Math.min(MAX_DAILY_LIMIT, Math.round(limit) || 0)) };
-  writeBudget(s);
-  return s;
+  setSharedLimit(limit, now);
+  return readBudget(now);
 }
 /** Throws a plain-English error when this request would go over the day's budget or come too soon. */
 export function checkBudget(task: AiTask, now = Date.now()): void {
-  const s = readBudget(now);
-  if (s.limit === 0) throw new RewriteError('rate_limited', 'AI requests are switched off: the daily limit is 0. Raise it under Usage limit.');
-  if (s.used + AI_COST[task] > s.limit) throw new RewriteError('rate_limited', `Today’s AI limit is used up (${s.used} of ${s.limit}). It resets at midnight UTC, or raise the limit under Usage limit.`);
-  const wait = s.last + MIN_GAP_MS - now;
-  if (wait > 0) throw new RewriteError('rate_limited', `Please wait ${Math.ceil(wait / 1000)} seconds between AI requests.`);
+  const blocked = blockedReason(now, AI_COST[task]);
+  if (blocked) throw new RewriteError('rate_limited', blocked);
 }
 /** Records a request once it has been sent (whether or not it succeeded, as the provider may still charge). */
 export function recordUse(task: AiTask, now = Date.now()): BudgetState {
-  const s = readBudget(now);
-  const next = { ...s, used: s.used + AI_COST[task], last: now };
-  writeBudget(next);
-  return next;
+  recordSend(now, AI_COST[task]);
+  return readBudget(now);
 }
 
 // ---- Editable vector compositions -------------------------------------------------------------

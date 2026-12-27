@@ -24,16 +24,16 @@ describe('AI usage budget', () => {
   it('enforces the gap between requests and the daily limit, and resets the next day', () => {
     const t = Date.UTC(2026, 5, 1, 12);
     recordUse('composition', t);
-    expect(() => checkBudget('composition', t + 1000)).toThrow(/wait/);
+    expect(() => checkBudget('composition', t + 1000)).toThrow(/wait/i);
     expect(() => checkBudget('composition', t + MIN_GAP_MS + 1)).not.toThrow();
     setDailyLimit(3, t);
     recordUse('composition', t + 20_000); recordUse('composition', t + 40_000);
-    expect(() => checkBudget('composition', t + 60_000)).toThrow(/used up \(3 of 3\)/);
+    expect(() => checkBudget('composition', t + 60_000)).toThrow(/limit of 3 .*used up/);
     expect(() => checkBudget('palette', t + 86_400_000)).not.toThrow();
   });
   it('a limit of 0 switches AI off, and the limit is clamped', () => {
     setDailyLimit(0);
-    expect(() => checkBudget('palette')).toThrow(/switched off/);
+    expect(() => checkBudget('palette')).toThrow(/turned off/);
     expect(setDailyLimit(10_000).limit).toBe(200);
   });
 });
