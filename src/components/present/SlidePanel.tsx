@@ -1,4 +1,5 @@
 /** The slide list: previews in order and by section, with selecting, reordering and the slide commands. */
+import { openCount } from '../../lib/present/comments';
 import { useState } from 'react';
 import { metaOf, sectionGroups, type Presentation } from '../../lib/present/model';
 import { LAYOUTS } from '../../lib/present/layouts';
@@ -91,6 +92,7 @@ export function SlidePanel({ p, activeId, selected, onSelect, cmd, onFocus }: Pr
                       <SlideThumb slide={s} label={`Preview of slide ${n}`} />
                       {m.hidden && <span className="kw-kp-badge">Hidden</span>}
                       {m.locked && <span className="kw-kp-badge kw-kp-lock" title="Locked: Refresh Studio leaves this slide as it is">Locked</span>}
+                      {openCount(p, s.id) > 0 && <span className="kw-kp-badge kw-kp-comment-badge" title="Open comments on this slide">Comments {openCount(p, s.id)}</span>}
                       {m.notes.trim() && <span className="kw-kp-notes-dot" title="Has speaker notes" aria-hidden>✎</span>}
                     </button>
                   </li>

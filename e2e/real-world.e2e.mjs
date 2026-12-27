@@ -1529,3 +1529,57 @@ test('KaiPresent rehearsal: a timed practice run, the report against the time yo
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent comments: on a slide and on an object, replies, resolve, a count on the slide, shown as plain text', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const requests = []; page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) requests.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('A new kitchen for the Patel family');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByRole('tab', { name: 'Comments' }).click();
+  const panel = page.getByRole('region', { name: 'Comments' });
+  await panel.getByLabel('Your name').fill('Sam');
+  await panel.getByLabel('Comment on slide 2').fill('Add the <b>oak</b> photo here <img src=x onerror=alert(1)>');
+  await panel.getByRole('button', { name: 'Add comment' }).click();
+  const thread = panel.getByRole('listitem', { name: 'Comment by Sam' }).filter({ hasText: 'oak' });
+  assert.equal(await thread.locator('.kw-kp-comment-text').innerText(), 'Add the <b>oak</b> photo here <img src=x onerror=alert(1)>');
+  assert.equal(await panel.locator('.kw-kp-comment-text img, .kw-kp-comment-text b').count(), 0);
+  await page.getByRole('tab', { name: 'Comments (1)' }).waitFor();
+  assert.match(await page.locator('.kw-kp-pick').nth(1).innerText(), /Comments 1/);
+  // A comment on one object: click the title on the slide.
+  await page.mouse.click(650, 297);
+  await page.getByText(/^Slide 2 of 9 · 1 selected/).waitFor().catch(() => {});
+  const onObject = panel.getByLabel(/^Comment on (?!slide)/);
+  await onObject.fill('Make this bigger');
+  await panel.getByRole('button', { name: 'Add comment' }).click();
+  await page.getByRole('tab', { name: 'Comments (2)' }).waitFor();
+  assert.match(await panel.innerText(), /Make this bigger/);
+  await thread.getByRole('button', { name: 'Reply' }).click();
+  await thread.getByLabel('Reply to Sam').fill('Photo added');
+  await thread.getByRole('button', { name: 'Reply', exact: true }).click();
+  assert.match(await thread.innerText(), /Photo added/);
+  await thread.getByRole('button', { name: 'Resolve' }).click();
+  await page.getByRole('tab', { name: 'Comments (1)' }).waitFor();
+  assert.equal(await panel.getByRole('listitem', { name: 'Comment by Sam' }).count(), 1);
+  assert.match(await panel.getByRole('listitem', { name: 'Comment by Sam' }).innerText(), /Make this bigger/);
+  assert.match(await panel.getByRole('listitem', { name: 'Comment by Sam' }).innerText(), /on /);
+  await panel.getByLabel('Show resolved').check();
+  await panel.getByRole('listitem', { name: 'Comment by Sam, resolved' }).waitFor();
+  // Undo brings back a deleted comment.
+  await panel.getByRole('listitem', { name: 'Comment by Sam, resolved' }).getByRole('button', { name: 'Delete' }).click();
+  assert.equal(await panel.getByRole('listitem', { name: 'Comment by Sam, resolved' }).count(), 0);
+  await page.locator('.kw-kp-stage').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+z');
+  await panel.getByRole('listitem', { name: 'Comment by Sam, resolved' }).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cm.png` });
+  assert.deepEqual(requests, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

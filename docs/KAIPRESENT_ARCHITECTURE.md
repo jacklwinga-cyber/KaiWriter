@@ -273,3 +273,15 @@ Refresh Studio's **Audience** tab (`src/lib/present/adapt.ts`) adapts the slides
 - **Practise a different length.** 5, 10, 15 or 20 minutes, shared across the slides by the run (or the estimate, for slides passed quickly).
 - **Automatic advance.** The run's times or the plan can be used as each slide's automatic advance; Ctrl+Z undoes it.
 - **Questions to prepare for.** Fixed rules on what the slides contain (figures, dates, costs, risks, decisions, changes) plus what the chosen audience usually wants. They are labelled as suggestions, not audience feedback, and no facts are added.
+
+## Review comments (Story Studio stage 5, the part that needs no server)
+
+The **Comments** tab (`src/lib/present/comments.ts`, `CommentsPanel.tsx`) holds review comments on a slide, or on the object selected on it, with replies, resolve and reopen, and delete (undoable).
+
+- **Storage.** Comments are saved in the presentation (`comments`), so they stay on this device and go with an exported .kaipresent file. A reviewer opens the file, comments, and sends it back.
+- **New ids.** Opening a .kaipresent file gives slides and objects new ids. Comments, the last rehearsal and storyboard links follow them to the new ids.
+- **Counts.** The slide list shows a count of open comments on each slide, and the tab shows the total.
+- **Deleted slides and objects.** A comment on a deleted object stays on its slide, marked as such. Comments on a deleted slide go with it, and undo brings them back.
+- **Plain text only.** Comment text is never acted on, never sent anywhere, and links in it are not opened. Opening a file keeps only well-formed comments (at most 500, with 50 replies each and 2,000 characters each) and removes control characters.
+- **Not in exports.** Comments do not appear in the slideshow or in PowerPoint, PDF or picture exports.
+- **Not built yet:** live shared editing, sharing with permissions, and AI-assisted resolution of comments. These need a server and hosting costs, so they wait for the owner's decision.

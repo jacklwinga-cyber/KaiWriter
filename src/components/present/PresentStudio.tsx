@@ -36,6 +36,8 @@ import { addLibrarySlide } from '../../lib/present/templates';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
 import { RehearseDialog } from './RehearseDialog';
+import { CommentsPanel } from './CommentsPanel';
+import { openCount } from '../../lib/present/comments';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
 import { DiagramEditor, DiagramInsert } from './DiagramPanel';
@@ -67,7 +69,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [snapping, setSnapping] = useState(true);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
-  const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
+  const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist' | 'comments'>('insert');
   const [status, setStatus] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
   const [refreshOpen, setRefreshOpen] = useState(false);
@@ -427,9 +429,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       </div>
       <div className="kw-kp-main">
         <SlidePanel p={p} activeId={slide.id} selected={slideSel} onSelect={selectSlide} cmd={cmd} onFocus={() => setArea('slides')} />
-        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, animate, check and assist" onMouseDown={() => setArea('canvas')}>
+        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, animate, check, assist and comments" onMouseDown={() => setArea('canvas')}>
           <div className="kw-ds-tabs" role="tablist">
-            {([['insert', 'Insert'], ['layers', 'Layers'], ['animate', 'Animate'], ['check', 'Check'], ['assist', 'Assist']] as const).map(([id, label]) =>
+            {([['insert', 'Insert'], ['layers', 'Layers'], ['animate', 'Animate'], ['check', 'Check'], ['assist', 'Assist'], ['comments', openCount(p) ? `Comments (${openCount(p)})` : 'Comments']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
           {side === 'insert' ? (
@@ -443,6 +445,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
             : side === 'animate' ? <AnimatePanel p={p} slide={slide} selection={liveSelection} change={change} select={setSelection} status={setStatus} />
             : side === 'check' ? <CheckPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
               goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
+              : side === 'comments' ? <CommentsPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
+                goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
               : <AssistPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus} fit={(n) => fitText(n, measure)}
                 goTo={(id) => { setSelectedSlides([id]); goTo(id); }} />}
         </aside>

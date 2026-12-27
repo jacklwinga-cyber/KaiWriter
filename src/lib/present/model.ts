@@ -21,6 +21,7 @@ const MAX_SECTIONS = 100;
 
 import { normalizeAnimations, TRANSITIONS as TRANSITION_LIST, type Animation, type TransitionKind } from './animation';
 import { normalizeStory, type Story } from './story';
+import { normalizeComments, type SlideComment } from './comments';
 export type { TransitionKind } from './animation';
 export interface SlideMeta {
   /** Speaker notes, plain text. */
@@ -97,6 +98,8 @@ export interface Presentation {
   story?: Story;
   /** The last practice run: seconds spent on each slide. Kept on this device with the presentation. */
   rehearsal?: { at: number; seconds: Record<string, number> };
+  /** Review comments on slides and objects. They travel with the file. */
+  comments?: SlideComment[];
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -349,6 +352,7 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
     ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
     ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
+    ...(() => { const c = normalizeComments(p.comments, new Set(deck.artboards.map((x) => x.id))); return c.length ? { comments: c } : {}; })(),
     ...(rehearsalOf(p.rehearsal, deck.artboards) ? { rehearsal: rehearsalOf(p.rehearsal, deck.artboards)! } : {}),
     ...(p.story ? (() => { const st = normalizeStory(p.story); return st ? { story: st } : {}; })() : {}),
     ...(p.template && typeof p.template === 'object' ? { template: { category: str((p.template as Record<string, unknown>).category, 60) || 'My templates', savedAt: num((p.template as Record<string, unknown>).savedAt, 0, 1e14, now) } } : {}),
