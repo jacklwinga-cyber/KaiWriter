@@ -1438,3 +1438,43 @@ test('KaiPresent Refresh Studio: a report by slide, a locked slide kept through 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent audience adaptation: a storytelling check for managers, the decision moved first with a preview, and notes never replaced', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('A new kitchen for the Patel family');
+  await page.getByLabel(/Key message/).fill('A kitchen that fits how your family cooks');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(8).waitFor();
+  const lastTitle = await page.locator('.kw-kp-pick').last().getAttribute('aria-label');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Refresh Studio' });
+  await dialog.getByRole('tab', { name: 'Audience' }).click();
+  await dialog.getByRole('combobox', { name: 'Audience', exact: true }).selectOption('management');
+  await dialog.getByLabel('Minutes you have').fill('5');
+  const audience = dialog.getByRole('region', { name: 'Adapt for an audience' });
+  assert.match(await audience.innerText(), /9 slides shown take about 9 minutes for management team; you have 5/);
+  assert.match(await audience.innerText(), /more than the 5 you have/);
+  assert.match(await audience.innerText(), /Management team expect the recommendation or decision near the start/);
+  await dialog.getByRole('button', { name: 'Put the decision first…' }).click();
+  const preview = dialog.getByRole('region', { name: 'Preview' });
+  await preview.waitFor();
+  await preview.getByRole('button', { name: 'Apply this change' }).click();
+  await dialog.getByText(/^Moved “.+” to just after the title\.$/).waitFor();
+  assert.equal(await page.locator('.kw-kp-pick').nth(1).getAttribute('aria-label'), lastTitle.replace(/^Slide 9/, 'Slide 2'));
+  // Notes the storyboard wrote are kept: nothing is replaced.
+  await dialog.getByRole('tab', { name: 'Audience' }).click();
+  await dialog.getByRole('button', { name: 'Write speaker notes for slides without them…' }).click();
+  assert.match(await preview.innerText(), /Every slide already has speaker notes \(they are never replaced\)/);
+  assert.equal(await preview.getByRole('button', { name: 'Apply this change' }).isDisabled(), true);
+  assert.deepEqual(aiCalls, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

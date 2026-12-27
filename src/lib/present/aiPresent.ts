@@ -36,7 +36,7 @@ const OUTLINE_SCHEMA = {
   },
 };
 
-export type SlideAction = 'improve' | 'rewrite' | 'shorten' | 'expand' | 'simplify' | 'tone' | 'notes' | 'translate' | 'grammar' | 'alternative';
+export type SlideAction = 'improve' | 'rewrite' | 'shorten' | 'expand' | 'simplify' | 'tone' | 'notes' | 'translate' | 'grammar' | 'alternative' | 'audience';
 export const SLIDE_ACTIONS: Array<{ id: SlideAction; label: string; ask: string }> = [
   { id: 'improve', label: 'Improve this slide', ask: 'Make the slide clearer and better organised for an audience: a strong title, short parallel points.' },
   { id: 'rewrite', label: 'Rewrite more clearly', ask: 'Rewrite the text more clearly, keeping the meaning.' },
@@ -48,6 +48,7 @@ export const SLIDE_ACTIONS: Array<{ id: SlideAction; label: string; ask: string 
   { id: 'translate', label: 'Translate', ask: 'Translate every box and the notes into the requested language.' },
   { id: 'grammar', label: 'Check grammar and clarity', ask: 'Correct grammar, spelling and punctuation only. Change nothing else.' },
   { id: 'alternative', label: 'Suggest an alternative version', ask: 'Write a different version of the slide’s text with the same facts.' },
+  { id: 'audience', label: 'Adapt for an audience', ask: 'Rewrite the slide for the audience described, in words they understand and in the order they care about. Keep every fact, figure, date and name exactly; add no new facts.' },
 ];
 
 const SLIDE_SCHEMA = {
@@ -59,14 +60,14 @@ const SLIDE_SCHEMA = {
 };
 
 export interface SlideBox { id: string; role: string; text: string }
-export interface SlideRequest { action: SlideAction; title: string; boxes: SlideBox[]; notes: string; tone?: string; language?: string }
+export interface SlideRequest { action: SlideAction; title: string; boxes: SlideBox[]; notes: string; tone?: string; language?: string; audience?: string }
 export interface SlideReply { boxes: Array<{ id: string; text: string }>; notes: string; summary: string }
 
 /** The exact text that will be sent for a slide request (shown to the person before sending). */
 export function slideMessage(r: SlideRequest): string {
   const a = SLIDE_ACTIONS.find((x) => x.id === r.action)!;
   return [
-    `Task: ${a.ask}${r.action === 'tone' && r.tone ? ` Tone: ${r.tone}.` : ''}${r.action === 'translate' && r.language ? ` Language: ${r.language}.` : ''}`,
+    `Task: ${a.ask}${r.action === 'tone' && r.tone ? ` Tone: ${r.tone}.` : ''}${r.action === 'translate' && r.language ? ` Language: ${r.language}.` : ''}${r.action === 'audience' && r.audience ? ` Audience: ${r.audience}.` : ''}`,
     `Slide title: ${r.title || '(none)'}`,
     'Text boxes (keep each id; one line per bullet point):',
     ...r.boxes.map((b) => `[${b.id}] (${b.role})\n${b.text}`),

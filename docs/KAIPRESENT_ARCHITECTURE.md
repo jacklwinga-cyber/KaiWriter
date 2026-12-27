@@ -251,3 +251,14 @@ The **Refresh** button in the presentation's top bar opens Refresh Studio, for i
 - **Preview, then apply.** Every transformation shows the changed slides before and after, and changes nothing until "Apply this change". Applying first keeps a version named "Before refresh: …", then makes one undoable change.
 - **Versions tab.** Lists the presentation's versions: refresh, "Save version" and automatic. Restore keeps the current slides as a version first.
 - Everything runs on the device. Shortening, expanding, changing the tone or adapting to a new audience needs new words. For those, use the Assist tab (optional AI, which asks first) or the Storyboard.
+
+## Audience adaptation (Story Studio stage 4)
+
+Refresh Studio's **Audience** tab (`src/lib/present/adapt.ts`) adapts the slides you already have for a chosen audience and length. It uses the audience profiles from Story Studio.
+
+- **Storytelling check.** Runs the storyboard check on the presentation's own slides: the opening and close, duplicate titles, points per slide for this audience, terms to explain, placeholders, and whether the middle slides support the key message. It also checks the time: shown slides × the audience's seconds per slide, against the minutes you have. For managers and investors it says when the recommendation or decision sits far from the start.
+- **Put the decision first:** moves the recommendation, decision or summary slide to just after the title.
+- **Split slides with too many points:** splits only slides with more points than this audience follows comfortably. The extra points go to a "(continued)" slide; nothing is cut.
+- **Speaker notes:** writes notes from each slide's own text, with the audience's advice and timing, only on slides that have none. Notes you wrote are never replaced.
+- All three use Refresh Studio's preview, version and undo, and skip locked slides.
+- **Optional AI:** "Adapt for an audience" on the Assist tab rewrites one slide for an audience, keeping every fact, figure, date and name. Like the other Assist actions, it shows what will be sent, asks first, and flags any new figure for checking.

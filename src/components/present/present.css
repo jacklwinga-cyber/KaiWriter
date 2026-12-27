@@ -344,3 +344,5 @@ img.kw-kp-layer{pointer-events:none;user-select:none}
 .kw-kp-refresh-pair>div{flex:1}
 .kw-kp-refresh-versions{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
 .kw-kp-refresh-versions li{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#3a4656);padding:6px 0}
+.kw-kp-refresh-findings{padding-left:18px;font-size:13px}.kw-kp-refresh-findings li{margin:3px 0}
+.kw-kp-refresh .kw-ds-tabs{display:flex}.kw-kp-refresh .kw-ds-tabs>button{flex:1}

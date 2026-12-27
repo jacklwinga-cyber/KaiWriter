@@ -18,8 +18,10 @@ import {
 } from '../../lib/present/refresh';
 import { listPresentationVersions, restoredPresentation, savePresentationVersion, type PresentationVersion } from '../../lib/present/store';
 import { SlideThumb } from './SlideThumb';
+import { decisionFirst, notesForAudience, reviewForAudience, splitForAudience } from '../../lib/present/adapt';
+import { AUDIENCES } from '../../lib/present/story';
 
-type Tab = 'slides' | 'transform' | 'versions';
+type Tab = 'slides' | 'transform' | 'audience' | 'versions';
 interface Preview { label: string; result: RefreshResult; todo?: Array<{ slideNumber: number; title: string; plan: RefreshPlan }> }
 const DIAGRAMS: Array<{ id: DiagramLayout; label: string }> = [
   { id: 'process', label: 'Process (left to right)' }, { id: 'steps', label: 'Steps (top to bottom)' }, { id: 'cycle', label: 'Cycle' }, { id: 'pyramid', label: 'Pyramid' },
@@ -38,6 +40,9 @@ export function RefreshDialog({ p, change, brands, status, goTo, onClose }: {
   const [versions, setVersions] = useState<PresentationVersion[] | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [audienceId, setAudienceId] = useState(p.story?.audience ?? 'general');
+  const [minutes, setMinutes] = useState(p.story?.minutes ?? 10);
+  const audienceReview = useMemo(() => (tab === 'audience' ? reviewForAudience(p, audienceId, minutes) : null), [tab, p, audienceId, minutes]);
   const reports = useMemo(() => analyseForRefresh(p), [p]);
   const withFindings = reports.filter((r) => r.findings.length).length;
   const locked = reports.filter((r) => r.locked).length;
@@ -83,7 +88,7 @@ export function RefreshDialog({ p, change, brands, status, goTo, onClose }: {
         <h2 id="kw-kp-refresh-title">Refresh Studio</h2>
         <p className="kw-ds-hint">Improve this presentation without starting again. Nothing changes until you apply a change, and locked slides are always left as they are.</p>
         <div className="kw-ds-tabs" role="tablist" aria-label="Refresh Studio">
-          {([['slides', 'Slides'], ['transform', 'Transform'], ['versions', 'Versions']] as const).map(([id, label]) =>
+          {([['slides', 'Slides'], ['transform', 'Transform'], ['audience', 'Audience'], ['versions', 'Versions']] as const).map(([id, label]) =>
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setPreview(null); }}>{label}</button>)}
         </div>
 
@@ -185,6 +190,29 @@ export function RefreshDialog({ p, change, brands, status, goTo, onClose }: {
                 <span className="kw-ds-hint">Slides where every point is “label: number”. The chart uses exactly those figures; nothing is estimated.</span></div>
             </div>
             <p className="kw-ds-hint">To shorten, expand, change the tone or adapt the slides for a new audience, give slides a plan on the Slides tab, use the Assist tab beside the slide (it asks before using AI), or plan again with the Storyboard.</p>
+          </section>
+        ) : tab === 'audience' && audienceReview ? (
+          <section aria-label="Adapt for an audience">
+            <div className="kw-kp-row">
+              <label>Audience<select aria-label="Audience" value={audienceId} onChange={(e) => setAudienceId(e.target.value)}>{AUDIENCES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+              <label>Minutes<input type="number" aria-label="Minutes you have" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Math.max(1, Math.min(240, Number(e.target.value) || 1)))} /></label>
+            </div>
+            <p className="kw-ds-hint">{audienceReview.audience.label} usually want: {audienceReview.audience.expects.toLowerCase()}. {audienceReview.audience.tip}</p>
+            <p role="status">{audienceReview.slides} slides shown take about {Math.round(audienceReview.seconds / 6) / 10} minutes for {audienceReview.audience.label.toLowerCase()}; you have {minutes}.</p>
+            <h3>Storytelling check</h3>
+            {audienceReview.findings.length ? (
+              <ul className="kw-kp-refresh-findings">{audienceReview.findings.map((f, i) => <li key={i}>{f.slideId ? <button type="button" className="kw-kp-link" onClick={() => goTo(f.slideId!)}>Slide {f.slideNumber}</button> : null} {f.message}</li>)}</ul>
+            ) : <p>Nothing to change for this audience.</p>}
+            <h3>Adapt the slides</h3>
+            <div className="kw-kp-refresh-ops">
+              <div><button type="button" onClick={() => show('Put the decision first', decisionFirst(p))}>Put the decision first…</button>
+                <span className="kw-ds-hint">Moves the recommendation, decision or summary slide to just after the title. Managers and investors usually want it there.</span></div>
+              <div><button type="button" onClick={() => show(`Split for ${audienceReview.audience.label.toLowerCase()}`, splitForAudience(p, audienceId))}>Split slides with more than {audienceReview.audience.maxPoints} points…</button>
+                <span className="kw-ds-hint">The extra points move to a “(continued)” slide; nothing is cut.</span></div>
+              <div><button type="button" onClick={() => show(`Speaker notes for ${audienceReview.audience.label.toLowerCase()}`, notesForAudience(p, audienceId))}>Write speaker notes for slides without them…</button>
+                <span className="kw-ds-hint">From each slide’s own text, with advice for this audience. Notes you have written are never replaced.</span></div>
+            </div>
+            <p className="kw-ds-hint">To reword a slide for these listeners, choose “Adapt for an audience” on the Assist tab beside the slide. It uses AI only if you have set it up, shows exactly what will be sent, and asks first; any figure that wasn’t on the slide is flagged for checking.</p>
           </section>
         ) : (
           <section aria-label="Versions">
