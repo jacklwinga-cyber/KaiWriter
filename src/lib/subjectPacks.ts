@@ -38,3 +38,21 @@ export async function withSubjectPack(packs: DictionaryAddon[], id: SubjectPackI
 }
 
 export const withoutSubjectPack = (packs: DictionaryAddon[], id: SubjectPackId) => packs.filter((p) => p.id !== addonId(id));
+
+/** The small subject packs (not the 0.5 MB extended list), cached once read. */
+const packWords = new Map<SubjectPackId, Promise<Set<string> | null>>();
+const OFFERED: SubjectPackId[] = ['building', 'legal', 'medical', 'finance', 'technology', 'academic', 'nature', 'arts'];
+
+/**
+ * The switched-off subject pack that knows this word, so the spelling card can offer it in one
+ * tap ("Add Building and electrical words"). Only reads the small packs, from this app's own files.
+ */
+export async function packForWord(word: string, packs: DictionaryAddon[], load: (url: string) => Promise<unknown> = async (url) => (await fetch(url)).json()): Promise<(typeof SUBJECT_PACKS)[number] | null> {
+  const w = word.toLowerCase();
+  for (const id of OFFERED) {
+    if (isSubjectPackInstalled(packs, id)) continue;
+    if (!packWords.has(id)) packWords.set(id, load(`/lexicon/packs/${id}.json`).then((d) => { const words = (d as { words?: unknown })?.words; return Array.isArray(words) ? new Set(words.map((x) => String(x).toLowerCase())) : null; }).catch(() => null));
+    if ((await packWords.get(id))?.has(w)) return SUBJECT_PACKS.find((p) => p.id === id) ?? null;
+  }
+  return null;
+}

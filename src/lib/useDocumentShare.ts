@@ -33,7 +33,7 @@ export function useDocumentShare(editor:LexicalEditor,name:string,branding:Docum
    const request=++generation;prepared.current=null;setReady(false);setError('');clearTimeout(timer);
    timer=setTimeout(()=>{
     void import('./documentPdf').then(async({editorToPdfBlob})=>{
-     const blob=await editorToPdfBlob(editor,name,layout,state);
+     const blob=await editorToPdfBlob(editor,name,layout,state,branding);
      if(disposed||request!==generation)return;
      prepared.current={file:new File([blob],exportFilename(name,'pdf'),{type:blob.type}),content:JSON.stringify(state.toJSON()),settings};setReady(true);
     }).catch(reason=>{if(!disposed&&request===generation)setError(reason instanceof Error?reason.message:'Could not prepare the document for sharing.');});

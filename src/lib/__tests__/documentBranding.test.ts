@@ -34,3 +34,15 @@ describe('logo size in a Word header', () => {
     expect(fitLogo(null)).toEqual({ width: 80, height: 40 });
   });
 });
+
+describe('the starter logo of a new profile', () => {
+  it('is never taken for the business’s own logo', async () => {
+    const { isStarterLogo } = await import('../brand/documentLogo');
+    const { newBrandProfile } = await import('../brand/brandProfile');
+    const { normalizeLogo } = await import('../logoStudio');
+    const p = newBrandProfile('Brand 1');
+    expect(isStarterLogo(p.logos.primary)).toBe(true);
+    expect(isStarterLogo({ ...p.logos.primary, design: normalizeLogo({ name: 'Harbour Joinery', tagline: 'Fitted kitchens since 1998' }) })).toBe(false);
+    expect(isStarterLogo({ ...p.logos.primary, sources: { horizontal: { kind: 'png', data: 'data:image/png;base64,AA', width: 10, height: 4, name: 'logo.png' } } })).toBe(false);
+  });
+});

@@ -11,13 +11,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { LexicalEditor } from 'lexical';
+import { $getRoot, type LexicalEditor } from 'lexical';
 import { Check, Download, Eye, FileArchive, FileText, Image as ImageIcon, Mail, RotateCcw, Share2, Trash2, X, AlertTriangle } from 'lucide-react';
 import {
   checkFile, collectDocumentPictures, compressPicture, emailDraftLink, EMAIL_LIMIT_BYTES, extensionForType, formatSize,
   pictureBlob, picturesToPdf, QUALITY, safeFileName, uniqueNames, zipFiles, type FileCheck, type PictureQuality,
 } from '../../lib/sendExport/attachments';
 import { parsePageRange } from '../../lib/pageRange';
+import { unfilledPlaceholders } from '../../lib/placeholders';
 import { downloadBlob } from '../../lib/exportPlainText';
 import { shareFiles, canShareFiles } from '../../lib/sendExport/shareFiles';
 import styles from './SendExportCentre.module.css';
@@ -67,6 +68,7 @@ export function SendExportCentre({ editor, documentName, makePdf, makeDocx, onCl
   const [problems, setProblems] = useState<string[]>([]);
   const [status, setStatus] = useState('');
   const [stale, setStale] = useState(false);
+  const [gaps, setGaps] = useState(() => editor.getEditorState().read(() => unfilledPlaceholders($getRoot().getTextContent())));
   const [preview, setPreview] = useState<{ id: string; urls: string[]; note?: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const preparedState = useRef<string>('');
@@ -76,6 +78,7 @@ export function SendExportCentre({ editor, documentName, makePdf, makeDocx, onCl
   useEffect(() => () => abortRef.current?.abort(), []);
   // Files must hold the latest version: any edit after preparing makes them out of date.
   useEffect(() => editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
+    if (dirtyElements.size || dirtyLeaves.size) setGaps(editorState.read(() => unfilledPlaceholders($getRoot().getTextContent())));
     if (!preparedState.current || (!dirtyElements.size && !dirtyLeaves.size)) return;
     if (JSON.stringify(editorState.toJSON()) !== preparedState.current) setStale(true);
   }), [editor]);
@@ -262,6 +265,13 @@ export function SendExportCentre({ editor, documentName, makePdf, makeDocx, onCl
           </div>
           <button onClick={onClose} disabled={busy} aria-label="Close Send & Export"><X size={18} /></button>
         </header>
+
+        {gaps.total > 0 && (
+          <div className={styles.warning} role="alert" aria-label="Parts still to fill in">
+            <p><AlertTriangle size={16} aria-hidden /> {gaps.total === 1 ? 'One part' : `${gaps.total} parts`} in [brackets] still need{gaps.total === 1 ? 's' : ''} your words before you send this:</p>
+            <ul>{gaps.distinct.slice(0, 6).map(g => <li key={g}>{g}</li>)}{gaps.distinct.length > 6 && <li>and {gaps.distinct.length - 6} more</li>}</ul>
+          </div>
+        )}
 
         <fieldset className={styles.group} disabled={busy}>
           <legend>What to include</legend>

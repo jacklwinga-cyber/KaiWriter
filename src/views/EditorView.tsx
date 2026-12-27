@@ -451,7 +451,7 @@ function EditorLayout({
     window.addEventListener('keydown',onKey);window.addEventListener(OPEN_PRINT_EVENT,onOpen);
     return()=>{window.removeEventListener('keydown',onKey);window.removeEventListener(OPEN_PRINT_EVENT,onOpen);};
   },[]);
-  const makePdf=async()=>{const {editorToPdfBlob}=await import('../lib/documentPdf');return editorToPdfBlob(editor,documentName,{...layoutOptions,pageSize,orientation,margins} as PageLayout);};
+  const makePdf=async()=>{const {editorToPdfBlob}=await import('../lib/documentPdf');return editorToPdfBlob(editor,documentName,{...layoutOptions,pageSize,orientation,margins} as PageLayout,undefined,branding);};
 
   const saveNow=async(quiet=false)=>{
     if(!editor.isEditable()&&(!readOnly||saveStatus==='error'))throw new Error('Resolve the document conflict before saving.');
