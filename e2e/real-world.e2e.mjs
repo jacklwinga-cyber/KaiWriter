@@ -1319,3 +1319,37 @@ test('KaiPresent Story Studio: audience and aim, a storyboard reordered and chec
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiAcademy: search in ordinary words, open a guide, answer the check, finish it, and see feature health', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('region', { name: 'Quick guides' }).waitFor();
+  for (const q of ['delete table', 'remove table', 'get rid of table']) {
+    await page.getByLabel('Search KaiAcademy').fill(q);
+    await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().getByText('Delete a table, rows, columns or cell text').waitFor();
+  }
+  await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().click();
+  await page.getByRole('heading', { name: 'Delete a table, rows, columns or cell text' }).waitFor();
+  await page.getByText('Table Layout tab, then Delete', { exact: false }).waitFor();
+  await page.getByLabel('Delete Table').check();
+  await page.getByText('Not quite.', { exact: false }).waitFor();
+  await page.getByLabel('Clear Cell Text').check();
+  await page.getByText('Correct.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: /Mark as finished \(1 of 1 correct\)/ }).click();
+  await page.getByText('Finished on this device.').waitFor();
+  // Progress survives a reload.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('button', { name: 'Delete a table, rows, columns or cell text (finished)' }).waitFor();
+  await page.getByText('1 of 9 guides finished on this device.').waitFor();
+  await page.getByRole('tab', { name: 'Feature health' }).click();
+  await page.getByLabel('Filter features by status').selectOption('planned');
+  const rows = page.getByRole('tabpanel', { name: 'Feature health' }).locator('tbody tr');
+  assert.equal(await rows.count(), 2);
+  await page.getByRole('tab', { name: 'All courses' }).click();
+  assert.equal(await page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card').count(), 17);  assert.deepEqual(errors, []);
+  await context.close();
+});
