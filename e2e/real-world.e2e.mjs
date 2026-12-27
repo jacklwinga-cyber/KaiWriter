@@ -1918,3 +1918,76 @@ test('Bin clean-up: finds cache, clutter and dead files, shows each, and cleans 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('tables are safe to edit: Backspace and Delete around and inside a table never remove it; selected cells clear and Undo restores them', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const { page } = await openNewDocument(context, 'table-keys');
+  const cells = page.locator('[contenteditable="true"] table td, [contenteditable="true"] table th');
+  await editor(page).click(); await page.keyboard.type('Intro'); await page.keyboard.press('Enter');
+  await insertTable(page, 3, 3);
+  for (let i = 0; i < 9; i++) { await cells.nth(i).click(); await page.keyboard.type(`v${i}`); }
+  await page.waitForTimeout(500);
+  // Backspace in a cell edits only the text.
+  await cells.nth(4).click(); await page.keyboard.press('End'); await page.keyboard.press('Backspace');
+  assert.equal((await cells.nth(4).innerText()).trim(), 'v');
+  await page.keyboard.type('4');
+  // Backspace at the start of an emptied first cell, and Delete at the end of the line above, keep the table.
+  await cells.nth(0).click(); await page.keyboard.press('End'); for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  assert.equal(await count(page, 'table'), 1);
+  await editor(page).locator('p').first().click(); await page.keyboard.press('End'); for (let i = 0; i < 3; i++) await page.keyboard.press('Delete');
+  assert.equal(await count(page, 'table'), 1);
+  assert.match(await editor(page).innerText(), /Intro/);
+  // Shift+click selects a row of cells; Delete clears just those; Undo brings the text back.
+  await cells.nth(3).click(); await page.waitForTimeout(300);
+  await cells.nth(5).click({ modifiers: ['Shift'] }); await page.waitForTimeout(500);
+  await page.keyboard.press('Delete'); await page.waitForTimeout(300);
+  const texts = async () => (await cells.allInnerTexts()).map((s) => s.trim());
+  assert.deepEqual((await texts()).slice(3, 6), ['', '', '']);
+  assert.deepEqual((await texts()).slice(6, 9), ['v6', 'v7', 'v8']);
+  assert.equal(await count(page, 'table'), 1);
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+  assert.deepEqual((await texts()).slice(3, 6), ['v3', 'v4', 'v5']);
+  // Tab in the last cell adds a row, as in Word.
+  await cells.nth(8).click(); await page.waitForTimeout(400); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+  assert.equal(await count(page, 'table tr'), 4);
+  await context.close();
+});
+
+test('a picture resized, rotated and captioned keeps all three after reopening and in the Word file', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+  const { page, id } = await openNewDocument(context, 'picture-format');
+  await editor(page).click(); await page.keyboard.type('Bathroom after.'); await page.keyboard.press('Enter');
+  await addPictures(page, ['diagram.png']);
+  await waitForPictures(page, 1);
+  const img = page.locator('[contenteditable="true"] img').first();
+  await img.click(); await page.waitForTimeout(400);
+  const before = (await img.boundingBox()).width;
+  const handle = await page.locator('[data-handle="se"]').first().boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down();
+  await page.mouse.move(handle.x - 200, handle.y - 150, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(400);
+  const width = Math.round((await img.boundingBox()).width);
+  assert.ok(width < before - 100, `picture got smaller (${before} → ${width})`);
+  await img.click(); await page.getByRole('button', { name: 'Picture Format', exact: true }).click();
+  await page.getByRole('button', { name: /Rotate Right/ }).click();
+  await page.getByRole('button', { name: /Add Caption/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Caption' });
+  await dialog.locator('input:not([type=checkbox]):not([type=radio]), textarea').first().fill('Finished bathroom');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await waitSaved(page); await page.close();
+
+  const again = await context.newPage();
+  await again.goto(`${BASE}/doc/${id}`, { waitUntil: 'networkidle' });
+  await waitForPictures(again, 1); await again.waitForTimeout(500);
+  const node = await again.evaluate(() => { const e = document.querySelector('[contenteditable="true"]').__lexicalEditor; for (const [, n] of e.getEditorState()._nodeMap) if (n.__type === 'image') return { w: n.__width, rot: n.__rotation, cap: n.__caption }; return null; });
+  assert.equal(node.rot, 90);
+  assert.equal(Math.round(node.w), width);
+  assert.match(node.cap, /Finished bathroom/);
+  const centre = await prepareFiles(again, { pdf: false, docx: true });
+  const files = await downloadAll(again, centre);
+  const { xml } = await docxParts(byExt(files, '.docx'));
+  const extent = xml.match(/<wp:extent cx="(\d+)"/);
+  assert.equal(Math.round(Number(extent[1]) / 9525), width, 'same width in Word');
+  assert.match(xml, /<a:xfrm[^>]*rot="5400000"/, 'rotated 90° in Word');
+  assert.match(xml, /Finished bathroom/, 'caption in Word');
+  await context.close();
+});
