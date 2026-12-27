@@ -1409,3 +1409,61 @@ test('after a pasted table there is always a line below to click into, so a seco
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Bin clean-up: finds cache, clutter and dead files, shows each, and cleans only what is ticked after a confirmation', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.evaluate(async () => {
+    const DAY = 86400000, now = Date.now();
+    const text = (t) => JSON.stringify({ root: { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'text', text: t }] }] } });
+    const blank = JSON.stringify({ root: { type: 'root', children: [{ type: 'paragraph', children: [] }] } });
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('kaiwriter'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    await new Promise((res) => {
+      const tx = db.transaction(['documents', 'versions'], 'readwrite');
+      const d = tx.objectStore('documents');
+      d.put({ id: 'kq', name: 'Kitchen quote', content: text('£4,200 for the units'), lastModified: now - 90 * DAY, revision: 1 });
+      d.put({ id: 'bl', name: 'Untitled Document', content: blank, lastModified: now - 3 * DAY, revision: 1 });
+      d.put({ id: 'od', name: 'Old draft', content: text('draft'), lastModified: now - 60 * DAY, deletedAt: now - 45 * DAY, revision: 1 });
+      d.put({ id: 'br', name: 'Broken file', content: '{"root": {"chil', lastModified: now - 5 * DAY, revision: 1 });
+      tx.objectStore('versions').put({ id: 'v1', documentId: 'gone', createdAt: now, content: 'x' });
+      tx.oncomplete = res;
+    });
+    db.close();
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Trash/ }).first().click();
+  const panel = page.getByRole('region', { name: 'Clean up' });
+  await panel.getByRole('button', { name: 'Check for cache, clutter and dead files' }).click();
+  await panel.getByText('Old draft').waitFor();
+  const text = await panel.innerText();
+  assert.match(text, /Clutter \(2\)/);
+  assert.match(text, /Dead files \(2\)/);
+  assert.doesNotMatch(text, /Kitchen quote/);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bin-clean.png` });
+  // Nothing in clutter or dead files is ticked until the person ticks it.
+  assert.equal(await panel.getByRole('checkbox', { name: /Untitled Document/ }).isChecked(), false);
+  await panel.getByRole('checkbox', { name: /Untitled Document/ }).check();
+  await panel.getByRole('checkbox', { name: /saved version/ }).check();
+  // Saying no to the confirmation changes nothing.
+  page.once('dialog', (d) => d.dismiss());
+  await panel.getByRole('button', { name: /^Clean up \d+ selected$/ }).click();
+  assert.match(await panel.innerText(), /Untitled Document/);
+  let confirmText = '';
+  page.once('dialog', (d) => { confirmText = d.message(); d.accept(); });
+  await panel.getByRole('button', { name: /^Clean up \d+ selected$/ }).click();
+  await panel.getByText(/^Cleaned \d+ items?\.$/).waitFor();
+  assert.match(confirmText, /Untitled Document \(to the bin\)/);
+  assert.match(confirmText, /removed for good/);
+  // The blank document is in the bin, restorable; the real document is untouched.
+  await page.getByText('Untitled Document', { exact: true }).last().waitFor();
+  const after = await panel.innerText();
+  assert.doesNotMatch(after, /saved version/);
+  assert.match(after, /Old draft/);
+  await page.getByRole('button', { name: /^Recents/ }).first().click();
+  await page.getByText('Kitchen quote').first().waitFor();
+  assert.ok(await page.evaluate(async () => { const db = await new Promise((res) => { const r = indexedDB.open('kaiwriter'); r.onsuccess = () => res(r.result); }); const d = await new Promise((res) => { const r = db.transaction('documents').objectStore('documents').get('kq'); r.onsuccess = () => res(r.result); }); db.close(); return d && !d.deletedAt && /4,200/.test(d.content); }));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
