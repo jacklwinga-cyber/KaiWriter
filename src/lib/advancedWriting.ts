@@ -10,7 +10,7 @@ export function saveAdvancedPreferences(p:AdvancedPreferences){localStorage.setI
 export interface DictionaryAddon {id:string;name:string;language:string;enabled:boolean;words:string[];synonyms:Record<string,string[]>;replacements:{from:string;to:string;message:string}[]}
 const validWord=(word:unknown):word is string=>typeof word==='string'&&/^[\p{L}'’-]{1,60}$/u.test(word);
 /** KaiLexicon word packs (ids starting kailexicon-) are checked when installed and may be larger than a person's own add-on. */
-const PACK_LIMITS={bytes:1500000,words:60000};
+export const PACK_LIMITS={bytes:1500000,words:60000};
 export function parseDictionaryAddon(content:string,name='My dictionary',limits={bytes:500000,words:10000}):DictionaryAddon{
  content=content.replace(/^\uFEFF/,'');
  if(new TextEncoder().encode(content).length>limits.bytes)throw new Error(`Choose a dictionary smaller than ${Math.round(limits.bytes/1000)} KB.`);

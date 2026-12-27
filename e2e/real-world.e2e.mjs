@@ -1918,3 +1918,54 @@ test('Bin clean-up: finds cache, clutter and dead files, shows each, and cleans 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('workspace backup: a presentation and a document go into the backup file and come back in an empty workspace', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const { page: doc } = await openNewDocument(context, 'Backup letter');
+  await editor(doc).type('Dear Mrs Patel, please find the kitchen quotation attached.');
+  await waitSaved(doc);
+  await doc.close();
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('Patel kitchen proposal');
+  await page.getByLabel(/Key message/).fill('A kitchen that fits how your family cooks');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  const slides = await page.locator('.kw-kp-item').count();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByTitle('Settings').first().click();
+  await page.getByText('What a backup includes').click();
+  assert.match(await page.getByText(/^Included:/).innerText(), /Presentations/);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup (unencrypted)' }).click()]);
+  const path = f('workspace-backup.json');
+  await download.saveAs(path);
+  assert.match(await page.getByRole('status').filter({ hasText: 'Backup saved' }).first().innerText(), /1 document, 1 presentation/);
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(saved.version, 3);
+  assert.equal(saved.brand.presentations.length, 1);
+
+  // A brand-new, empty browser profile: nothing from the first one is on this "device".
+  const fresh = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const target = await fresh.newPage();
+  target.on('pageerror', (e) => errors.push(e.message));
+  await target.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await target.getByTitle('Settings').first().click();
+  await target.locator('input[type=file][accept=".json,.kwbackup"]').setInputFiles(path);
+  await target.getByRole('status').filter({ hasText: 'Restored' }).first().waitFor({ timeout: 20000 });
+  assert.match(await target.getByRole('status').filter({ hasText: 'Restored' }).first().innerText(), /Restored 1 documents and 1 presentations as new copies\.$/);
+  await target.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await target.getByRole('button', { name: 'Open Patel kitchen proposal (restored)' }).click();
+  await target.waitForURL(/\/present\//);
+  await target.locator('.kw-kp-item').nth(slides - 1).waitFor();
+  assert.equal(await target.locator('.kw-kp-item').count(), slides);
+  assert.deepEqual(errors, []);
+  await fresh.close();
+  await context.close();
+});
