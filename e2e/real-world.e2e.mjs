@@ -1337,11 +1337,11 @@ test('KaiPresent template library: search in ordinary words, filter, preview, fa
   await lib.getByLabel('Search templates').fill('programme of work');
   assert.ok(await lib.getByRole('button', { name: /Use the Gantt chart template/ }).count());
   await lib.getByRole('button', { name: 'Clear' }).click();
-  await lib.getByLabel('Collection').selectOption('Personal and community');
+  await lib.getByLabel('Filter templates by collection').selectOption('Personal and community');
   const n = await cards.count();
   assert.ok(n >= 6);
   assert.match(await lib.getByRole('status').innerText(), new RegExp(`${n} templates found`));
-  await lib.getByLabel('Collection').selectOption('');
+  await lib.getByLabel('Filter templates by collection').selectOption('');
   // Favourite one, and it survives a reload.
   await lib.getByRole('button', { name: 'Add Charity fundraiser to favourites' }).click();
   await page.reload({ waitUntil: 'networkidle' });

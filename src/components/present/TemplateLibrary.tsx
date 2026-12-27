@@ -62,19 +62,19 @@ export function TemplateLibrary({ size, fit, onUse }: Props) {
       <div className="kw-kp-tpl-filters">
         <input type="search" value={f.query ?? ''} onChange={(e) => set('query', e.target.value)} aria-label="Search templates"
           placeholder="Search or describe your presentation, e.g. quote for a bathroom refit" />
-        <select aria-label="Collection" value={f.collection ?? ''} onChange={(e) => set('collection', e.target.value)}>
+        <select aria-label="Filter templates by collection" value={f.collection ?? ''} onChange={(e) => set('collection', e.target.value)}>
           <option value="">All collections</option>{TEMPLATE_COLLECTIONS.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <select aria-label="Audience" value={f.audience ?? ''} onChange={(e) => set('audience', e.target.value)}>
+        <select aria-label="Filter templates by audience" value={f.audience ?? ''} onChange={(e) => set('audience', e.target.value)}>
           <option value="">Any audience</option>{AUDIENCES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
-        <select aria-label="Style" value={f.style ?? ''} onChange={(e) => set('style', e.target.value)}>
+        <select aria-label="Filter templates by style" value={f.style ?? ''} onChange={(e) => set('style', e.target.value)}>
           <option value="">Any style</option>{TEMPLATE_STYLES.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <select aria-label="Colours" value={f.theme ?? ''} onChange={(e) => set('theme', e.target.value)}>
+        <select aria-label="Filter templates by colours" value={f.theme ?? ''} onChange={(e) => set('theme', e.target.value)}>
           <option value="">Any colours</option>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-        <select aria-label="Length" value={f.length ?? ''} onChange={(e) => set('length', e.target.value)}>
+        <select aria-label="Filter templates by length" value={f.length ?? ''} onChange={(e) => set('length', e.target.value)}>
           <option value="">Any length</option><option value="short">Up to 5 slides</option><option value="medium">6 or 7 slides</option><option value="long">8 slides or more</option>
         </select>
         <label className="kw-kp-tpl-fav"><input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} /> Favourites only</label>
