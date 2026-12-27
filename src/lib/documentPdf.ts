@@ -5,6 +5,7 @@ import {DEFAULT_PAGE_LAYOUT,pageDimensions} from './pageLayout';
 import {addHeadingBookmarks,addScriptFontIfNeeded,addUnicodeFontIfNeeded,collectTextLayer,drawTextLayerPage,type TextLayer} from './pdfTextLayer';
 import {fillFields,formatPageNumber,pageHeaderFooter,splitParts,todayText} from './headerFooter';
 import {normalizeSectionSettings,normalizeSectionStart,pageNumbers,sectionLayouts,type SectionBreakInfo} from './sections';
+import {DEFAULT_BRAND_COLOR,hasBranding,type DocumentBranding} from './branding';
 /** Render a separate, inert document, leaving the live editor and its selection untouched. */
 export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,signal?:AbortSignal):Promise<Blob>{
  const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
@@ -46,11 +47,22 @@ export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=D
   canvas.width=canvas.height=page.width=page.height=0;return pdf.output('blob');
  }finally{frame.remove();}
 }
-export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,state:EditorState=editor.getEditorState()){
+export async function editorToPdfBlob(editor:LexicalEditor,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,state:EditorState=editor.getEditorState(),branding?:DocumentBranding){
  const {$generateHtmlFromNodes}=await import('@lexical/html');const {sanitizeDocumentHtml}=await import('./importDocument');
  const {withNotesHtml}=await import('../components/editor/references/notesHtml');
  const html=withTableLooks(withNotesHtml(state.read(()=>sanitizeDocumentHtml($generateHtmlFromNodes(editor)),{editor}),editor),editor);
- return htmlToPdfBlob(html,title,layout);
+ return htmlToPdfBlob(brandHeaderHtml(branding)+html,title,layout);
+}
+
+const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+/** The document's branding at the top of the first page, as the editor shows it above the text and Word puts it in the header. */
+export function brandHeaderHtml(branding?:DocumentBranding|null):string{
+ if(!hasBranding(branding))return '';
+ const colour=/^#[0-9a-f]{6}$/i.test(branding!.primaryColor??'')?branding!.primaryColor!:DEFAULT_BRAND_COLOR;
+ const logo=branding!.logoDataUrl&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(branding!.logoDataUrl)?`<img src="${branding!.logoDataUrl}" alt="" style="max-height:48px;max-width:180px;object-fit:contain">`:'';
+ const name=branding!.companyName?.trim()?`<div style="font-weight:700;font-size:18px;color:${colour}">${escapeHtml(branding!.companyName.trim())}</div>`:'';
+ const line=branding!.headerText?.trim()?`<div style="font-size:12px;color:#43586c">${escapeHtml(branding!.headerText.trim())}</div>`:'';
+ return `<div data-kw-brand="true" style="display:flex;align-items:center;gap:14px;padding:0 0 10px;margin:0 0 18px;border-bottom:2px solid ${colour}">${logo}<div>${name}${line}</div></div>`;
 }
 
 /** Cell styles the editor paints (table style, banding, borders, margins, text direction). */
@@ -102,6 +114,14 @@ export function paginate(article:HTMLElement,pageHeight:number,marginTop:number,
   }
   const pageTop=page*pageHeight+marginTop,limit=(page+1)*pageHeight-marginBottom;
   const table=child.matches('table')?child as HTMLTableElement:child.querySelector('table');
+  // A heading keeps with the start of what follows it (Word's "keep with next"): never last on a page.
+  const next=/^H[1-6]$/.test(child.tagName)?child.nextElementSibling:null;
+  if(next&&!(page>0&&top<pageTop)){
+   const nextTable=next.matches('table')?next as HTMLTableElement:null;
+   const lead=nextTable?Math.min(next.getBoundingClientRect().height,Array.from(nextTable.rows).slice(0,2).reduce((h,r)=>h+r.getBoundingClientRect().height,0)):Math.min(next.getBoundingClientRect().height,60);
+   const gap=next.getBoundingClientRect().top-box.bottom;
+   if(bottom<=limit&&bottom+gap+lead>limit&&bottom-top+gap+lead<=usable){spacer(child,(page+1)*pageHeight+marginTop-top);continue;}
+  }
   if(page>0&&top<pageTop)spacer(child,pageTop-top);
   else if(bottom>limit&&bottom-top<=usable)spacer(child,(page+1)*pageHeight+marginTop-top);
   // A table taller than the room left breaks between its rows, inside the margins.

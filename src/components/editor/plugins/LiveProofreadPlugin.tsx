@@ -11,6 +11,8 @@ import {
 } from '../../../lib/plainTextMap';
 import { analyzeWriting, type WritingIssue } from '../../../lib/writingAssist';
 import { loadWritingPreferences, saveWritingPreferences } from '../../../lib/writingPreferences';
+import { loadDictionaryAddons, saveDictionaryAddons } from '../../../lib/advancedWriting';
+import { packForWord, withSubjectPack, type SubjectPackId } from '../../../lib/subjectPacks';
 import { clearHighlights, LIVE_HIGHLIGHTS, onScrollRepaint, paintHighlights, supportsHighlights } from '../proofreadHighlights';
 import { liveIssueAt, liveIssueKey, liveUnderlineIssues, LIVE_PROOFREAD_DELAY_MS } from './liveProofreadIssues';
 import styles from '../Editor.module.css';
@@ -29,6 +31,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const issuesRef = useRef<WritingIssue[]>([]);
   const ignoredRef = useRef<Set<string>>(new Set());
   const [card, setCard] = useState<Card | null>(null);
+  const [pack, setPack] = useState<{ word: string; id: SubjectPackId; name: string } | null>(null);
   const active = enabled && supportsHighlights();
 
   // Spelling paints red; grammar and punctuation paint blue (the "style" set), as in Word.
@@ -117,6 +120,15 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     return () => window.removeEventListener('keydown', onKey);
   }, [card]);
 
+  // A trade or subject word: offer the word pack that knows it, as well as Add to dictionary.
+  useEffect(() => {
+    if (!card || card.issue.kind !== 'spelling') return;
+    let live = true;
+    const word = card.issue.original;
+    void packForWord(word, loadDictionaryAddons()).then((p) => { if (live) setPack(p ? { word, id: p.id, name: p.name } : null); });
+    return () => { live = false; };
+  }, [card]);
+
   if (!card || !active) return null;
   const { issue } = card;
   const close = () => { setCard(null); editor.focus(); };
@@ -141,6 +153,12 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     } catch { /* dictionary full: the card just closes */ }
     close();
   };
+  const addPack = async (id: SubjectPackId) => {
+    try { saveDictionaryAddons(await withSubjectPack(loadDictionaryAddons(), id)); } catch { /* storage full or offline: the card just closes */ }
+    setPack(null);
+    close();
+  };
+  const offer = pack && pack.word === issue.original ? pack : null;
   const canAdd = issue.kind === 'spelling' && /^[\p{L}'’-]{1,60}$/u.test(issue.original);
 
   return createPortal(
@@ -158,6 +176,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
         {!issue.suggestions.length && <span className={styles.liveCardNone}>No suggestions</span>}
         <button type="button" onClick={ignore}>Ignore</button>
         {canAdd && <button type="button" onClick={addWord}>Add to dictionary</button>}
+        {offer && <button type="button" onClick={() => void addPack(offer.id)}>Add {offer.name} words</button>}
       </div>
     </div>,
     document.body,

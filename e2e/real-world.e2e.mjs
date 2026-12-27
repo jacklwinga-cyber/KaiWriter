@@ -23,7 +23,9 @@ before(async () => {
     try { if ((await fetch(BASE)).ok) break; } catch { /* not up yet */ }
     await new Promise(r => setTimeout(r, 500));
   }
-  browser = await chromium.launch();
+  // A UTF-8 locale, as on people's own computers: without one, Chromium on Linux saves any download
+  // whose name has a non-ASCII character (Café, –, ’) as "download".
+  browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
   // Real photographs are large: make four 4000 × 3000 camera-sized JPEGs plus PNG, WebP and GIF files.
   const page = await browser.newPage();
   await page.goto(BASE);
@@ -2414,6 +2416,297 @@ test('KaiStudio vectors: two shapes united into one, then SVG and PDF exports th
     assert.ok(a > 0.05 && b > 0.05, `LibreOffice drew the shape (SVG ${a.toFixed(3)}, PDF ${b.toFixed(3)})`);
     assert.ok(Math.abs(a - b) / Math.max(a, b) < 0.15, `same shape in both files (SVG ${a.toFixed(3)}, PDF ${b.toFixed(3)})`);
   }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Quotation to proposal: a KaiInvoice quotation opens as a branded proposal with its exact figures, photographs, proofreading, PDF and Word files, a warning for unfilled parts, and a backup that brings it back', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const times = {}; let t0 = Date.now(); const lap = (step) => { times[step] = Date.now() - t0; t0 = Date.now(); };
+  // DEMONSTRATION DATA: a made-up customer and prices, as KaiInvoice's "Send to KaiPresent" writes them.
+  const quote = {
+    format: 'kaihub-quote', version: 1, createdAt: 1, createdBy: 'KaiInvoice', kind: 'estimate', reference: 'DEMO-0042',
+    date: '2027-01-04', validUntil: '2027-02-03', currency: 'GBP', title: 'Kitchen rewire and new lighting (demo)',
+    description: 'Rewire the kitchen to current regulations.\nFit six LED downlights and under-cabinet lighting.', notes: '50% deposit to book, balance on completion.',
+    company: { name: 'Demo Electrical Ltd', address: '1 Example Road\nBristol BS1 1AA', phone: '0117 000 0000', email: 'demo@example.com', website: '', vatNumber: 'GB000000000' },
+    customer: { name: 'Mrs A. Example (demo)', address: '2 Sample Street\nBristol BS2 2BB', phone: '', email: '', website: '', vatNumber: '' },
+    lines: [
+      { description: 'Labour: rewire kitchen', detail: '2 electricians, 2 days', category: 'labour', quantity: 1, unitPence: 96000, amountPence: 96000 },
+      { description: 'LED downlights', detail: 'IP65, 4000 K', category: 'parts', quantity: 6, unitPence: 1833, amountPence: 10998 },
+    ],
+    totals: { subtotalPence: 106998, vatRate: 20, vatPence: 21400, cisRate: null, cisPence: 0, totalPence: 128398, depositPence: 64199 },
+  };
+  const FIGURES = ['£960.00', '£18.33', '£109.98', '£1,069.98', '£214.00', '£1,283.98', '£641.99'];
+  const quotePath = f('Estimate-DEMO-0042.kaiquote.json');
+  writeFileSync(quotePath, JSON.stringify(quote));
+
+  // The business's brand profile (made once, used on every document).
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page.getByLabel('Profile name').fill('Demo Electrical');
+  await page.getByLabel('Trading name').fill('Demo Electrical Ltd');
+  await page.getByLabel('Phone').fill('0117 000 0000');
+  await page.waitForTimeout(800);
+  lap('brand profile');
+
+  // 1–2. The approved quotation opens from the dashboard as a proposal.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(quotePath);
+  await page.waitForURL(/\/doc\//, { timeout: 30000 });
+  await editor(page).getByText('Proposal: Kitchen rewire and new lighting (demo)').waitFor();
+  const opened = await editor(page).innerText();
+  for (const fig of FIGURES) assert.ok(opened.includes(fig), `the quotation's own figure ${fig}`);
+  assert.match(opened, /VAT at 20%/);
+  assert.match(opened, /These figures come exactly from estimate DEMO-0042 in KaiInvoice/);
+  assert.equal(await editor(page).locator('table').count(), 1, 'one costs table');
+  const costs = editor(page).locator('table');
+  const tw = await costs.evaluate((t) => ({ table: t.getBoundingClientRect().width, amount: t.rows[1].cells[3].getBoundingClientRect().width }));
+  assert.ok(tw.table > 450 && tw.amount > 90, `the costs table is page-wide and the amounts fit: ${JSON.stringify(tw)}`);
+  if (process.env.KW_E2E_SHOTS) { await costs.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(process.env.KW_E2E_SHOTS, 'proposal-costs.png') }); }
+  lap('open quotation');
+
+  // 3. Branding from the profile.
+  await page.getByRole('button', { name: 'Layout', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Document branding' }).click();
+  const brand = page.getByRole('dialog', { name: 'Document branding' });
+  await brand.getByLabel('Use a brand profile').selectOption({ label: 'Demo Electrical' });
+  await brand.getByText(/^Filled in from Demo Electrical\./).waitFor({ timeout: 15000 });
+  assert.equal(await brand.getByAltText('Logo preview').count(), 0, 'no made-up logo: this profile has none of its own');
+  await brand.getByRole('button', { name: 'Save branding' }).click();
+  lap('branding');
+
+  // Send and export warns about the parts still in [brackets].
+  await page.getByRole('button', { name: 'Send and export' }).click();
+  const gaps = page.getByRole('alert', { name: 'Parts still to fill in' });
+  await gaps.waitFor();
+  assert.match(await gaps.innerText(), /3 parts in \[brackets\] still need your words/);
+  assert.deepEqual(await gaps.locator('li').allInnerTexts(), ['[Add site photographs: Insert ▸ Pictures]', '[Add materials, finishes and measurements]', '[Explain how the customer accepts this proposal]']);
+  await page.getByRole('button', { name: 'Close Send & Export' }).click();
+
+  // 4–5. Photographs, specification and next steps replace the placeholders.
+  const replace = async (placeholder, words) => {
+    await editor(page).getByText(placeholder, { exact: true }).click();
+    await page.keyboard.press('Home'); await page.keyboard.press('Shift+End');
+    await page.keyboard.type(words);
+  };
+  await replace('[Add site photographs: Insert ▸ Pictures]', 'Photographs from the survey visit:');
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await addPictures(page, ['photo1.jpg', 'photo2.jpg']);
+  await waitForPictures(page, 2);
+  await replace('[Add materials, finishes and measurements]', 'Cable: 2.5 mm² twin and earth. Consumer unit: 10-way RCBO board.');
+  await replace('[Explain how the customer accepts this proposal]', 'Please sign and return this proposal to book the work; we look forward to your responce.');
+  lap('photos and words');
+
+  // 6. KaiProofread: the trade word "downlights" from the quotation is offered its word pack in one tap,
+  // and the real misspelling in the new words is fixed. Nothing in the figures is marked.
+  const marked = () => page.evaluate(() => [...(CSS.highlights.get('kw-live-error') ?? [])].map((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset)));
+  const clickWord = async (word) => {
+    const at = await page.evaluate((w) => { const t = document.createTreeWalker(document.querySelector('[contenteditable="true"]'), NodeFilter.SHOW_TEXT); let n; while ((n = t.nextNode())) { const i = n.textContent.indexOf(w); if (i >= 0) { n.parentElement.scrollIntoView({ block: 'center' }); const r = document.createRange(); r.setStart(n, i + 2); r.setEnd(n, i + 3); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } return null; }, word);
+    await page.mouse.click(at.x, at.y);
+    return page.getByRole('dialog', { name: 'Spelling and grammar suggestion' });
+  };
+  await page.waitForFunction(() => [...(CSS.highlights.get('kw-live-error') ?? [])].some((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset) === 'responce'), null, { timeout: 20000 });
+  assert.deepEqual((await marked()).sort(), ['downlights', 'responce'], 'only the trade word and the real misspelling are marked');
+  await (await clickWord('downlights')).getByRole('button', { name: 'Add Building and electrical words' }).click();
+  await page.waitForFunction(() => ![...(CSS.highlights.get('kw-live-error') ?? [])].some((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset) === 'downlights'), null, { timeout: 20000 });
+  await (await clickWord('responce')).getByRole('button', { name: 'response', exact: true }).click();
+  assert.match(await editor(page).innerText(), /we look forward to your response/);
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) === 0, null, { timeout: 20000 });
+  await waitSaved(page);
+  lap('proofread');
+
+  // 8–9, 11. PDF and Word files prepared for e-mail, with no unfilled parts left.
+  const centre = await prepareFiles(page, { pdf: true, docx: true });
+  assert.equal(await page.getByRole('alert', { name: 'Parts still to fill in' }).count(), 0, 'no warning once everything is filled in');
+  const out = await downloadAll(page, centre);
+  const pdf = byExt(out, '.pdf'), docx = byExt(out, '.docx');
+  assert.ok(pdf && docx, `both files: ${Object.keys(out)}`);
+  const read = await pdfRead(pdf);
+  const flat = read.text.replace(/\s+/g, ' ');
+  for (const fig of FIGURES) assert.ok(flat.includes(fig), `PDF shows ${fig}`);
+  assert.ok(flat.includes('Demo Electrical Ltd'), 'PDF carries the company name');
+  assert.ok(!/\[[A-Z][^\]]{2,}\]/.test(flat), 'no [placeholders] in the PDF');
+  assert.ok(pdfFacts(pdf).images >= 2, 'the photographs are in the PDF');
+  const pages = read.text.split('\n');
+  assert.match(pages[0], /^\s*Demo Electrical Ltd/, 'the branding heads the first page of the PDF');
+  const costsPage = pages.find((p) => /\bCosts\b/.test(p));
+  assert.match(costsPage, /Unit price/, 'the Costs heading stays on the page with its table');
+  const word = await docxParts(docx);
+  assert.equal(word.tables, 1); assert.ok(word.drawings >= 2, `photographs in Word: ${word.drawings}`);
+  const wordText = word.xml.replace(/<[^>]+>/g, '');
+  for (const fig of FIGURES) assert.ok(wordText.includes(fig), `Word shows ${fig}`);
+  if (process.env.KW_E2E_SHOTS) { writeFileSync(join(process.env.KW_E2E_SHOTS, 'proposal.pdf'), pdf); writeFileSync(join(process.env.KW_E2E_SHOTS, 'proposal.docx'), docx); }
+  await page.getByRole('button', { name: 'Close Send & Export' }).click();
+  lap('PDF and Word');
+
+  // 12–13. Backed up, then restored on an empty device: the proposal comes back with its figures, photographs and branding.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByTitle('Settings').first().click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup (unencrypted)' }).click()]);
+  const backupPath = f('proposal-backup.json');
+  await file.saveAs(backupPath);
+  if (process.env.KW_E2E_SHOTS) writeFileSync(join(process.env.KW_E2E_SHOTS, 'proposal-backup.json'), readFileSync(backupPath));
+  const fresh = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const target = await fresh.newPage();
+  target.on('pageerror', (e) => errors.push(e.message));
+  await target.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await target.getByTitle('Settings').first().click();
+  await target.locator('input[type=file][accept=".json,.kwbackup"]').setInputFiles(backupPath);
+  await target.getByRole('status').filter({ hasText: 'Restored' }).first().waitFor({ timeout: 20000 });
+  await target.keyboard.press('Escape');
+  await target.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await target.getByText('Proposal – Kitchen rewire and new lighting (demo)').first().click();
+  await target.waitForURL(/\/doc\//);
+  await editor(target).getByText('we look forward to your response', { exact: false }).waitFor({ timeout: 20000 });
+  const back = await editor(target).innerText();
+  for (const fig of FIGURES) assert.ok(back.includes(fig), `restored ${fig}`);
+  await waitForPictures(target, 2);
+  assert.equal(await editor(target).locator('img').count(), 2, 'the photographs came back');
+  await target.getByText('Demo Electrical Ltd').first().waitFor();
+  lap('backup and restore');
+
+  console.log('quotation-to-proposal step times (ms):', JSON.stringify(times));
+  assert.deepEqual(errors, []);
+  await fresh.close();
+  await context.close();
+});
+
+test('A scanned survey becomes an editable technical report: the text is recognised, every measurement comes through exactly, nothing in it is marked as misspelt, and Word keeps it', async () => {
+  const { PDFDocument } = require('pdf-lib');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const t0 = Date.now();
+  const LINES = ['Site survey: Flat 2, 14 Mill Lane', 'Kitchen 4.2 m by 3.1 m, ceiling height 2.4 m.', 'Cooker circuit 32 A radial in 6 mm cable.', 'Ring final 2.5 mm cable, 18 sockets.', 'Earth loop impedance 0.42 ohms.'];
+  await page.setContent(`<body style="margin:0;background:#fff"><div id="s" style="width:1240px;height:1754px;padding:140px;box-sizing:border-box;font:46px Arial,sans-serif;line-height:1.6;color:#111">${LINES.join('<br>')}</div></body>`);
+  const scan = await page.locator('#s').screenshot({ type: 'png' });
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]).drawImage(await doc.embedPng(scan), { x: 0, y: 0, width: 595, height: 842 });
+  const pdfPath = f('mill-lane-survey.pdf');
+  writeFileSync(pdfPath, await doc.save());
+
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(pdfPath);
+  const reader = page.getByRole('dialog', { name: 'Local file reader' });
+  await reader.waitFor();
+  await reader.getByRole('button', { name: 'Edit / OCR' }).click();
+  await page.getByRole('button', { name: 'Extract editable text' }).click();
+  const open = page.getByRole('button', { name: 'Open editable copy' });
+  await page.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Open editable copy'); return b && !b.disabled; }, null, { timeout: 180000 });
+  await open.click();
+  await page.waitForURL(/\/doc\//, { timeout: 30000 });
+  await editor(page).getByText('Mill Lane', { exact: false }).first().waitFor({ timeout: 30000 });
+  const text = (await editor(page).innerText()).replace(/\s+/g, ' ');
+  for (const m of ['4.2 m', '3.1 m', '2.4 m', '32 A', '6 mm', '2.5 mm', '18 sockets', '0.42 ohms']) assert.ok(text.includes(m), `the measurement ${m} came through exactly: ${text.slice(0, 300)}`);
+  const ocrSeconds = (Date.now() - t0) / 1000;
+
+  // KaiProofread leaves measurements and units alone.
+  await page.waitForTimeout(4000);
+  const flagged = await page.evaluate(() => [...(CSS.highlights.get('kw-live-error') ?? [])].map((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset)));
+  assert.deepEqual(flagged.filter((w) => /\d|^(mm|m|A|ohms)$/.test(w)), [], `no measurement marked: ${flagged}`);
+
+  // Word keeps every figure.
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'File', exact: true }).first().click();
+  const download = page.waitForEvent('download');
+  await page.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+  const word = (await docxParts(readFileSync(await (await download).path()))).xml.replace(/<[^>]+>/g, '');
+  for (const m of ['4.2 m', '32 A', '2.5 mm', '0.42 ohms']) assert.ok(word.includes(m), `Word keeps ${m}`);
+  console.log(`scanned survey to editable report: ${ocrSeconds.toFixed(1)} s to recognise and open; flagged words: ${JSON.stringify(flagged)}`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('One company logo reused on three documents: each Word file carries the same logo, at its own shape', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  // The business's own logo file: a wide PNG, 600 × 150.
+  await page.setContent('<canvas id="c" width="600" height="150"></canvas>');
+  const png = Buffer.from((await page.evaluate(() => { const c = document.getElementById('c'); const x = c.getContext('2d'); x.fillStyle = '#0b5'; x.fillRect(0, 0, 150, 150); x.fillStyle = '#123'; x.font = 'bold 90px Arial'; x.fillText('ACME', 170, 110); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  const logoPath = f('acme-logo.png'); writeFileSync(logoPath, png);
+
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page.getByLabel('Profile name').fill('Acme Electrical');
+  await page.getByLabel('Trading name').fill('Acme Electrical Ltd');
+  await page.getByRole('tab', { name: 'Logos', exact: true }).or(page.getByRole('button', { name: 'Logos', exact: true })).first().click();
+  await page.locator('.kw-brand-logo-table input[type=file]').first().setInputFiles(logoPath);
+  await page.locator('.kw-brand-logo-table img').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+
+  const logos = [];
+  for (const name of ['Letter', 'Quotation cover', 'Report']) {
+    const { page: doc } = await openNewDocument(context, name);
+    doc.on('pageerror', (e) => errors.push(e.message));
+    await toEnd(doc); await doc.keyboard.type(`${name} for Mr Hughes.`);
+    await doc.getByRole('button', { name: 'Layout', exact: true }).first().click();
+    await doc.getByRole('button', { name: 'Document branding' }).click();
+    const dialog = doc.getByRole('dialog', { name: 'Document branding' });
+    await dialog.getByLabel('Use a brand profile').selectOption({ label: 'Acme Electrical' });
+    await dialog.getByText(/^Filled in from Acme Electrical\./).waitFor({ timeout: 15000 });
+    await dialog.getByAltText('Logo preview').waitFor();
+    await dialog.getByRole('button', { name: 'Save branding' }).click();
+    await waitSaved(doc);
+    await doc.getByRole('button', { name: 'File', exact: true }).first().click();
+    const download = doc.waitForEvent('download');
+    await doc.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+    const zip = await JSZip.loadAsync(readFileSync(await (await download).path()));
+    const headers = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
+    const header = headers.find((h) => h.includes('Acme Electrical Ltd'));
+    assert.ok(header, `${name}: the company name is in the Word header`);
+    const ext = header.match(/<wp:extent cx="(\d+)" cy="(\d+)"/);
+    assert.ok(ext, `${name}: the logo is in the Word header`);
+    const media = Object.keys(zip.files).filter((n) => n.startsWith('word/media/') && !zip.files[n].dir);
+    const bytes = await Promise.all(media.map((n) => zip.file(n).async('nodebuffer')));
+    logos.push({ ratio: Number(ext[1]) / Number(ext[2]), sizes: bytes.map((b) => b.length).sort() });
+    await doc.close();
+  }
+  for (const l of logos) assert.ok(Math.abs(l.ratio - 4) / 4 < 0.08, `logo keeps its 4:1 shape: ${l.ratio.toFixed(2)}`);
+  assert.deepEqual(logos[1].sizes, logos[0].sizes); assert.deepEqual(logos[2].sizes, logos[0].sizes);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Documents made in Microsoft Word open through Open with all their words, and save back to Word without losing any', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const wordsOf = (xml) => new Set(xml.replace(/<w:del\b[\s\S]*?<\/w:del>/g, '').replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:(?:tab|br|cr)\b[^>]*\/>|<\/w:p>/g, ' ')
+    .replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").toLowerCase().split(/[\s\u00a0]+/).filter((w) => /\p{L}/u.test(w)));
+  const report = [];
+  for (const name of ['IllustrativeCases.docx', 'footnotes.docx', 'TestTableCellAlign.docx']) {
+    const file = join(process.cwd(), 'src/lib/__tests__/fixtures/docx/genuine-word', name);
+    const original = wordsOf(await (await JSZip.loadAsync(readFileSync(file))).file('word/document.xml').async('string'));
+    const t0 = Date.now();
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+    await chooser.setFiles(file);
+    await page.waitForURL(/\/doc\//, { timeout: 60000 });
+    await editor(page).waitFor();
+    await page.waitForTimeout(1500);
+    const seconds = (Date.now() - t0) / 1000;
+    const shownText = (await editor(page).innerText()).toLowerCase();
+    const shown = new Set(shownText.split(/[\s\u00a0]+/).filter((w) => /\p{L}/u.test(w)));
+    const missingOpen = [...original].filter((w) => !shown.has(w) && !shownText.includes(w));
+    await page.getByRole('button', { name: 'File', exact: true }).first().click();
+    const download = page.waitForEvent('download');
+    await page.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+    const saved = wordsOf((await docxParts(readFileSync(await (await download).path()))).xml);
+    const missingSaved = [...original].filter((w) => !saved.has(w));
+    report.push({ name, words: original.size, seconds, missingOpen: missingOpen.length, missingSaved: missingSaved.length });
+    assert.ok(missingOpen.length / original.size < 0.01, `${name}: words lost on opening: ${missingOpen.slice(0, 12)}`);
+    assert.ok(missingSaved.length / original.size < 0.01, `${name}: words lost saving back to Word: ${missingSaved.slice(0, 12)}`);
+  }
+  console.log('Word files through Open and back:', JSON.stringify(report));
   assert.deepEqual(errors, []);
   await context.close();
 });

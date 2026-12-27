@@ -2,10 +2,22 @@
 import type { BrandProfile } from './brandProfile';
 import { canvasPng, cropCanvas, logoToCanvas, resolveLogo, variantPalette } from './logoArt';
 import { MAX_DOCUMENT_LOGO_BYTES } from './documentBranding';
+import { normalizeLogo } from '../logoStudio';
+import type { LogoSet } from './brandProfile';
+
+/**
+ * True when the profile's logo is only the starter every new profile gets (its first name and the
+ * sample tagline). That is not the business's logo, so it is never put on a document.
+ */
+export function isStarterLogo(set: LogoSet): boolean {
+  if (Object.keys(set.sources).length || Object.keys(set.overrides).length || !set.design) return false;
+  return JSON.stringify(normalizeLogo(set.design)) === JSON.stringify(normalizeLogo({ name: set.design.name }));
+}
 
 export async function profileLogoPng(p: BrandProfile): Promise<string | null> {
   const palette = variantPalette(p);
   const set = p.logos.primary;
+  if (isStarterLogo(set)) return null;
   const src = resolveLogo(set, 'horizontal', 'colour', palette) ?? resolveLogo(set, 'symbol', 'colour', palette);
   if (!src) return null;
   for (const width of [900, 600, 400, 260]) {

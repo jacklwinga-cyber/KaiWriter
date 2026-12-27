@@ -110,6 +110,12 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   return {name:data.name,content:data.content,pageLayout,branding,warnings:['Opened a copy of your KaiWriter document. The original file is unchanged.']};
  }
 
+ if(ext==='json'&&file.size<500_000){
+  // A KaiInvoice quotation (KaiQuote) becomes a proposal; its figures are copied exactly.
+  // Any other JSON file opens as text, as before.
+  const text=await file.text();const {looksLikeQuote,proposalFromQuote}=await import('./proposalFromQuote');
+  if(looksLikeQuote(text)){const p=proposalFromQuote(text);validateDocumentContent(p.content);return {name:p.name,content:p.content,pageLayout:{...DEFAULT_PAGE_LAYOUT},warnings:p.warnings};}
+ }
  let content:string;let pageLayout={...DEFAULT_PAGE_LAYOUT};let comments:ImportedComment[]|undefined;
  if(ext==='docx') {
   const arrayBuffer=await file.arrayBuffer();

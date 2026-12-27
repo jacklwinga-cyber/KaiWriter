@@ -59,6 +59,8 @@ it('turns an e-mail into a document with headers and attachment names',async()=>
 it('opens JSON, code and Word template files as editable documents',async()=>{
   const json=await importDocumentFile(asFile(['{"name":"KaiWriter"}'],'data.json'));expect(text(json.content)).toContain('KaiWriter');
   const code=await importDocumentFile(asFile(['print("hi")\n'],'script.py'));expect(text(code.content)).toContain('print');
+  const quote=await importDocumentFile(asFile([JSON.stringify({format:'kaihub-quote',version:1,createdAt:1,createdBy:'KaiInvoice',kind:'estimate',reference:'DEMO-1',date:'',validUntil:'',currency:'GBP',title:'Demo job',description:'',notes:'',company:{name:''},customer:{name:''},lines:[{description:'Labour',detail:'',category:'labour',quantity:1,unitPence:10000,amountPence:10000}],totals:{subtotalPence:10000,vatRate:0,vatPence:0,cisRate:null,cisPence:0,totalPence:10000,depositPence:null}})],'Estimate-DEMO-1.kaiquote.json'));
+  expect(quote.name).toBe('Proposal – Demo job');expect(text(quote.content)).toContain('£100.00');
 });
 it('offers every conversion target, except PDF to PDF',()=>{
   expect(conversionFormats('notes.pptx')).toEqual(['pdf','docx','rtf','html','md','txt']);
