@@ -1,4 +1,5 @@
 import { formatDate } from '../lib/dateFormat';
+import { BinCleanup } from '../components/ui/BinCleanup';
 import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
@@ -953,6 +954,7 @@ export function DashboardView() {
 
           {activeView === 'trash' && (
             <>
+              <BinCleanup onCleaned={refreshDocs} />
               {trashedDocs.length === 0 ? (
                 <p className={styles.emptyState}>Trash is empty.</p>
               ) : (
