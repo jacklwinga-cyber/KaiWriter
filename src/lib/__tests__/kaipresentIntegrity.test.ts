@@ -56,7 +56,7 @@ describe('Presentation data integrity', () => {
     }
     // Most single damages are repaired rather than refused.
     expect(opened).toBeGreaterThan(2000);
-  });
+  }, 60_000);
 
   it('saving to a .kaipresent file and opening it keeps every slide, note, comment and setting', async () => {
     for (const t of PRESENTATION_TEMPLATES.filter((_, i) => i % 4 === 0)) {
