@@ -1118,3 +1118,4 @@
 .galleryShell[data-panel='top'] .panelMenu, .galleryShell[data-panel='bottom'] .panelMenu { flex-direction: row; }
 .galleryShell[data-panel='top'] .panelMenu button, .galleryShell[data-panel='bottom'] .panelMenu button { padding: 8px 10px; }
 .galleryShell[data-panel='top'] .mainColumn, .galleryShell[data-panel='bottom'] .mainColumn { min-height: 0; flex: 1; }
+.backupCoverage{margin:10px 0;font-size:13px;line-height:1.5}.backupCoverage summary{cursor:pointer;font-weight:600}.backupCoverage p{margin:6px 0}
