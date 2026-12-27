@@ -20,6 +20,7 @@ const MAX_NOTES = 20_000;
 const MAX_SECTIONS = 100;
 
 import { normalizeAnimations, TRANSITIONS as TRANSITION_LIST, type Animation, type TransitionKind } from './animation';
+import { normalizeStory, type Story } from './story';
 export type { TransitionKind } from './animation';
 export interface SlideMeta {
   /** Speaker notes, plain text. */
@@ -84,6 +85,8 @@ export interface Presentation {
   master?: Master;
   /** Set on a presentation saved as a reusable template (a company template, say); using it makes a copy. */
   template?: { category: string; savedAt: number };
+  /** The Story Studio storyboard this presentation was planned with, linked to its slides. */
+  story?: Story;
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -332,6 +335,7 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
     ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
     ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
+    ...(p.story ? (() => { const st = normalizeStory(p.story); return st ? { story: st } : {}; })() : {}),
     ...(p.template && typeof p.template === 'object' ? { template: { category: str((p.template as Record<string, unknown>).category, 60) || 'My templates', savedAt: num((p.template as Record<string, unknown>).savedAt, 0, 1e14, now) } } : {}),
   };
 }

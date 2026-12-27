@@ -184,6 +184,23 @@ The apps share files in small versioned formats rather than calling each other, 
 | **Shared Kai AI services**: KaiPresent's assistant uses KaiWriter's own AI connection (`lib/brand/aiStructured`), so it uses the same AI provider and key the person set in KaiWriter, the same consent prompt before any text is sent, and the same usage limits and cache (`aiUsage`). No AI is needed for anything in this milestone | Confirmed in code | M4 tests |
 | KaiInvoice “Send to KaiPresent” (document page) and KaiNotes “Send to KaiPresent” (beside Share) | Written in those apps' own repositories, each with its own review PR and tests | Their PRs |
 
+## 4g. Story Studio, stage 1 — status (storytelling foundation)
+
+Story Studio is part of KaiPresent: the first tab of “Plan a presentation”, and the **Storyboard** button in the editor. It runs entirely on this device; no AI is used. Code: `lib/present/story.ts` (audiences, blueprints, storyboard, story check, outline) and `lib/present/storySync.ts` (linking the storyboard and the slides).
+
+| Item | Status | Evidence |
+|---|---|---|
+| Audience and aim: kind of presentation, audience, what they know, minutes, subject, key message, what they should do afterwards, objective, expectations, tone and the person's own evidence | Implemented and verified | Browser test |
+| Nine audience profiles (customers, investors, employees, management, stakeholders, students, technical, partners, general). Each sets the most points per slide, about how long a slide takes, and speaker-note advice (explain terms for newcomers, skip the basics for experts) | Implemented and verified | Unit tests |
+| Fifteen blueprints, each with its own storyline: general story (the eight-part narrative), customer pitch, client proposal, product demonstration, marketing campaign, project plan, construction project, progress update, investor pitch, team strategy, business report, financial review, research findings, educational presentation, training session | Implemented and verified | Unit tests: every one opens with a title and ends with a conclusion |
+| Nothing invented: the person's key message goes on the opening and the closing, their call to action on the closing, their evidence on the sections that ask for it; everything else is a [bracketed] placeholder | Implemented and verified | Unit test checks that no number appears that the person did not give |
+| Storyboard: cards that can be dragged into a new order (or moved with buttons), with title, key message, points, evidence, visual idea, speaker notes and reference material (never opened). Cards can be added, removed and started again from the storyline without touching the others | Implemented and verified | Unit tests; browser test |
+| Story check, by fixed rules: no key message, no call to action, no real title, not ending on a conclusion, repeated titles, empty sections, too many points for the audience, claims without evidence, placeholder figures, dates or people, unexplained abbreviations for non-experts, too long or too short for the time, middle sections that do not mention the key message, placeholders left | Implemented and verified | Unit tests |
+| Storyboard to slides: one slide per card through the existing layout engine; message, evidence and visual idea go into the speaker notes | Implemented and verified | Unit tests; browser test |
+| Storyboard and slides stay linked: the storyboard is saved with the presentation. “Update the slides” redraws only slides nobody has changed by hand (each card keeps a fingerprint of its slide as made), adds slides for new cards, follows the storyboard's order, and leaves slides that are not on the storyboard where they were. It reports what it kept, and Ctrl+Z undoes it | Implemented and verified | Unit tests; browser test edits a slide by hand, updates, and sees it kept |
+| An existing presentation can be planned from its own slides (“Plan from these slides”) without changing them | Implemented and verified | Unit test |
+| AI help in Story Studio (rewriting a section for another audience, alternative outlines) | Not in stage 1; the existing Assist tab still offers AI with consent | |
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |

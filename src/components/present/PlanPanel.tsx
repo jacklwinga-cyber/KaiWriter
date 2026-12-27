@@ -16,11 +16,15 @@ import { AiUsageBox } from './AiUsageBox';
 import { OutlineEditor } from './OutlineEditor';
 import { KaiHubSources } from './KaiHubSources';
 import { presentationFromQuote } from '../../lib/present/kaihub';
+import { newStory, type Story } from '../../lib/present/story';
+import { presentationFromStory } from '../../lib/present/storySync';
+import { StoryBoard, StoryForm } from './StoryStudio';
 
 interface Plan { outline: Outline; from: 'idea' | 'ai' | 'document' | 'quote' | 'notes'; source: string; figures?: Record<string, string[]> }
 
 export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSize; fit: (n: TextNode) => TextNode; onCreate: (p: Presentation) => void; convertDocId?: string | null }) {
-  const [tab, setTab] = useState<'idea' | 'document' | 'kaihub'>(convertDocId ? 'document' : 'idea');
+  const [tab, setTab] = useState<'story' | 'idea' | 'document' | 'kaihub'>(convertDocId ? 'document' : 'story');
+  const [story, setStory] = useState<Story | null>(null);
   const [brief, setBrief] = useState('');
   const [docs, setDocs] = useState<StoredDocument[] | null>(null);
   const [docId, setDocId] = useState(convertDocId ?? '');
@@ -76,11 +80,30 @@ export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSi
     <div className="kw-kp-plan">
       <h3>Plan a presentation</h3>
       <div className="kw-ds-tabs" role="tablist" aria-label="Plan from">
+        <button type="button" role="tab" aria-selected={tab === 'story'} onClick={() => setTab('story')}>Story Studio</button>
         <button type="button" role="tab" aria-selected={tab === 'idea'} onClick={() => setTab('idea')}>From an idea</button>
         <button type="button" role="tab" aria-selected={tab === 'document'} onClick={() => setTab('document')}>From a document</button>
         <button type="button" role="tab" aria-selected={tab === 'kaihub'} onClick={() => setTab('kaihub')}>From KaiHub apps</button>
       </div>
-      {tab === 'kaihub' ? (
+      {tab === 'story' ? (
+        <div className="kw-kp-plan-body">
+          {!story ? (
+            <>
+              <p className="kw-ds-hint">Plan the message first: who it is for, what they should remember and do. KaiPresent suggests a storyline for that kind of talk, on this device.</p>
+              <StoryForm onBuild={(a) => setStory(newStory(a))} />
+            </>
+          ) : (
+            <>
+              <div className="kw-kp-row">
+                <label>Theme<select value={theme} onChange={(e) => setTheme(e.target.value)}>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+                <button type="button" onClick={() => setStory(null)}>Start over</button>
+              </div>
+              <StoryBoard story={story} change={setStory} actionLabel={`Make ${story.cards.length} slides`}
+                action={() => onCreate(presentationFromStory(story, size, { fit, theme: THEMES.find((t) => t.id === theme) ?? THEMES[0] }))} />
+            </>
+          )}
+        </div>
+      ) : tab === 'kaihub' ? (
         <KaiHubSources status={setMsg} onPlan={(outline, from, source, figures) => setPlan({ outline, from, source, figures })} />
       ) : tab === 'idea' ? (
         <div className="kw-kp-plan-body">
@@ -130,7 +153,7 @@ export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSi
         </div>
       )}
       {msg && <p className="kw-kp-status" role="status">{msg}</p>}
-      {plan && (
+      {plan && tab !== 'story' && (
         <div className="kw-kp-plan-review" aria-label="Review the plan">
           <h3>Review the plan</h3>
           <p className="kw-ds-hint">{plan.from === 'ai' ? 'Planned by AI. Check every fact before presenting.' : plan.from === 'quote' ? `Planned from ${plan.source}. Prices are the quotation’s own figures; if you change one, the Check tab will list it.` : plan.from === 'notes' ? `Planned from ${plan.source}.` : plan.from === 'document' ? `Planned from ${plan.source}.` : 'Planned on this device.'} Change anything, then make the slides. Every slide stays editable.</p>
