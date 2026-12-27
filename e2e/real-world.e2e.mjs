@@ -2073,3 +2073,60 @@ test('Kai AI: Settings shows where each kind of help runs, one shared AI limit, 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiPresent arranging: distribute three shapes evenly, align them, group them, duplicate the slide, undo and redo, and it all survives reopening', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.getByRole('button', { name: 'Rectangle' }).first().waitFor();
+  await page.locator('.kw-kp-stage').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  const status = page.locator('.kw-ds-status span').first();
+  // Three rectangles, moved apart by uneven amounts.
+  for (const [dx, dy] of [[-28, 0], [6, 8], [30, -6]]) {
+    await page.getByRole('button', { name: 'Rectangle' }).first().click();
+    for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx < 0 ? 'Shift+ArrowLeft' : 'Shift+ArrowRight');
+    for (let i = 0; i < Math.abs(dy); i++) await page.keyboard.press(dy < 0 ? 'Shift+ArrowUp' : 'Shift+ArrowDown');
+  }
+  await status.filter({ hasText: '3 objects' }).waitFor();
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('.kw-kp-stage [data-node]')]
+    .filter((g) => !g.parentElement.closest('[data-node]'))
+    .map((g) => { const r = g.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })
+    .sort((a, b) => a.x - b.x));
+  const before = await boxes();
+  const gapsOf = (b) => [b[1].x - (b[0].x + b[0].w), b[2].x - (b[1].x + b[1].w)];
+  assert.ok(Math.abs(gapsOf(before)[0] - gapsOf(before)[1]) > 20, `the gaps start uneven: ${gapsOf(before)}`);
+  await page.keyboard.press('Control+a');
+  await page.getByRole('button', { name: 'Distribute horizontally' }).click();
+  const even = await boxes();
+  assert.ok(Math.abs(gapsOf(even)[0] - gapsOf(even)[1]) < 1.5, `equal gaps after Distribute: ${gapsOf(even)}`);
+  assert.ok(Math.abs(even[0].x - before[0].x) < 1 && Math.abs(even[2].x - before[2].x) < 1, 'the outer shapes stay put');
+  await page.getByRole('button', { name: 'Align top' }).click();
+  const aligned = await boxes();
+  assert.ok(Math.max(...aligned.map((b) => b.y)) - Math.min(...aligned.map((b) => b.y)) < 1, 'all three tops line up');
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  const structure = () => page.evaluate(() => [...document.querySelectorAll('.kw-kp-stage [data-node]')].filter((g) => !g.parentElement.closest('[data-node]')).map((g) => g.querySelectorAll('[data-node]').length));
+  assert.deepEqual(await structure(), [3], 'one group holding the three shapes');
+  // Duplicate the slide, then undo and redo it.
+  await page.locator('.kw-kp-pick').first().click();
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  assert.equal(await page.locator('.kw-kp-item').count(), 2);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  assert.equal(await page.locator('.kw-kp-item').count(), 1);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  assert.equal(await page.locator('.kw-kp-item').count(), 2);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(1).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 2, 'both slides came back');
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await status.filter({ hasText: /Slide 2 of 2/ }).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await structure(), [3], 'the duplicated slide kept the group of three shapes');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
