@@ -1,4 +1,5 @@
 import { LinksPlugin } from './plugins/LinksPlugin';
+import { TableSpacingPlugin } from './plugins/TableSpacingPlugin';
 import { WordCountPlugin } from './review/WordCountPlugin';
 import { ContextMenuPlugin } from './plugins/ContextMenuPlugin';
 import { MiniToolbarPlugin } from './plugins/MiniToolbarPlugin';
@@ -91,6 +92,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
         <ContextMenuPlugin />
         <MiniToolbarPlugin />
         <TablePlugin />
+        <TableSpacingPlugin />
         <ImagesPlugin />
         <ParagraphFormatPlugin /><RevisionDisplayPlugin/>
         <TableCellResizerPlugin />
