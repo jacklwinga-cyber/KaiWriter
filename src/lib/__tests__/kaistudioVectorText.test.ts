@@ -74,3 +74,23 @@ describe('KaiStudio PDF: curved, vertical and gradient text are vectors', () => 
     expect(r.rastered).toEqual([t.id]);
   }, 30_000);
 });
+
+describe('list text in PDFs and outlines', () => {
+  it('places each bullet and number in its column and the text after it', async () => {
+    const { placeText } = await import('../design/fonts');
+    const { listStep } = await import('../design/render');
+    const t = makeText('Kitchen\n\tUnits\nBathroom', box(100, 50, 400, 100), { fontFamily: 'Arial', fontSize: 20, list: 'number' });
+    const stack = await loadFontStack('Arial', 400, false);
+    const runs = placeText(t, stack, measure);
+    const text = runs.map((r) => r.text).join('|');
+    expect(text).toBe('1.|Kitchen|a.|Units|2.|Bathroom');
+    const step = listStep(t);
+    const x = Object.fromEntries(runs.map((r) => [r.text, r.x]));
+    expect(x['1.']).toBe(100);
+    expect(x.Kitchen).toBe(100 + step);
+    expect(x['a.']).toBe(100 + step);
+    expect(x.Units).toBe(100 + step * 2);
+    const { ops } = await exportOne(t);
+    expect(ops.length).toBeGreaterThan(0);
+  });
+});

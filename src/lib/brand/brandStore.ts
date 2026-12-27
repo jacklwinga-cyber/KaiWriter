@@ -8,12 +8,14 @@ function db(): Promise<IDBDatabase> {
   let c = connections.get(owner);
   if (c) return c;
   c = new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open(owner === 'guest' ? 'kaiwriter-brand' : `kaiwriter-brand:${owner}`, 2);
+    const r = indexedDB.open(owner === 'guest' ? 'kaiwriter-brand' : `kaiwriter-brand:${owner}`, 3);
     r.onupgradeneeded = () => {
       if (!r.result.objectStoreNames.contains('profiles')) r.result.createObjectStore('profiles', { keyPath: 'id' });
       if (!r.result.objectStoreNames.contains('designs')) r.result.createObjectStore('designs', { keyPath: 'id' });
       // Version 2 (KaiStudio): design version history. Adding a store keeps every existing record.
       if (!r.result.objectStoreNames.contains('versions')) r.result.createObjectStore('versions', { keyPath: 'id' }).createIndex('designId', 'designId');
+      // Version 3 (KaiPresent): presentations. Versions of a presentation share the versions store, keyed by its id.
+      if (!r.result.objectStoreNames.contains('presentations')) r.result.createObjectStore('presentations', { keyPath: 'id' });
     };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); connections.delete(owner); }; resolve(r.result); };
     r.onerror = () => { connections.delete(owner); reject(r.error); };
@@ -56,6 +58,20 @@ export async function saveDesignRecord<T extends { id: string }>(d: T): Promise<
 }
 export async function deleteDesignRecord(id: string): Promise<void> {
   await run('designs', 'readwrite', (s) => s.delete(id));
+}
+/** KaiPresent presentations: stored as plain objects, validated by KaiPresent. */
+export async function listPresentationRecords<T extends { id: string; updatedAt: number }>(): Promise<T[]> {
+  const rows = ((await run<T[]>('presentations', 'readonly', (s) => s.getAll())) ?? []);
+  return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+export async function getPresentationRecord<T>(id: string): Promise<T | undefined> {
+  return run<T>('presentations', 'readonly', (s) => s.get(id));
+}
+export async function savePresentationRecord<T extends { id: string }>(p: T): Promise<void> {
+  await run('presentations', 'readwrite', (s) => s.put(p));
+}
+export async function deletePresentationRecord(id: string): Promise<void> {
+  await run('presentations', 'readwrite', (s) => s.delete(id));
 }
 /** KaiStudio version history: snapshots of a design, newest first. */
 export interface VersionRecord<T> { id: string; designId: string; at: number; label: string; auto: boolean; design: T }

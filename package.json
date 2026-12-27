@@ -76,6 +76,7 @@
     "pdfjs-dist": "^6.4.299",
     "polygon-clipping": "^0.15.7",
     "postal-mime": "^4.2.1",
+    "pptxgenjs": "4.0.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.18.7",
@@ -110,6 +111,9 @@
   "overrides": {
     "mammoth": {
       "argparse": "^2.0.1"
+    },
+    "pptxgenjs": {
+      "image-size": "^2.4.0"
     }
   },
   "buildNumber": 36

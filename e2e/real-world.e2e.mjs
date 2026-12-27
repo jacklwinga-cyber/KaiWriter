@@ -658,6 +658,427 @@ test('picking a border weight turns on the Border Painter; dragging along a line
   await context.close();
 });
 
+test('KaiPresent: a blank presentation with text, a shape, a photo and notes survives closing and reopening; slides delete, undo and reorder', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('radio', { name: /Standard 4:3/ }).click();
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.getByRole('button', { name: /^Heading/ }).first().waitFor();
+  await page.getByRole('button', { name: /^Heading/ }).first().click();
+  await page.getByRole('button', { name: 'Rectangle' }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles(f('photo1.jpg'));
+  await page.getByText('Added 1 picture.').waitFor();
+  await page.getByPlaceholder(/Add notes for this slide/).fill('Welcome everyone');
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Ellipse' }).first().click();
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 3, 'all three slides came back');
+  await page.locator('.kw-kp-pick').first().click();
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 1 of 3 · 6 objects/, 'the title slide’s three placeholders, plus the heading, rectangle and photo, came back');
+  assert.equal(await page.getByPlaceholder(/Add notes/).inputValue(), 'Welcome everyone', 'speaker notes came back');
+  // Delete a slide from the slide list with the Delete key, then Undo.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Delete');
+  assert.equal(await page.locator('.kw-kp-item').count(), 2);
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.locator('.kw-kp-item').count(), 3, 'Undo brings the slide back');
+  // Drag the last slide to the top.
+  await page.locator('.kw-kp-item').nth(2).dragTo(page.locator('.kw-kp-item').nth(0), { targetPosition: { x: 40, y: 5 } });
+  assert.match(await page.locator('.kw-kp-pick').first().getAttribute('aria-label'), /^Slide 1: Slide 3/);
+  // Deleting an object on the canvas removes only that object, not the slide.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.locator('.kw-kp-stage').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /Slide 2 of 3 · 0 objects/);
+  assert.equal(await page.locator('.kw-kp-item').count(), 3);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent: a template, nested bullets, a picture in its frame, a layout change, a theme and slide numbers all survive reopening', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 7);
+  // Slide numbers and a footer on every slide but the title slide.
+  await page.getByLabel('Footer text').fill('Example Builders · 14 Elm Road');
+  await page.getByLabel('Slide numbers').check();
+  // The "Recent work" slide: put a photo into its picture frame.
+  await page.locator('.kw-kp-pick').nth(5).click();
+  const frame = await page.locator('.kw-ds-canvas-wrap svg g[opacity="0.25"] rect').first().boundingBox();
+  await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  await page.getByText('Add picture…').waitFor();
+  await page.locator('.kw-kp-props input[type=file]').setInputFiles(f('photo2.jpg'));
+  await page.getByText('Added the picture, filling its frame.').waitFor();
+  // A new slide from the layout menu; type a list with a nested line.
+  await page.getByRole('button', { name: 'New slide from a layout' }).click();
+  await page.getByRole('menuitem', { name: /Title and content/ }).click();
+  const body = await page.locator('svg text', { hasText: 'Click twice to add text' }).first().boundingBox();
+  await page.mouse.dblclick(body.x + 40, body.y + body.height / 2);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Survey'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab'); await page.keyboard.type('Measure every room'); await page.keyboard.press('Enter');
+  await page.keyboard.type('Photograph services'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.type('Design');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // Change that slide to two columns: the typed list moves across.
+  await page.getByLabel('Layout of this slide').selectOption('two-column');
+  await page.getByRole('img', { name: /Preview of this slide as Two columns/ }).waitFor();
+  await page.getByRole('button', { name: 'Change layout' }).click();
+  // The dark theme on every slide.
+  await page.getByRole('button', { name: /^Slate/ }).click();
+  await page.getByRole('button', { name: 'Apply to all slides' }).last().click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1200);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(7).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 8);
+  await page.locator('.kw-kp-pick').nth(6).click();
+  const texts = await page.locator('.kw-ds-canvas-wrap svg tspan').evaluateAll((els) => els.map((e) => [e.textContent, Number(e.getAttribute('x'))]));
+  const at = (t) => texts.find(([s]) => s === t)?.[1];
+  assert.ok(at('Survey') !== undefined && at('Measure every room') > at('Survey'), 'the nested line is indented further than its parent');
+  assert.equal(at('Design'), at('Survey'), 'Shift+Tab brought the line back');
+  assert.equal(texts.filter(([s]) => s === '•').length, 3, 'two typed top-level lines, plus the empty second column’s prompt');
+  assert.equal(texts.filter(([s]) => s === '–').length, 2);
+  assert.ok(texts.some(([s]) => s === '7'), 'the slide number follows its position');
+  assert.ok(texts.some(([s]) => s === 'Example Builders · 14 Elm Road'), 'the footer is on the slide');
+  assert.equal(await page.getByLabel('Layout of this slide').inputValue(), 'two-column');
+  await page.locator('.kw-kp-pick').nth(5).click();
+  assert.equal(await page.locator('.kw-ds-canvas-wrap svg image').count(), 1, 'the photo came back in its frame');
+  await page.locator('.kw-kp-pick').first().click();
+  assert.equal(await page.locator('.kw-ds-canvas-wrap svg tspan', { hasText: 'Example Builders' }).count(), 0, 'no footer on the title slide');
+  const bg = await page.locator('.kw-ds-canvas-wrap svg rect').evaluateAll((els) => els.map((e) => e.getAttribute('fill')));
+  assert.ok(bg.includes('#14202E'), 'the dark theme came back');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent slideshow: hidden slides are skipped, keys, black screen, presenter notes, the slide grid and the end', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByLabel('Hide in the slideshow').check();
+  await page.locator('.kw-kp-pick').nth(2).click();
+  await page.locator('.kw-kp-notes textarea').fill('Mention the underfloor heating.');
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  const shown = page.locator('.kw-kp-show-slide');
+  const slideLabel = () => shown.evaluate((el) => el.getAttribute('aria-label') ?? el.getAttribute('alt'));
+  await shown.waitFor();
+  assert.equal(await slideLabel(), 'Slide 1 of 6: Kitchen and bathroom renovation');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await slideLabel(), 'Slide 2 of 6: Scope of works', 'the hidden slide was skipped');
+  await page.keyboard.press('b');
+  assert.equal(await page.locator('.kw-kp-show-black').count(), 1);
+  await page.keyboard.press('b');
+  await page.keyboard.press('s');
+  assert.equal(await page.locator('.kw-kp-pres-notes').innerText(), 'Mention the underfloor heating.');
+  await page.locator('.kw-kp-pres-next[alt^="Next:"]').waitFor();
+  await page.keyboard.press('s');
+  await page.keyboard.press('g');
+  await page.locator('.kw-kp-show-picker [role=option]').nth(4).click();
+  assert.equal(await slideLabel(), 'Slide 5 of 6: Recent work');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('End of slideshow').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.kw-kp-show').waitFor({ state: 'detached' });
+  assert.match(await page.locator('.kw-ds-status span').first().innerText(), /^Slide 7 of 7/, 'editing resumes on the last slide shown');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+
+test('KaiPresent tables and charts: type and paste data, survive reopening, and go to PowerPoint as native tables and charts', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').first().waitFor();
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Insert a table' }).click();
+  const cell = (r, c) => page.getByLabel(`Row ${r}, column ${c}`, { exact: true });
+  await cell(1, 1).fill('Room'); await cell(1, 2).fill('Days'); await cell(1, 3).fill('Cost');
+  await cell(2, 1).focus();
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', 'Kitchen\t12\t£14,000\nBathroom\t8\t£9,500'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await page.getByLabel('Row 3, column 3', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Row 3, column 3', { exact: true }).inputValue(), '£9,500');
+  // The empty body box gave the table its place.
+  assert.equal(await page.locator('.kw-ds-canvas text, .kw-ds-canvas foreignObject').filter({ hasText: 'Click twice to add text' }).count(), 0);
+  await page.getByRole('button', { name: '+ New slide' }).click();
+  await page.getByRole('button', { name: 'Insert a column chart' }).click();
+  await page.getByText('Paste or import data').click();
+  await page.getByLabel('Paste rows from a spreadsheet or CSV').fill('\tQuoted\tActual\nKitchen\t14000\t13200\nBathroom\t9500\t9900');
+  await page.getByRole('button', { name: 'Use pasted data' }).click();
+  await page.getByLabel('Title').fill('Quoted and actual cost');
+  await page.getByText('Saved on this device').waitFor({ timeout: 15000 });
+  // Reopen: the exported file below is made from what was saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  await page.getByRole('button', { name: 'Export / share' }).click();
+  await page.getByRole('radio', { name: /^PowerPoint/ }).check();
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+  const dir = mkdtempSync(join(tmpdir(), 'kp-')); const to = join(dir, 'deck.pptx'); await d.saveAs(to);
+  const zip = await JSZip.loadAsync(readFileSync(to));
+  const slide2 = await zip.file('ppt/slides/slide2.xml').async('string');
+  assert.match(slide2, /<a:tbl>/); assert.match(slide2, /£14,000/);
+  const charts = Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f));
+  assert.equal(charts.length, 1);
+  const chart = await zip.file(charts[0]).async('string');
+  assert.match(chart, /Quoted and actual cost/); assert.match(chart, /<c:v>13200<\/c:v>/);
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent files: open a PowerPoint file as a new presentation, then save it as PowerPoint, PDF and a .kaipresent file that opens again', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(new URL('../src/lib/__tests__/fixtures/pptx/powerpoint-template.pptx', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Open it' }).waitFor({ timeout: 20000 });
+  assert.match(await page.locator('.kw-kp-new .kw-kp-ok').innerText(), /4 slides[\s\S]*1 chart/);
+  await page.getByRole('button', { name: 'Open it' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  const dir = mkdtempSync(join(tmpdir(), 'kp-'));
+  const save = async (format) => {
+    await page.getByRole('button', { name: 'Export / share' }).click();
+    await page.getByRole('radio', { name: new RegExp('^' + format) }).first().check();
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+    const to = join(dir, d.suggestedFilename()); await d.saveAs(to);
+    await page.locator('.kw-kp-dialog [role=status]').waitFor();
+    await page.getByRole('button', { name: 'Close' }).click();
+    return to;
+  };
+  const pptx = await JSZip.loadAsync(readFileSync(await save('PowerPoint')));
+  assert.equal(Object.keys(pptx.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length, 4);
+  assert.match(await pptx.file('ppt/slides/slide2.xml').async('string'), /Two new regions/);
+  assert.match(await pptx.file('ppt/notesSlides/notesSlide2.xml').async('string'), /Pause for questions here/);
+  const pdf = readFileSync(await save('PDF'));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  const native = await save('KaiPresent');
+  assert.match(native, /\.kaipresent$/);
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Open a KaiPresent or PowerPoint file').setInputFiles(native);
+  await page.waitForURL(/\/present\//, { timeout: 20000 });
+  await page.locator('.kw-kp-item').nth(3).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 4);
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent planning: an idea and a document become editable slides on this device, with nothing sent to an AI service', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const aiCalls = []; page.on('request', (r) => { if (/anthropic\.com|openai\.com/.test(r.url())) aiCalls.push(r.url()); });
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Describe the presentation').fill('An eight-slide client presentation for a bathroom renovation, showing the existing bathroom, proposed design, materials, scope of work, timeline and quotation.');
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  const review = page.getByLabel('Review the plan');
+  await review.waitFor();
+  assert.equal(await review.locator('.kw-kp-outline-slide').count(), 8);
+  assert.equal(await page.getByLabel('Slide 8 title').inputValue(), 'Next steps');
+  // Change the plan before any slides are made.
+  await page.getByLabel('Slide 2 title').fill('The bathroom today');
+  await page.getByRole('button', { name: 'Remove slide 5' }).click();
+  await page.getByRole('button', { name: 'Make 7 slides' }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  assert.equal(await page.locator('.kw-kp-item').count(), 7);
+  // The review lists the placeholders still to fill in.
+  await page.getByRole('tab', { name: 'Check' }).click();
+  await page.locator('.kw-kp-issues li').first().waitFor();
+  assert.ok(await page.locator('.kw-kp-issues li').filter({ hasText: 'Placeholder' }).count() >= 3);
+
+  // From a document: a Markdown file with a heading, a list and a table.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From a document' }).click();
+  await page.getByLabel('Choose a document file to convert').setInputFiles({ name: 'kitchen.md', mimeType: 'text/markdown', buffer: Buffer.from(
+    '# Kitchen refit proposal\n\nA new kitchen for the Patel family.\n\n## Scope of works\n\n- Strip out the old units\n- Fit new units and worktops\n- Tile the splashback\n\n## Costs\n\n| Item | Cost |\n| --- | --- |\n| Units | £6,200 |\n| Worktops | £2,100 |\n\n## Programme\n\nWork starts in the first week of March and takes three weeks.\n') });
+  await page.getByText('Using kitchen.md.').waitFor();
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  await review.waitFor();
+  const titles = await review.locator('.kw-kp-outline-head input').evaluateAll((els) => els.map((e) => e.value));
+  assert.ok(titles.includes('Scope of works') && titles.includes('Costs'), titles.join(' | '));
+  assert.match(await review.locator('textarea[aria-label$="table rows"]').first().inputValue(), /£6,200/);
+  await review.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(2).waitFor();
+  assert.deepEqual(aiCalls, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent check and assist: proofread a slide and apply a fix, speaker notes from the slide, then undo', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Describe the presentation').fill('A three-slide talk about site safety covering ladders and dust');
+  await page.getByRole('button', { name: 'Plan the slides' }).click();
+  await page.getByLabel('Slide 2 title').fill('Ladders');
+  await page.getByLabel('Slide 2 points').fill('Allways check the feet\nKeep three points of contact');
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(1).click();
+  await page.getByRole('tab', { name: 'Check' }).click();
+  await page.getByLabel('What to proofread').selectOption('slide');
+  await page.getByRole('button', { name: 'Proofread' }).click();
+  const fix = page.getByRole('button', { name: 'Change “Allways” to “Always”' });
+  await fix.waitFor({ timeout: 30000 });
+  await fix.click();
+  await page.locator('.kw-ds-canvas').getByText('Always check the feet').first().waitFor();
+  // Speaker notes made from the slide's own points, previewed first.
+  await page.getByRole('tab', { name: 'Assist' }).click();
+  await page.getByRole('button', { name: 'Speaker notes from this slide' }).click();
+  await page.getByRole('region', { name: 'Preview' }).getByText('2. Keep three points of contact').waitFor();
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Apply' }).click();
+  await page.getByText(/Added the speaker notes/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.locator('.kw-ds-canvas').getByText('Allways check the feet').first().waitFor();
+  // The AI layers are described honestly and nothing is sent without a key and consent.
+  assert.ok(await page.getByText('Not available for KaiPresent yet.').isVisible());
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent animations and transitions: objects enter click by click, Back undoes a click, and the push transition draws both slides', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  // Slide 2: the title flies in on the first click, the list fades in on the second.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByLabel('Transition to this slide').selectOption('push');
+  await page.getByRole('tab', { name: 'Animate' }).click();
+  const title = await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'What you asked for' }).last().boundingBox();
+  await page.mouse.click(title.x + 10, title.y + title.height / 2);
+  await page.getByLabel('Animation to add').selectOption('fly');
+  await page.getByRole('button', { name: 'Add to selected' }).click();
+  await page.getByText(/Added fly in to/).waitFor();
+  const body = await page.locator('.kw-ds-canvas-wrap svg tspan').filter({ hasText: /kitchen/i }).first().boundingBox();
+  await page.mouse.click(body.x + 10, body.y + body.height / 2);
+  await page.getByLabel('Animation to add').selectOption('fade');
+  await page.getByRole('button', { name: 'Add to selected' }).click();
+  assert.equal(await page.locator('.kw-kp-anim').count(), 2);
+  await page.getByText('2 clicks, about 1.1 s of animation.', { exact: false }).waitFor();
+  // The preview plays them.
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Animation preview' }).getByText('Finished.').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+
+  // Reopen: the animations were saved with the slide.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.getByRole('tab', { name: 'Animate' }).click();
+  assert.equal(await page.locator('.kw-kp-anim').count(), 2);
+
+  await page.getByRole('button', { name: '▶ Play' }).click();
+  const shown = page.locator('.kw-kp-show-slide');
+  await shown.waitFor();
+  await page.keyboard.press('ArrowRight');
+  // The push transition keeps the previous slide on screen while the new one slides in.
+  await page.locator('.kw-kp-slidestage[data-transition=push] .kw-kp-slidestage-out').waitFor({ timeout: 3000 });
+  await page.screenshot({ path: '/home/user/kaipresent-m4/m5-push-transition.png' });
+  await page.locator('.kw-kp-slidestage[data-transition=none]').waitFor({ timeout: 3000 });
+  assert.equal(await shown.getAttribute('aria-label'), 'Slide 2 of 7: What you asked for');
+  await page.getByText('2 / 7 · 2 clicks left').waitFor();
+  const layers = page.locator('.kw-kp-show-slide img.kw-kp-layer');
+  await layers.nth(1).waitFor({ state: 'attached' });
+  const opacities = () => layers.evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)));
+  // Before any click: the title and the list are hidden; the rest of the slide is there.
+  await page.waitForTimeout(300);
+  let o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 2, `two hidden layers before the clicks: ${o}`);
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('2 / 7 · 1 click left').waitFor();
+  await page.waitForTimeout(900);
+  o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 1, `the title came in: ${o}`);
+  await page.screenshot({ path: '/home/user/kaipresent-m4/m5-after-first-click.png' });
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('2 / 7 · 0 clicks left').waitFor();
+  await page.waitForTimeout(800);
+  o = await opacities();
+  assert.ok(o.every((x) => x === 1), `everything is shown: ${o}`);
+  // Back undoes the last click, without leaving the slide.
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('2 / 7 · 1 click left').waitFor();
+  await page.waitForTimeout(200);
+  o = await opacities();
+  assert.ok(o.filter((x) => x === 0).length === 1, `the list is hidden again: ${o}`);
+  // The next arrow moves on to slide 3 only once every click has played.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await shown.getAttribute('aria-label'), 'Slide 3 of 7: Scope of works');
+  // Going back to slide 2 shows it with all its animations played.
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('2 / 7 · 0 clicks left').waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Dashboard: the side panel moves to the right, top or bottom, stays there after a reload, and KaiPresent is near the top of it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const labels = await page.locator('aside[aria-label="Side panel"] nav button').allInnerTexts();
+  assert.ok(labels.findIndex((t) => t.includes('KaiPresent')) <= 3, `KaiPresent is among the first items: ${labels}`);
+  const panel = page.locator('aside[aria-label="Side panel"]');
+  const main = page.locator('main').first();
+  for (const [side, check] of [
+    ['Right', (p, m) => p.x > m.x],
+    ['Top', (p, m) => p.y + p.height <= m.y + 1 && p.width > 1000],
+    ['Bottom', (p, m) => p.y >= m.y + m.height - 1 && p.width > 1000],
+    ['Left', (p, m) => p.x + p.width <= m.x + 1],
+  ]) {
+    await page.getByTitle('Move this panel to the left, right, top or bottom').click();
+    await page.getByRole('group', { name: 'Panel position' }).getByRole('button', { name: side, exact: true }).click();
+    assert.ok(check(await panel.boundingBox(), await main.boundingBox()), `the panel is on the ${side.toLowerCase()}`);
+  }
+  await page.getByTitle('Move this panel to the left, right, top or bottom').click();
+  await page.getByRole('group', { name: 'Panel position' }).getByRole('button', { name: 'Bottom', exact: true }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.ok((await panel.boundingBox()).y > 600, 'still at the bottom after a reload');
+  await page.getByRole('button', { name: 'KaiPresent presentations' }).click();
+  await page.getByRole('heading', { name: 'KaiPresent' }).first().waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Calendar: import an .ics file from another calendar, preview it, undo it, and import again without copies', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
@@ -693,6 +1114,93 @@ test('Calendar: import an .ics file from another calendar, preview it, undo it, 
   const out = readFileSync(to, 'utf8');
   assert.match(out, /SUMMARY:Site visit\\, Patel kitchen/); assert.match(out, /DTSTART;VALUE=DATE:\d{8}/);
   rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent diagrams: insert into the empty body box, type the items, change the layout, and they are saved', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.getByRole('button', { name: 'New slide from a layout' }).click();
+  await page.getByRole('menuitem', { name: /Title and content/ }).click();
+  await page.locator('svg text', { hasText: 'Click twice to add text' }).first().waitFor();
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page.getByRole('button', { name: 'Insert a process diagram' }).click();
+  await page.getByText('Added a process diagram.', { exact: false }).waitFor();
+  // It took the place of the empty body box.
+  assert.equal(await page.locator('svg text', { hasText: 'Click twice to add text' }).count(), 0);
+  await page.getByLabel('Diagram items, one per line').fill('Survey — measure every room\nQuote\nOrder\nFit');
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Survey' }).first().waitFor();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Fit' }).first().waitFor();
+  await page.getByLabel('Diagram layout').selectOption('cycle');
+  await page.getByLabel('Diagram items, one per line').fill('Survey — measure every room\nQuote\nOrder\nFit');
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Reopen: the diagram's items and layout were saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  // The new slide went in after the first one.
+  await page.locator('.kw-kp-pick').nth(1).click();
+  const text = await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'Order' }).last().boundingBox();
+  await page.mouse.click(text.x + 4, text.y + text.height / 2);
+  await page.getByRole('heading', { name: 'Diagram', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Diagram layout').inputValue(), 'cycle');
+  assert.match(await page.getByLabel('Diagram items, one per line').inputValue(), /^Survey — measure every room\nQuote\nOrder\nFit$/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiPresent theme editor, a slide without the footer, and accessibility fixes in the Check tab', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Use the Renovation proposal template/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(6).waitFor();
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Escape');
+  // A custom theme: a hard-to-read colour is called out before anything changes.
+  await page.getByText('Customise colours and fonts').click();
+  await page.getByLabel('Theme colour: Text').fill('#E8E2D6');
+  await page.getByText(/^Text is hard to read on the background/).waitFor();
+  await page.getByLabel('Theme colour: Text').fill('#2B2B2B');
+  assert.equal(await page.getByText(/^Text is hard to read on the background/).count(), 0);
+  await page.getByLabel('Theme title font').selectOption('Caladea');
+  await page.getByRole('img', { name: /Preview of this slide in Custom/ }).waitFor();
+  await page.getByRole('region', { name: 'Theme' }).getByRole('button', { name: 'Apply to all slides' }).click();
+  await page.getByText('Applied Custom to every slide.', { exact: false }).waitFor();
+  // Footer and numbers on every slide, except this one.
+  await page.getByLabel('Footer text').fill('JL Interiors');
+  await page.getByLabel('Slide numbers').check();
+  const footers = () => page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).count();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).first().waitFor();
+  await page.getByLabel('Leave them off this slide').check();
+  await page.waitForTimeout(300);
+  assert.equal(await footers(), 0);
+  await page.locator('.kw-kp-pick').nth(2).click();
+  await page.locator('.kw-ds-canvas-wrap svg text', { hasText: 'JL Interiors' }).first().waitFor();
+  // A picture with no description: the Check tab asks for one and can mark it as decoration.
+  await page.getByRole('tab', { name: 'Insert' }).click();
+  await page.locator('input[type=file][accept^="image/png"]').setInputFiles(f('photo1.jpg'));
+  await page.getByRole('tab', { name: 'Check' }).click();
+  const issue = page.locator('.kw-kp-issues li', { hasText: 'Picture description' });
+  await issue.waitFor();
+  await issue.getByRole('button', { name: 'Mark as decoration' }).click();
+  await page.getByText('Marked as decoration', { exact: false }).waitFor();
+  assert.equal(await page.locator('.kw-kp-issues li', { hasText: 'Picture description' }).count(), 0);
+  await page.locator('.kw-kp-save', { hasText: 'Saved on this device' }).waitFor({ timeout: 15000 });
+  // Reopen: the theme, the slide's choice and the decoration mark were saved.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('.kw-kp-pick').nth(1).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('heading', { name: /Theme · Custom/ }).waitFor();
+  assert.equal(await page.getByLabel('Leave them off this slide').isChecked(), true);
+  await page.getByRole('tab', { name: 'Check' }).click();
+  assert.equal(await page.locator('.kw-kp-issues li', { hasText: 'Picture description' }).count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });

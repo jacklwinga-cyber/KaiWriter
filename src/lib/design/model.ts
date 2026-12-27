@@ -77,6 +77,8 @@ export interface TextNode extends NodeBase {
   autoFit?: boolean;
   /** Mixed styles: character ranges in bold, italic, underline or another colour (see richText.ts). */
   runs?: import('./richText').TextRun[];
+  /** Every paragraph is a list item; leading tabs nest it (up to 4 levels). */
+  list?: 'bullet' | 'number';
 }
 /** Text along a curve: an arc (bend −100…100), round a circle (start angle in degrees) or a custom path (0–1 of the box). */
 export interface TextPathSpec { kind: 'arc' | 'circle' | 'custom'; bend: number; points?: PathPoint[]; closed?: boolean }
@@ -87,6 +89,10 @@ export interface ImageNode extends NodeBase {
   naturalWidth: number;
   naturalHeight: number;
   fit: 'fill' | 'contain' | 'cover';
+  /** A description for screen readers and exported files. */
+  alt?: string;
+  /** Decoration only: screen readers skip it, and the accessibility check does not ask for a description. */
+  decorative?: boolean;
 }
 export interface GroupNode extends NodeBase {
   type: 'group';
@@ -97,6 +103,8 @@ export interface GroupNode extends NodeBase {
   collapsed?: boolean;
   /** A top-level layer (Sky, Mountains…) rather than an ordinary group. */
   layer?: boolean;
+  /** A table or chart: the children are drawn from this data (see dataBlock.ts). */
+  data?: import('./dataBlock').DataBlock;
   /**
    * A reusable component: the master holds the artwork; linked instances are redrawn from it
    * whenever it changes (hash is the master content the instance was last drawn from).

@@ -565,6 +565,7 @@ function EditorLayout({
         syncStatus={syncStatus}
         isPro={isPro}
         onConvert={()=>setConversionOpen(true)}
+        onMakePresentation={()=>{void saveNow(true).finally(()=>navigate(`/app?view=present&convert=${encodeURIComponent(documentId)}`));}}
         onShare={shareDocument}
         onSendExport={()=>setShareFallbackOpen(true)}
         shareReady={documentShare.ready}

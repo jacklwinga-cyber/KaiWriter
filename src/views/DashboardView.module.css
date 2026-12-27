@@ -1090,3 +1090,31 @@
 .bannerClose:hover{background:var(--bg-hover);color:var(--dash-text)}
 @media (max-width:600px){.guestBanner{flex-wrap:wrap;justify-content:flex-start;font-size:12px;padding:8px 12px}}
 .quickActions{margin-bottom:16px}
+
+/* ── Panel position: left (default), right, top or bottom ── */
+.panelPlace { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.panelMenu { display: flex; flex-direction: column; gap: 3px; padding: 4px; background: var(--dash-elevated); border: 1px solid var(--dash-border); border-radius: var(--dash-radius-sm); }
+.panelMenu button { padding: 6px 4px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--dash-text); font: inherit; font-size: 12px; cursor: pointer; }
+.panelMenu button:hover { background: var(--dash-hover); }
+.panelMenu button[aria-pressed='true'] { background: var(--dash-active); border-color: var(--accent-primary, #5fd4b4); font-weight: 600; }
+.galleryShell[data-panel='right'] { flex-direction: row-reverse; }
+.galleryShell[data-panel='right'] .iconSidebar { border-right: none; border-left: 1px solid var(--dash-border); }
+.galleryShell[data-panel='top'], .galleryShell[data-panel='bottom'] { flex-direction: column; }
+.galleryShell[data-panel='bottom'] .iconSidebar { order: 2; border-top: 1px solid var(--dash-border); }
+.galleryShell[data-panel='top'] .iconSidebar { border-bottom: 1px solid var(--dash-border); }
+.galleryShell[data-panel='top'] .iconSidebar, .galleryShell[data-panel='bottom'] .iconSidebar {
+  width: 100%; height: auto; max-height: 30dvh; flex-direction: row; align-items: center; border-right: none;
+  padding: 4px 8px max(4px, env(safe-area-inset-bottom)); gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-gutter: auto;
+}
+.galleryShell[data-panel='top'] .userBlock, .galleryShell[data-panel='bottom'] .userBlock { margin: 0 6px 0 0; }
+.galleryShell[data-panel='top'] .sidebarNav, .galleryShell[data-panel='bottom'] .sidebarNav,
+.galleryShell[data-panel='top'] .sidebarBottom, .galleryShell[data-panel='bottom'] .sidebarBottom { flex-direction: row; width: auto; padding: 0; gap: 2px; flex: none; margin-top: 0; }
+.galleryShell[data-panel='top'] .sidebarBottom, .galleryShell[data-panel='bottom'] .sidebarBottom { margin-left: auto; }
+.galleryShell[data-panel='top'] .sidebarBtn, .galleryShell[data-panel='bottom'] .sidebarBtn { width: 76px; min-height: 56px; flex-shrink: 0; padding: 6px 2px; box-shadow: none; }
+.galleryShell[data-panel='top'] .sidebarBtnActive, .galleryShell[data-panel='bottom'] .sidebarBtnActive { box-shadow: inset 0 -3px var(--accent-primary); }
+.galleryShell[data-panel='top'] .folderSection, .galleryShell[data-panel='bottom'] .folderSection { width: auto; flex-direction: row; align-items: center; border-top: none; border-left: 1px solid var(--dash-border); padding: 0 4px; flex: none; }
+.galleryShell[data-panel='top'] .folderList, .galleryShell[data-panel='bottom'] .folderList { flex-direction: row; }
+.galleryShell[data-panel='top'] .panelPlace, .galleryShell[data-panel='bottom'] .panelPlace { width: auto; flex-direction: row; align-items: center; }
+.galleryShell[data-panel='top'] .panelMenu, .galleryShell[data-panel='bottom'] .panelMenu { flex-direction: row; }
+.galleryShell[data-panel='top'] .panelMenu button, .galleryShell[data-panel='bottom'] .panelMenu button { padding: 8px 10px; }
+.galleryShell[data-panel='top'] .mainColumn, .galleryShell[data-panel='bottom'] .mainColumn { min-height: 0; flex: 1; }
