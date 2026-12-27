@@ -240,3 +240,48 @@ Part of KaiPresent: **Start from a template** on the KaiPresent start page, and 
 - The packaged file format (ZIP with shared assets), before it is built.
 - PptxGenJS 4.0.1 (MIT licence) is now used as the PPTX writer. It loads only when someone
   exports (a separate 272 KB file), so the editor does not get bigger.
+
+## Refresh Studio (Story Studio stage 3)
+
+The **Refresh** button in the presentation's top bar opens Refresh Studio, for improving an existing presentation without starting again. Code: `src/lib/present/refresh.ts` (logic, no UI) and `src/components/present/RefreshStudio.tsx`.
+
+- **Slides tab: analysis by slide.** It combines the existing presentation checks with refresh checks: years from the last ten years and time words ("this year", "latest"); a title no bigger than its body text; generic titles ("Slide 5"); a title with nothing under it; backgrounds and text colours outside the theme; layouts that don't suit the content; the same point (4+ words) on several slides; ordinary slide titles in more than two sizes; no title slide at the start; no summary or next step at the end; and overlaps, placeholders and accessibility problems from the existing checks. It only reports.
+- **Slide plan and locking.** Each slide can get a plan: keep, improve, redesign, update, rewrite, remove, replace, or move to a section. Each slide can also be locked. Plan and lock are saved in `SlideMeta` (`plan`, `moveTo`, `locked`; older files open unchanged). Locked slides show a "Locked" badge in the slide list, and no refresh change touches them. "Carry out the plan" does only what needs no new words: remove hides the slide (it is not deleted), move puts it at the end of the chosen section, and redesign re-applies a suitable layout. Improve, update, rewrite and replace are listed for the person to do, with the Assist tab.
+- **Transform tab.** Twelve original design directions (modern corporate, minimalist, premium editorial, technology, architectural, photography-led, data-driven, luxury business, educational, infographic, bold typography and professional monochrome), plus the user's Brand Studio brands. Each changes colours and fonts only, using bundled fonts, and every one passes the theme contrast checks. Also: improve layouts; turn short lists (3–6 points) into a diagram of the same words; and turn slides where every line is "label: number" into a chart of exactly those figures. Mixed units are not charted, and nothing is estimated.
+- **Preview, then apply.** Every transformation shows the changed slides before and after, and changes nothing until "Apply this change". Applying first keeps a version named "Before refresh: …", then makes one undoable change.
+- **Versions tab.** Lists the presentation's versions: refresh, "Save version" and automatic. Restore keeps the current slides as a version first.
+- Everything runs on the device. Shortening, expanding, changing the tone or adapting to a new audience needs new words. For those, use the Assist tab (optional AI, which asks first) or the Storyboard.
+
+## Audience adaptation (Story Studio stage 4)
+
+Refresh Studio's **Audience** tab (`src/lib/present/adapt.ts`) adapts the slides you already have for a chosen audience and length. It uses the audience profiles from Story Studio.
+
+- **Storytelling check.** Runs the storyboard check on the presentation's own slides: the opening and close, duplicate titles, points per slide for this audience, terms to explain, placeholders, and whether the middle slides support the key message. It also checks the time: shown slides × the audience's seconds per slide, against the minutes you have. For managers and investors it says when the recommendation or decision sits far from the start.
+- **Put the decision first:** moves the recommendation, decision or summary slide to just after the title.
+- **Split slides with too many points:** splits only slides with more points than this audience follows comfortably. The extra points go to a "(continued)" slide; nothing is cut.
+- **Speaker notes:** writes notes from each slide's own text, with the audience's advice and timing, only on slides that have none. Notes you wrote are never replaced.
+- All three use Refresh Studio's preview, version and undo, and skip locked slides.
+- **Optional AI:** "Adapt for an audience" on the Assist tab rewrites one slide for an audience, keeping every fact, figure, date and name. Like the other Assist actions, it shows what will be sent, asks first, and flags any new figure for checking.
+
+## Rehearsal (Story Studio module 14)
+
+**Rehearse** in the top bar (`src/lib/present/rehearse.ts`, `RehearseDialog.tsx`) runs on this device; nothing listens to a microphone.
+
+- **Practice run.** Plays in presenter view with your notes and a "this slide" timer, records the seconds on each slide, and turns automatic advance off. The last run is kept with the presentation (`rehearsal`) and checked when the file opens.
+- **Report.** Each slide's time against an estimate, section totals, and the total against the minutes you have. It flags slides passed in under 3 seconds and slides that took much longer than the rest.
+- **Estimate.** Notes written out as a script (40 words or more) at 130 words a minute; otherwise the audience's usual time per slide.
+- **Practise a different length.** 5, 10, 15 or 20 minutes, shared across the slides by the run (or the estimate, for slides passed quickly).
+- **Automatic advance.** The run's times or the plan can be used as each slide's automatic advance; Ctrl+Z undoes it.
+- **Questions to prepare for.** Fixed rules on what the slides contain (figures, dates, costs, risks, decisions, changes) plus what the chosen audience usually wants. They are labelled as suggestions, not audience feedback, and no facts are added.
+
+## Review comments (Story Studio stage 5, the part that needs no server)
+
+The **Comments** tab (`src/lib/present/comments.ts`, `CommentsPanel.tsx`) holds review comments on a slide, or on the object selected on it, with replies, resolve and reopen, and delete (undoable).
+
+- **Storage.** Comments are saved in the presentation (`comments`), so they stay on this device and go with an exported .kaipresent file. A reviewer opens the file, comments, and sends it back.
+- **New ids.** Opening a .kaipresent file gives slides and objects new ids. Comments, the last rehearsal and storyboard links follow them to the new ids.
+- **Counts.** The slide list shows a count of open comments on each slide, and the tab shows the total.
+- **Deleted slides and objects.** A comment on a deleted object stays on its slide, marked as such. Comments on a deleted slide go with it, and undo brings them back.
+- **Plain text only.** Comment text is never acted on, never sent anywhere, and links in it are not opened. Opening a file keeps only well-formed comments (at most 500, with 50 replies each and 2,000 characters each) and removes control characters.
+- **Not in exports.** Comments do not appear in the slideshow or in PowerPoint, PDF or picture exports.
+- **Not built yet:** live shared editing, sharing with permissions, and AI-assisted resolution of comments. These need a server and hosting costs, so they wait for the owner's decision.

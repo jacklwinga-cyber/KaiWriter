@@ -30,7 +30,12 @@ function SlideImage({ slide, width, label, className }: { slide: Artboard | unde
 
 const time = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function Slideshow({ p, startId, presenter: startPresenter = false, onExit }: { p: Presentation; startId?: string; presenter?: boolean; onExit: (lastId: string | null) => void }) {
+export function Slideshow({ p, startId, presenter: startPresenter = false, rehearse = false, onExit }: {
+  p: Presentation; startId?: string; presenter?: boolean;
+  /** A practice run: the time on each slide is recorded and automatic advance is off. */
+  rehearse?: boolean;
+  onExit: (lastId: string | null, seconds?: Record<string, number>) => void;
+}) {
   const slides = useMemo(() => visibleSlides(p), [p]);
   const first = Math.max(0, startId ? slides.findIndex((s) => s.id === startId) : 0);
   const [i, setI] = useState(first);
@@ -55,11 +60,21 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   const [instant, setInstant] = useState(false);
   const [stepDone, setStepDone] = useState(false);
   const [shown, setShown] = useState(0); // how many slides have been shown, so the first one has no transition
+  // Rehearsal: time spent on each slide, added up when the slide is left.
+  const [enteredAt, setEnteredAt] = useState(() => Date.now());
+  const spent = useRef<Record<string, number>>({});
+  const leaveSlide = useCallback(() => {
+    const id = slides[i]?.id;
+    const t = Date.now();
+    if (rehearse && id) spent.current[id] = (spent.current[id] ?? 0) + (t - enteredAt);
+    setEnteredAt(t);
+  }, [enteredAt, i, rehearse, slides]);
 
   const exit = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    onExit(slides[Math.min(i, slides.length - 1)]?.id ?? null);
-  }, [i, onExit, slides]);
+    leaveSlide();
+    onExit(slides[Math.min(i, slides.length - 1)]?.id ?? null, rehearse ? Object.fromEntries(Object.entries(spent.current).map(([id, ms]) => [id, Math.round(ms / 100) / 10])) : undefined);
+  }, [i, onExit, slides, leaveSlide, rehearse]);
   /** Goes to a slide, at its start, or with all its animations played (going back). */
   const go = useCallback((n: number, atEnd = false) => {
     setScreen('slide'); setPicker(false);
@@ -67,8 +82,9 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
     const target = slides[to];
     const last = target ? buildSteps(liveAnimations(metaOf(p, target.id).animations, target)).length - 1 : 0;
     setStep(atEnd ? last : 0); setInstant(atEnd); setStepDone(false); setShown((c) => c + 1);
+    if (to !== i) leaveSlide();
     setI(to);
-  }, [slides, p]);
+  }, [slides, p, i, leaveSlide]);
   const next = useCallback(() => {
     if (screen !== 'slide') { setScreen('slide'); return; }
     if (ended) { exit(); return; }
@@ -98,7 +114,7 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
   }, []);
 
   // Automatic advance: the slide's own timing, paused while a black or white screen or the picker shows.
-  const after = slide ? metaOf(p, slide.id).advanceAfter : 0;
+  const after = slide && !rehearse ? metaOf(p, slide.id).advanceAfter : 0;
   useEffect(() => {
     if (!after || paused || screen !== 'slide' || picker || ended || step < steps.length - 1 || !(stepDone || instant)) return;
     const t = window.setTimeout(() => go(i + 1), after * 1000);
@@ -152,6 +168,7 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
       <button type="button" onClick={() => setScreen((s) => (s === 'white' ? 'slide' : 'white'))} aria-pressed={screen === 'white'} title="White screen (W)">White</button>
       {after > 0 && <button type="button" onClick={() => setPaused((v) => !v)} aria-pressed={paused} title="Pause automatic advance (A)">{paused ? 'Resume' : 'Pause'}</button>}
       <button type="button" onClick={() => setPresenter((v) => !v)} aria-pressed={presenter} title="Presenter view (S)">Presenter view</button>
+      {rehearse && !ended && <span className="kw-kp-show-rehearse" aria-label="Rehearsing: time on this slide">Rehearsing · this slide {time(Math.max(0, now - enteredAt))}</span>}
       <span className="kw-kp-show-time" title="Time since the slideshow started">{time(now - started)}</span>
       <button type="button" onClick={exit} title="End the slideshow (Esc)">End</button>
     </div>
@@ -171,7 +188,7 @@ export function Slideshow({ p, startId, presenter: startPresenter = false, onExi
         <div className="kw-kp-presenter">
           <div className="kw-kp-pres-now">{stage}</div>
           <aside className="kw-kp-pres-side" aria-label="Presenter view">
-            <div className="kw-kp-pres-clock"><span>Elapsed <b>{time(now - started)}</b></span><span>{new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div>
+            <div className="kw-kp-pres-clock">{rehearse && !ended && <span>This slide <b>{time(Math.max(0, now - enteredAt))}</b></span>}<span>Elapsed <b>{time(now - started)}</b></span><span>{new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div>
             <h2>Next</h2>
             <SlideImage slide={slides[i + 1]} width={Math.round(size.w * 0.3 * devicePixelRatio)} label={slides[i + 1] ? `Next: ${slides[i + 1].name}` : 'End of slideshow'} className="kw-kp-pres-next" />
             <h2>Notes</h2>

@@ -563,3 +563,6 @@
 :global(html[data-theme="dark"][data-page="dark"]) .pageStack .editorContainer,:global(html[data-theme="dark"][data-page="dark"]) .pageStack .brandHeader{--bg-paper:#e3e3e3;background-color:#e3e3e3}
 :global(html[data-theme="dark"][data-page="dark"]) .pageStack :is(img,video,canvas,picture,[data-kw-photo],:global(.kw-page-gap)){filter:invert(1) hue-rotate(180deg)}
 }
+
+/* A table that was just dragged to a new place glows briefly so it can be found. */
+:global(table.kw-table-moved) { outline: 3px solid var(--brand-primary, #6d28d9); outline-offset: 3px; transition: outline-color 1.2s ease-out; }

@@ -114,7 +114,8 @@ export function normalizeDesign(v: unknown): Design | null {
   const d = v as Record<string, unknown>;
   if (d.format !== 'kaiwriter-design' || !Array.isArray(d.artboards)) return null;
   const budget = { left: MAX_NODES };
-  const artboards: Artboard[] = d.artboards.slice(0, MAX_ARTBOARDS).map((a: Record<string, unknown>) => ({
+  // Array.from fills gaps in a damaged list (map would keep them as holes and later code would trip on them).
+  const artboards: Artboard[] = Array.from(d.artboards.slice(0, MAX_ARTBOARDS) as Array<Record<string, unknown> | undefined>, (a) => ({
     id: typeof a?.id === 'string' && /^[\w-]{1,64}$/.test(a.id) ? a.id : newId(),
     name: str(a?.name, 120, 'Artboard'),
     x: num(a?.x, -1e6, 1e6, 0), y: num(a?.y, -1e6, 1e6, 0), w: num(a?.w, 1, 20000, 595), h: num(a?.h, 1, 20000, 842),

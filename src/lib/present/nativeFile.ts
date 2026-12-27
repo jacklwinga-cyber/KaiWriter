@@ -98,10 +98,21 @@ export async function readNativeFile(file: Blob): Promise<NativeImport> {
   // A new presentation with new ids, so opening a file never replaces one already on this device.
   const copies = copySlides(p, p.deck.artboards.map((a) => a.id));
   const ids = new Map(p.deck.artboards.map((a, i) => [a.id, copies[i].artboard.id]));
+  const objects = new Map<string, string>();
+  p.deck.artboards.forEach((a, i) => a.children.forEach((n, j) => { const c = copies[i].artboard.children[j]; if (c) objects.set(n.id, c.id); }));
   const now = Date.now();
+  // Comments, the last rehearsal and storyboard links follow their slides (and objects) to the new ids.
+  const comments = p.comments?.map((c) => {
+    const { objectId, ...rest } = c;
+    const to = objectId ? objects.get(objectId) : undefined;
+    return { ...rest, slideId: ids.get(c.slideId) ?? c.slideId, ...(to ? { objectId: to } : {}) };
+  });
+  const rehearsal = p.rehearsal ? { ...p.rehearsal, seconds: Object.fromEntries(Object.entries(p.rehearsal.seconds).map(([id, s]) => [ids.get(id) ?? id, s])) } : undefined;
+  const story = p.story ? { ...p.story, cards: p.story.cards.map((c) => (c.link ? { ...c, link: { ...c.link, slideId: ids.get(c.link.slideId) ?? c.link.slideId } } : c)) } : undefined;
   return {
     presentation: {
       ...p, id: newId(), createdAt: now, updatedAt: now, folder: undefined, favourite: undefined,
+      ...(comments ? { comments } : {}), ...(rehearsal ? { rehearsal } : {}), ...(story ? { story } : {}),
       deck: { ...p.deck, id: newId(), artboards: copies.map((c) => c.artboard) },
       slides: Object.fromEntries(copies.map((c) => [c.artboard.id, c.meta])),
       sections: p.sections.map((s) => ({ ...s, id: newId(), startSlideId: ids.get(s.startSlideId) ?? s.startSlideId })),
