@@ -4,12 +4,14 @@
  * health. Everything is bundled and works offline; no AI service is called.
  */
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FEATURES, FEATURE_MODULES, type FeatureStatus } from '../../lib/academy/featureRegistry';
 import { COURSES, LESSONS, LEVELS, courseById, lessonById, lessonsOfCourse, type Lesson, type Level } from '../../lib/academy/courses';
 import { searchAcademy } from '../../lib/academy/academySearch';
 import { completeLesson, courseProgress, coverageReport, featureHealth, nextLesson, readProgress, resetLesson, type Progress } from '../../lib/academy/progress';
 import { SHORTCUTS, shortcutKeysFor } from '../editor/shortcuts/shortcutList';
 import { isApplePlatform } from '../../lib/platform';
+import { createPracticeDocument, practiceName } from '../../lib/academy/practice';
 import './academy.css';
 
 type Tab = 'learn' | 'courses' | 'shortcuts' | 'health';
@@ -18,7 +20,8 @@ const STATUS_LABEL: Record<FeatureStatus, string> = { available: 'Available', ex
 export function AcademyCentre() {
   const [tab, setTab] = useState<Tab>('learn');
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+  // ?lesson=<id> opens a guide directly, for help links elsewhere in KaiWriter.
+  const [open, setOpen] = useState<string | null>(() => { const id = new URLSearchParams(window.location.search).get('lesson'); return id && lessonById(id) ? id : null; });
   const [progress, setProgress] = useState<Progress>(() => readProgress());
   const results = useMemo(() => searchAcademy(query), [query]);
   const lesson = open ? lessonById(open) : undefined;
@@ -75,10 +78,25 @@ export function AcademyCentre() {
                 <p className="kw-ac-muted">{done} of {LESSONS.length} guides finished on this device.</p>
                 {next ? <button type="button" className="kw-ac-primary" onClick={() => setOpen(next)}>{done ? 'Next' : 'Start'}: {lessonById(next)?.title}</button> : <p>You have finished every guide written so far.</p>}
               </section>
+              <section aria-label="Essential courses">
+                <h3>Essential courses</h3>
+                <ul className="kw-ac-courses">
+                  {COURSES.filter((c) => c.milestone === 2).map((c) => {
+                    const ls = lessonsOfCourse(c.id), cp = courseProgress(c.id, progress);
+                    return (
+                      <li key={c.id} className="kw-ac-card">
+                        <strong>{c.title}</strong>
+                        <small className="kw-ac-muted">{ls.length} guides · {cp.done} finished</small>
+                        <div className="kw-ac-chips">{ls.map((l) => <button key={l.id} type="button" onClick={() => setOpen(l.id)}>{progress[l.id]?.done ? '✓ ' : ''}{l.title}</button>)}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
               <section aria-label="Quick guides">
                 <h3>Quick guides</h3>
                 <ul className="kw-ac-grid">
-                  {LESSONS.map((l) => (
+                  {LESSONS.filter((l) => l.kind === 'quick guide').map((l) => (
                     <li key={l.id}>
                       <button type="button" className="kw-ac-card" onClick={() => setOpen(l.id)} aria-label={`${l.title}${progress[l.id]?.done ? ' (finished)' : ''}`}>
                         <strong>{l.title}</strong>
@@ -91,7 +109,7 @@ export function AcademyCentre() {
               </section>
               <section className="kw-ac-card" aria-label="Still to come">
                 <h3>Still to come</h3>
-                <p className="kw-ac-muted">Full courses, guided tutorials that point at the real buttons, practice files, knowledge checks for every course, learning paths and the optional Kai AI tutor are planned for the next KaiAcademy milestones. They are not available yet.</p>
+                <p className="kw-ac-muted">The creative and advanced courses, guided tutorials that point at the real buttons as you go, Help buttons on each tool, learning paths and the optional Kai AI tutor are planned for later KaiAcademy milestones. They are not available yet.</p>
               </section>
             </div>
           )}
@@ -118,7 +136,7 @@ function CourseList({ progress, onOpen }: { progress: Progress; onOpen: (id: str
                 <li key={c.id} className="kw-ac-card">
                   <strong>Course {c.number}: {c.title}</strong>
                   <p>{c.summary}</p>
-                  <small className="kw-ac-muted">{ls.length ? `${ls.length} quick guide${ls.length === 1 ? '' : 's'} ready (${cp.done} finished). ` : ''}The full course is planned for KaiAcademy milestone {c.milestone}.</small>
+                  <small className="kw-ac-muted">{c.milestone <= 2 ? `${ls.length} guides (${cp.done} finished).` : <>{ls.length ? `${ls.length} quick guide${ls.length === 1 ? '' : 's'} ready (${cp.done} finished). ` : ''}The full course is planned for KaiAcademy milestone {c.milestone}.</>}</small>
                   {ls.length > 0 && <div className="kw-ac-chips">{ls.map((l) => <button key={l.id} type="button" onClick={() => onOpen(l.id)}>{l.title}</button>)}</div>}
                 </li>
               );
@@ -208,7 +226,7 @@ function LessonView({ lesson: l, progress, onDone, onReset, onOpen, onBack }: { 
       <section aria-label="What it does"><h3>What it does</h3><p>{l.explanation}</p></section>
       <section aria-label="Steps"><h3>Steps</h3><ol className="kw-ac-steps">{l.steps.map((s, i) => <li key={i}>{mac && s.mac ? s.mac : s.text}</li>)}</ol></section>
       <section aria-label="Example"><h3>Example</h3><p>{l.example} <i>(example data)</i></p></section>
-      <section aria-label="Try it"><h3>Try it</h3><p>{l.exercise}</p><p><b>What you should see:</b> {l.expected}</p><p className="kw-ac-muted">Practise in a new document, not in an important file.</p></section>
+      <section aria-label="Try it"><h3>Try it</h3><p>{l.exercise}</p><p><b>What you should see:</b> {l.expected}</p>{l.practice ? <PracticeButton lesson={l} /> : <p className="kw-ac-muted">Practise in a new document, not in an important file.</p>}</section>
       <section aria-label="Common mistakes"><h3>Common mistakes</h3><ul>{l.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></section>
       <section aria-label="If something goes wrong"><h3>If something goes wrong</h3><ul>{l.troubleshooting.map((m) => <li key={m}>{m}</li>)}</ul></section>
       {l.shortcuts.length > 0 && <section aria-label="Shortcuts"><h3>Shortcuts</h3><ul>{l.shortcuts.map((s) => <li key={s}><kbd>{mac ? s.replace(/^Ctrl/, 'Cmd').replace(/^Alt/, 'Option') : s}</kbd></li>)}</ul></section>}
@@ -232,5 +250,29 @@ function LessonView({ lesson: l, progress, onDone, onReset, onOpen, onBack }: { 
         <p className="kw-ac-muted">Checked against KaiWriter {l.checkedOn.version} on {l.checkedOn.date.split('-').reverse().join('/')}. Guide version {l.version}.</p>
       </footer>
     </article>
+  );
+}
+
+/** Makes a separate "Practice: …" document for the guide and opens it. */
+function PracticeButton({ lesson }: { lesson: Lesson }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const start = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      navigate(`/doc/${await createPracticeDocument(lesson)}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The practice document could not be made.');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="kw-ac-practice">
+      <button type="button" className="kw-ac-primary" disabled={busy} onClick={() => void start()}>Open a practice document</button>
+      <p className="kw-ac-muted">It opens as a new document called “{practiceName(lesson)}”, with example text. Your own documents are not changed. Open it again any time for a fresh copy.</p>
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }

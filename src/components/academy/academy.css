@@ -57,3 +57,4 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 @media (max-width:640px){.kw-ac-table th small{display:none}.kw-ac-table td:last-child,.kw-ac-table th:last-child{display:none}}
 .kw-ac-lesson ol,.kw-ac-lesson ul{padding-left:24px;margin:6px 0}
 .kw-ac-finish button{align-self:flex-start}
+.kw-ac-practice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}

@@ -8,6 +8,8 @@
  * in lessons is fictional and labelled as such.
  */
 import type { FeatureModule } from './featureRegistry';
+import type { PracticeSpec } from './practice';
+import { ESSENTIAL_LESSONS } from './lessonsEssential';
 
 export type Level = 1 | 2 | 3 | 4;
 export const LEVELS: Record<Level, { name: string; aim: string }> = {
@@ -82,12 +84,22 @@ export interface Lesson {
   revisions: { version: number; date: string; note: string }[];
   /** Lessons to suggest next. */
   next: string[];
+  /** A separate practice document the guide can open. */
+  practice?: PracticeSpec;
+  /** Controls the steps name, checked against the real app by the browser tests. */
+  ui?: UiCheck[];
 }
+
+export type RibbonTab = 'Home' | 'Insert' | 'Design' | 'Layout' | 'References' | 'Mailings' | 'Review' | 'View';
+/** A control a guide names: a dashboard button, a ribbon button (by its tooltip or name) or a File menu item. */
+export type UiCheck =
+  | { at: 'dashboard'; button?: string; title?: string }
+  | { at: 'document'; tab?: RibbonTab; title?: string; button?: string; file?: string; context?: 'table' };
 
 const CHECKED = { version: '1.0.0', date: '2026-12-27' };
 const FIRST = [{ version: 1, date: '2026-12-27', note: 'First version.' }];
 
-export const LESSONS: Lesson[] = [
+const BASE_LESSONS: Lesson[] = [
   {
     id: 'qg-new-document', version: 1, title: 'Create, name and save a document', courseId: 'getting-started', level: 1, featureIds: ['blank-document', 'save-word'], kind: 'quick guide', minutes: 4,
     objective: 'Start a new document, give it a name, and save a Word copy to your device.',
@@ -266,6 +278,8 @@ export const LESSONS: Lesson[] = [
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: [],
   },
 ];
+
+export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS];
 
 export const lessonById = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const courseById = (id: string): Course | undefined => COURSES.find((c) => c.id === id);
