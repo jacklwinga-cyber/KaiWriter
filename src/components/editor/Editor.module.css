@@ -376,7 +376,7 @@
 /* Keep document ink and paper predictable in either workspace theme. */
 .editorContainer,.brandHeader{--bg-paper:#fff;--bg-hover:#edf2f6;--text-primary:#000;--text-secondary:#43586c;--text-muted:#64778a;background-color:#fff;color:#000;color-scheme:light}.editorInput{color:#000}.table,.tableCell,.tableCellHeader{border-color:#a6b7c7}.tableCellHeader{background:#edf2f6}.brandTagline{color:#43586c}.placeholder{color:#64778a}
 
-@media screen and (max-width:700px){.pageStack{width:100%!important;min-width:0}.editorContainer{width:100%;padding:24px 18px;min-height:70dvh}.editorScrollInner{align-items:flex-start;transform-origin:top left}.editorInput{overflow-wrap:anywhere}.editorInput{overflow-x:auto;overscroll-behavior-x:contain}.editorInput table.table,.editorInput table.table:has(> colgroup > col[style*="width"]){max-width:none;width:max-content;min-width:100%}.placeholder{left:18px;top:24px}}
+@media screen and (max-width:700px){.pageStack{width:100%!important;min-width:0}.editorContainer{width:100%;padding:24px 18px;min-height:70dvh}.editorScrollInner{align-items:flex-start;transform-origin:top left}.editorInput{overflow-wrap:anywhere}.editorInput{overflow-x:clip}.editorInput table.table,.editorInput table.table:has(> colgroup > col[style*="width"]){display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.editorInput table.table:has(tr>:nth-child(4)) td>*,.editorInput table.table:has(tr>:nth-child(4)) th>*{min-width:clamp(3em,calc(var(--kw-cell-inner,8em)*.72),14em)}.editorInput table.table td:has(>p:only-child>br:only-child)>*{min-width:0}.editorInput table.table:has(tr>:nth-child(4)) td,.editorInput table.table:has(tr>:nth-child(4)) th,.editorInput table.table:has(tr>:nth-child(4)) td *,.editorInput table.table:has(tr>:nth-child(4)) th *{overflow-wrap:normal;word-break:normal}.editorInput table.table:not(:has(tr>:nth-child(4))),.editorInput table.table:not(:has(tr>:nth-child(4))):has(> colgroup > col[style*="width"]){display:table;table-layout:fixed;width:100% !important;max-width:100%;overflow:visible}.editorInput table.table:not(:has(tr>:nth-child(4))) td,.editorInput table.table:not(:has(tr>:nth-child(4))) th{overflow-wrap:break-word;word-break:normal}.editorInput table.table:not(:has(tr>:nth-child(4))) > colgroup > col{width:auto !important}.placeholder{left:18px;top:24px}}
 
 @media screen and (max-width:700px){.editorContainer{padding:0}.editorInner{padding:24px 18px}.editorInput{min-height:65dvh}}
 
@@ -544,3 +544,25 @@
 /* Table formula fields: shaded grey like Word's field shading (screen only). */
 :global([data-kw-field='formula']) { background: rgba(128, 128, 128, 0.18); border-radius: 2px; }
 @media print { :global([data-kw-field='formula']) { background: none; } }
+/* Live spelling and grammar underlines, as in Word: red wavy for spelling, blue double for grammar. */
+:global(::highlight(kw-live-error)){text-decoration:underline wavy #d93025;text-decoration-skip-ink:none;text-underline-offset:3px}
+:global(::highlight(kw-live-style)){text-decoration:underline double #1a73e8;text-underline-offset:3px}
+.liveCard{position:fixed;z-index:16000;width:min(300px,calc(100vw - 16px));padding:8px 10px;background:var(--bg-surface,#fff);color:var(--text-primary,#1f2937);border:1px solid var(--border-color,#d0d7de);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px}
+.liveCardHeader{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin-bottom:6px;line-height:1.35}
+.liveCardHeader button{background:none;border:0;color:inherit;cursor:pointer;padding:2px}
+.liveCardActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.liveCardActions button{border:1px solid var(--border-color,#d0d7de);background:transparent;color:inherit;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
+.liveCardActions .liveCardFix{background:#1a73e8;border-color:#1a73e8;color:#fff;font-weight:600}
+.liveCardNone{font-size:12px;opacity:.7}
+
+/* Dark pages (Appearance ▸ Dark pages in dark mode), on screen only: the pages are shown with
+   light and dark swapped, colours kept, as Word does; pictures and the space between pages are
+   swapped back so they look as they are. The paper is drawn light grey so it comes out dark grey, not black. */
+@media screen{
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack{filter:invert(1) hue-rotate(180deg)}
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack .editorContainer,:global(html[data-theme="dark"][data-page="dark"]) .pageStack .brandHeader{--bg-paper:#e3e3e3;background-color:#e3e3e3}
+:global(html[data-theme="dark"][data-page="dark"]) .pageStack :is(img,video,canvas,picture,[data-kw-photo],:global(.kw-page-gap)){filter:invert(1) hue-rotate(180deg)}
+}
+
+/* A table that was just dragged to a new place glows briefly so it can be found. */
+:global(table.kw-table-moved) { outline: 3px solid var(--brand-primary, #6d28d9); outline-offset: 3px; transition: outline-color 1.2s ease-out; }

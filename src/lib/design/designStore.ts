@@ -3,9 +3,15 @@ import { newId } from '../brand/brandProfile';
 import { deleteDesignRecord, listDesigns, saveDesignRecord } from '../brand/brandStore';
 import { newDesign, withGroupBounds, type Artboard, type Design, type DesignNode, type PathPoint, type SubPath, type TextNode, type TextPathSpec, type Unit } from './model';
 import { normaliseRuns } from './richText';
+import { normalizeDataBlock, type DataBlock } from './dataBlock';
 import { BLEND_MODES, LABEL_HEX, normalizeEffects, normalizePaint, type LabelColour } from './style';
 
 const MAX_NODES = 50000;
+/**
+ * The most artboards (or slides) a file may hold. Files used to be cut to 50 when they were opened,
+ * silently losing the rest; editors now refuse to add more than this instead.
+ */
+export const MAX_ARTBOARDS = 500;
 const MAX_IMAGE = 12_000_000;
 const num = (v: unknown, min: number, max: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 const str = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
@@ -73,20 +79,27 @@ function node(v: unknown, budget: { left: number }, depth = 0): DesignNode | nul
         letterSpacing: num(n.letterSpacing, -50, 200, 0), lineHeight: num(n.lineHeight, 0.5, 5, 1.25),
         align: (['left', 'center', 'right', 'justify'] as const).find((a) => a === n.align) ?? 'left', colour: hex(n.colour) ?? '#111111', transform: n.transform === 'uppercase' ? 'uppercase' : 'none',
         ...(fillPaint ? { fillPaint } : {}), ...(textPathOf(n.textPath) ? { textPath: textPathOf(n.textPath) } : {}),
-        ...(n.vertical === true ? { vertical: true } : {}), ...(n.autoFit === true ? { autoFit: true } : {}) };
+        ...(n.vertical === true ? { vertical: true } : {}), ...(n.autoFit === true ? { autoFit: true } : {}),
+        ...(n.list === 'bullet' || n.list === 'number' ? { list: n.list } : {}) };
       const runs = normaliseRuns(t, n.runs);
       return runs ? { ...t, runs } : t;
     }
     case 'image':
       if (typeof n.src !== 'string' || n.src.length > MAX_IMAGE || !IMG.test(n.src)) return null;
-      return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain' };
+      return { ...common, type: 'image', src: n.src, naturalWidth: num(n.naturalWidth, 1, 50000, 100), naturalHeight: num(n.naturalHeight, 1, 50000, 100), fit: (['fill', 'contain', 'cover'] as const).find((f) => f === n.fit) ?? 'contain',
+        ...(typeof n.alt === 'string' && n.alt.trim() ? { alt: n.alt.slice(0, 1000) } : {}), ...(n.decorative === true ? { decorative: true } : {}) };
     case 'group': {
       const children = (Array.isArray(n.children) ? n.children : []).map((c) => node(c, budget, depth + 1)).filter((c): c is DesignNode => Boolean(c));
       return children.length ? withGroupBounds({ ...common, type: 'group', children,
-        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}), ...componentOf(n.component) }) : null;
+        ...(n.clip === 'clip' || n.clip === 'mask' ? { clip: n.clip } : {}), ...(n.collapsed === true ? { collapsed: true } : {}), ...(n.layer === true ? { layer: true } : {}), ...componentOf(n.component), ...dataOf(n.data) }) : null;
     }
     default: return null;
   }
+}
+
+function dataOf(v: unknown): { data?: DataBlock } {
+  const d = normalizeDataBlock(v);
+  return d ? { data: d } : {};
 }
 
 function componentOf(c: unknown): { component?: { id: string; name: string; master: boolean; hash?: string } } {
@@ -101,7 +114,8 @@ export function normalizeDesign(v: unknown): Design | null {
   const d = v as Record<string, unknown>;
   if (d.format !== 'kaiwriter-design' || !Array.isArray(d.artboards)) return null;
   const budget = { left: MAX_NODES };
-  const artboards: Artboard[] = d.artboards.slice(0, 50).map((a: Record<string, unknown>) => ({
+  // Array.from fills gaps in a damaged list (map would keep them as holes and later code would trip on them).
+  const artboards: Artboard[] = Array.from(d.artboards.slice(0, MAX_ARTBOARDS) as Array<Record<string, unknown> | undefined>, (a) => ({
     id: typeof a?.id === 'string' && /^[\w-]{1,64}$/.test(a.id) ? a.id : newId(),
     name: str(a?.name, 120, 'Artboard'),
     x: num(a?.x, -1e6, 1e6, 0), y: num(a?.y, -1e6, 1e6, 0), w: num(a?.w, 1, 20000, 595), h: num(a?.h, 1, 20000, 842),

@@ -1,6 +1,7 @@
 /** Designed templates, by template id: the merge-field version and the sample version. */
 import * as business from './business';
 import * as finance from './finance';
+import * as forms from './forms';
 import * as legal from './legal';
 import * as marketing from './marketing';
 import * as personal from './personal';
@@ -58,4 +59,11 @@ export const DESIGNED: Record<string, DesignedTemplate> = {
   'expense-report': finance.expenseReport,
   'payment-reminder': finance.paymentReminder,
   'budget-planner': finance.budgetPlanner,
+  'expenses-ledger': forms.expensesLedger,
+  'monthly-calendar': forms.monthlyCalendar,
+  'year-planner': forms.yearPlanner,
+  timesheet: forms.timesheet,
+  'mileage-log': forms.mileageLog,
+  'sign-in-register': forms.signInRegister,
+  'job-sheet': forms.jobSheet,
 };

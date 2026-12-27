@@ -17,7 +17,7 @@ import { Move } from 'lucide-react';
 import { MIN_ROW_HEIGHT, scaleTable } from '../../../lib/tableLayout';
 import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
 
-interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number }
+interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number; showMove: boolean; showResize: boolean }
 
 function $tableOf(node: ReturnType<typeof $getNearestNodeFromDOMNode>): TableNode | null {
   if (!node) return null;
@@ -75,9 +75,13 @@ export function TableHandlesPlugin() {
         // Hidden while the table is scrolled out of the document area (under the ribbon or ruler).
         const scroller = scrollParent(table);
         const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-        if (r.bottom < view.top || r.top - 18 < view.top || r.top > view.bottom) { setBox(null); return; }
-        setBox((b) => (b && b.key === key && b.left === r.left && b.top === r.top && b.right === r.right && b.bottom === r.bottom
-          ? b : { key, left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
+        // Each handle shows while its own corner is in view: the resize corner stays usable
+        // on a long table whose top has scrolled away, as in Word.
+        const showMove = r.top - 18 >= view.top && r.top <= view.bottom;
+        const showResize = r.bottom >= view.top && r.bottom + 4 <= view.bottom;
+        if (!showMove && !showResize) { setBox(null); return; }
+        setBox((b) => (b && b.key === key && b.left === r.left && b.top === r.top && b.right === r.right && b.bottom === r.bottom && b.showMove === showMove && b.showResize === showResize
+          ? b : { key, left: r.left, top: r.top, right: r.right, bottom: r.bottom, showMove, showResize }));
       });
     };
     const onPointer = (e: PointerEvent) => {
@@ -150,7 +154,24 @@ export function TableHandlesPlugin() {
       return el ? [{ key: n.getKey(), el }] : [];
     }));
     const ownIndex = editor.read(() => $getNodeByKey(key)?.getIndexWithinParent() ?? -1);
-    const onMove = (ev: PointerEvent) => {
+    // Near the top or bottom of the window the page scrolls, so a table can go anywhere.
+    const scroller = scrollParent(root);
+    let last: PointerEvent | null = null;
+    let frame = 0;
+    const autoScroll = () => {
+      frame = 0;
+      if (!last || !moved) return;
+      const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const edge = 48;
+      const y = last.clientY;
+      const step = y < view.top + edge ? -Math.ceil((view.top + edge - y) / 3) : y > view.bottom - edge ? Math.ceil((y - (view.bottom - edge)) / 3) : 0;
+      if (!step) return;
+      if (scroller) scroller.scrollTop += step; else window.scrollBy(0, step);
+      onMove(last, true);
+      frame = requestAnimationFrame(autoScroll);
+    };
+    const onMove = (ev: PointerEvent, fromScroll = false) => {
+      last = ev;
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
       moved = true;
       dragging.current = true;
@@ -181,9 +202,15 @@ export function TableHandlesPlugin() {
         const middle = left + width / 2 - textLeft;
         align = middle < third ? '' : middle < 2 * third ? 'center' : 'right';
       }
+      if (!fromScroll && !frame) frame = requestAnimationFrame(autoScroll);
     };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
+    const onPointerMove = (ev: PointerEvent) => onMove(ev);
+    const onUp = (ev?: Event) => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (frame) cancelAnimationFrame(frame);
+      if (ev?.type === 'pointercancel') { guide.remove(); ghost.remove(); document.body.style.cursor = ''; dragging.current = false; return; }
       guide.remove();
       ghost.remove();
       document.body.style.cursor = '';
@@ -209,10 +236,20 @@ export function TableHandlesPlugin() {
         }
         // The cursor goes with the table, into its first cell.
         table.selectStart();
+      }, {
+        // Show where it went: tables often look alike, and it may land off screen.
+        onUpdate: () => {
+          const el = editor.getElementByKey(key);
+          if (!el) return;
+          el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          el.classList.add('kw-table-moved');
+          window.setTimeout(() => el.classList.remove('kw-table-moved'), 1400);
+        },
       });
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp, { once: true });
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   /** Drag the corner handle: a dashed outline shows the new size. */
@@ -257,7 +294,12 @@ export function TableHandlesPlugin() {
             const span = (c as HTMLTableCellElement).colSpan || 1;
             return Array<number>(span).fill((c as HTMLElement).offsetWidth / span);
           });
+        // Measured without the page view's spacing, which puts the gap between pages inside
+        // the row that starts a page: that gap is not part of the row, so it is not scaled.
+        const pageSheets = [...document.querySelectorAll<HTMLStyleElement>('style[data-kw-pages]')].filter((el) => !el.disabled);
+        pageSheets.forEach((el) => { el.disabled = true; });
         const heights = rows.map((r) => editor.getElementByKey(r.getKey())?.offsetHeight ?? r.getHeight() ?? MIN_ROW_HEIGHT);
+        pageSheets.forEach((el) => { el.disabled = false; });
         const pad = root ? getComputedStyle(root) : null;
         const textWidth = root && pad ? root.clientWidth - parseFloat(pad.paddingLeft || '0') - parseFloat(pad.paddingRight || '0') : 0;
         const next = scaleTable(widths, heights, sx, sy, textWidth > 0 ? textWidth : Infinity);
@@ -272,15 +314,15 @@ export function TableHandlesPlugin() {
   const handle: React.CSSProperties = { position: 'fixed', zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: '1px solid var(--text-secondary, #666)', background: 'var(--bg-surface, #fff)', color: 'var(--text-primary)' };
   return createPortal(
     <>
-      <button type="button" data-table-handle="move" aria-label="Select the table (drag to move it)" title="Click to select the table; drag to move it"
+      {box.showMove && <button type="button" data-table-handle="move" aria-label="Select the table (drag to move it)" title="Click to select the table; drag to move it"
         onPointerDown={startMove}
         onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectTable(); } }}
         style={{ ...handle, left: box.left - 18, top: box.top - 18, width: 14, height: 14, cursor: 'move', borderRadius: 2 }}>
         <Move size={10} aria-hidden />
-      </button>
-      <div data-table-handle="resize" aria-hidden title="Drag to resize the table (Shift keeps its shape)"
+      </button>}
+      {box.showResize && <div data-table-handle="resize" aria-hidden title="Drag to resize the table (Shift keeps its shape)"
         onPointerDown={startResize}
-        style={{ ...handle, left: box.right - 3, top: box.bottom - 3, width: 7, height: 7, cursor: 'nwse-resize' }} />
+        style={{ ...handle, left: box.right - 3, top: box.bottom - 3, width: 7, height: 7, cursor: 'nwse-resize' }} />}
     </>,
     document.body,
   );

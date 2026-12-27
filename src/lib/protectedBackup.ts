@@ -1,7 +1,14 @@
 const MAGIC=new TextEncoder().encode('KWBACKUP');
 const HEADER_BYTES=41;
 const ITERATIONS=600_000;
-export const MAX_BACKUP_BYTES=60_000_000;
+/**
+ * The largest backup one file can hold. It was 60 MB, too small for a workspace with many site
+ * photographs. Backups are built in memory, and saving a protected backup holds several copies at
+ * once (the text, its bytes, the encrypted copy and the verification copy), so the limit stays
+ * well inside what one browser tab on an 8 GB Mac can hold.
+ */
+export const MAX_BACKUP_BYTES=250_000_000;
+export function formatBackupSize(bytes:number):string{return bytes>=1_000_000?`${(bytes/1_000_000).toLocaleString('en-GB',{maximumFractionDigits:1})} MB`:`${Math.max(1,Math.round(bytes/1000))} KB`;}
 const aadHeader=(salt:Uint8Array<ArrayBuffer>,iv:Uint8Array<ArrayBuffer>)=>{
  const header=new Uint8Array(HEADER_BYTES);header.set(MAGIC);header[8]=1;
  new DataView(header.buffer).setUint32(9,ITERATIONS,true);header.set(salt,13);header.set(iv,29);return header;
@@ -14,7 +21,7 @@ async function keyFor(password:string,salt:Uint8Array<ArrayBuffer>){
 }
 export async function encryptBackup(text:string,password:string):Promise<Uint8Array<ArrayBuffer>> {
  if(Array.from(password).length<12||password.length>1024)throw new Error('Use a backup password of at least 12 characters, up to 1,024 characters.');
- const plain=new TextEncoder().encode(text);if(plain.byteLength>MAX_BACKUP_BYTES)throw new Error('Workspace backup exceeds 60 MB.');
+ const plain=new TextEncoder().encode(text);if(plain.byteLength>MAX_BACKUP_BYTES)throw new Error(`Workspace backup is larger than ${formatBackupSize(MAX_BACKUP_BYTES)}.`);
  const crypto=cryptoApi();const salt=crypto.getRandomValues(new Uint8Array(16));const iv=crypto.getRandomValues(new Uint8Array(12));
  const header=aadHeader(salt,iv);const key=await keyFor(password,salt);
  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header,tagLength:128},key,plain);

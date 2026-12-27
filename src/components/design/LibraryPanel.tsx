@@ -38,8 +38,10 @@ export function LibraryPanel({ api, onAdd, onFiles }: { api: EditorApi; onAdd: (
       <div className="kw-ds-lib-list">
         {(['heading', 'body', 'accent'] as const).map((s) => {
           const f = b?.typography[s];
-          return <Draggable key={s} item={{ kind: 'text', style: s }} label={`${s[0].toUpperCase() + s.slice(1)} text`} onAdd={onAdd} className="kw-ds-lib-text">
-            <span style={f ? { fontFamily: `"${f.family}", sans-serif`, fontWeight: f.weight, fontStyle: f.style, textTransform: f.transform } : undefined}>{s === 'heading' ? 'Add a heading' : s === 'body' ? 'Add body text' : 'Add a label'}</span>
+          // The spoken name is the visible words, so voice control ("click Add a heading") works.
+          const words = s === 'heading' ? 'Add a heading' : s === 'body' ? 'Add body text' : 'Add a label';
+          return <Draggable key={s} item={{ kind: 'text', style: s }} label={words} onAdd={onAdd} className="kw-ds-lib-text">
+            <span style={f ? { fontFamily: `"${f.family}", sans-serif`, fontWeight: f.weight, fontStyle: f.style, textTransform: f.transform } : undefined}>{words}</span>
           </Draggable>;
         })}
       </div>

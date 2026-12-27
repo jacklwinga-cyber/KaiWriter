@@ -39,6 +39,8 @@ export interface FlowBlock {
   splittable?: boolean;
   /** Fewest lines (or items) left on either page when splitting: 2 for widow and orphan control. */
   minPerPage?: number;
+  /** Fewest lines kept on the page the block starts on, if more than minPerPage (a table keeps its heading row with a row). */
+  minFirst?: number;
   /** Room its footnotes need at the bottom of the page it starts on. */
   notes?: number;
 }
@@ -114,16 +116,22 @@ export function flowPages(
     let bottom = top + height;
     const pageBottom = page * stride + C - roomOn(page, block.notes ?? 0);
 
-    if (bottom > pageBottom + eps && top > page * stride + eps && !block.isPageBreak) {
+    const atPageTop = top <= page * stride + eps;
+    // A block starting at the top of a page is only split (it gains nothing by moving).
+    if (bottom > pageBottom + eps && (!atPageTop || block.splittable) && !block.isPageBreak) {
       // Doesn't fit. Split a paragraph between lines, if two lines fit here and two go over.
       const lines = block.splittable ? getLines(i) : null;
       let split = false;
       const m = block.minPerPage ?? 2;
-      if (lines && lines.length >= 2 * m) {
+      // Keep minFirst lines together only where that can work: not at the top of a page (nothing is
+      // gained by moving) and not when those lines are taller than a page anyway.
+      const wantFirst = Math.max(m, block.minFirst ?? m);
+      const first = atPageTop || !lines || lines.length < wantFirst || lines[wantFirst - 1].bottom - lines[0].top > C ? m : wantFirst;
+      if (lines && lines.length >= first + m) {
         let fit = 0;
         while (fit < lines.length && top + lines[fit].bottom <= pageBottom + eps) fit++;
         if (lines.length - fit < m) fit = lines.length - m; // widow: take another line over
-        if (fit >= m) {
+        if (fit >= first) {
           const blockSplits: Array<{ at: number; gap: number }> = [];
           let offset = 0; // gaps already added inside this block
           let p = page;
@@ -149,7 +157,7 @@ export function flowPages(
           split = true;
         }
       }
-      if (!split && height <= C) {
+      if (!split && height <= C && !atPageTop) {
         // Move to the next page, taking any headings just before it along.
         let j = i;
         while (j > 0 && blocks[j - 1].keepWithNext && !blocks[j - 1].isPageBreak && pageOf(placedTop[j - 1]) === page && placedTop[j - 1] > page * stride + eps) j--;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { guarded } from '../../../lib/kaiAI/usage';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { Check, Copy, Info, KeyRound, Loader2, RefreshCw, Sparkles, TextCursorInput, X } from 'lucide-react';
 import assistStyles from './WritingAssistSidebar.module.css';
@@ -116,9 +117,10 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
     setLoading(pending);
     setResult(null);
     try {
-      const reply = provider === 'anthropic'
-        ? await requestRewrite(pending.sent, style, { language: languageCode, signal: controller.signal })
-        : await requestOpenAIRewrite(pending.sent, style, { language: languageCode, signal: controller.signal });
+      const sent = pending.sent;
+      const { reply } = await guarded({ action: `Rewrite (${style})`, provider, sent }, () => provider === 'anthropic'
+        ? requestRewrite(sent, style, { language: languageCode, signal: controller.signal })
+        : requestOpenAIRewrite(sent, style, { language: languageCode, signal: controller.signal }), { cache: false });
       if (controller.signal.aborted) return;
       setResult({ ...pending, rewrite: reply.rewrite, unchanged: reply.unchanged });
     } catch (err) {

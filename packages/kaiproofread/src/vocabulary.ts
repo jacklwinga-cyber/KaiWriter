@@ -58,6 +58,7 @@ const MISHEARD: Array<[string, string]> = [
   ['expresso', 'espresso'],
   ['nucular', 'nuclear'],
   ['acrost', 'across'],
+  ['another thing coming', 'another think coming'],
 ];
 
 /** Confusions flagged only in a context that settles the meaning. */
@@ -76,7 +77,7 @@ const CONTEXT_RULES: ContextRule[] = [
   // "there" directly before a possessed noun after a verb of having: "they left there bags".
   { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
   // "of" for "off" in phrasal verbs.
-  { pattern: /\b(?:turn|turned|switch|switched|log|logged|sign|signed|take|took|get|got|fall|fell|drop|dropped|pay|paid|set|show|showed|cut|kick|kicked|back|backed|call|called|write|wrote|lay|laid)\s+(of)\s+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  { pattern: /(?<!\b(?:the|a|an|this|that|its|his|her|their|our|my|your|whose)\s+)\b(?:turn|turned|switch|switched|log|logged|sign|signed|take|took|get|got|fall|fell|drop|dropped|pay|paid|set|show|showed|cut|kick|kicked|back|backed|call|called|write|wrote|lay|laid)\s+(of)\s+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
   // "everyday" (adjective) used as an adverb: "I run everyday."
   { pattern: /\b(?:it|this|that|them|run|runs|walk|walks|work|works|train|trains|practise|practice|practices|study|studies|happens|happen|eat|eats|use|uses|do|does|call|calls)\s+(everyday)(?=\s*[.,;!?]|\s+(?:at|in|for|before|after|until|and|but)\b)/giu, group: 1, fix: 'every day', message: '“Everyday” means ordinary; for each day write “every day”.' },
 ];

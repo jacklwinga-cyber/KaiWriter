@@ -42,6 +42,28 @@ function cellAtPoint(x: number, y: number, root: HTMLElement): HTMLTableCellElem
 }
 
 /**
+ * Where a cell's bottom line is drawn, in client px. Usually its box's bottom, but where a table
+ * runs onto the next page the space between the pages is a wide border shared by the rows either
+ * side of it, so the box reaches far past the line the reader sees.
+ */
+function lineBottom(cell: HTMLElement): number {
+  const rect = cell.getBoundingClientRect();
+  const scale = cell.offsetHeight ? rect.height / cell.offsetHeight : 1;
+  return rect.top + (cell.clientTop + cell.clientHeight) * (scale || 1);
+}
+
+/** A row's own height: without the room page view adds where the table runs onto the next page. */
+function naturalHeight(rowEl: HTMLElement): number {
+  const sheets = Array.from(document.querySelectorAll<HTMLStyleElement>('style[data-kw-pages]')).filter((s) => !s.disabled);
+  sheets.forEach((s) => { s.disabled = true; });
+  try {
+    return rowEl.offsetHeight;
+  } finally {
+    sheets.forEach((s) => { s.disabled = false; });
+  }
+}
+
+/**
  * The border under the pointer, if any. Each border belongs to the cell on its
  * left (columns) or above it (rows), and can be grabbed from either side, including
  * the table's outer right and bottom edges from just outside the table.
@@ -51,9 +73,8 @@ function edgeAt(event: PointerEvent, root: HTMLElement): Edge | null {
   const left = cellAtPoint(x - GRAB_DISTANCE, y, root);
   const above = cellAtPoint(x, y - GRAB_DISTANCE, root);
   const leftRect = left?.getBoundingClientRect();
-  const aboveRect = above?.getBoundingClientRect();
   const dx = leftRect ? Math.abs(x - leftRect.right) : Infinity;
-  const dy = aboveRect ? Math.abs(y - aboveRect.bottom) : Infinity;
+  const dy = above ? Math.abs(y - lineBottom(above)) : Infinity;
   if (dx > GRAB_DISTANCE && dy > GRAB_DISTANCE) {
     // The table's left edge: a first cell just to the right, nothing of the table to the left.
     const right = cellAtPoint(x + GRAB_DISTANCE, y, root);
@@ -103,6 +124,7 @@ export function TableCellResizerPlugin() {
         startY: number;
         scale: number;
         guide: HTMLDivElement;
+        startLine: number;
       } = null;
 
       const onHover = (event: PointerEvent) => {
@@ -126,15 +148,14 @@ export function TableCellResizerPlugin() {
         const tableEl = edge.cell.closest('table') as HTMLTableElement;
         const tableRect = tableEl.getBoundingClientRect();
         const scale = tableEl.offsetWidth ? tableRect.width / tableEl.offsetWidth : 1; // zoom
-        const cellRect = edge.cell.getBoundingClientRect();
         const guide = document.createElement('div');
         guide.setAttribute('data-table-resize-guide', edge.kind);
         Object.assign(guide.style, edge.kind !== 'row'
           ? { left: `${event.clientX}px`, top: `${tableRect.top}px`, width: '0', height: `${tableRect.height}px`, borderLeft: '2px dashed var(--brand-primary, #6d28d9)' }
-          : { left: `${tableRect.left}px`, top: `${cellRect.bottom}px`, width: `${tableRect.width}px`, height: '0', borderTop: '2px dashed var(--brand-primary, #6d28d9)' });
+          : { left: `${tableRect.left}px`, top: `${lineBottom(edge.cell)}px`, width: `${tableRect.width}px`, height: '0', borderTop: '2px dashed var(--brand-primary, #6d28d9)' });
         Object.assign(guide.style, { position: 'fixed', zIndex: '1000', pointerEvents: 'none' });
         document.body.appendChild(guide);
-        drag = { edge, startX: event.clientX, startY: event.clientY, scale: scale || 1, guide };
+        drag = { edge, startX: event.clientX, startY: event.clientY, scale: scale || 1, guide, startLine: lineBottom(edge.cell) };
         document.body.style.cursor = edge.kind === 'row' ? 'row-resize' : 'col-resize';
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp, { once: true });
@@ -143,7 +164,7 @@ export function TableCellResizerPlugin() {
       const onMove = (event: PointerEvent) => {
         if (!drag) return;
         if (drag.edge.kind !== 'row') drag.guide.style.left = `${event.clientX}px`;
-        else drag.guide.style.top = `${drag.edge.cell.getBoundingClientRect().bottom + (event.clientY - drag.startY)}px`;
+        else drag.guide.style.top = `${drag.startLine + (event.clientY - drag.startY)}px`;
       };
 
       const onUp = (event: PointerEvent) => {
@@ -190,7 +211,7 @@ export function TableCellResizerPlugin() {
             const row = table.getChildren()[rowIndex];
             if (!$isTableRowNode(row)) return;
             const rowEl = editor.getElementByKey(row.getKey());
-            const current = rowEl?.offsetHeight ?? row.getHeight() ?? MIN_ROW_HEIGHT;
+            const current = rowEl ? naturalHeight(rowEl) : row.getHeight() ?? MIN_ROW_HEIGHT;
             row.setHeight(Math.max(MIN_ROW_HEIGHT, Math.round(current + delta)));
           }
         });

@@ -9,6 +9,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 const DashboardView = lazy(() => import('./views/DashboardView').then(m => ({default:m.DashboardView})));
 const EditorView = lazy(() => import('./views/EditorView').then(m => ({default:m.EditorView})));
 const LandingView = lazy(() => import('./views/LandingView').then(m => ({default:m.LandingView})));
+const PresentView = lazy(() => import('./views/PresentView').then(m => ({default:m.PresentView})));
 const KaiHubView = lazy(() => import('./views/KaiHubView').then(m => ({default:m.KaiHubView})));
 import { isHubHost } from './lib/site';
 
@@ -19,6 +20,7 @@ function WriterRoutes() {
       <Route path="/hub" element={<KaiHubView />} />
       <Route path="/app" element={<DashboardView />} />
       <Route path="/doc/:id" element={<EditorView />} />
+      <Route path="/present/:id" element={<PresentView />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

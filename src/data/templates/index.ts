@@ -2,6 +2,7 @@ import { BUSINESS_TEMPLATES } from './business';
 import { PERSONAL_TEMPLATES, ACADEMIC_TEMPLATES, PRODUCTIVITY_TEMPLATES, FINANCE_TEMPLATES, LEGAL_TEMPLATES, CREATIVE_TEMPLATES } from './personal';
 import { MARKETING_TEMPLATES } from './marketing';
 import { EXTRA_TEMPLATES } from './extra';
+import { FORM_TEMPLATES } from './forms';
 import type { DocumentTemplate, TemplateCategory } from './types';
 import { DESIGNED } from './designed';
 
@@ -17,6 +18,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = ([
   ...LEGAL_TEMPLATES,
   ...CREATIVE_TEMPLATES,
   ...EXTRA_TEMPLATES,
+  ...FORM_TEMPLATES,
 ] as DocumentTemplate[]).map((t) => (DESIGNED[t.id] ? { ...t, content: DESIGNED[t.id].content } : t));
 
 export function getTemplateById(id: string): DocumentTemplate | undefined {
@@ -48,14 +50,14 @@ export const TEMPLATE_PACKS: TemplatePack[] = [
     name: 'Business Pack',
     description: 'Proposals, invoices, reports, contracts, and letterheads.',
     category: 'business',
-    templateIds: ['proposal', 'invoice', 'report', 'contract', 'letterhead', 'business-plan', 'business-letter'],
+    templateIds: ['proposal', 'invoice', 'report', 'contract', 'letterhead', 'business-plan', 'business-letter', 'timesheet', 'job-sheet', 'sign-in-register'],
   },
   {
     id: 'finance-pack',
     name: 'Finance Pack',
     description: 'Quotes, invoices, statements, expense reports, and credits.',
     category: 'finance',
-    templateIds: ['quote', 'estimate', 'purchase-order', 'receipt', 'credit-note', 'statement-of-account', 'expense-report', 'payment-reminder', 'budget-planner', 'invoice'],
+    templateIds: ['quote', 'estimate', 'purchase-order', 'receipt', 'credit-note', 'statement-of-account', 'expense-report', 'expenses-ledger', 'mileage-log', 'payment-reminder', 'budget-planner', 'invoice'],
   },
   {
     id: 'career-pack',
@@ -90,7 +92,7 @@ export const TEMPLATE_PACKS: TemplatePack[] = [
     name: 'Productivity Pack',
     description: 'Meeting minutes, project plans, and to-do lists.',
     category: 'productivity',
-    templateIds: ['meeting-notes', 'project-plan', 'todo-list', 'sprint-retrospective', 'report'],
+    templateIds: ['meeting-notes', 'project-plan', 'todo-list', 'sprint-retrospective', 'report', 'monthly-calendar', 'year-planner'],
   },
   {
     id: 'creative-pack',

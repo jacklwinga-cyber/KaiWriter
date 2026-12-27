@@ -61,7 +61,7 @@ import {
   requestTemplateAssist,
 } from '../lib/aiTemplateAssist';
 import { getPlainTextFromEditor } from '../lib/plainTextMap';
-import { ShareFallbackDialog } from '../components/ui/ShareFallbackDialog';
+import { SendExportCentre } from '../components/send/SendExportCentre';
 import {getStorageOwner} from '../lib/idb';
 import { patchDocument } from '../lib/documentStore';
 import { DEFAULT_PAGE_LAYOUT, pageDimensions,normalizePageLayout,type PageLayout } from '../lib/pageLayout';
@@ -69,7 +69,8 @@ import { loadBusinessLibrary } from '../lib/businessLibrary';
 import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
 import { checkDocument } from '../lib/documentChecks';
 import { recordEvent } from '../lib/productMetrics';
-import { $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
+import { $getRoot, $getSelection, $createParagraphNode, $createTextNode } from 'lexical';
+import { $isTableSelection } from '@lexical/table';
 import type { TemplateAssistResult } from '../lib/aiTemplateAssist';
 import { getDocument, migrateFromLocalStorage, saveDocument, updateDocumentName } from '../lib/documentStore';
 import editorStyles from '../components/editor/Editor.module.css';
@@ -258,10 +259,33 @@ function EditorLayout({
   // Table Design and Table Layout are offered while the cursor is in a table (and stay while open).
   const [inTable, setInTable] = useState(false);
   useEffect(() => {
-    const read = () => { setInTable(editor.read(() => $tableContext() !== null)); };
+    // An update that leaves no selection (a ribbon tool editing the table, the page losing focus)
+    // isn't leaving the table, so the table tabs, and a tool like the Border Painter, stay.
+    const read = () => { editor.read(() => { const sel = $getSelection(); if (sel !== null) setInTable($isTableSelection(sel) || $tableContext() !== null); }); };
     read();
     return editor.registerUpdateListener(() => { read(); });
   }, [editor]);
+  // Clicking into a table opens Table Design; clicking back into ordinary text returns to the
+  // tab that was open before. Choosing another tab while in the table is left alone.
+  const tabBeforeTable = useRef<string | null>(null);
+  const wasInTable = useRef(false);
+  const tabRef = useRef(activeTab);
+  const changeTabRef = useRef(onTabChange);
+  useEffect(() => { tabRef.current = activeTab; changeTabRef.current = onTabChange; }, [activeTab, onTabChange]);
+  useEffect(() => {
+    if (inTable === wasInTable.current) return;
+    wasInTable.current = inTable;
+    const current = tabRef.current;
+    if (inTable) {
+      if (current !== 'Table Design' && current !== 'Table Layout') {
+        tabBeforeTable.current = current;
+        changeTabRef.current('Table Design');
+      }
+    } else if (current === 'Table Design' || current === 'Table Layout') {
+      changeTabRef.current(tabBeforeTable.current ?? 'Home');
+      tabBeforeTable.current = null;
+    }
+  }, [inTable]);
   // Picture Format is offered while a picture is selected (and stays while open).
   const [pictureSelected] = usePictureSelection(editor);
   const showTableTabs = inTable || activeTab === 'Table Design' || activeTab === 'Table Layout';
@@ -316,7 +340,7 @@ function EditorLayout({
   const [shareFallbackOpen,setShareFallbackOpen]=useState(false);
   const shareDocument=()=>{
     void documentShare.share().then(result=>{
-      if(result==='unavailable')setShareFallbackOpen(true);
+      if(result==='unavailable')setShareFallbackOpen(true);// The Send & Export Centre offers download and email instead.
       else if(result==='shared')setActionMessage('Share menu opened. Choose an app and recipient on your device.');
     }).catch(error=>setActionMessage(error instanceof DOMException&&error.name==='NotAllowedError'?'The device blocked sharing. Open KaiWriter directly in Safari and press Share. Your document remains saved.':error instanceof Error?error.message:'Could not open the device share menu.'));
   };
@@ -404,6 +428,15 @@ function EditorLayout({
     } catch(error) {recordEvent('export_failed');setActionMessage(error instanceof Error?error.message:'Could not export your document.');}finally{exportInProgress.current=false;}
   };
 
+  /** The Word file as the editor is now, for the Send & Export Centre. */
+  const makeDocx = async () => {
+    const json = editor.getEditorState().toJSON();
+    await persistDocument(JSON.stringify(json));
+    const { lexicalToDocxBlob } = await import('../lib/exportDocx');
+    const { listComments } = await import('../lib/commentStore');
+    return lexicalToDocxBlob(json, documentName, branding, {...layoutOptions,pageSize,orientation,margins}, { comments: await listComments(documentId) });
+  };
+
   const handleExportTxt = async () => {
     try {const json=editor.getEditorState().toJSON();if(await downloadText(lexicalToPlainText(json,{notes:true}),exportFilename(documentName,'txt')))recordEvent('export_txt');}
     catch(error){setActionMessage(error instanceof Error?error.message:'Text export failed.');}
@@ -458,6 +491,7 @@ function EditorLayout({
       else if(action==='save-template')setIsLibraryOpen(true);
       else if(action==='history')setIsVersionHistoryOpen(true);
       else if(action==='share')shareDocument();
+      else if(action==='send')setShareFallbackOpen(true);
       else if(action==='readonly'){if(!editor.isEditable()&&(!readOnly||saveStatus==='error'))throw new Error('This document is locked because of a conflict. Reopen it from the dashboard.');editor.setEditable(readOnly);setReadOnly(!readOnly);setActionMessage(readOnly?'Editing enabled.':'Read-only view enabled. Use File → Toggle read-only to resume editing.');}
       else if(action==='pagesetup')onTabChange('Layout');
       else if(action==='print')handleExportPdf();
@@ -531,7 +565,9 @@ function EditorLayout({
         syncStatus={syncStatus}
         isPro={isPro}
         onConvert={()=>setConversionOpen(true)}
+        onMakePresentation={()=>{void saveNow(true).finally(()=>navigate(`/app?view=present&convert=${encodeURIComponent(documentId)}`));}}
         onShare={shareDocument}
+        onSendExport={()=>setShareFallbackOpen(true)}
         shareReady={documentShare.ready}
         shareError={documentShare.error}
         onOpenImport={()=>openDocument()}
@@ -612,7 +648,7 @@ function EditorLayout({
         >
           {openNotice}
           {importReport.length>0 && <div className="kw-notice" role="status" aria-label="Import report"><strong>Opened a copy of this file</strong><ul>{importReport.map((w,i)=><li key={i}>{w}</li>)}</ul><button onClick={()=>setImportReport([])}>Dismiss</button></div>}
-          {shareFallbackOpen&&<ShareFallbackDialog name={documentName} onClose={()=>setShareFallbackOpen(false)} onSavePdf={()=>handleExportPdf('export')} onSaveWord={()=>void handleExportDocx()} getText={()=>getPlainTextFromEditor(editor)}/>}
+          {shareFallbackOpen&&<SendExportCentre editor={editor} documentName={documentName} makePdf={makePdf} makeDocx={makeDocx} onClose={()=>{setShareFallbackOpen(false);editor.focus();}}/>}
           {actionMessage && <div className="kw-notice" role="status">{actionMessage}<button onClick={()=>setActionMessage('')}>Dismiss</button></div>}
           {checks && <div className="kw-notice"><strong>Before you send</strong>{checks.length?<ul>{checks.map(c=><li key={c}>{c}</li>)}</ul>:<p>No unfinished placeholders or obvious completeness issues found. Please review the document before sending.</p>}<details className="kw-compat"><summary>If you save in another format</summary><p>Word documents (.docx) keep everything in this document.</p>{compat.filter(c=>c.notes.length).map(c=><section key={c.format} aria-label={c.format}><strong>{c.format}</strong><ul>{c.notes.map(n=><li key={n}>{n}</li>)}</ul></section>)}</details><button onClick={()=>setChecks(null)}>Close checks</button></div>}
           {recoveryContent && (
@@ -743,14 +779,18 @@ function EditorDocument() {
         const template = getTemplateById(templateId);
         if (template) {
           const content = getTemplateContent(templateId, populateMode) ?? template.content;
+          // Wide forms (such as the 12-column ledger) open in landscape.
+          const pageLayout = template.pageLayout ? normalizePageLayout({ ...DEFAULT_PAGE_LAYOUT, ...template.pageLayout }) : undefined;
           setInitialEditorState(content);
           setInitialName(template.defaultDocumentName);
+          if (pageLayout) setInitialPageLayout(pageLayout);
           await saveDocument({
             id,
             name: template.defaultDocumentName,
             lastModified: Date.now(),
             content,
             templateId,
+            ...(pageLayout ? { pageLayout } : {}),
           });
         }
       }

@@ -9,6 +9,7 @@
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
+import { contextGrammarFindings } from './context.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -46,7 +47,7 @@ function expectsAn(word: string): boolean | null {
   if (!letters) return null;
   // A letter name: "an X-ray", "a T-shirt", and two-letter abbreviations ("an HR team", "a UK firm").
   // Longer acronyms are often said as words ("a NATO member"), so they're left alone.
-  if (/^[A-Z]-/.test(word) || /^[A-Z]{2}$/.test(word)) return VOWEL_SOUND_LETTERS.has(word[0]);
+  if (/^[A-Z]-/.test(word) || /^[A-Z]{2}$/.test(word) || /^[A-Z](?:\d|\.[A-Z]?\.?$|$)/.test(word)) return VOWEL_SOUND_LETTERS.has(word[0]); // also "an F1 car", "an M.A."
   if (letters.length >= 3 && letters === letters.toUpperCase() && /^[A-Z]+$/.test(letters)) return null;
   if (SILENT_H.test(word)) return true;
   if (/^h/i.test(word)) return null;
@@ -58,6 +59,7 @@ function articleRule(text: string, out: GrammarFinding[]) {
   for (const m of text.matchAll(/(?<![\p{L}\p{N}'’.-])(a|an)\s+([\p{L}\p{N}][\p{L}\p{N}'’-]*)/giu)) {
     const [, article, word] = m;
     if (NOT_A_NOUN_PHRASE.has(word.toLowerCase())) continue;
+    if (/^(?:advice|information|furniture|equipment|luggage|baggage|evidence|feedback|knowledge|homework|machinery|rubbish|garbage)$/i.test(word)) continue; // no article at all: see context.ts
     if (article === 'A' && /^[A-Z]$/.test(word)) continue; // "A B C"
     const wantAn = expectsAn(word);
     if (wantAn === null) continue;
@@ -138,6 +140,8 @@ const PATTERN_RULES: PatternRule[] = [
     kind: 'grammar',
     pattern: /\b(they|we|you)\s+(was)\b/giu,
     group: 2,
+    // A capitalised "You" mid-sentence is part of a title: "Really Really Love You was released".
+    skipIf: (before, m) => /^\p{Lu}/u.test(m[1]) && /[\p{L},]\s*$/u.test(before),
     replace: (f) => matchCase(f, 'were'),
     message: () => 'Use “were” with you, we or they.',
   },
@@ -389,7 +393,8 @@ function sentenceRules(text: string, out: GrammarFinding[]) {
       offset: m.index ?? 0,
       length: sentence.length,
       original: sentence,
-      suggestions: [],
+      // Dropping the joining word leaves a full sentence ("Because it rained." → "It rained.").
+      suggestions: /^(?:Because|Although|Though|Whereas) (?!of\b)/.test(sentence) ? [sentence.replace(/^\S+ (\S)/, (_x, c: string) => c.toUpperCase())] : [],
     });
   }
 }
@@ -482,5 +487,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
   for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  // Contextual rules (3.0) last: they only add where nothing earlier has spoken.
+  for (const f of contextGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

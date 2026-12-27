@@ -201,7 +201,20 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 
 function finish(canvas: HTMLCanvasElement, keepTransparency: boolean, note?: string): PreparedImage {
   const src = keepTransparency ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.88);
-  return { src, width: canvas.width, height: canvas.height, note };
+  const out = { src, width: canvas.width, height: canvas.height, note };
+  // Free the pixels now: with dozens of photos, waiting for garbage collection runs a phone out of memory.
+  canvas.width = canvas.height = 0;
+  return out;
+}
+
+/** Frees a decoded picture's memory (an ImageBitmap holds the full-size pixels until closed). */
+function release(d: Drawable | null | undefined): void {
+  if (d && typeof ImageBitmap !== 'undefined' && d instanceof ImageBitmap) d.close();
+}
+
+/** Draws a decoded picture and frees it straight after. */
+function renderOnce(source: Drawable, orientation: number, maxEdge: number): HTMLCanvasElement {
+  try { return render(source, orientation, maxEdge); } finally { release(source); }
 }
 
 async function fromTiff(file: Blob, name: string): Promise<PreparedImage> {
@@ -214,7 +227,7 @@ async function fromTiff(file: Blob, name: string): Promise<PreparedImage> {
       const drawable = picture.kind === 'rgb'
         ? fromRgb(buffer, picture)
         : await decode(new Blob([buffer.slice(picture.offset, picture.offset + picture.length)], { type: picture.kind === 'jxl' ? 'image/jxl' : 'image/jpeg' }), 'none');
-      best = { canvas: render(drawable, info.orientation, MAX_PHOTO_EDGE), picture };
+      best = { canvas: renderOnce(drawable, info.orientation, MAX_PHOTO_EDGE), picture };
       break;
     } catch { /* this preview can't be decoded here; try the next, smaller one */ }
   }
@@ -242,20 +255,26 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
   if (TIFF_LIKE_EXT.test(name) || type === 'image/tiff' || type === 'image/x-adobe-dng' || type === 'image/dng') {
     // A plain TIFF may decode natively (Safari); try that first for full quality.
     if (/\.tiff?$/i.test(name) || type === 'image/tiff') {
-      try { return finish(render(await decode(file), 1, MAX_PHOTO_EDGE), false); } catch { /* read it ourselves */ }
+      try { return finish(renderOnce(await decode(file), 1, MAX_PHOTO_EDGE), false); } catch { /* read it ourselves */ }
     }
     return fromTiff(file, name);
   }
 
+  // SVG drawings can carry scripts and links to other sites: clean them, then draw them as a PNG
+  // that Word, PDF and every browser show the same way.
+  if (type === 'image/svg+xml' || /\.svg$/i.test(name)) return fromSvg(file, name);
+
   if (WEB_SAFE.test(type)) {
-    const animatedOrVector = type === 'image/gif' || type === 'image/svg+xml';
-    const decoded = animatedOrVector ? null : await decode(file).catch(() => null);
-    const dims = decoded ? size(decoded) : null;
+    const animated = type === 'image/gif';
+    const decoded = animated ? null : await decode(file).catch(() => null);
+    const dims = decoded ? size(decoded) : animated ? await gifSize(file) : null;
     const big = dims ? Math.max(dims.width, dims.height) > MAX_PHOTO_EDGE : false;
     // Photos straight from a phone are often 4–12 MB: make them lighter. Keep everything else untouched.
     if (decoded && (big || (type === 'image/jpeg' && file.size > 2.5 * 1024 * 1024))) {
-      return finish(render(decoded, 1, MAX_PHOTO_EDGE), type !== 'image/jpeg');
+      return finish(renderOnce(decoded, 1, MAX_PHOTO_EDGE), type !== 'image/jpeg');
     }
+    release(decoded);
+    if (!decoded && !animated) throw new Error(`“${name}” is damaged or isn’t really a ${type.replace('image/', '').toUpperCase()} picture.`);
     const src = await readAsDataUrl(file);
     return { src, width: dims?.width ?? 0, height: dims?.height ?? 0 };
   }
@@ -263,7 +282,7 @@ export async function prepareImageFile(file: File): Promise<PreparedImage> {
   // HEIC, AVIF, BMP and anything else: use the browser's own decoder when it has one.
   try {
     const decoded = await decode(file);
-    return finish(render(decoded, 1, MAX_PHOTO_EDGE), /\.(png|bmp|ico)$/i.test(name) || type === 'image/bmp');
+    return finish(renderOnce(decoded, 1, MAX_PHOTO_EDGE), /\.(png|bmp|ico)$/i.test(name) || type === 'image/bmp');
   } catch {
     if (/\.(heic|heif)$/i.test(name) || /heic|heif/.test(type)) {
       throw new Error(`This browser can’t open HEIC photos like “${name}”. Open KaiWriter in Safari, or on iPhone set Settings ▸ Camera ▸ Formats ▸ Most Compatible, or export the photo as JPEG.`);
@@ -278,4 +297,76 @@ export function fitOnPage(width: number, height: number, maxWidth = 600, maxHeig
   if (!width || !height) return null;
   const scale = Math.min(1, maxWidth / width, maxHeight / height);
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/** Width and height from a GIF's header, without decoding every frame. */
+async function gifSize(file: Blob): Promise<{ width: number; height: number } | null> {
+  const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+  if (String.fromCharCode(...head.subarray(0, 3)) !== 'GIF') return null;
+  return { width: head[6] | (head[7] << 8), height: head[8] | (head[9] << 8) };
+}
+
+const SVG_DROP = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'audio', 'video', 'handler', 'listener']);
+const SVG_LINK_ATTRS = new Set(['href', 'xlink:href', 'src']);
+
+/**
+ * Removes anything active or remote from an SVG drawing: scripts, embedded
+ * web pages, event handlers, javascript: links, and links or stylesheet
+ * imports that would load from another site. Only links within the drawing
+ * (#id) and embedded data pictures stay. Returns null if it isn't an SVG.
+ */
+export function sanitizeSvg(text: string): string | null {
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
+  const all = [root, ...Array.from(root.getElementsByTagName('*'))];
+  for (const el of all) {
+    const tag = el.localName.toLowerCase();
+    if (SVG_DROP.has(tag)) { el.remove(); continue; }
+    for (const attr of Array.from(el.attributes)) {
+      const n = attr.name.toLowerCase();
+      const v = attr.value.trim();
+      if (n.startsWith('on')) el.removeAttribute(attr.name);
+      else if (SVG_LINK_ATTRS.has(n) && !(v.startsWith('#') || /^data:image\/(png|jpe?g|gif|webp);/i.test(v))) el.removeAttribute(attr.name);
+      else if (/(javascript|vbscript):/i.test(v) || /url\(\s*['"]?\s*(?!#|data:image\/)[^)]/i.test(v)) el.removeAttribute(attr.name);
+    }
+    // <set>/<animate> can switch a link to javascript: later on.
+    if ((tag === 'set' || tag.startsWith('animate')) && /^(href|xlink:href)$/i.test(el.getAttribute('attributeName') ?? '')) el.remove();
+    if (tag === 'style') el.textContent = (el.textContent ?? '').replace(/@import[^;]*;?/gi, '').replace(/url\(\s*['"]?\s*(?!#|data:image\/)[^)]*\)/gi, 'none');
+  }
+  return new XMLSerializer().serializeToString(root);
+}
+
+/** The drawing's size in pixels from width/height or its viewBox (300×150, the browser default, otherwise). */
+export function svgSize(svg: string): { width: number; height: number } {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  const px = (v: string | null) => { const m = /^\s*([\d.]+)\s*(px)?\s*$/.exec(v ?? ''); return m ? Number(m[1]) : 0; };
+  let width = px(doc.getAttribute('width')), height = px(doc.getAttribute('height'));
+  const box = (doc.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number);
+  if (box.length === 4 && box[2] > 0 && box[3] > 0) {
+    if (!width && !height) { width = box[2]; height = box[3]; }
+    else if (!width) width = height * box[2] / box[3];
+    else if (!height) height = width * box[3] / box[2];
+  }
+  return { width: width || 300, height: height || 150 };
+}
+
+async function fromSvg(file: Blob, name: string): Promise<PreparedImage> {
+  if (file.size > 10 * 1024 * 1024) throw new Error(`“${name}” is a very large drawing (over 10 MB). Export it as PNG and insert that.`);
+  const clean = sanitizeSvg(await file.text());
+  if (!clean) throw new Error(`“${name}” isn’t a valid SVG drawing.`);
+  const natural = svgSize(clean);
+  // Draw small icons larger so they stay sharp when printed; never past the photo limit.
+  const scale = Math.min(MAX_PHOTO_EDGE / Math.max(natural.width, natural.height), Math.max(1, 1200 / Math.max(natural.width, natural.height)));
+  const width = Math.max(1, Math.round(natural.width * scale)), height = Math.max(1, Math.round(natural.height * scale));
+  const doc = new DOMParser().parseFromString(clean, 'image/svg+xml').documentElement;
+  // A viewBox lets the drawing scale to the new size instead of being cropped.
+  if (!doc.getAttribute('viewBox')) doc.setAttribute('viewBox', `0 0 ${natural.width} ${natural.height}`);
+  doc.setAttribute('width', String(width));
+  doc.setAttribute('height', String(height));
+  const sized = new XMLSerializer().serializeToString(doc);
+  const picture = await decode(new Blob([sized], { type: 'image/svg+xml' }), 'none').catch(() => null);
+  if (!picture) throw new Error(`“${name}” couldn’t be drawn in this browser. Export it as PNG and insert that.`);
+  const canvas = renderOnce(picture, 1, MAX_PHOTO_EDGE);
+  return { ...finish(canvas, true), width: Math.round(natural.width), height: Math.round(natural.height) };
 }

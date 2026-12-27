@@ -5,7 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { removeNodes, updateNode, type Artboard, type TextNode } from '../../lib/design/model';
-import { cssFont, layoutText } from '../../lib/design/render';
+import { cssFont, layoutText, listStep } from '../../lib/design/render';
 import { clearRange, colourRange, fontRange, rangeState, remapRuns, toggleStyle, type StyleToggle, type TextRun } from '../../lib/design/richText';
 import { BRAND_FONTS, BUNDLED_FONTS } from '../../lib/brand/brandProfile';
 import { useLocalFontFamilies } from './useLocalFonts';
@@ -129,6 +129,27 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
     change({ text: doc.current.text, runs: fontRange(node(doc.current), lo, hi, patch) }, lo, hi);
   };
 
+  /** Lists: Tab nests the selected paragraphs one level deeper, Shift+Tab brings them back. */
+  const indent = (out: boolean) => {
+    const el = ref.current;
+    const s = (el && selectionOffsets(el)) ?? lastSel.current;
+    let lo = Math.min(s.a, s.b), hi = Math.max(s.a, s.b);
+    let text = doc.current.text, runs = doc.current.runs;
+    const starts: number[] = [];
+    for (let i = text.lastIndexOf('\n', lo - 1) + 1; i <= hi; i = text.indexOf('\n', i) + 1) { starts.push(i); if (text.indexOf('\n', i) < 0) break; }
+    for (const p of starts.reverse()) {
+      let tabs = 0; while (text[p + tabs] === '\t') tabs++;
+      if (out ? tabs === 0 : tabs >= 4) continue;
+      const next = out ? text.slice(0, p) + text.slice(p + 1) : `${text.slice(0, p)}\t${text.slice(p)}`;
+      runs = remapRuns(text, next, runs, n);
+      text = next;
+      // The caret moves with the text: indenting at the start of a line puts it after the new tab.
+      if (out) { if (lo > p) lo--; if (hi > p) hi--; } else { if (lo >= p) lo++; hi++; }
+      hi = Math.max(lo, hi);
+    }
+    if (text !== doc.current.text) change({ text, runs }, lo, hi);
+  };
+
   const undoRedo = (redo: boolean) => {
     const from = redo ? future.current : history.current, to = redo ? history.current : future.current;
     const prev = from.pop();
@@ -142,7 +163,17 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
     e.stopPropagation();
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === 'Escape' || (e.key === 'Enter' && mod)) { e.preventDefault(); finish(); return; }
-    if (e.key === 'Enter' && !composing.current) { e.preventDefault(); replaceSelection('\n'); return; }
+    if (e.key === 'Enter' && !composing.current) {
+      e.preventDefault();
+      // In a list, a new line starts at the same level as the line it follows.
+      if (n.list) {
+        const s = (ref.current && selectionOffsets(ref.current)) ?? lastSel.current;
+        const t = doc.current.text, start = t.lastIndexOf('\n', Math.min(s.a, s.b) - 1) + 1;
+        replaceSelection(`\n${/^\t*/.exec(t.slice(start))![0]}`);
+      } else replaceSelection('\n');
+      return;
+    }
+    if (e.key === 'Tab' && n.list && !mod) { e.preventDefault(); indent(e.shiftKey); return; }
     if (!mod || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'b' || k === 'i' || k === 'u') { e.preventDefault(); toggle(k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'underline'); }
@@ -184,7 +215,9 @@ export function RichTextEditor({ n, a, view, api, done }: { n: TextNode; a: Artb
         style={{
           left, top, width: n.w * view.zoom, minHeight: boxHeight * view.zoom + 4,
           font: cssFont({ ...n, fontSize: n.fontSize * view.zoom }), lineHeight: n.lineHeight, letterSpacing: `${n.letterSpacing * view.zoom}px`, color: n.colour,
-          textAlign: n.align === 'justify' ? 'justify' : n.align, textTransform: n.transform, transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
+          textAlign: n.align === 'justify' ? 'justify' : n.align, textTransform: n.transform,
+          // Lists: the text sits where it will be drawn (bullets appear when editing ends); a tab is one level.
+          ...(n.list ? { boxSizing: 'border-box' as const, paddingLeft: listStep(n) * view.zoom, tabSize: `${listStep(n) * view.zoom}px` } : {}), transform: n.rotation ? `rotate(${n.rotation}deg)` : undefined,
         }} />
     </div>
   );

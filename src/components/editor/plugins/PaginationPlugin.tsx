@@ -59,6 +59,60 @@ function paragraphLines(el: HTMLElement, scale: number): { lines: LineBoxes; con
   return { lines: lines.map((l) => ({ top: l.top + contentTop, bottom: l.bottom + contentTop })), contentTop };
 }
 
+/**
+ * Moves table row `k` (0-based) and the rows after it `gap` px down, onto the next page, as Word
+ * does: the table ends with its bottom line on one page and carries on with a top line on the
+ * next, and the space between is blank.
+ *
+ * Only things every browser engine draws the same way are used (Safari and the Mac app draw wide
+ * borders and shadows on table cells differently from Chrome, which made the row look stretched
+ * across the page gap):
+ * - row `k` gets `gap` px of extra top padding (and that much more height), so it starts on the
+ *   next page; the line between rows k-1 and k stays where it was, as the bottom line of page one;
+ * - the table is clipped (clip-path, even-odd holes) over the added space, so no lines or shading
+ *   cross between the pages and the page shows through, headers and footers included;
+ * - row `k`'s new top line is painted at the end of that space as part of each cell's own
+ *   background, in the cell's border colour and width.
+ */
+function tableBreakRules(tsel: string, table: HTMLElement, trs: HTMLElement[], breaks: Array<{ k: number; gap: number }>, scale: number): string[] {
+  const rowSel = (n: number) => [`${tsel} > tr:nth-of-type(${n + 1})`, `${tsel} > tbody > tr:nth-of-type(${n + 1})`];
+  const line = (cell: Element) => {
+    const cs = getComputedStyle(cell);
+    const width = parseFloat(cs.borderTopWidth) || 0;
+    const style = cs.borderTopStyle;
+    return { width: style === 'none' || style === 'hidden' ? 0 : width, color: cs.borderTopColor };
+  };
+  const tableTop = table.getBoundingClientRect().top;
+  const rules: string[] = [];
+  const holes: string[] = [];
+  let added = 0;
+  for (const { k, gap } of [...breaks].sort((a, b) => a.k - b.k)) {
+    const row = trs[k];
+    if (!row || k <= 0) continue;
+    const cells = Array.from(row.children) as HTMLElement[];
+    const shared = Math.max(0, ...cells.map((c) => line(c).width));
+    rules.push(`${rowSel(k).join(',')}{height:${(row.offsetHeight + gap).toFixed(2)}px !important}`);
+    cells.forEach((cell, j) => {
+      const { width, color } = line(cell);
+      const pad = (parseFloat(getComputedStyle(cell).paddingTop) || 0) + gap;
+      const topLine = width
+        ? `background-image:linear-gradient(${color},${color}) !important;background-repeat:no-repeat !important;background-size:100% ${width}px !important;background-position:0 ${Math.max(0, gap - width).toFixed(2)}px !important;`
+        : '';
+      rules.push(`${rowSel(k).map((r) => `${r} > :nth-child(${j + 1})`).join(',')}{padding-top:${pad.toFixed(2)}px !important;${topLine}}`);
+    });
+    // Where the row starts (with the earlier breaks in this table added) and the blank between pages.
+    const top = (row.getBoundingClientRect().top - tableTop) / scale + added;
+    const y1 = top + shared / 2;
+    const y2 = top + gap - shared / 2;
+    if (y2 > y1) holes.push(`M-2000 ${y1.toFixed(2)} H100000 V${y2.toFixed(2)} H-2000 Z`);
+    added += gap;
+  }
+  if (holes.length) {
+    rules.push(`${tsel}{clip-path:path(evenodd,"M-2000 -2000 H100000 V100000 H-2000 Z ${holes.join(' ')}") !important}`);
+  }
+  return rules;
+}
+
 /** A table's own rows (not those of tables inside it). */
 function tableRows(el: HTMLElement): HTMLElement[] {
   return Array.from(el.querySelectorAll<HTMLElement>(':scope > tr, :scope > tbody > tr'));
@@ -205,7 +259,10 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             isPageBreak: child.classList.contains('kw-page-break') || section === 'nextPage',
             keepWithNext: /^H[1-6]$/.test(tag) || child.dataset.kwStyle === 'Title' || child.dataset.kwStyle === 'Subtitle',
             splittable: (tag === 'P' && !child.querySelector('img, [data-wrap]')) || isList || isTable,
-            minPerPage: isList || isTable ? 1 : 2,
+            // A table breaks between any rows, as in Word, but keeps its heading row with at least
+            // one row below it; a list breaks between items.
+            minPerPage: isTable || isList ? 1 : 2,
+            minFirst: isTable ? 2 : undefined,
           };
         });
         const contentTops = new Map<number, number>();
@@ -232,13 +289,11 @@ export function PaginationPlugin({ page, layout, showRuler, pageColor, decor, bo
             const rows = boxesOf(el, tableRows(table), scale);
             const trs = tableRows(table);
             const tsel = table === el ? sel(i) : `${sel(i)} > table`;
-            for (const { at, gap } of splits) {
+            const breaks = splits.flatMap(({ at, gap }) => {
               const k = rows.findIndex((r) => Math.abs(r.top - at) < 0.5);
-              if (k <= 0) continue;
-              const cell = trs[k].firstElementChild as HTMLElement | null;
-              const pad = cell ? parseFloat(getComputedStyle(cell).paddingTop) || 0 : 0;
-              rules.push(`${tsel} > tr:nth-of-type(${k + 1}) > *,${tsel} > tbody > tr:nth-of-type(${k + 1}) > *{padding-top:${(pad + gap).toFixed(2)}px !important}`);
-            }
+              return k > 0 ? [{ k, gap }] : [];
+            });
+            rules.push(...tableBreakRules(tsel, table, trs, breaks, scale));
             continue;
           }
           if (el.tagName === 'UL' || el.tagName === 'OL') {

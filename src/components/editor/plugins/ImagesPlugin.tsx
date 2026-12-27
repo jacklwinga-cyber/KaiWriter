@@ -19,7 +19,7 @@ import { $createImageNode, ImageNode } from '../nodes/ImageNode';
 
 import {INSERT_IMAGE_COMMAND} from '../editorCommands';
 import { looksLikePicture } from '../../../lib/imageImport';
-import { addPictures, CHOOSE_PICTURE_LAYOUT_EVENT, insertPictureFiles, insertPrepared, OPEN_CAMERA_EVENT, replacePicture, type CameraMode } from '../insert/insertPictureFiles';
+import { addPictures, CHOOSE_PICTURE_LAYOUT_EVENT, insertPictureFiles, insertPrepared, OPEN_CAMERA_EVENT, PICTURE_FAILURES_EVENT, replacePicture, type PictureFailure, type PicturesPerRow, type CameraMode } from '../insert/insertPictureFiles';
 import { CameraDialog } from '../insert/CameraDialog';
 import { PictureLinkDialog } from '../insert/PictureLinkDialog';
 import { OPEN_PICTURE_LINK_EVENT } from '../nodes/pictureGroup';
@@ -28,6 +28,7 @@ import { $getNodeByKey, $getSelection, $isNodeSelection, $isRangeSelection, type
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { showEditorNotice } from '../editorNotice';
 import type { NodeKey } from 'lexical';
+import { PictureFailuresDialog } from '../insert/PictureFailuresDialog';
 import { PictureLayoutDialog } from '../insert/PictureLayoutDialog';
 
 /** Files in a drop or paste that are pictures (camera RAW and HEIC included). */
@@ -38,6 +39,12 @@ function pictureFiles(data: DataTransfer | null): File[] {
 export function ImagesPlugin() {
   const [editor] = useLexicalComposerContext();
   const [choosing, setChoosing] = useState<File[] | null>(null);
+  const [failed, setFailed] = useState<{ failures: PictureFailure[]; perRow: PicturesPerRow; inserted: number } | null>(null);
+  useEffect(() => {
+    const show = (event: Event) => setFailed((event as CustomEvent<{ failures: PictureFailure[]; perRow: PicturesPerRow; inserted: number }>).detail);
+    window.addEventListener(PICTURE_FAILURES_EVENT, show);
+    return () => window.removeEventListener(PICTURE_FAILURES_EVENT, show);
+  }, []);
   const [linking, setLinking] = useState<{ key: NodeKey; url: string } | null>(null);
   const [camera, setCamera] = useState<{ mode: CameraMode; replaceKey?: NodeKey } | null>(null);
 
@@ -149,6 +156,10 @@ export function ImagesPlugin() {
     const close = () => { setLinking(null); editor.focus(); };
     const set = (url: string) => { editor.update(() => { const n = $getNodeByKey(linking.key); if ($isImageNode(n)) n.setLink(url); }); close(); showEditorNotice(url ? 'Link added. Ctrl+click (⌘+click) the picture to open it.' : 'Link removed.'); };
     return <PictureLinkDialog initial={linking.url} onApply={set} onRemove={() => set('')} onClose={close} />;
+  }
+  if (failed) {
+    const again = (files: File[]) => { const perRow = failed.perRow; setFailed(null); editor.focus(); void insertPictureFiles(editor, files, perRow); };
+    return <PictureFailuresDialog failures={failed.failures} inserted={failed.inserted} onRetry={again} onReplace={again} onClose={() => { setFailed(null); editor.focus(); }} />;
   }
   if (camera) {
     const close = () => { setCamera(null); editor.focus(); };

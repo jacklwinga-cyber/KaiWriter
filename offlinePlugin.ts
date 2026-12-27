@@ -54,21 +54,27 @@ self.addEventListener('fetch',e=>{
  if(e.request.mode==='navigate'){
   // A host that redirects /index.html leaves a redirected copy in the cache, which browsers refuse
   // for page loads ("net::ERR_FAILED" on reload). Serve its body as a plain response instead.
-  e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html')).then(r=>r?(r.redirected?r.blob().then(body=>new Response(body,{status:200,headers:{'content-type':r.headers.get('content-type')||'text/html; charset=utf-8'}})):r):fetch(e.request)).catch(()=>fetch(e.request)));return;
+  e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html',{ignoreVary:true})).then(r=>r?(r.redirected?r.blob().then(body=>new Response(body,{status:200,headers:{'content-type':r.headers.get('content-type')||'text/html; charset=utf-8'}})):r):fetch(e.request)).catch(()=>fetch(e.request)));return;
  }
  // OCR models and KaiLexicon data (thesaurus, subject packs) are cached the first time they are used.
- if(u.pathname.startsWith('/ocr/')||u.pathname.startsWith('/lexicon/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request);if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
+ if(u.pathname.startsWith('/ocr/')||u.pathname.startsWith('/lexicon/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request,{ignoreVary:true});if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
+ // Fonts are cached the first time they are used, so a font shown once is there offline too.
+ if(u.pathname.startsWith('/assets/')&&/\\.(woff2?|ttf|otf)$/.test(u.pathname)&&!FILES.includes(u.pathname)){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request,{ignoreVary:true});if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
  // Only public app files are cached; account and document API responses bypass this worker.
- if(u.pathname.startsWith('/assets/')&&!FILES.includes(u.pathname)){e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));return;}
- if(FILES.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request)));
+ // ignoreVary: a host may send Vary: Origin, and module scripts carry an Origin header that the
+ // install step's requests did not, so without it every chunk misses the cache when offline.
+ if(u.pathname.startsWith('/assets/')&&!FILES.includes(u.pathname)){e.respondWith(caches.match(e.request,{ignoreVary:true}).then(r=>r||fetch(e.request)));return;}
+ if(FILES.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)));
 });`;
 }
+/** Fonts that PDF and PowerPoint export need even before they have been shown (about 350 KB); the other fonts are cached when first used. */
+export const ESSENTIAL_FONT=/^assets\/(LiberationSans-Regular-[\w-]+\.ttf|inter-(latin|latin-ext|cyrillic|greek)-(400|700)-normal-[\w-]+\.woff2?)$/;
 export function offlineFiles(directory:string,prefix=''):string[]{
  return readdirSync(join(directory,prefix),{withFileTypes:true}).flatMap(entry=>{
   const name=prefix?`${prefix}/${entry.name}`:entry.name;
   if(name==='ocr'||name==='native'||name==='lexicon')return [];
   if(entry.isDirectory())return offlineFiles(directory,name);
-  return name!=='sw.js'&&/\.(mjs|js|css|html|svg|png|jpg|ico|wasm|gz|webmanifest)$/.test(name)?['/'+name]:[];
+  return name!=='sw.js'&&(/\.(mjs|js|css|html|svg|png|jpg|ico|wasm|gz|webmanifest)$/.test(name)||ESSENTIAL_FONT.test(name))?['/'+name]:[];
  });
 }
 export function offlinePlugin(buildId=new Date().toISOString()):Plugin{

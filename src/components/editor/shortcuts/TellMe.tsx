@@ -11,7 +11,7 @@ import { showEditorNotice } from '../editorNotice';
 
 const TABLE_TRACKING = 'Tables can’t be split or converted while Track Changes is on. Turn it off on the Review tab first.';
 import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $createParagraphNode, $insertNodes, FORMAT_TEXT_COMMAND, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical';
 import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, INSERT_CHECK_LIST_COMMAND } from '@lexical/list';
@@ -42,6 +42,7 @@ import { openAutoCorrectOptions } from '../autoformat/autoCorrectEvent';
 import { matchesQuery, setTellMeOpen, useTellMeOpen, type TellMeAction } from './tellMeState';
 import { setShortcutsDialogOpen } from './shortcutsDialogState';
 import { SHORTCUTS, shortcutKeysFor } from './shortcutList';
+import { academyHelpActions } from './academyHelp';
 
 
 function editorActions(editor: LexicalEditor): TellMeAction[] {
@@ -122,7 +123,8 @@ export function TellMe({ actions }: { actions: TellMeAction[] }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const apple = useMemo(() => isApplePlatform(), []);
-  const all = useMemo(() => [...editorActions(editor), ...actions], [editor, actions]);
+  // Commands first, then the KaiAcademy guide for what was typed.
+  const all = useMemo(() => [...editorActions(editor), ...actions, ...academyHelpActions()], [editor, actions]);
   const results = query.trim() ? all.filter((a) => matchesQuery(a, query)).slice(0, 10) : [];
 
   useEffect(() => {
@@ -136,7 +138,8 @@ export function TellMe({ actions }: { actions: TellMeAction[] }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  useEffect(() => { if (isOpen) setTimeout(() => inputRef.current?.focus(), 0); }, [isOpen]);
+  // Focus the box as soon as it is on screen, before the next key press, so the first letters typed after Alt+Q go into Tell me, not the document.
+  useLayoutEffect(() => { if (isOpen) inputRef.current?.focus(); }, [isOpen]);
 
   if (!isOpen) return null;
   const close = () => { setTellMeOpen(false); setQuery(''); setActive(0); };

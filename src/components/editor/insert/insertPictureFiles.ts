@@ -1,4 +1,4 @@
-import { $createNodeSelection, $createParagraphNode, $createTextNode, $getNodeByKey, $getSelection, $insertNodes, $isRangeSelection, $setSelection, type LexicalEditor, type NodeKey } from 'lexical';
+import { $createNodeSelection, $createParagraphNode, $createTextNode, $getNodeByKey, $getSelection, $insertNodes, $isRangeSelection, $isTextNode, $setSelection, type BaseSelection, type LexicalEditor, type NodeKey } from 'lexical';
 import { $isImageNode } from '../nodes/ImageNode';
 import { pictureSize } from '../picture/pictureSelection';
 import { INSERT_IMAGE_COMMAND } from '../editorCommands';
@@ -28,36 +28,86 @@ export function cellSize(picture: { width: number; height: number }, perRow: Pic
   return fitOnPage(picture.width, picture.height, cell, Math.round(cell * 4 / 3));
 }
 
+/** A picture file that could not be inserted, and why. */
+export interface PictureFailure { file: File; reason: string }
+
+export const PICTURE_FAILURES_EVENT = 'kaiwriter:picture-failures';
+
+/** How many pictures are prepared at the same time: two keeps a phone responsive and halves the wait. */
+const AT_ONCE = 2;
+
+/** Where the cursor was when the person chose the pictures. */
+function rememberPlace(editor: LexicalEditor): BaseSelection | null {
+  return editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
+}
+
 /**
- * Reads picture files (any format the person has: JPEG, PNG, DNG, HEIC, TIFF…)
- * and inserts them at the cursor, one per line or in rows of two or three.
+ * Put the cursor back where the pictures were asked for, if that place still
+ * exists: people keep typing or click elsewhere while photos are prepared.
+ */
+function $returnTo(place: BaseSelection | null): boolean {
+  if (!place || !$isRangeSelection(place)) return false;
+  const ok = [place.anchor, place.focus].every((point) => {
+    const node = $getNodeByKey(point.key);
+    if (!node || !node.isAttached()) return false;
+    const size = $isTextNode(node) ? node.getTextContentSize() : 'getChildrenSize' in node ? (node as unknown as { getChildrenSize(): number }).getChildrenSize() : 0;
+    return point.offset <= size;
+  });
+  if (ok) $setSelection(place.clone());
+  return ok;
+}
+
+/**
+ * Reads picture files (any format the person has: JPEG, PNG, DNG, HEIC, TIFF,
+ * SVG…) and inserts them where the cursor was when they were chosen, one per
+ * line or in rows of two or three. Pictures that fail are never dropped
+ * silently: they are listed with the reason and can be tried again.
  */
 export async function insertPictureFiles(editor: LexicalEditor, files: File[], perRow: PicturesPerRow = 1): Promise<void> {
-  const ready: Array<{ file: File; picture: PreparedImage }> = [];
-  const notes: string[] = [];
-  let index = 0;
-  for (const file of files) {
-    index += 1;
-    showEditorNotice(files.length > 1 ? `Preparing pictures… ${index} of ${files.length}` : 'Preparing picture…');
-    try {
-      const picture = await prepareImageFile(file);
-      ready.push({ file, picture });
-      if (picture.note) notes.push(picture.note);
-    } catch (error) {
-      notes.push(error instanceof Error ? error.message : `Could not insert ${file.name}.`);
+  const place = rememberPlace(editor);
+  const results: Array<{ picture: PreparedImage } | { error: string }> = new Array(files.length);
+  let next = 0, finished = 0;
+  const worker = async () => {
+    while (next < files.length) {
+      const i = next++;
+      try { results[i] = { picture: await prepareImageFile(files[i]) }; }
+      catch (error) { results[i] = { error: error instanceof Error ? error.message : `“${files[i].name}” could not be read.` }; }
+      finished += 1;
+      showEditorNotice(files.length > 1 ? `Preparing pictures… ${finished} of ${files.length}` : 'Preparing picture…');
+      // Let the page draw between pictures, so typing and scrolling stay smooth.
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
-  }
-  if (!ready.length) { showEditorNotice(notes[0] ?? 'No pictures were inserted.'); return; }
+  };
+  if (files.length > 1) showEditorNotice(`Preparing pictures… 0 of ${files.length}`);
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, files.length) }, worker));
 
-  insertPrepared(editor, ready.map(({ file, picture }) => ({ ...picture, name: file.name.replace(/\.[^.]+$/, '') })), perRow);
-  const done = ready.length === 1 ? 'Picture inserted.' : `${ready.length} pictures inserted${perRow > 1 ? `, ${perRow} per row` : ''}.`;
-  showEditorNotice(notes.length ? `${done} ${notes.join(' ')}` : done);
+  const ready: Array<PreparedImage & { name: string }> = [];
+  const failures: PictureFailure[] = [];
+  const notes: string[] = [];
+  results.forEach((result, i) => {
+    if ('picture' in result) {
+      ready.push({ ...result.picture, name: files[i].name.replace(/\.[^.]+$/, '') });
+      if (result.picture.note) notes.push(result.picture.note);
+    } else failures.push({ file: files[i], reason: result.error });
+  });
+
+  if (ready.length) insertPrepared(editor, ready, perRow, place);
+  if (failures.length) window.dispatchEvent(new CustomEvent<{ failures: PictureFailure[]; perRow: PicturesPerRow; inserted: number }>(PICTURE_FAILURES_EVENT, { detail: { failures, perRow, inserted: ready.length } }));
+  const done = !ready.length ? 'No pictures were inserted.' : ready.length === 1 ? 'Picture inserted.' : `${ready.length} pictures inserted${perRow > 1 ? `, ${perRow} per row` : ''}.`;
+  const failed = failures.length ? ` ${failures.length} could not be inserted: see the list.` : '';
+  showEditorNotice(`${done}${failed}${notes.length ? ` ${notes.join(' ')}` : ''}`);
 }
 
 /** Pictures already prepared (from files or the camera), inserted at the cursor in rows. */
-export function insertPrepared(editor: LexicalEditor, pictures: Array<{ src: string; width: number; height: number; name: string }>, perRow: PicturesPerRow = 1): void {
+export function insertPrepared(editor: LexicalEditor, pictures: Array<{ src: string; width: number; height: number; name: string }>, perRow: PicturesPerRow = 1, place: BaseSelection | null = null): void {
   const width = textWidth(editor);
   editor.update(() => {
+    // If the person has moved on (typing or clicking elsewhere), put the pictures where they
+    // were asked for and leave the cursor where the person is working now.
+    const now = $getSelection();
+    const movedOn = Boolean(place && now && !now.is(place));
+    const working = movedOn ? now!.clone() : null;
+    $returnTo(place);
     pictures.forEach((picture, i) => {
       if (i > 0) {
         const selection = $getSelection();
@@ -71,6 +121,7 @@ export function insertPrepared(editor: LexicalEditor, pictures: Array<{ src: str
       }
       editor.dispatchCommand(INSERT_IMAGE_COMMAND, { src: picture.src, altText: picture.name, ...(cellSize(picture, perRow, width) ?? {}) });
     });
+    if (working) $returnTo(working);
   });
 }
 

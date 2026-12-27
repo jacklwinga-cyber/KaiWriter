@@ -13,6 +13,8 @@ export function LiveProofreading(){
   let timer:ReturnType<typeof setTimeout>|undefined,ticket=0;
   const eligible=(node:EventTarget|null):HTMLElement|null=>{
    if(!(node instanceof HTMLElement)||node.closest('[data-proofreading="off"], [aria-label="Advanced writing settings"], [aria-label="Native updates"]'))return null;
+   // The document editor underlines mistakes in place (LiveProofreadPlugin); this pop-up is for other text boxes.
+   if(node.closest('[data-lexical-editor="true"]')&&typeof CSS!=='undefined'&&'highlights' in CSS)return null;
    if(node instanceof HTMLInputElement&&(!['text'].includes(node.type)||/password|key|token|email|url|search|dictionary/i.test(`${node.name} ${node.getAttribute('aria-label')} ${node.placeholder}`)))return null;
    return node instanceof HTMLTextAreaElement||node instanceof HTMLInputElement||node.isContentEditable?node:null;
   };

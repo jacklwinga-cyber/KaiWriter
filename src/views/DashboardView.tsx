@@ -1,4 +1,5 @@
 import { formatDate } from '../lib/dateFormat';
+import { BinCleanup } from '../components/ui/BinCleanup';
 import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
@@ -15,14 +16,15 @@ import { CalendarPanel } from '../components/ui/CalendarPanel';
 import { useFileActions } from '../lib/useFileActions';
 import { BusinessLibraryModal } from '../components/ui/BusinessLibraryModal';
 import { loadBusinessLibrary } from '../lib/businessLibrary';
-import { exportWorkspaceBackup, restoreWorkspaceBackup } from '../lib/workspaceBackup';
+import { exportWorkspaceBackup, restoreWorkspaceBackupDetailed, describeBackup, BACKUP_COVERAGE } from '../lib/workspaceBackup';
 import { importDeviceDocuments } from '../lib/documentStore';
 import { recordEvent } from '../lib/productMetrics';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
-  CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, X,
+  CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, X, Presentation,
+  PanelLeft,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './DashboardView.module.css';
@@ -55,9 +57,17 @@ import {useAuth} from '../contexts/useAuth';
 import { SearchPalette } from '../components/ui/SearchPalette';
 import { useSearchPalette } from '../components/ui/useSearchPalette';
 // Brand Studio and KaiStudio load only when opened, so the rest of the dashboard stays light.
+const AcademyCentre = lazy(() => import('../components/academy/AcademyCentre').then((m) => ({ default: m.AcademyCentre })));
+const PresentationsHome = lazy(() => import('../components/present/PresentationsHome').then((m) => ({ default: m.PresentationsHome })));
 const LogoStudio = lazy(() => import('../components/ui/LogoStudio').then((m) => ({ default: m.LogoStudio })));
 
-type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo';
+type PanelSide = 'left' | 'right' | 'top' | 'bottom';
+const PANEL_SIDE_KEY = 'kw.dashboard.panelSide';
+const PANEL_SIDES: Array<[PanelSide, string]> = [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom']];
+function readPanelSide(): PanelSide {
+  try { const v = localStorage.getItem(PANEL_SIDE_KEY); return v === 'right' || v === 'top' || v === 'bottom' ? v : 'left'; } catch { return 'left'; }
+}
+type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present' | 'academy';
 
 function getInitials(name?: string | null): string {
   if (!name?.trim()) return 'KW';
@@ -95,7 +105,7 @@ export function DashboardView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activePackId, setActivePackId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo'].includes(v??'')?v as DashboardView:'home';});
+  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo','present','academy'].includes(v??'')?v as DashboardView:'home';});
   // ── Folder state ──
   const [folders, setFolders] = useState<StoredFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -126,6 +136,10 @@ export function DashboardView() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('blank');
   const [populateSample, setPopulateSample] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // Where the side panel sits: left (the usual place), right, top or bottom. Kept on this device.
+  const [panelSide, setPanelSideState] = useState<PanelSide>(() => readPanelSide());
+  const [panelMenu, setPanelMenu] = useState(false);
+  const setPanelSide = (v: PanelSide) => { setPanelSideState(v); setPanelMenu(false); try { localStorage.setItem(PANEL_SIDE_KEY, v); } catch { /* private mode: still moves for now */ } };
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [profileDefaultView, setProfileDefaultView] = useState<'main' | 'signin'>('main');
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
@@ -428,6 +442,8 @@ export function DashboardView() {
   });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
+    academy:{title:'KaiAcademy',subtitle:'Guides, courses and keyboard shortcuts for KaiWriter, on this device.'},
+    present:{title:'KaiPresent',subtitle:'Presentations and slideshows, kept privately in this workspace on this device.'},
     logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork. Everything stays on this device.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
     home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
@@ -450,8 +466,8 @@ export function DashboardView() {
   const lastEdited = recentDocs.reduce<StoredDocument | undefined>((a, d) => (!a || d.lastModified > a.lastModified ? d : a), undefined);
 
   return (
-    <div className={styles.galleryShell}>
-      <aside className={styles.iconSidebar}>
+    <div className={styles.galleryShell} data-panel={panelSide}>
+      <aside className={styles.iconSidebar} aria-label="Side panel">
         <div className={styles.userBlock}>
           <div className={styles.avatar} title={user?.displayName ?? 'Guest'}>
             {user ? getInitials(user.displayName) : <img src="/icons/icon-192.png" alt="KaiWriter" width="40" height="40"/>}
@@ -484,6 +500,8 @@ export function DashboardView() {
             <Clock size={22} />
             Recents
           </button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='academy'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('academy')} title="KaiAcademy: learn KaiWriter step by step"><GraduationCap size={22}/>KaiAcademy</button>
           <button
             type="button"
             className={`${styles.sidebarBtn} ${activeView === 'trash' ? styles.sidebarBtnActive : ''}`}
@@ -610,6 +628,19 @@ export function DashboardView() {
             <User size={20} />
             Account
           </button>
+          <div className={styles.panelPlace}>
+            <button type="button" className={styles.sidebarBtn} onClick={() => setPanelMenu((o) => !o)} aria-expanded={panelMenu} aria-haspopup="true" title="Move this panel to the left, right, top or bottom">
+              <PanelLeft size={20} />
+              Panel
+            </button>
+            {panelMenu && (
+              <div className={styles.panelMenu} role="group" aria-label="Panel position">
+                {PANEL_SIDES.map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={panelSide === id} onClick={() => setPanelSide(id)}>{label}</button>
+                ))}
+              </div>
+            )}
+          </div>
           <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings">
             <Settings size={20} />
           </button>
@@ -682,12 +713,17 @@ export function DashboardView() {
           </p>
 
           {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
+          {activeView==='academy'&&<Suspense fallback={<p className="kw-muted" role="status">Opening KaiAcademy…</p>}><AcademyCentre key={getStorageOwner()}/></Suspense>}
+          {activeView==='present'&&<Suspense fallback={<p className="kw-muted" role="status">Opening presentations…</p>}><PresentationsHome key={getStorageOwner()}/></Suspense>}
           {activeView==='logo'&&<Suspense fallback={<p className="kw-muted" role="status">Opening Brand Studio…</p>}><LogoStudio/></Suspense>}
           {activeView==='open'&&<section className="kw-notice"><h2>On this device</h2><p>Open Word (including templates and macro files), OpenDocument, RTF, KaiWriter, text, code, JSON/XML, Markdown, HTML and PowerPoint/ODP slides for editing. Read Excel (XLSX/XLS/XLSM/XLSB), ODS, CSV/TSV workbooks, EML and Outlook MSG e-mails (open their attachments in KaiWriter), PDF, PNG/JPEG/WebP/GIF images, EPUB, DRM-free MOBI/AZW/AZW3, FB2 and CBZ books locally. Reader files stay in their original location and must be reopened after closing; they are not included in workspace backups. Use the file chooser to browse folders, external drives and locally available iCloud Drive, OneDrive or Dropbox files.</p><div className="kw-tools"><button className="kw-primary" onClick={()=>openDocument()}><FolderOpen size={18}/> Browse files…</button><button onClick={()=>setConversionOpen(true)}>Convert document…</button><button onClick={()=>setSafetyOpen(true)}>Check files for safety…</button><button onClick={()=>setActiveView('recents')}><Clock size={18}/> Open recent documents</button></div><p className="kw-muted">Cloud providers are accessed through their folders on your Mac. No storage account is connected inside KaiWriter.</p></section>}
           {activeView === 'home' && !searchQuery && <section className={styles.welcomeTools} aria-label="Start here">
             <div className={styles.quickActions}>
               <button type="button" onClick={() => void (async () => { if (await ensureCanCreateDoc()) navigate(`/doc/${createDocumentId()}`); })()}>
                 <FilePlus size={22} aria-hidden /><strong>Blank document</strong><span>Start writing straight away.</span>
+              </button>
+              <button type="button" onClick={() => setActiveView('present')}>
+                <Presentation size={22} aria-hidden /><strong>New presentation</strong><span>Slides with KaiPresent.</span>
               </button>
               <button type="button" onClick={() => openDocument()}>
                 <FolderOpen size={22} aria-hidden /><strong>Open a file</strong><span>Word, PDF, OpenDocument, Markdown and more.</span>
@@ -918,6 +954,7 @@ export function DashboardView() {
 
           {activeView === 'trash' && (
             <>
+              <BinCleanup onCleaned={refreshDocs} />
               {trashedDocs.length === 0 ? (
                 <p className={styles.emptyState}>Trash is empty.</p>
               ) : (
@@ -1090,11 +1127,12 @@ export function DashboardView() {
           <div className={`kw-tools ${styles.workspaceActions}`}>
             <button title="Manage reusable company details, clients and saved templates" onClick={()=>{setIsSettingsOpen(false);setIsLibraryOpen(true);}}>Business library</button>
             <button onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
-            <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().catch(e=>setToolMessage(String(e)))}>Download backup (unencrypted)</button>
+            <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().then(s=>setToolMessage(s?`Backup saved: ${describeBackup(s)}.`:'Save cancelled. No backup was saved.')).catch(e=>setToolMessage(e instanceof Error?e.message:String(e)))}>Download backup (unencrypted)</button>
             <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
-            <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const count=await restoreWorkspaceBackup(file);setToolMessage(`Restored ${count} documents as new copies.`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
+            <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const r=await restoreWorkspaceBackupDetailed(file);setToolMessage(`Restored ${r.documents} documents and ${r.presentations} presentations as new copies.${r.warnings.length?` Not restored: ${r.warnings.join('; ')}`:''}`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
             {user&&<button onClick={async()=>{try{const count=await importDeviceDocuments();setToolMessage(`Copied ${count} device documents into this workspace. Originals remain on this device.`);await reloadLibrary();}catch(error){setToolMessage(String(error));}}}>Copy guest documents into this account</button>}
           </div>
+          <details className={styles.backupCoverage}><summary>What a backup includes</summary><p>Included: {BACKUP_COVERAGE.included.join(', ')}.</p><p><strong>Not included:</strong> {BACKUP_COVERAGE.excluded.join('; ')}.</p></details>
           <WorkspaceHealth onRestore={file=>{setIsSettingsOpen(false);setProtectedBackup({file});}}/><FileSupport/>
 
 {toolMessage&&<p role="status">{toolMessage}</p>}

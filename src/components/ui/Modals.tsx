@@ -15,6 +15,8 @@ import {
 import { listVersions, saveVersion, type DocumentVersion } from '../../lib/versionStore';
 import type { DocumentBranding } from '../../lib/branding';
 import { DEFAULT_BRAND_COLOR } from '../../lib/branding';
+import type { BrandProfile } from '../../lib/brand/brandProfile';
+import { documentBrandingFromProfile } from '../../lib/brand/documentBranding';
 import { useDialogFocus } from './useDialogFocus';
 
 interface ModalProps {
@@ -750,6 +752,26 @@ export function BrandSettingsModal({
   const [headerText, setHeaderText] = useState(branding.headerText ?? '');
   const [primaryColor, setPrimaryColor] = useState(branding.primaryColor ?? DEFAULT_BRAND_COLOR);
   const [logoDataUrl, setLogoDataUrl] = useState(branding.logoDataUrl ?? '');
+  const [profiles, setProfiles] = useState<BrandProfile[] | null>(null);
+  const [profileNote, setProfileNote] = useState('');
+  useEffect(() => {
+    if (!isOpen) return;
+    let live = true;
+    import('../../lib/brand/brandStore').then((m) => m.listBrandProfiles()).then((list) => { if (live) setProfiles(list); }).catch(() => { if (live) setProfiles([]); });
+    return () => { live = false; };
+  }, [isOpen]);
+  const fillFromProfile = async (id: string) => {
+    const p = profiles?.find((x) => x.id === id);
+    if (!p) return;
+    setProfileNote(`Reading ${p.name}…`);
+    const logo = await import('../../lib/brand/documentLogo').then((m) => m.profileLogoPng(p)).catch(() => null);
+    const b = documentBrandingFromProfile(p, logo ?? undefined);
+    setCompanyName(b.companyName ?? ''); setHeaderText(b.headerText ?? '');
+    if (b.primaryColor) setPrimaryColor(b.primaryColor);
+    setLogoDataUrl(b.logoDataUrl ?? '');
+    const missing = [!b.companyName && 'company name', !b.headerText && 'contact details', !b.primaryColor && 'colour', !logo && 'logo'].filter(Boolean);
+    setProfileNote(`Filled in from ${p.name}.${missing.length ? ` The profile has no ${missing.join(', ')}, so ${missing.length === 1 ? 'it was' : 'they were'} left empty.` : ''} Press Save branding to use it.`);
+  };
 
   const [previous,setPrevious]=useState({isOpen,branding});
   if(previous.isOpen!==isOpen||previous.branding!==branding){
@@ -803,6 +825,16 @@ export function BrandSettingsModal({
             </>
           ) : (
             <>
+              {profiles && profiles.length > 0 && (
+                <>
+                  <label htmlFor="kw-branding-profile" style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Use a brand profile</label>
+                  <select id="kw-branding-profile" defaultValue="" onChange={(e) => { if (e.target.value) void fillFromProfile(e.target.value); }} style={{ ...inputStyle, marginBottom: '6px' }}>
+                    <option value="">Choose from Brand Studio…</option>
+                    {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <p role="status" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0 0 12px' }}>{profileNote || 'Fills in the name, contact line, colour and logo. You can still change them.'}</p>
+                </>
+              )}
               <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '6px' }}>Company name</label>
               <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} style={{ ...inputStyle, marginBottom: '12px' }} placeholder="Acme Corp" />
 

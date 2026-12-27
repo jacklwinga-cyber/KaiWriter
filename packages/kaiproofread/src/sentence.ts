@@ -43,20 +43,20 @@ const IRREGULAR: [string, string, string][] = [
   ['win', 'won', 'won'], ['lose', 'lost', 'lost'], ['hold', 'held', 'held'], ['build', 'built', 'built'], ['spend', 'spent', 'spent'],
   ['sell', 'sold', 'sold'], ['hear', 'heard', 'heard'], ['read', 'read', 'read'], ['lead', 'led', 'led'], ['catch', 'caught', 'caught'],
 ];
-const PAST = new Map<string, string>(); // past → base
-const PARTICIPLE = new Map<string, string>(); // participle → base
-const BASE = new Map<string, [string, string]>(); // base → [past, participle]
+export const PAST = new Map<string, string>(); // past → base
+export const PARTICIPLE = new Map<string, string>(); // participle → base
+export const BASE = new Map<string, [string, string]>(); // base → [past, participle]
 for (const [base, past, part] of IRREGULAR) { PAST.set(past, base); PARTICIPLE.set(part, base); BASE.set(base, [past, part]); }
 
 /** Common verbs in their base form (for "he go", "can sings", "did went"). */
-const COMMON_VERBS = new Set([
+export const COMMON_VERBS = new Set([
   ...IRREGULAR.map(([b]) => b), 'work', 'live', 'play', 'walk', 'like', 'want', 'need', 'look', 'use', 'try', 'ask', 'call',
   'help', 'start', 'talk', 'turn', 'move', 'believe', 'seem', 'show', 'mean', 'become', 'let', 'love', 'hate', 'open', 'close',
   'agree', 'arrive', 'cook', 'dance', 'learn', 'listen', 'travel', 'study', 'watch', 'wait', 'stay', 'visit', 'finish', 'enjoy',
   'answer', 'change', 'decide', 'happen', 'hope', 'join', 'laugh', 'plan', 'remember', 'report', 'return', 'smile', 'want', 'wish', 'worry',
 ]);
 /** -s forms of common verbs ("goes", "sings", "watches"). */
-function thirdPerson(base: string): string {
+export function thirdPerson(base: string): string {
   if (base === 'have') return 'has';
   if (base === 'be') return 'is';
   if (base === 'do' || base === 'go') return `${base}es`;
@@ -254,6 +254,8 @@ const RULES: Rule[] = [
         // "Their going to …", but not "their going rate" or "their opening hours".
         const moving = ['going', 'coming', 'leaving'].includes(n?.lower ?? '') && (endOrPunct(t, i + 2) || ['to', 'on', 'out', 'away', 'home', 'back', 'now', 'there', 'soon', 'tomorrow', 'today', 'tonight', 'later'].includes(after));
         if (n && (moving || ['not', 'being', 'always', 'never'].includes(n.lower))) add(w, w, cap(w.text, "they're"), '“Their” means belonging to them. For “they are”, use “they’re”.', 'their-theyre');
+        // "Their is a problem" / "their are two" → "There": "their" is never followed directly by these verbs.
+        else if (n && ['is', 'are', 'was', 'were', "isn't", "aren't", "wasn't", "weren't"].includes(n.lower)) add(w, w, cap(w.text, 'there'), '“Their” means belonging to them. For “there is” or “there are”, use “there”.', 'their-there-is');
         else if (endOrPunct(t, i + 1) && ['over', 'in', 'out', 'from', 'up', 'down', 'here', 'and'].includes(lowerAt(t, i - 1))) add(w, w, 'there', 'For a place, use “there”.', 'their-there');
       } else if (w.lower === "they're") {
         const n = at(t, i + 1), v = at(t, i + 2);

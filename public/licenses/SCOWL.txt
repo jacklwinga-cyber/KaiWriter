@@ -1,4 +1,4 @@
-KaiWriter's word-commonness list (spelling suggestion order) is built from SCOWL / ESDB word lists, levels up to 60.
+KaiWriter's word-commonness list (spelling suggestion order) is built from SCOWL / ESDB word lists, levels up to 60; the Extended vocabulary pack from the size-70 list (American and British spellings, no Australian list).
 
 Copyright 2000-2026 by Kevin Atkinson
 
