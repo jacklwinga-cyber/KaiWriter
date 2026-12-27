@@ -1583,3 +1583,37 @@ test('KaiPresent comments: on a slide and on an object, replies, resolve, a coun
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('after a pasted table there is always a line below to click into, so a second and third table can be pasted', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/doc/e2e-below-${Date.now()}`, { waitUntil: 'networkidle' });
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await ed.click();
+  // Insert a table as the last thing in the document.
+  await insertTable(page, 3, 3);
+  for (let n = 2; n <= 3; n++) {
+    const cell = ed.locator('table').first().locator('td').first();
+    await cell.click();
+    await cell.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy table' }).click();
+    await page.waitForTimeout(400);
+    // Click in the space just below the last table, then paste there.
+    const last = await ed.locator('table').last().boundingBox();
+    await page.mouse.click(last.x + 40, last.y + last.height + 10);
+    await page.keyboard.type('x');
+    assert.equal(await ed.locator('table').last().locator('xpath=following-sibling::*[1]').innerText(), 'x', 'the click put the cursor on the line below the table');
+    await page.keyboard.press('Backspace');
+    await page.mouse.click(last.x + 40, last.y + last.height + 10, { button: 'right' });
+    await page.getByRole('menuitem', { name: /Keep Source Formatting/ }).click();
+    await page.waitForTimeout(800);
+    assert.equal(await ed.locator(':scope > table, :scope table').count() >= n, true, `table ${n} was pasted`);
+  }
+  assert.equal(await ed.locator('table').count(), 3);
+  // And there is still a line after the third table.
+  assert.equal(await ed.locator('table').last().evaluate((t) => { let el = t; while (el.parentElement && !el.parentElement.isContentEditable) el = el.parentElement; while (el && !el.nextElementSibling && el.parentElement && !el.parentElement.matches('[contenteditable="true"]')) el = el.parentElement; return el?.nextElementSibling?.tagName ?? null; }), 'P');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
