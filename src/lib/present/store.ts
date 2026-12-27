@@ -43,6 +43,18 @@ export function duplicatePresentation(p: Presentation): Presentation {
   };
 }
 
+/** A presentation saved as a template: a copy, so later changes to the presentation don't alter it. */
+export function asTemplate(p: Presentation, name: string, category: string): Presentation {
+  const t = duplicatePresentation(p);
+  return { ...t, name: name.trim().slice(0, 120) || p.name, folder: undefined, template: { category: category.trim().slice(0, 60) || 'My templates', savedAt: Date.now() } };
+}
+/** A new presentation from a template; the template itself is not changed. */
+export function fromTemplate(t: Presentation, name = t.name): Presentation {
+  const { template: _template, ...copy } = duplicatePresentation(t);
+  void _template;
+  return { ...copy, name: name.slice(0, 120) };
+}
+
 /** Presentations matching a search (name, folder, slide names and text), favourites first, newest next. */
 export function searchPresentations(list: Presentation[], query: string, sort: 'recent' | 'name' = 'recent'): Presentation[] {
   const q = query.trim().toLowerCase();

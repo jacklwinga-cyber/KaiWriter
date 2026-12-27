@@ -34,6 +34,7 @@ import { Slideshow } from './Slideshow';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
 import { DiagramEditor, DiagramInsert } from './DiagramPanel';
+import { StudioInsert } from './StudioInsert';
 import { CheckPanel } from './CheckPanel';
 import { AssistPanel } from './AssistPanel';
 import { AnimatePanel } from './AnimatePanel';
@@ -409,6 +410,7 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
               <LibraryPanel api={api} onAdd={(i) => void addItem(i)} onFiles={(f) => void addFiles(f)} />
               <DataInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size} add={insertBlock} />
               <DiagramInsert accent={p.theme?.accent ?? '#2F6FDE'} font={p.theme?.bodyFont ?? 'Inter'} size={p.size} add={insertBlock} />
+              <StudioInsert size={p.size} add={(g) => { addToArtboard([g]); setSelection([g.id]); }} status={setStatus} />
             </>
           ) : side === 'layers' ? <LayersPanel api={api} isolateId={null} setIsolate={() => {}} />
             : side === 'animate' ? <AnimatePanel p={p} slide={slide} selection={liveSelection} change={change} select={setSelection} status={setStatus} />

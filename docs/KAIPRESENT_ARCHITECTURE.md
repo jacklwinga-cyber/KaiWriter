@@ -167,6 +167,23 @@ available. The PPTX export option says nothing about other applications for that
 | Accessibility in the Check tab: pictures with no description (with “Mark as decoration”, and a new “Decoration only” tick box on pictures), slides with no title, slides with the same title, a title read after other text (with “Put the title first”, which keeps the look and refuses when it would change it), tables with no header row (with “Turn on the header row”), and diagram placeholders. These add to the existing contrast, small text and too-much-text checks. No score is given: each finding says what to change | Implemented and verified | Unit tests; browser test (picture flagged, marked as decoration, reopened); the renovation template raises no false alarms |
 | Animations in PowerPoint files, and turning diagrams into PowerPoint SmartArt | Not done; the export report says what is left out | |
 
+## 4f. Milestone 6 — status (KaiHub integration)
+
+The apps share files in small versioned formats rather than calling each other, so each app can change on its own. Each format is a dependency-free package in `packages/` with its own contract tests; KaiInvoice and KaiNotes keep a copy of the package they write. Nothing is sent between apps automatically: the person saves a file in one app and opens it in the other.
+
+| Item | Status | Evidence |
+|---|---|---|
+| **KaiQuote** (`kaihub-quote` v1, `.kaiquote.json`, `packages/kaiquote-kit`): a quotation, estimate or invoice with every amount in whole pence. Opening refuses amounts that are not exact pence, other formats and newer versions; when lines do not add up to the subtotal, or subtotal + VAT − CIS is not the total, it warns and changes nothing | Implemented and verified | Contract tests |
+| **KaiNotes Share** (`kaihub-notes` v1, `.kainotes.json`, `packages/kainotes-kit`): notes as Markdown-style text read into headings, paragraphs, lists (with tasks), tables and quotations | Implemented and verified | Contract tests |
+| Plan a presentation ▸ **From KaiHub apps**: a KaiInvoice quotation becomes client slides (about the work, what is included, price breakdown split 12 lines per slide, total with VAT, CIS and deposit, next steps). The figures are copied exactly as written in the file and never worked out again | Implemented and verified | Unit tests; browser test |
+| A **Quotation figure** check in the Check tab: if an approved amount from the quotation is no longer on its slide, it says so and asks for it to be put back or changed in KaiInvoice | Implemented and verified | Unit test changes £240.04 and sees the warning |
+| KaiNotes notes (a file or pasted text) become a meeting, research or general presentation. Meeting notes gather “Action:” lines and open tasks into an Actions table (who and when only when the note says so, otherwise left as [Who]/[When]) and “Decision:” lines into a Decisions slide | Implemented and verified | Unit tests |
+| **Brand** (Slide settings): one step applies a brand profile's or a KaiBrand Kit file's colours, fonts, logo (colour or light version chosen for the background) and company footer to all slides or this slide. A footer someone already wrote is kept. “Add a contact slide” uses the company's phone, e-mail, website and address and is not offered when there are none | Implemented and verified | Unit tests; browser test |
+| **Company templates**: “Save as a company template” keeps a copy under “Your templates” on the KaiPresent home page; “Use” makes a new presentation from it and leaves the template unchanged | Implemented and verified | Unit test; browser test |
+| **From KaiStudio** (Insert tab): a KaiStudio design's artboard is copied onto the slide as one group of shapes that can still be edited, scaled to fit. The KaiStudio design is not changed | Implemented and verified | Unit test |
+| **Shared Kai AI services**: KaiPresent's assistant uses KaiWriter's own AI connection (`lib/brand/aiStructured`), so it uses the same AI provider and key the person set in KaiWriter, the same consent prompt before any text is sent, and the same usage limits and cache (`aiUsage`). No AI is needed for anything in this milestone | Confirmed in code | M4 tests |
+| KaiInvoice “Send to KaiPresent” (document page) and KaiNotes “Send to KaiPresent” (beside Share) | Written in those apps' own repositories, each with its own review PR and tests | Their PRs |
+
 ## 5. Acceptance tests so far
 
 | # | Test | Result |

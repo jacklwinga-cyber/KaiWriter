@@ -268,3 +268,14 @@ img.kw-kp-layer{pointer-events:none;user-select:none}
 /* Six tabs in a narrow panel: two rows, full names, instead of pushing the panel sideways. */
 .kw-kp .kw-ds-tabs{flex-wrap:wrap}
 .kw-kp .kw-ds-tabs button{flex:1 1 30%;min-width:0;padding:6px 4px;font-size:12.5px;white-space:nowrap}
+
+/* Plan from KaiHub apps */
+.kw-kp-hub { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--kw-border, #e2e5ea); }
+.kw-kp-hub:last-child { border-bottom: 0; }
+.kw-kp-hub h4 { margin: 0; font-size: 13.5px; }
+.kw-kp-studio summary { cursor: pointer; list-style: revert; }
+.kw-kp-studio summary h3 { display: inline; }
+.kw-kp-studio-list { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kw-kp-studio-list button { display: grid; gap: 4px; width: 100%; padding: 4px; text-align: left; font-size: 12px; }
+.kw-kp-brand { display: grid; gap: 8px; }
+.kw-kp-tplsave { display: grid; gap: 6px; }

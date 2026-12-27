@@ -14,11 +14,13 @@ import type { TextNode } from '../../lib/design/model';
 import { AiAssist } from '../brand/AiAssist';
 import { AiUsageBox } from './AiUsageBox';
 import { OutlineEditor } from './OutlineEditor';
+import { KaiHubSources } from './KaiHubSources';
+import { presentationFromQuote } from '../../lib/present/kaihub';
 
-interface Plan { outline: Outline; from: 'idea' | 'ai' | 'document'; source: string }
+interface Plan { outline: Outline; from: 'idea' | 'ai' | 'document' | 'quote' | 'notes'; source: string; figures?: Record<string, string[]> }
 
 export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSize; fit: (n: TextNode) => TextNode; onCreate: (p: Presentation) => void; convertDocId?: string | null }) {
-  const [tab, setTab] = useState<'idea' | 'document'>(convertDocId ? 'document' : 'idea');
+  const [tab, setTab] = useState<'idea' | 'document' | 'kaihub'>(convertDocId ? 'document' : 'idea');
   const [brief, setBrief] = useState('');
   const [docs, setDocs] = useState<StoredDocument[] | null>(null);
   const [docId, setDocId] = useState(convertDocId ?? '');
@@ -65,6 +67,7 @@ export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSi
   const create = () => {
     if (!plan) return;
     const th = THEMES.find((t) => t.id === theme) ?? THEMES[0];
+    if (plan.figures) { onCreate(presentationFromQuote(plan.outline, plan.figures, plan.source, size, { fit, theme: th })); return; }
     onCreate(presentationFromOutline(plan.outline, size, { fit, theme: th, name: plan.outline.title, ...(plan.from === 'ai' ? { checkAgainst: plan.source } : {}) }));
   };
   const wanted = readBrief(brief).slideCount || 8;
@@ -75,8 +78,11 @@ export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSi
       <div className="kw-ds-tabs" role="tablist" aria-label="Plan from">
         <button type="button" role="tab" aria-selected={tab === 'idea'} onClick={() => setTab('idea')}>From an idea</button>
         <button type="button" role="tab" aria-selected={tab === 'document'} onClick={() => setTab('document')}>From a document</button>
+        <button type="button" role="tab" aria-selected={tab === 'kaihub'} onClick={() => setTab('kaihub')}>From KaiHub apps</button>
       </div>
-      {tab === 'idea' ? (
+      {tab === 'kaihub' ? (
+        <KaiHubSources status={setMsg} onPlan={(outline, from, source, figures) => setPlan({ outline, from, source, figures })} />
+      ) : tab === 'idea' ? (
         <div className="kw-kp-plan-body">
           <label>Describe the presentation
             <textarea rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)}
@@ -127,7 +133,7 @@ export function PlanPanel({ size, fit, onCreate, convertDocId }: { size: SlideSi
       {plan && (
         <div className="kw-kp-plan-review" aria-label="Review the plan">
           <h3>Review the plan</h3>
-          <p className="kw-ds-hint">{plan.from === 'ai' ? 'Planned by AI. Check every fact before presenting.' : plan.from === 'document' ? `Planned from ${plan.source}.` : 'Planned on this device.'} Change anything, then make the slides. Every slide stays editable.</p>
+          <p className="kw-ds-hint">{plan.from === 'ai' ? 'Planned by AI. Check every fact before presenting.' : plan.from === 'quote' ? `Planned from ${plan.source}. Prices are the quotation’s own figures; if you change one, the Check tab will list it.` : plan.from === 'notes' ? `Planned from ${plan.source}.` : plan.from === 'document' ? `Planned from ${plan.source}.` : 'Planned on this device.'} Change anything, then make the slides. Every slide stays editable.</p>
           <OutlineEditor outline={plan.outline} change={(o) => setPlan({ ...plan, outline: o })} />
           <div className="kw-kp-row">
             <label>Theme<select value={theme} onChange={(e) => setTheme(e.target.value)}>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

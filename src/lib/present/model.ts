@@ -38,6 +38,8 @@ export interface SlideMeta {
   animations?: Animation[];
   /** Leave the master items (footer, number, logo) off this slide only. */
   hideMaster?: boolean;
+  /** Exact figures from another app (a KaiInvoice quotation): the review lists any that are no longer on the slide. */
+  figures?: { source: string; values: string[] };
 }
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
@@ -80,6 +82,8 @@ export interface Presentation {
   thumb?: string;
   theme?: Theme;
   master?: Master;
+  /** Set on a presentation saved as a reusable template (a company template, say); using it makes a copy. */
+  template?: { category: string; savedAt: number };
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -303,6 +307,11 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     const animations = normalizeAnimations(m.animations, a);
     if (animations) slides[a.id].animations = animations;
     if (m.hideMaster === true) slides[a.id].hideMaster = true;
+    const f = m.figures as { source?: unknown; values?: unknown } | undefined;
+    if (f && typeof f === 'object' && Array.isArray(f.values)) {
+      const values = f.values.filter((v): v is string => typeof v === 'string' && v.length > 0).map((v) => v.slice(0, 40)).slice(0, 40);
+      if (values.length) slides[a.id].figures = { source: str(f.source, 120), values };
+    }
   }
   const ids = new Set(deck.artboards.map((a) => a.id));
   const sections: Section[] = (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)
@@ -323,6 +332,7 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
     ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
     ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
+    ...(p.template && typeof p.template === 'object' ? { template: { category: str((p.template as Record<string, unknown>).category, 60) || 'My templates', savedAt: num((p.template as Record<string, unknown>).savedAt, 0, 1e14, now) } } : {}),
   };
 }
 
