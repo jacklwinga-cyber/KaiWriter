@@ -30,10 +30,14 @@ import type { EditorApi, Tool, View } from '../design/editorTypes';
 import { designThumbnail } from '../design/thumbnail';
 import { SlidePanel, type SlideCommands } from './SlidePanel';
 import { StoryDialog } from './StoryStudio';
+import { RefreshDialog } from './RefreshStudio';
 import { SlideLibraryDialog } from './SlideLibraryDialog';
 import { addLibrarySlide } from '../../lib/present/templates';
 import { OverflowWarning, SlideSettings } from './SlideSettings';
 import { Slideshow } from './Slideshow';
+import { RehearseDialog } from './RehearseDialog';
+import { CommentsPanel } from './CommentsPanel';
+import { openCount } from '../../lib/present/comments';
 import { ExportDialog } from './ExportDialog';
 import { DataBlockEditor, DataInsert } from './DataBlockPanel';
 import { DiagramEditor, DiagramInsert } from './DiagramPanel';
@@ -65,14 +69,16 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
   const [snapping, setSnapping] = useState(true);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editingPathId, setEditingPathId] = useState<string | null>(null);
-  const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist'>('insert');
+  const [side, setSide] = useState<'insert' | 'layers' | 'animate' | 'check' | 'assist' | 'comments'>('insert');
   const [status, setStatus] = useState('');
   const [storyOpen, setStoryOpen] = useState(false);
+  const [refreshOpen, setRefreshOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [recovery, setRecovery] = useState<PresentationDraft | null>(null);
-  const [show, setShow] = useState<{ startId?: string; presenter: boolean } | null>(null);
+  const [show, setShow] = useState<{ startId?: string; presenter: boolean; rehearse?: boolean } | null>(null);
+  const [rehearseOpen, setRehearseOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [studioPrefs] = usePrefs();
   // The minimap helps on KaiStudio's large canvas; a slide always fits, so it would only cover the slide.
@@ -370,18 +376,31 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
         <span className={`kw-kp-save is-${saveState}`} role="status" aria-live="polite">{saveText}</span>
         <button type="button" onClick={() => void saveVersionNow()}>Save version</button>
         <button type="button" onClick={() => setStoryOpen(true)} title="Plan the story: audience, key message and the order of the sections">Storyboard</button>
+        <button type="button" onClick={() => setRefreshOpen(true)} title="Improve this presentation without starting again: a report by slide, new designs, layouts, diagrams, charts and versions">Refresh</button>
         <button type="button" onClick={() => setExporting(true)} title="PowerPoint, PDF, pictures, outline or a KaiPresent file">Export / share</button>
         <span className="kw-kp-play" role="group" aria-label="Slideshow">
           <button type="button" className="kw-ds-primary" onClick={() => setShow({ presenter: false })} title="Play from the first slide (F5)">▶ Play</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: false })} title="Play from this slide (Shift+F5)">From this slide</button>
           <button type="button" onClick={() => setShow({ startId: slide.id, presenter: true })} title="Your view: the next slide, notes and a timer">Presenter view</button>
+          <button type="button" onClick={() => setRehearseOpen(true)} title="Practise the talk and see how long each slide takes">Rehearse</button>
         </span>
       </div>
       {libraryOpen && <SlideLibraryDialog p={p} fit={(n) => fitText(n, measure)} onClose={() => setLibraryOpen(false)}
         onAdd={(id) => guard(() => { const r = addLibrarySlide(p, id, slide.id, (n) => fitText(n, measure)); if (!r) return; setLibraryOpen(false); commitP(r.presentation); setSelectedSlides([r.id]); goTo(r.id); setStatus('Added the slide after the current one. Ctrl+Z undoes this.'); })} />}
       {storyOpen && <StoryDialog p={p} change={change} fit={(n) => fitText(n, measure)} status={setStatus} onClose={() => setStoryOpen(false)} />}
+      {refreshOpen && <RefreshDialog p={p} change={change} brands={brands} status={setStatus} onClose={() => setRefreshOpen(false)}
+        goTo={(id) => { setRefreshOpen(false); setSelectedSlides([id]); goTo(id); }} />}
       {exporting && <ExportDialog p={p} currentId={slide.id} onClose={() => setExporting(false)} />}
-      {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} onExit={(last) => { setShow(null); if (last) { setSelectedSlides([last]); goTo(last); } }} />}
+      {show && <Slideshow p={p} startId={show.startId} presenter={show.presenter} rehearse={show.rehearse}
+        onExit={(last, seconds) => {
+          setShow(null);
+          if (seconds && Object.keys(seconds).length) { change((pp) => ({ ...pp, rehearsal: { at: Date.now(), seconds } })); setRehearseOpen(true); return; }
+          if (show.rehearse) { setRehearseOpen(true); return; }
+          if (last) { setSelectedSlides([last]); goTo(last); }
+        }} />}
+      {rehearseOpen && !show && <RehearseDialog p={p} change={change} status={setStatus} onClose={() => setRehearseOpen(false)}
+        onStart={() => setShow({ presenter: true, rehearse: true })}
+        goTo={(id) => { setRehearseOpen(false); setSelectedSlides([id]); goTo(id); }} />}
       {recovery && (
         <div className="kw-ds-recover" role="alert">
           <span>Changes made {new Date(recovery.savedAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} weren’t saved before KaiWriter closed.</span>
@@ -410,9 +429,9 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
       </div>
       <div className="kw-kp-main">
         <SlidePanel p={p} activeId={slide.id} selected={slideSel} onSelect={selectSlide} cmd={cmd} onFocus={() => setArea('slides')} />
-        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, animate, check and assist" onMouseDown={() => setArea('canvas')}>
+        <aside className="kw-ds-side kw-kp-insert" aria-label="Insert, layers, animate, check, assist and comments" onMouseDown={() => setArea('canvas')}>
           <div className="kw-ds-tabs" role="tablist">
-            {([['insert', 'Insert'], ['layers', 'Layers'], ['animate', 'Animate'], ['check', 'Check'], ['assist', 'Assist']] as const).map(([id, label]) =>
+            {([['insert', 'Insert'], ['layers', 'Layers'], ['animate', 'Animate'], ['check', 'Check'], ['assist', 'Assist'], ['comments', openCount(p) ? `Comments (${openCount(p)})` : 'Comments']] as const).map(([id, label]) =>
               <button key={id} type="button" role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{label}</button>)}
           </div>
           {side === 'insert' ? (
@@ -426,6 +445,8 @@ export function PresentStudio({ presentationId }: { presentationId: string }) {
             : side === 'animate' ? <AnimatePanel p={p} slide={slide} selection={liveSelection} change={change} select={setSelection} status={setStatus} />
             : side === 'check' ? <CheckPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
               goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
+              : side === 'comments' ? <CommentsPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus}
+                goTo={(id) => { setSelectedSlides([id]); goTo(id); }} select={setSelection} />
               : <AssistPanel p={p} slide={slide} selection={liveSelection} change={change} status={setStatus} fit={(n) => fitText(n, measure)}
                 goTo={(id) => { setSelectedSlides([id]); goTo(id); }} />}
         </aside>

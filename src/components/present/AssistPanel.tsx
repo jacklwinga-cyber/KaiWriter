@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import type { Artboard, TextNode } from '../../lib/design/model';
 import { remapRuns } from '../../lib/design/richText';
+import { AUDIENCES, audienceById } from '../../lib/present/story';
 import { requestSlideHelp, SLIDE_ACTIONS, slideMessage, type SlideAction, type SlideReply, type SlideRequest } from '../../lib/present/aiPresent';
 import { unverifiedFigures } from '../../lib/present/aiUsage';
 import { changeLayout, LAYOUTS } from '../../lib/present/layouts';
@@ -29,6 +30,7 @@ export function AssistPanel({ p, slide, selection, change, goTo, status, fit }: 
   const [action, setAction] = useState<SlideAction>('improve');
   const [tone, setTone] = useState('friendly and professional');
   const [language, setLanguage] = useState('French');
+  const [audienceId, setAudienceId] = useState(p.story?.audience ?? 'customers');
   const [preview, setPreview] = useState<{ req: SlideRequest; reply: SlideReply; sent: string } | null>(null);
   const [tick, setTick] = useState(0);
   const meta = metaOf(p, slide.id);
@@ -42,6 +44,7 @@ export function AssistPanel({ p, slide, selection, change, goTo, status, fit }: 
     action, title: titleBox?.text ?? '', notes: meta.notes,
     boxes: using.map((n) => ({ id: n.id, role: roles[n.id] ?? 'text', text: n.text })),
     ...(action === 'tone' ? { tone } : {}), ...(action === 'translate' ? { language } : {}),
+    ...(action === 'audience' ? { audience: `${audienceById(audienceId).label}, who want ${audienceById(audienceId).expects.toLowerCase()}` } : {}),
   };
 
   const applyOffline = () => {
@@ -116,6 +119,7 @@ export function AssistPanel({ p, slide, selection, change, goTo, status, fit }: 
           {SLIDE_ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select></label>
         {action === 'tone' && <label>Tone<input value={tone} maxLength={60} onChange={(e) => setTone(e.target.value)} /></label>}
+        {action === 'audience' && <label>For<select aria-label="Audience to adapt for" value={audienceId} onChange={(e) => setAudienceId(e.target.value)}>{AUDIENCES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>}
         {action === 'translate' && <label>Into<input value={language} maxLength={40} onChange={(e) => setLanguage(e.target.value)} /></label>}
         <p className="kw-ds-hint">{chosen.length ? `Uses the ${chosen.length} selected text box${chosen.length === 1 ? '' : 'es'}.` : 'Uses every text box on this slide. Select boxes to send fewer.'}</p>
         <AiAssist summary="Ask an AI service about this slide"

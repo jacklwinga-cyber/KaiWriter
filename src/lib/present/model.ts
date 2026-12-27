@@ -21,6 +21,7 @@ const MAX_SECTIONS = 100;
 
 import { normalizeAnimations, TRANSITIONS as TRANSITION_LIST, type Animation, type TransitionKind } from './animation';
 import { normalizeStory, type Story } from './story';
+import { normalizeComments, type SlideComment } from './comments';
 export type { TransitionKind } from './animation';
 export interface SlideMeta {
   /** Speaker notes, plain text. */
@@ -41,7 +42,15 @@ export interface SlideMeta {
   hideMaster?: boolean;
   /** Exact figures from another app (a KaiInvoice quotation): the review lists any that are no longer on the slide. */
   figures?: { source: string; values: string[] };
+  /** Refresh Studio: a locked slide is left exactly as it is by every refresh change. */
+  locked?: boolean;
+  /** Refresh Studio: what to do with this slide in the refresh. */
+  plan?: RefreshPlan;
+  /** Refresh Studio: the section to move the slide to, when the plan is “move”. */
+  moveTo?: string;
 }
+export type RefreshPlan = 'keep' | 'improve' | 'redesign' | 'update' | 'rewrite' | 'remove' | 'replace' | 'move';
+export const REFRESH_PLANS: RefreshPlan[] = ['keep', 'improve', 'redesign', 'update', 'rewrite', 'remove', 'replace', 'move'];
 export type SlideRole = 'title' | 'subtitle' | 'body' | 'body2' | 'body3' | 'quote' | 'stat' | 'caption' | 'picture' | 'accent' | 'footer' | 'number' | 'logo';
 export const SLIDE_ROLES: SlideRole[] = ['title', 'subtitle', 'body', 'body2', 'body3', 'quote', 'stat', 'caption', 'picture', 'accent', 'footer', 'number', 'logo'];
 /** Colours and fonts shared by every slide. */
@@ -87,6 +96,10 @@ export interface Presentation {
   template?: { category: string; savedAt: number };
   /** The Story Studio storyboard this presentation was planned with, linked to its slides. */
   story?: Story;
+  /** The last practice run: seconds spent on each slide. Kept on this device with the presentation. */
+  rehearsal?: { at: number; seconds: Record<string, number> };
+  /** Review comments on slides and objects. They travel with the file. */
+  comments?: SlideComment[];
 }
 
 const px = (n: number) => n * PT_PER_PX;
@@ -310,6 +323,10 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     const animations = normalizeAnimations(m.animations, a);
     if (animations) slides[a.id].animations = animations;
     if (m.hideMaster === true) slides[a.id].hideMaster = true;
+    if (m.locked === true) slides[a.id].locked = true;
+    const plan = REFRESH_PLANS.find((x) => x === m.plan);
+    if (plan) slides[a.id].plan = plan;
+    if (plan === 'move' && typeof m.moveTo === 'string' && m.moveTo) slides[a.id].moveTo = m.moveTo.slice(0, 60);
     const f = m.figures as { source?: unknown; values?: unknown } | undefined;
     if (f && typeof f === 'object' && Array.isArray(f.values)) {
       const values = f.values.filter((v): v is string => typeof v === 'string' && v.length > 0).map((v) => v.slice(0, 40)).slice(0, 40);
@@ -335,9 +352,23 @@ export function normalizePresentation(v: unknown, report?: NormalizeReport): Pre
     ...(typeof p.thumb === 'string' && THUMB.test(p.thumb) && p.thumb.length < 300_000 ? { thumb: p.thumb } : {}),
     ...(themeOf(p.theme) ? { theme: themeOf(p.theme)! } : {}),
     ...(masterOf(p.master) ? { master: masterOf(p.master)! } : {}),
+    ...(() => { const c = normalizeComments(p.comments, new Set(deck.artboards.map((x) => x.id))); return c.length ? { comments: c } : {}; })(),
+    ...(rehearsalOf(p.rehearsal, deck.artboards) ? { rehearsal: rehearsalOf(p.rehearsal, deck.artboards)! } : {}),
     ...(p.story ? (() => { const st = normalizeStory(p.story); return st ? { story: st } : {}; })() : {}),
     ...(p.template && typeof p.template === 'object' ? { template: { category: str((p.template as Record<string, unknown>).category, 60) || 'My templates', savedAt: num((p.template as Record<string, unknown>).savedAt, 0, 1e14, now) } } : {}),
   };
+}
+
+function rehearsalOf(v: unknown, artboards: Artboard[]): Presentation['rehearsal'] | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as { at?: unknown; seconds?: unknown };
+  if (typeof r.at !== 'number' || !Number.isFinite(r.at) || !r.seconds || typeof r.seconds !== 'object') return null;
+  const ids = new Set(artboards.map((a) => a.id));
+  const seconds: Record<string, number> = {};
+  for (const [id, s] of Object.entries(r.seconds as Record<string, unknown>)) {
+    if (ids.has(id) && typeof s === 'number' && Number.isFinite(s) && s >= 0) seconds[id] = Math.min(1800, Math.round(s));
+  }
+  return Object.keys(seconds).length ? { at: r.at, seconds } : null;
 }
 
 function rolesOf(v: unknown, a: Artboard): Record<string, SlideRole> | undefined {
