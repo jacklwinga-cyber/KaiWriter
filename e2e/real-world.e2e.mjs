@@ -1249,6 +1249,7 @@ test('KaiPresent from KaiHub apps: a KaiInvoice quotation becomes slides with it
   const mine = page.getByRole('region', { name: 'Your templates' });
   await mine.getByRole('button', { name: 'Use your template JL bathroom proposal' }).click();
   await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').nth(slides - 1).waitFor();
   assert.equal(await page.locator('.kw-kp-item').count(), slides);
   assert.deepEqual(errors, []);
   await context.close();
