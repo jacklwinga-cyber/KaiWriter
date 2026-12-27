@@ -30,11 +30,22 @@ export function dictionaryFor(variant: Variant): Promise<SpellDictionary> {
     found = (variant === 'en-GB'
       ? Promise.all([import('../vendor/dictionaries/en-GB/index.aff?raw'), import('../vendor/dictionaries/en-GB/index.dic?raw')])
       : Promise.all([import('../vendor/dictionaries/en-US/index.aff?raw'), import('../vendor/dictionaries/en-US/index.dic?raw')])
-    ).then(([aff, dic]) => nspell(aff.default, dic.default));
+    ).then(async ([aff, dic]) => withRareWords(nspell(aff.default, dic.default), variant));
     found.catch(() => dictionaries.delete(variant));
     dictionaries.set(variant, found);
   }
   return found;
+}
+
+/**
+ * Real but less common words that the Hunspell dictionaries leave out ("subduction",
+ * "volcanology", "menhirs"): SCOWL size 70, the largest size its author recommends for spell
+ * checking (see src/vendor/lexicon/SCOWL-COPYRIGHT.txt). They are accepted, never suggested.
+ */
+async function withRareWords(base: SpellDictionary, variant: Variant): Promise<SpellDictionary> {
+  const { default: text } = await (variant === 'en-GB' ? import('../vendor/lexicon/scowl70-en-GB.txt?raw') : import('../vendor/lexicon/scowl70-en-US.txt?raw'));
+  const rare = new Set(text.split('\n'));
+  return { correct: (w) => base.correct(w) || rare.has(w) || rare.has(w.toLowerCase()), suggest: (w) => base.suggest(w) };
 }
 
 let ranks: Promise<(word: string) => number | undefined> | null = null;
@@ -90,7 +101,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
     for (let i = 0; i < chunks.length; i += 1) {
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
-      const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
+      const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank, document: text })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
       const issues = total >= 5000 ? [] : offlineIssues(part, ctx, spelling).slice(0, 5000 - total).map((issue) => ({
         ...issue, id: `${issue.id}@${start}`, offset: issue.offset + start, context: snippet(text, issue.offset + start, issue.length),

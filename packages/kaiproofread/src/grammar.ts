@@ -47,7 +47,7 @@ function expectsAn(word: string): boolean | null {
   if (!letters) return null;
   // A letter name: "an X-ray", "a T-shirt", and two-letter abbreviations ("an HR team", "a UK firm").
   // Longer acronyms are often said as words ("a NATO member"), so they're left alone.
-  if (/^[A-Z]-/.test(word) || /^[A-Z]{2}$/.test(word)) return VOWEL_SOUND_LETTERS.has(word[0]);
+  if (/^[A-Z]-/.test(word) || /^[A-Z]{2}$/.test(word) || /^[A-Z](?:\d|\.[A-Z]?\.?$|$)/.test(word)) return VOWEL_SOUND_LETTERS.has(word[0]); // also "an F1 car", "an M.A."
   if (letters.length >= 3 && letters === letters.toUpperCase() && /^[A-Z]+$/.test(letters)) return null;
   if (SILENT_H.test(word)) return true;
   if (/^h/i.test(word)) return null;
@@ -140,6 +140,8 @@ const PATTERN_RULES: PatternRule[] = [
     kind: 'grammar',
     pattern: /\b(they|we|you)\s+(was)\b/giu,
     group: 2,
+    // A capitalised "You" mid-sentence is part of a title: "Really Really Love You was released".
+    skipIf: (before, m) => /^\p{Lu}/u.test(m[1]) && /[\p{L},]\s*$/u.test(before),
     replace: (f) => matchCase(f, 'were'),
     message: () => 'Use “were” with you, we or they.',
   },
