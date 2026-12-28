@@ -4,8 +4,10 @@ import {englishGrammarFindings} from './grammarRules';
 import {englishVariantFor,findVariantSpellings} from './englishVariants';
 export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:AdvancedPreferences;addons:DictionaryAddon[]}):WritingIssue[]{
  const p=ctx?.prefs??loadAdvancedPreferences(),issues:WritingIssue[]=[];
- const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
- const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind);};
+ const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar',rule?:string)=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local',...(rule?{rule}:{})});};
+ // Rule names for these quick rules, so Help ▸ Why? can explain them (the same names KaiProofread uses).
+ const RULE_IDS:[RegExp,string][]=[[/agreement/i,'agreement'],[/modal verb/,'modal-of'],[/base form after/,'do-base-form'],[/“an”|“a”/,'article'],[/space before punctuation/,'space-before-punctuation'],[/space after this comma/,'space-after-punctuation']];
+ const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{const id=RULE_IDS.find(([r])=>r.test(message))?.[1]??(kind==='style'?'style':undefined);for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind,id);};
  if(p.grammar&&language.startsWith('en')){
   rule(/(?<!\b(?:and|or|nor) )\bI (?:is|are)\b/g,()=> 'I am','Possible subject–verb agreement error.');
   rule(/\b(he|she|it) (are|have|do)\b/gi,m=>`${m[1]} ${{are:'is',have:'has',do:'does'}[m[2].toLowerCase()]}`,'Check agreement with a singular subject.');
@@ -22,7 +24,7 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
  for(const pack of ctx?.addons??activeDictionaryAddons(language))for(const preferred of pack.replacements){const escaped=preferred.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const pattern=new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`,'giu');for(const m of text.matchAll(pattern))add(m.index!+m[1].length,m[2],[preferred.to],`${pack.name}: ${preferred.message}`,'style');}
  // UK or US spelling, to match the proofing language ("color" in a UK document).
  const variant=englishVariantFor(language);
- if(variant&&p.grammar)for(const m of findVariantSpellings(text,variant))add(m.offset,m.original,[m.replacement],variant==='en-GB'?'US spelling. In UK English this is spelled differently.':'UK spelling. In US English this is spelled differently.','spelling');
+ if(variant&&p.grammar)for(const m of findVariantSpellings(text,variant))add(m.offset,m.original,[m.replacement],variant==='en-GB'?'US spelling. In UK English this is spelled differently.':'UK spelling. In US English this is spelled differently.','spelling','variant-spelling');
  // The fuller offline English rules (precise: they rarely flag correct writing).
  if(language.startsWith('en')){
   const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;
@@ -30,7 +32,7 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
   for(const f of englishGrammarFindings(text)){
    if(issues.length>=150)break;
    if(!wanted(f.kind)||taken.some(([a,b])=>f.offset<b&&f.offset+f.length>a))continue;
-   add(f.offset,f.original,f.suggestions,f.message,f.kind);taken.push([f.offset,f.offset+f.length]);
+   add(f.offset,f.original,f.suggestions,f.message,f.kind,f.rule);taken.push([f.offset,f.offset+f.length]);
   }
  }
  return issues;

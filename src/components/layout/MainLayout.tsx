@@ -1,3 +1,4 @@
+import { openHelp } from '../../lib/academy/help';
 import { createPortal } from 'react-dom';
 import { setTellMeOpen } from '../editor/shortcuts/tellMeState';
 import { useRibbonFit } from './useRibbonFit';
@@ -7,7 +8,7 @@ import { dispatchFileAction } from '../../lib/useFileActions';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail } from 'lucide-react';
+import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail, CircleHelp } from 'lucide-react';
 import { initialRibbonCollapsed, saveRibbonCollapsed, isToggleRibbonShortcut, TOGGLE_RIBBON_EVENT } from './ribbonCollapse';
 import { ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
@@ -85,6 +86,18 @@ export function MainLayout({
   // The tab strip scrolls sideways, which clips anything positioned inside it, so the
   // File menu is placed against the window, just under the File tab.
   const [fileMenuAt, setFileMenuAt] = useState<{ top: number; left: number } | null>(null);
+  // Alt+Shift+R moves the keyboard from the document to the ribbon tabs (Tab and Enter from there).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR')) return;
+      const tab = document.querySelector<HTMLElement>('button[data-kw-tab][data-kw-active]') ?? document.querySelector<HTMLElement>('button[data-kw-tab]');
+      if (!tab) return;
+      e.preventDefault();
+      tab.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   useEffect(() => {
     if (!isFileMenuOpen) return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFileMenuOpen(false); };
@@ -171,7 +184,7 @@ export function MainLayout({
 
             <span className={styles.compactBrand}>KaiWriter</span>
 
-            <button type="button" className={styles.iconButton} onClick={onUndo} disabled={!canUndo||readOnly} title="Undo (Ctrl+Z)" style={{ opacity: canUndo ? 1 : 0.4 }}>
+            <button type="button" data-kw-target="editor.undo" className={styles.iconButton} onClick={onUndo} disabled={!canUndo||readOnly} title="Undo (Ctrl+Z)" style={{ opacity: canUndo ? 1 : 0.4 }}>
               <Undo size={20} />
             </button>
             <button type="button" className={styles.iconButton} onClick={onRedo} disabled={!canRedo||readOnly} title="Redo (Ctrl+Y)" style={{ opacity: canRedo ? 1 : 0.4 }}>
@@ -186,6 +199,7 @@ export function MainLayout({
               <button
                 type="button"
                 data-kw-tab={tab}
+                data-kw-active={activeTab === tab ? '' : undefined}
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
                 style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : contextTabs.includes(tab) ? { color: 'var(--accent-primary)', fontWeight: 600 } : {}}
                 onClick={(event) => {
@@ -250,7 +264,7 @@ export function MainLayout({
             </div>
           ))}
           {moreTabs.length > 0 && (
-            <button type="button" data-kw-more="" className={`${styles.tab} ${moreTabs.includes(activeTab) ? styles.tabActive : ''}`} aria-haspopup="menu" aria-expanded={Boolean(moreOpen)}
+            <button type="button" data-kw-more="" data-kw-target="editor.tab.more" className={`${styles.tab} ${moreTabs.includes(activeTab) ? styles.tabActive : ''}`} aria-haspopup="menu" aria-expanded={Boolean(moreOpen)}
               title={`More tabs: ${moreTabs.join(', ')}`}
               onClick={(event) => {
                 const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -264,7 +278,7 @@ export function MainLayout({
               <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setMoreOpen(null)} />
               <div className={styles.fileDropdown} role="menu" aria-label="More tabs" style={{ position: 'fixed', top: moreOpen.top, left: moreOpen.left, marginTop: 0, minWidth: 180 }}>
                 {RIBBON_TABS.filter((t) => moreTabs.includes(t)).map((t) => (
-                  <button key={t} type="button" role="menuitem" className={styles.fileMenuItem}
+                  <button key={t} type="button" role="menuitem" data-kw-tab={t} className={styles.fileMenuItem}
                     onClick={() => { setMoreOpen(null); onTabChange?.(t); if (ribbonCollapsed) setRibbonCollapsed(false); }}>{t}</button>
                 ))}
               </div>
@@ -274,6 +288,10 @@ export function MainLayout({
           <button type="button" className={styles.tab} onClick={() => setTellMeOpen(true)} title="Tell me what you want to do (Alt+Q)" aria-label="Tell me what you want to do"
             style={{ display: 'flex', alignItems: 'center', marginLeft: 4, color: 'var(--text-secondary)' }}>
             <Search size={15} aria-hidden />
+          </button>
+          <button type="button" className={styles.tab} onClick={() => openHelp()} title="Help on KaiWriter's tools (F1)" aria-label="Help" data-kw-help="kaiacademy"
+            style={{ display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
+            <CircleHelp size={15} aria-hidden />
           </button>
           <button type="button" className={styles.tab} onClick={() => setRibbonCollapsed(!ribbonCollapsed)}
             title={ribbonCollapsed ? 'Show the ribbon (Ctrl+F1)' : 'Collapse the ribbon (Ctrl+F1)'}
@@ -318,7 +336,7 @@ export function MainLayout({
           <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" aria-label="Save" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/><span className={styles.actionLabel}>Save</span></button>
           <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} aria-label={shareReady?'Share':'Preparing share'} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/><span className={styles.actionLabel}>{shareReady?'Share':'Preparing share…'}</span></button>
           <button type="button" className={styles.saveAction} aria-label="Send and export" title="Prepare PDF, Word and pictures to email or share" onClick={()=>onSendExport?.()}><Mail size={16} aria-hidden="true"/><span className={styles.actionLabel}>Send</span></button>
-          <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
+          <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" data-kw-help="convert" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
           <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf('print') : window.print()} title="Print (Ctrl+P)" aria-label="Print">
             <Printer size={16} />
           </button>

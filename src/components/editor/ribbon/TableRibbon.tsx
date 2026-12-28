@@ -359,19 +359,19 @@ export function TableRibbon({ trackChanges = false, part = 'design' }: { trackCh
 
       {/* Rows & Columns */}
       <div className={styles.compactRibbonGroup} role="group" aria-label="Rows and columns" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-        <Dropdown label="Delete" caption="Delete" icon={<Trash2 size={22} />} title="Delete cells, rows, columns or the table">
+        <Dropdown target="editor.table.delete" label="Delete" caption="Delete" icon={<Trash2 size={22} />} title="Delete cells, rows, columns or the table">
           {(close) => (
             <>
               <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteColumn'); }}><Columns3 size={14} /> Delete Columns</button>
               <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteRow'); }}><Rows3 size={14} /> Delete Rows</button>
-              <button type="button" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteTable'); }}><Trash2 size={14} /> Delete Table</button>
+              <button type="button" data-kw-target="editor.table.deleteTable" className="kw-tl-small" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('deleteTable'); }}><Trash2 size={14} /> Delete Table</button>
               <button type="button" className="kw-tl-small" title="Empty the selected cells; the table, its sizes, colours and lines stay" onMouseDown={(e) => e.preventDefault()} onClick={() => { close(); runCommand('clearCells'); }}><Eraser size={14} /> Clear Cell Text</button>
             </>
           )}
         </Dropdown>
         <button type="button" className="kw-tl-big" aria-label="Insert row above" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('insertRowAbove')}><ArrowUpToLine size={22} aria-hidden />Insert<br />Above</button>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <button type="button" className="kw-tl-small" aria-label="Insert row below" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('insertRowBelow')}><ArrowDownToLine size={14} aria-hidden /> Insert Below</button>
+          <button type="button" className="kw-tl-small" data-kw-target="editor.table.insertRowBelow" aria-label="Insert row below" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('insertRowBelow')}><ArrowDownToLine size={14} aria-hidden /> Insert Below</button>
           <button type="button" className="kw-tl-small" aria-label="Insert column left" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('insertColumnLeft')}><ArrowLeftToLine size={14} aria-hidden /> Insert Left</button>
           <button type="button" className="kw-tl-small" aria-label="Insert column right" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('insertColumnRight')}><ArrowRightToLine size={14} aria-hidden /> Insert Right</button>
         </div>

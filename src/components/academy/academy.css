@@ -63,3 +63,36 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-report label { display: grid; gap: 4px; margin: 10px 0; font-weight: 600; }
 .kw-ac-report select, .kw-ac-report textarea { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: 6px 8px; border-radius: 6px; }
 .kw-ac-report textarea { min-height: 4.5em; resize: vertical; }
+.kw-ac-status.is-verified{color:var(--success,#127a3d)}
+.kw-ac-status.is-review{color:#9a5b00}
+.kw-ac-status.is-unavailable{color:#b42318}
+.kw-ac-lesson-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kw-ac-lesson-tools button[aria-pressed="true"]{font-weight:600}
+.kw-ac-details{margin-top:8px}
+.kw-ac-details dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 0}
+.kw-ac-details dt{font-weight:600}
+.kw-ac-details dd{margin:0}
+.kw-ac-details ul{margin:0;padding-left:18px}
+.kw-ac-filters label{display:inline-flex;gap:6px;align-items:center}
+@media (max-width:600px){.kw-ac-details dl{grid-template-columns:1fr}}
+.kw-ac-tutorial{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.kw-ac-tutorial.is-inline{margin:12px 0;border-left:4px solid var(--brand-primary,#1e9e8a)}
+.kw-ac-paths{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.kw-ac-paths progress{width:100%;height:8px;accent-color:var(--accent-primary)}
+.kw-ac-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+.kw-ac-row select{max-width:100%;padding:5px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary)}
+.kw-ac-checks{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.kw-ac-checks li{padding:6px 10px;border-radius:8px;border:1px solid var(--border-color)}
+.kw-ac-checks li.is-pass{border-color:color-mix(in srgb,#16a34a 50%,var(--border-color))}
+.kw-ac-checks li.is-fail{border-color:color-mix(in srgb,#dc2626 55%,var(--border-color))}
+.kw-ac-checks li p{margin:4px 0 0}
+.kw-ac-done{color:#16a34a;font-weight:600}
+.kw-ac-online{margin:4px 0;padding:6px 10px;border-radius:8px;font-size:13px;border:1px solid var(--border-color)}
+.kw-ac-online.is-off{border-color:color-mix(in srgb,#16a34a 50%,var(--border-color))}
+.kw-ac-online.is-on{border-color:color-mix(in srgb,#d97706 60%,var(--border-color))}
+.kw-ac-card textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary);font:inherit}
+.kw-ac-sent{white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px;padding:8px;border:1px solid var(--border-color);border-radius:8px}
+/* Dark theme: status colours bright enough to read on the dark background (WCAG AA, found by the M7 axe scan). */
+.dark-theme .kw-ac-status.is-available,.dark-theme .kw-ac-status.is-verified,.dark-theme .kw-ac-done{color:#4ade80}
+.dark-theme .kw-ac-status.is-experimental,.dark-theme .kw-ac-status.is-review{color:#fbbf24}
+.dark-theme .kw-ac-status.is-unavailable{color:#f87171}

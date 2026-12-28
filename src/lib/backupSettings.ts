@@ -11,6 +11,7 @@ import { loadWritingPreferences, saveWritingPreferences } from './writingPrefere
 import { loadDictionaryAddons, parseDictionaryAddon, saveDictionaryAddons, PACK_LIMITS, type DictionaryAddon } from './advancedWriting';
 import { listSignatures, saveSignature } from './signatureStore';
 import { readScoped } from './scopedLocal';
+import { cleanLearner, learnerKey, mergeLearner } from './academy/learner';
 import { getAutoCorrectEntries, isValidCorrectionKey, setCorrection } from '../components/editor/autoformat/autoCorrectList';
 
 const ADVANCED = 'kaiwriter-advanced-writing-v1';
@@ -25,6 +26,8 @@ export interface SettingsBackup {
   advancedWriting: unknown;
   signatures: { name: string; dataUrl: string }[];
   academyProgress: Record<string, unknown>;
+  /** KaiAcademy bookmarks, learning history and learning preferences. */
+  academyLearner?: unknown;
 }
 
 const json = (text: string | null): unknown => { try { return text === null ? null : JSON.parse(text); } catch { return null; } };
@@ -41,6 +44,7 @@ export function exportSettingsBackup(scope = getStorageOwner()): SettingsBackup 
     advancedWriting: json(localStorage.getItem(storageKey(ADVANCED, scope))),
     signatures,
     academyProgress: academy && typeof academy === 'object' && !Array.isArray(academy) ? academy as Record<string, unknown> : {},
+    academyLearner: cleanLearner(json(localStorage.getItem(learnerKey(scope)))),
   };
 }
 
@@ -67,6 +71,8 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
   if (!Array.isArray(sigs) || sigs.length > 50 || !sigs.every((s) => s && typeof s.name === 'string' && typeof s.dataUrl === 'string' && s.dataUrl.length < 3_000_000 && SIGNATURE.test(s.dataUrl))) throw new Error('Invalid saved signatures in backup.');
   const progress = v.academyProgress ?? {};
   if (!progress || typeof progress !== 'object' || Array.isArray(progress) || Object.keys(progress).length > 2000) throw new Error('Invalid KaiAcademy progress in backup.');
+  const learner = v.academyLearner;
+  if (learner !== undefined && (!learner || typeof learner !== 'object' || Array.isArray(learner))) throw new Error('Invalid KaiAcademy bookmarks and history in backup.');
   const advanced = v.advancedWriting;
   return {
     counts: { personalWords: words.length, dictionaryAddons: addons.length, autoCorrect: corrections.length, signatures: sigs.length },
@@ -92,6 +98,10 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
         const k = academyKey(scope);
         const mine = (json(localStorage.getItem(k)) ?? {}) as Record<string, unknown>;
         localStorage.setItem(k, JSON.stringify({ ...(progress as Record<string, unknown>), ...mine }));
+      });
+      if (learner !== undefined) step('KaiAcademy bookmarks and history', () => {
+        const k = learnerKey(scope);
+        localStorage.setItem(k, JSON.stringify(mergeLearner(json(localStorage.getItem(k)), learner)));
       });
       return problems;
     },

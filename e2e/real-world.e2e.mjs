@@ -1437,7 +1437,8 @@ test('KaiAcademy: search in ordinary words, open a guide, answer the check, fini
   await page.getByRole('tab', { name: 'Feature health' }).click();
   await page.getByLabel('Filter features by status').selectOption('planned');
   const rows = page.getByRole('tabpanel', { name: 'Feature health' }).locator('tbody tr');
-  assert.equal(await rows.count(), 2);
+  // Only real-time collaboration on presentations is still planned.
+  assert.equal(await rows.count(), 1);
   await page.getByRole('tab', { name: 'All courses' }).click();
   assert.equal(await page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card').count(), 22);  assert.deepEqual(errors, []);
   await context.close();
@@ -1485,14 +1486,66 @@ test('KaiAcademy guides only name controls that exist: every button, tab and Fil
   }
   // KaiPresent controls: on the KaiPresent screen, then inside a new blank presentation.
   await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
-  const presentControl = (c) => c.tab ? page.getByRole('tab', { name: c.tab, exact: true }) : page.getByRole('button', { name: c.button, exact: true });
+  const presentControl = (c) => c.region ? page.getByRole('region', { name: c.region, exact: true }) : c.tab ? page.getByRole('tab', { name: c.tab, exact: true }) : page.getByRole('button', { name: c.button, exact: true });
   for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present-home')) {
     if (!(await found(presentControl(c)))) missing.push(`${id}: KaiPresent screen ▸ ${c.tab ?? c.button}`);
   }
   await page.getByRole('button', { name: 'Create blank presentation' }).click();
   await page.getByRole('toolbar', { name: 'Presentation' }).waitFor();
   for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present')) {
-    if (!(await found(presentControl(c)))) missing.push(`${id}: presentation ▸ ${c.tab ?? c.button}`);
+    if (!(await found(presentControl(c)))) missing.push(`${id}: presentation ▸ ${c.region ?? c.tab ?? c.button}`);
+  }
+  // KaiStudio controls, in a new practice design with a rectangle selected.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'KaiStudio', exact: true }).click();
+  const newDesign = page.getByLabel('New design', { exact: true });
+  await newDesign.selectOption(await newDesign.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('radio', { name: 'Rectangle', exact: true }).click();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 80, art.y + art.height / 2 - 60);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 80, art.y + art.height / 2 + 60, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('group', { name: 'Fill paint' }).waitFor();
+  // Labels may continue after the guide's words: a unit ("X mm", "Stroke width pt") or the choices of a list.
+  const startsWith = (t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const studioChecks = checks.flatMap(({ id, ui }) => ui.filter((x) => x.at === 'studio').map((c) => ({ id, c })));
+  // Checks that need two shapes selected go last.
+  studioChecks.sort((a, b) => Number(a.c.selected === 'two') - Number(b.c.selected === 'two'));
+  for (const { id, c } of studioChecks) {
+    if (c.selected === 'two' && !(await page.locator('.kw-ds-status').filter({ hasText: '2 objects' }).count())) {
+      if (await page.getByRole('dialog', { name: 'Export design' }).isVisible()) { await page.getByRole('dialog', { name: 'Export design' }).getByRole('checkbox').first().focus(); await page.keyboard.press('Escape'); }
+      await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur());
+      await page.keyboard.press('Control+a'); await page.keyboard.press('Control+d'); await page.keyboard.press('Control+a');
+      await page.locator('.kw-ds-status').filter({ hasText: '2 objects' }).first().waitFor();
+    }
+    let loc;
+    if (c.tab) { loc = page.getByRole('tab', { name: c.tab, exact: true }); if (await found(loc)) await loc.first().click(); }
+    else if (c.dialogLabel) {
+      const dialog = page.getByRole('dialog', { name: 'Export design' });
+      if (!(await dialog.isVisible())) {
+        await page.getByRole('button', { name: 'Export…' }).click();
+        await dialog.getByLabel('PNG', { exact: true }).setChecked(true); // picture options show once a picture format is ticked
+      }
+      loc = dialog.getByLabel(startsWith(c.dialogLabel));
+    }
+    else if (c.radio) loc = page.getByRole('group', { name: 'Fill paint' }).getByRole('radio', { name: c.radio, exact: true });
+    else if (c.group) loc = page.getByRole('group', { name: c.group, exact: true });
+    else if (c.title) loc = page.getByTitle(c.title, { exact: true });
+    else if (c.label) loc = page.getByLabel(startsWith(c.label));
+    else loc = page.getByRole('radio', { name: c.button, exact: true }).or(page.getByRole('button', { name: c.button, exact: true }));
+    if (!(await found(loc))) missing.push(`${id}: KaiStudio ▸ ${c.tab ?? c.dialogLabel ?? c.radio ?? c.group ?? c.title ?? c.label ?? c.button}`);
+  }
+  if (await page.getByRole('dialog', { name: 'Export design' }).isVisible()) {
+    await page.getByRole('dialog', { name: 'Export design' }).getByRole('checkbox').first().focus();
+    await page.keyboard.press('Escape');
+  }
+  // Logo designer controls.
+  await page.getByRole('button', { name: 'Logo designer', exact: true }).click();
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'logo')) {
+    const loc = c.label ? page.getByLabel(c.label, { exact: true }) : page.getByRole('button', { name: c.button, exact: true });
+    if (!(await found(loc))) missing.push(`${id}: Logo designer ▸ ${c.label ?? c.button}`);
   }
   assert.deepEqual(missing, [], 'controls named in guides but not found in the app');
   await context.close();
@@ -2961,5 +3014,652 @@ test('Calendar: the import help says where the file comes from in Google, Apple 
   await dialog.getByRole('button', { name: 'Import 2 events' }).click();
   await page.getByText('Imported 2 new events from calendar-export.zip.').waitFor();
   for (const t of ['Boiler service', 'School play']) assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: t }).count(), 1);
+  await context.close();
+});
+
+test('KaiAcademy 2.0 foundation: bookmark a guide, see it in My learning with real history, set how you like to learn, and read course details and guide status', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  // A fresh workspace shows no made-up progress: no bookmarks, nothing completed, an empty history.
+  await page.getByRole('region', { name: 'Learning centres' }).waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Bookmarked guides' }).count(), 0);
+  await page.getByText(/^0 of \d+ guides finished on this device\.$/).waitFor();
+  for (const c of ['Start here', 'Professional productivity centre', 'Creative learning centre', 'AI and language intelligence centre']) await page.getByRole('region', { name: 'Learning centres' }).getByText(c, { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  await page.getByRole('region', { name: 'Completed courses' }).getByText('None yet.', { exact: false }).waitFor();
+  await page.getByRole('region', { name: 'Learning history' }).getByText('Nothing yet.').waitFor();
+  // Hands-on first: the exercise comes before the steps in a guide.
+  await page.getByRole('tab', { name: 'Learn', exact: true }).click();
+  await page.getByLabel('Show first').selectOption('practice');
+  await page.getByLabel('Search KaiAcademy').fill('insert table');
+  await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().click();
+  await page.getByRole('heading', { name: 'Insert a table and give it a style' }).waitFor();
+  const order = await page.locator('article.kw-ac-lesson > section').evaluateAll((s) => s.map((x) => x.getAttribute('aria-label')));
+  assert.ok(order.indexOf('Try it') < order.indexOf('Steps'), order.join(','));
+  await page.locator('.kw-ac-lesson-tools .kw-ac-status').getByText('Verified').waitFor();
+  await page.getByRole('button', { name: '☆ Bookmark' }).click();
+  await page.getByRole('button', { name: '★ Bookmarked' }).waitFor();
+  await page.getByRole('button', { name: /Mark as finished/ }).click();
+  // Survives a reload: the bookmark, the history and the preference.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('region', { name: 'Bookmarked guides' }).getByRole('button', { name: /Insert a table and give it a style/ }).waitFor();
+  await page.getByRole('region', { name: 'Continue learning' }).getByRole('button', { name: /^Next: / }).waitFor();
+  await page.getByRole('region', { name: 'Recommended for you' }).getByText(/Suggested after “Insert a table and give it a style”, which you finished\.|Next in Tables, charts and data, a course you started\./).first().waitFor();
+  assert.equal(await page.getByLabel('Show first').inputValue(), 'practice');
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  const hist = page.getByRole('region', { name: 'Learning history' });
+  await hist.getByText('Finished', { exact: false }).first().waitFor();
+  await hist.getByText('Opened', { exact: false }).first().waitFor();
+  await page.getByRole('region', { name: 'Finished guides' }).getByRole('button', { name: 'Insert a table and give it a style' }).waitFor();
+  await page.getByRole('button', { name: 'Clear learning history' }).click();
+  await hist.getByText('Nothing yet.').waitFor();
+  await page.getByRole('region', { name: 'Finished guides' }).getByRole('button', { name: 'Insert a table and give it a style' }).waitFor();
+  // Course details are worked out from the guides.
+  await page.getByRole('tab', { name: 'All courses' }).click();
+  const tables = page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card', { hasText: 'Tables, charts and data' });
+  await tables.getByText('About this course').click();
+  await tables.getByText(/About \d+ minutes in all/).waitFor();
+  await tables.getByText(/Finish all \d+ guides/).waitFor();
+  // Guide status in Feature health.
+  await page.getByRole('tab', { name: 'Feature health' }).click();
+  await page.getByRole('region', { name: 'Guide status' }).getByText(/^\d+$/).first().waitFor();
+  const verified = await page.getByRole('region', { name: 'Guide status' }).locator('li', { hasText: 'verified' }).innerText();
+  assert.match(verified, /^\d+\s+verified$/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: the table tutorial highlights the real buttons, recognises each action in the practice document, pauses and resumes, and leaves the user’s own document alone', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const { page: own, id: ownId } = await openNewDocument(context, 'tour-own');
+  await editor(own).type('My own quotation. A tutorial must not touch it.');
+  await waitSaved(own);
+  const ownText = await editor(own).innerText();
+  await own.close();
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: /Insert, change, delete and restore a table/ }).getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/doc\/practice-tut-table-/);
+  const step = (title) => page.getByRole('heading', { name: title, exact: true }).waitFor();
+  await step('Open the Insert tab');
+  // The highlight sits on the real Insert tab and does not catch clicks.
+  const spot = await page.locator('.kw-tour-spot').boundingBox();
+  const tab = await page.locator('button[data-kw-tab="Insert"]').boundingBox();
+  assert.ok(Math.abs(spot.x + 6 - tab.x) < 2 && Math.abs(spot.y + 6 - tab.y) < 2, 'spotlight is on the Insert tab');
+  assert.equal(await page.locator('.kw-tour-spot').evaluate((e) => getComputedStyle(e).pointerEvents), 'none');
+  await page.getByRole('button', { name: 'Explain this tool' }).click();
+  await page.getByText(/Insert tab: Things you can add/).waitFor();
+  await page.locator('button[data-kw-tab="Insert"]').click();
+  await step('Open Table');
+  // Pause, reload, and resume where it was.
+  await page.getByRole('button', { name: 'Pause tutorial' }).click();
+  await page.getByRole('region', { name: 'Guided tutorial paused' }).getByText(/step 2 of 8/).waitFor();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Resume tutorial' }).click();
+  await step('Open Table');
+  await page.locator('[data-kw-target="editor.insert.table"]').click();
+  await step('Choose 3 columns and 4 rows');
+  // A different size is not accepted as the step.
+  await page.getByRole('button', { name: '2 by 2 table' }).click();
+  await page.waitForTimeout(1200);
+  await step('Choose 3 columns and 4 rows');
+  await page.keyboard.press('Control+z');
+  await page.locator('[data-kw-target="editor.insert.table"]').click();
+  await page.getByRole('button', { name: '3 by 4 table' }).click();
+  await step('Open Table Layout');
+  await page.locator('button[data-kw-tab="Table Layout"]').click();
+  await step('Add a row');
+  await page.locator('[data-kw-target="editor.table.insertRowBelow"]').click();
+  await step('Open Delete');
+  await page.locator('[data-kw-target="editor.table.delete"]').click();
+  await step('Delete the table');
+  await page.locator('[data-kw-target="editor.table.deleteTable"]').click();
+  await step('Bring it back with Undo');
+  assert.equal(await editor(page).locator('table').count(), 0);
+  await page.keyboard.press('Control+z');
+  const done = page.getByRole('dialog', { name: 'Guided tutorial finished' });
+  await done.getByText('8 of 8 steps carried out in KaiWriter.', { exact: false }).waitFor();
+  assert.equal(await editor(page).locator('table tr').count(), 5);
+  await done.getByRole('button', { name: 'Back to the guide' }).click();
+  await page.getByRole('heading', { name: 'Insert a table and give it a style' }).waitFor();
+  await page.getByText(/✓ Completed .*: all 8 steps carried out\./).waitFor();
+  // The user's own document is unchanged.
+  const check = await context.newPage();
+  await check.goto(`${BASE}/doc/${ownId}`, { waitUntil: 'networkidle' });
+  await editor(check).waitFor();
+  assert.equal(await editor(check).innerText(), ownText);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: spelling is fixed through the real suggestion card and F7 opens Spelling & Grammar; a skipped step is not counted as done', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: /Fix a spelling mistake/ }).getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/doc\/practice-tut-proofread-/);
+  await page.getByRole('heading', { name: 'Click the underlined word' }).waitFor();
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0, null, { timeout: 15_000 });
+  const at = await page.evaluate(() => { const w = document.createTreeWalker(document.querySelector('[data-lexical-editor]'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.textContent.indexOf('recieve'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 2); r.setEnd(n, i + 3); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; });
+  await page.mouse.click(at.x, at.y);
+  await page.getByRole('heading', { name: 'Accept the correction' }).waitFor();
+  await page.getByRole('dialog', { name: 'Spelling and grammar suggestion' }).getByRole('button', { name: 'receive', exact: true }).click();
+  await page.getByRole('heading', { name: 'Open the Review tab' }).waitFor();
+  assert.match(await editor(page).innerText(), /We will receive the materials/);
+  await page.getByRole('button', { name: 'Skip step' }).click();
+  await page.getByRole('heading', { name: 'Check the whole document' }).waitFor();
+  await editor(page).locator('p').first().click();
+  await page.keyboard.press('F7');
+  const done = page.getByRole('dialog', { name: 'Guided tutorial finished' });
+  await done.getByText('3 of 4 steps carried out in KaiWriter, 1 skipped.', { exact: false }).waitFor();
+  assert.equal(await page.locator('[data-kw-target="proofread.pane"]').count(), 1);
+  await done.getByRole('button', { name: 'Close' }).click();
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('group', { name: /Fix a spelling mistake/ }).getByText('Last run: 3 of 4 steps carried out, 1 skipped.').waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: the backup tutorial goes from Settings to a verified protected backup file', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  const card = page.getByRole('group', { name: /Make a protected backup/ });
+  await card.getByText(/saves a real backup file/).waitFor();
+  await card.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('heading', { name: 'Open Settings' }).waitFor();
+  await page.locator('[data-kw-target="dashboard.settings"]').click();
+  await page.getByRole('heading', { name: 'Choose Export protected backup' }).waitFor();
+  await page.locator('[data-kw-target="backup.workspace.export"]').click();
+  await page.getByRole('heading', { name: 'Set a password and save' }).waitFor();
+  // The instructions stay above the backup window.
+  const z = await page.locator('.kw-tour-card').evaluate((e) => document.elementFromPoint(e.getBoundingClientRect().left + 20, e.getBoundingClientRect().top + 20)?.closest('.kw-tour-card') === e);
+  assert.ok(z, 'tutorial card is on top');
+  await page.getByLabel('Backup password', { exact: true }).fill('example practice password 2026');
+  await page.getByLabel('Confirm backup password').fill('example practice password 2026');
+  await page.getByLabel(/I understand this password cannot be recovered/).check();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download encrypted copy' }).click()]);
+  assert.match(download.suggestedFilename(), /\.kwbackup$/);
+  await page.getByRole('dialog', { name: 'Guided tutorial finished' }).getByText('3 of 3 steps carried out in KaiWriter.', { exact: false }).waitFor({ timeout: 30_000 });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: when a needed control cannot be found, it says so, points at nothing unrelated, and notes it in Feature health', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('group', { name: /Insert, change, delete and restore a table/ }).getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/doc\/practice-tut-table-/);
+  // Jump to "Open Table Layout" with no table in the document: the table tabs do not exist.
+  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Skip step' }).click(); }
+  await page.getByRole('heading', { name: 'Open Table Layout', exact: true }).waitFor();
+  await page.getByText(/KaiWriter cannot find Table Layout tab on this screen\..*noted in KaiAcademy ▸ Feature health/).waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator('.kw-tour-spot').count(), 0, 'no highlight on an unrelated control');
+  await page.getByRole('button', { name: 'Exit tutorial' }).click();
+  assert.equal(await page.locator('.kw-tour-card').count(), 0);
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Feature health' }).click();
+  await page.getByRole('region', { name: 'Tutorial problems' }).getByText(/step “layout-tab”: Table Layout tab was not found on this screen\./).waitFor();
+  await context.close();
+});
+
+test('KaiHelp: F1 on a tool shows its help, Pick a tool explains a button without using it, and Guide me starts the real tutorial', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const { page } = await openNewDocument(context, 'kaihelp');
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.locator('button[data-kw-tab="Insert"]').click();
+  await page.locator('[data-kw-target="editor.insert.table"]').hover();
+  await editor(page).focus();
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'Insert a table', exact: true }).waitFor();
+  for (const h of ['What it does', 'When to use it', 'How to use it', 'Settings and options', 'Common mistakes', 'Related guides', 'Interactive tutorial']) await help.getByRole('heading', { name: h, exact: true }).waitFor();
+  // Pick a tool: clicking Convert shows its help, and does not open Convert.
+  await help.getByRole('button', { name: 'Pick a tool' }).click();
+  await page.getByRole('status').filter({ hasText: 'Click any button or tool' }).waitFor();
+  await page.getByRole('button', { name: 'Convert', exact: true }).click();
+  await help.getByRole('heading', { name: 'Convert to another format' }).waitFor();
+  assert.equal(await page.getByRole('dialog', { name: /Convert document|Convert to/ }).count(), 0, 'Convert did not open');
+  // A ribbon tab lists the tools on it.
+  await help.getByRole('button', { name: 'Pick a tool' }).click();
+  await page.locator('button[data-kw-tab="Review"]').click();
+  await help.getByRole('heading', { name: 'Review tab' }).waitFor();
+  await help.getByRole('button', { name: 'Spelling and grammar' }).click();
+  await help.getByRole('heading', { name: 'Spelling and grammar' }).waitFor();
+  await help.getByText('F7: Spelling & Grammar').waitFor();
+  // Back to the table help, then Guide me.
+  await help.getByLabel('Search help').fill('insert a table');
+  await help.locator('.kw-help-results button').filter({ hasText: 'Tool' }).filter({ hasText: 'Insert a table' }).click();
+  await help.getByRole('button', { name: /Guide me: Insert, change, delete and restore a table/ }).click();
+  await page.waitForURL(/\/doc\/practice-tut-table-/);
+  await page.getByRole('heading', { name: 'Open the Insert tab' }).waitFor();
+  await page.getByRole('button', { name: 'Exit tutorial' }).click();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiHelp: Why? on a suggestion explains the engine’s rule, and help search answers everyday questions offline', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const { page } = await openNewDocument(context, 'kaihelp-why');
+  await editor(page).type('He are late. We will collect the matierals tomorrow.');
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0 && (CSS.highlights.get('kw-live-style')?.size ?? 0) > 0, null, { timeout: 15_000 });
+  const clickWord = async (word) => {
+    const at = await page.evaluate((w) => { const t = document.createTreeWalker(document.querySelector('[data-lexical-editor]'), NodeFilter.SHOW_TEXT); let n; while ((n = t.nextNode())) { const i = n.textContent.indexOf(w); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 2); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; }, word);
+    await page.mouse.click(at.x, at.y);
+  };
+  const card = page.getByRole('dialog', { name: 'Spelling and grammar suggestion' });
+  await clickWord('are late');
+  await card.getByRole('button', { name: 'Why?' }).click();
+  await card.getByLabel('Why this is flagged').getByText('Subject and verb agreement').waitFor();
+  await card.getByLabel('Why this is flagged').getByText(/A correction/).waitFor();
+  await card.getByRole('button', { name: 'More help' }).click();
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'Why is this flagged? Subject and verb agreement' }).waitFor();
+  await help.getByText(/KaiWriter flagged “He are”/).waitFor();
+  await help.getByRole('heading', { name: 'Suggested', exact: true }).waitFor();
+  // Everyday questions, with no network.
+  await context.setOffline(true);
+  await help.getByLabel('Search help').fill('How do I attach my document to an email?');
+  await help.locator('.kw-help-results button').filter({ hasText: 'Attach my document to an email' }).click();
+  await help.getByRole('heading', { name: 'Attach my document to an email' }).waitFor();
+  await help.getByText(/Prepare files/).waitFor();
+  await help.getByLabel('Search help').fill('Why is sweetener not appearing in my vocabulary suggestions?');
+  await help.locator('.kw-help-results li').first().getByText('A word I use is not suggested, or is underlined as a mistake').waitFor();
+  await context.setOffline(false);
+  await help.getByRole('button', { name: 'Close help' }).click();
+  // The guide link opens KaiAcademy on the language lesson.
+  await clickWord('matierals');
+  await card.getByRole('button', { name: 'Why?' }).click();
+  await card.getByRole('button', { name: 'More help' }).click();
+  await help.getByRole('button', { name: /Learn this in KaiAcademy: Check spelling and grammar/ }).click();
+  await page.waitForURL(/view=academy&lesson=pr-spelling/);
+  await page.getByRole('heading', { name: 'Check spelling and grammar' }).waitFor();
+  await context.close();
+});
+
+test('KaiHelp: on the dashboard, F1 over KaiPresent gives KaiPresent help, and the KaiAcademy search opens answers', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.locator('[data-kw-help="kaipresent"]').hover();
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'KaiPresent presentations' }).waitFor();
+  await help.getByText(/PowerPoint \(\.pptx\), PDF slides/).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await help.count(), 0);
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('searchbox').first().fill('How do I restore my documents?');
+  await page.getByRole('button', { name: /Answer.*Restore my documents/ }).click();
+  await help.getByRole('heading', { name: 'Restore my documents' }).waitFor();
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: the gradient tutorial goes from the dashboard to a radial gradient fading to transparent in a new KaiStudio design, and other designs are kept', async () => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  const card = page.getByRole('group', { name: /Fill a shape with a gradient/ });
+  await card.getByText(/new KaiStudio design to practise in/).waitFor();
+  await card.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('heading', { name: 'Open Brand Studio' }).waitFor();
+  await page.locator('[data-kw-target="dashboard.brandStudio"]').click();
+  await page.getByRole('heading', { name: 'Open KaiStudio' }).waitFor();
+  await page.locator('[data-kw-target="studio.open"]').click();
+  await page.getByRole('heading', { name: 'Start a practice design' }).waitFor();
+  const nd = page.locator('[data-kw-target="studio.newDesign"]');
+  await nd.selectOption(await nd.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('heading', { name: 'Draw a rectangle' }).waitFor();
+  // The tutorial is not finished by clicking the tool: it waits for a real rectangle.
+  await page.locator('[data-kw-target="studio.tool.rect"]').click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('heading', { name: 'Draw a rectangle' }).waitFor();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 100, art.y + art.height / 2 - 70);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 100, art.y + art.height / 2 + 70, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('heading', { name: 'Choose a linear gradient' }).waitFor();
+  await page.locator('[data-kw-target="studio.fill.linear"]').click();
+  await page.getByRole('heading', { name: 'Add a colour stop' }).waitFor();
+  assert.equal(await page.locator('[data-kw-target="studio.fill.stop"]').count(), 2);
+  const bar = await page.locator('[data-kw-target="studio.fill.stops"]').boundingBox();
+  await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.getByRole('heading', { name: 'Fade one end to transparent' }).waitFor();
+  assert.equal(await page.locator('[data-kw-target="studio.fill.stop"]').count(), 3);
+  await page.locator('[data-kw-target="studio.fill.stopOpacity"]').fill('0');
+  await page.getByRole('heading', { name: 'Try a radial gradient' }).waitFor();
+  await page.locator('[data-kw-target="studio.fill.radial"]').click();
+  await page.getByRole('dialog', { name: 'Guided tutorial finished' }).getByText('8 of 8 steps carried out in KaiWriter.', { exact: false }).waitFor({ timeout: 30_000 });
+  // The rectangle really has a radial gradient with a transparent stop.
+  const fill = await page.locator('[aria-label="Design canvas"] radialGradient stop').evaluateAll((s) => s.map((x) => x.getAttribute('stop-opacity') ?? x.style.stopOpacity ?? ''));
+  assert.ok(fill.length >= 3, `three stops on the canvas (${fill})`);
+  assert.ok(fill.some((o) => Number(o) === 0), `one stop is transparent (${fill})`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy creative export guide: a KaiStudio PNG with Transparent background ticked really is transparent outside the artwork, and is opaque without it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'KaiStudio', exact: true }).click();
+  const nd = page.getByLabel('New design', { exact: true });
+  await nd.selectOption(await nd.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('radio', { name: 'Ellipse', exact: true }).click();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 60, art.y + art.height / 2 - 60);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 60, art.y + art.height / 2 + 60, { steps: 8 });
+  await page.mouse.up();
+  const corner = async (transparent) => {
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export design' });
+    for (const [label, on] of [['PDF (vector)', false], ['SVG (vector)', false], ['PNG', true]]) await dialog.getByLabel(label, { exact: true }).setChecked(on);
+    await dialog.getByLabel('Transparent background', { exact: true }).setChecked(transparent);
+    const [d] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export', exact: true }).click()]);
+    const to = f(`transparent-${transparent}.png`); await d.saveAs(to);
+    const { execFileSync } = require('node:child_process');
+    // The top-left pixel is outside the ellipse: its alpha is 0 only when the background was left out.
+    return Number(String(execFileSync('python3', ['-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("RGBA");print(im.getpixel((2,2))[3])', to])));
+  };
+  assert.equal(await corner(true), 0, 'transparent corner');
+  assert.equal(await corner(false), 255, 'opaque corner without Transparent background');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy learning paths: a path is started, its final project fails with reasons, is corrected, passes, and is in the printable summary', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const remote = []; page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) remote.push(r.url()); });
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  // All seven paths, each with honest progress.
+  for (const t of ['Beginner', 'Professional business', 'Creative designer', 'Presentation designer', 'Advanced writing and language', 'AI productivity', 'Privacy and data protection'])
+    await page.getByRole('button', { name: `${t} path` }).waitFor();
+  await page.getByRole('button', { name: 'AI productivity path' }).click();
+  await page.getByRole('region', { name: 'Not covered yet' }).waitFor();
+  await page.getByRole('button', { name: '← All learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Start this path' }).click();
+  await page.getByText(/^Started \d\d\/\d\d\/\d{4}/).waitFor();
+  // The final project opens a practice report with the planted mistakes.
+  await page.getByRole('button', { name: 'Start the project' }).click();
+  await page.waitForURL(/\/doc\/practice-path-writing-/);
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await page.waitForTimeout(1200);
+  assert.match(await ed.innerText(), /Their is a mistake in this sentense/);
+  const projectUrl = page.url();
+  // Checking it before correcting: each mistake is named, with what to change and why.
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  // A started path is recommended on the Learn tab.
+  await page.getByRole('region', { name: 'From your learning paths' }).waitFor();
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Check my work' }).click();
+  const results = page.getByRole('region', { name: 'Check results' });
+  await results.getByText('1 of 9 checks passed.').waitFor();
+  assert.match(await results.innerText(), /“recieve” is still there[\s\S]*Change it to “receive”/);
+  assert.ok(await results.getByRole('button', { name: /^Guide: / }).count() > 0, 'a failed check links to its guide');
+  // Correct the report in the editor.
+  await page.goto(projectUrl, { waitUntil: 'networkidle' });
+  await ed.waitFor();
+  await page.waitForTimeout(800);
+  await ed.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  for (const line of ['Practice report (example data)', 'There is a mistake in this sentence, and we will receive the parts on Monday.', 'We have checked the measurements twice.', 'The new lighting is complementary to the kitchen design, and the team made fewer mistakes this week.', 'Sam Sample, Sample Ltd']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForTimeout(2500);
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Check my work' }).click();
+  await results.getByText('All 9 checks passed.').waitFor();
+  await page.getByText(/2 checks so far · best 9 of 9/).waitFor();
+  // My learning lists the path and the last check; the summary says what it is and is not.
+  await page.getByRole('button', { name: '← All learning paths' }).click();
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  assert.match(await page.getByRole('region', { name: 'My learning paths' }).innerText(), /Advanced writing and language · last project check 9 of 9/);
+  await page.evaluate(() => { window.__printed = ''; const open = window.open; window.open = (u, ...r) => { fetch(u).then((x) => x.text()).then((t) => { window.__printed = t; }); return open.call(window, 'about:blank', ...r); }; });
+  await page.getByRole('button', { name: 'Print completion summary' }).click();
+  await page.waitForFunction(() => window.__printed.length > 0);
+  const printed = await page.evaluate(() => window.__printed);
+  assert.match(printed, /not an accredited professional qualification/);
+  assert.match(printed, /Advanced writing and language: 0 of 5 guides, final project passed/);
+  assert.deepEqual(remote, [], 'nothing is sent anywhere');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy Ask Kai: answers from KaiAcademy offline, from Help too; the optional AI tutor sends only what it shows, after a tick, and its reply is checked', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const { page } = await openNewDocument(context, 'asks-kai');
+  page.on('pageerror', (e) => errors.push(e.message));
+  await editor(page).focus();
+  await page.keyboard.type('Confidential customer letter for Mrs Example.');
+  await page.waitForTimeout(1200);
+  // From Help in a document: ask Kai about what was searched.
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByLabel('Search help').fill('delete a table');
+  await help.getByRole('button', { name: 'Ask Kai about “delete a table”' }).click();
+  await page.waitForURL(/view=academy&ask=delete/);
+  const fromAcademy = page.getByRole('region', { name: 'From KaiAcademy' });
+  await fromAcademy.waitFor();
+  assert.ok(await fromAcademy.locator('ol li').count() > 0, 'the answer has the guide’s steps');
+  await fromAcademy.getByRole('button', { name: /^Guide me: / }).waitFor();
+  // Offline, with the AI tutor off: nothing is offered to be sent.
+  await context.setOffline(true);
+  await page.getByRole('note', { name: 'Online processing' }).getByText('On this device only: nothing is sent anywhere.').waitFor();
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Creative coach' });
+  await page.getByLabel('Your question').fill('how do I make a gold gradient');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await fromAcademy.getByRole('button', { name: 'Guide me: Fill a shape with a gradient that fades to transparent' }).waitFor();
+  await fromAcademy.getByRole('button', { name: 'Gradients, colour stops and transparency' }).waitFor();
+  assert.equal(await page.getByText('Ask an AI service as well').count(), 0, 'no AI offer while the AI tutor is off');
+  // Unclear questions are answered honestly.
+  await page.getByLabel('Your question').fill('zxqv wibble frobnicate');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await fromAcademy.getByText(/KaiAcademy has no guide that clearly answers this/).waitFor();
+  // Writing coach explains a sentence with KaiProofread on this device.
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Writing coach' });
+  await page.getByLabel('Sentence to explain').fill('We has checked the the measurements.');
+  await page.getByRole('button', { name: 'Explain', exact: true }).click();
+  await page.getByRole('region', { name: 'Explain my writing' }).getByRole('button', { name: /^Guide: / }).first().waitFor();
+  await context.setOffline(false);
+  // Turn the AI tutor on: still nothing is sent until a key, a tick and a press.
+  const sentBodies = [];
+  await context.route('https://api.anthropic.com/**', async (route) => {
+    sentBodies.push(route.request().postData() ?? '');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'msg_test', type: 'message', role: 'assistant', model: 'test', stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: 'text', text: JSON.stringify({ answer: 'Select the shape, then choose Linear under Fill paint and add a light gold and a dark gold stop.', steps: ['Draw a shape', 'Choose Linear', 'Add colour stops'], lessons: ['ks-gradients', 'not-a-guide'], tutorial: 'tut-gradient', uncertain: false }) }],
+    }) });
+  });
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Creative coach' });
+  await page.getByLabel('Your question').fill('how do I make a gold gradient');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await page.getByLabel('Use the AI tutor as well (optional)').check();
+  assert.equal(await page.getByText('Ask an AI service as well').count(), 0, 'KaiAcademy only is still on');
+  await page.getByLabel('KaiAcademy only: never offer to send a question').uncheck();
+  await page.getByRole('note', { name: 'Online processing' }).getByText(/AI tutor on/).waitFor();
+  await page.getByText('Ask an AI service as well').click();
+  await page.getByLabel('Anthropic API key').fill(`sk-ant-test-${'x'.repeat(40)}`);
+  await page.getByRole('button', { name: 'Add key' }).click();
+  assert.match(await page.getByLabel('What will be sent').innerText(), /Question: how do I make a gold gradient/);
+  await page.getByText('See everything that will be sent').click();
+  const everything = await page.getByLabel('Everything that will be sent').innerText();
+  assert.match(everything, /\[guide ks-gradients\]/);
+  assert.doesNotMatch(everything, /Learning context/, 'learning context only when ticked');
+  assert.equal(sentBodies.length, 0, 'nothing sent before the tick and the press');
+  await page.getByLabel(/^Allow sending the lines above to Anthropic/).check();
+  await page.getByRole('button', { name: 'Ask Claude' }).click();
+  const fromAi = page.getByRole('region', { name: 'From the AI service (check it against the guides)' });
+  await fromAi.waitFor();
+  await fromAi.getByRole('alert').filter({ hasText: 'The AI named guides that do not exist; they were left out.' }).waitFor();
+  await fromAi.getByRole('button', { name: 'Guide me: Fill a shape with a gradient that fades to transparent' }).waitFor();
+  assert.equal(sentBodies.length, 1);
+  assert.match(sentBodies[0], /how do I make a gold gradient/);
+  assert.match(sentBodies[0], /guide ks-gradients/);
+  assert.doesNotMatch(sentBodies[0], /Confidential customer letter|Mrs Example/, 'the document is never sent');
+  // History can be deleted.
+  await page.getByText(/^Conversation \(\d+\)$/).click();
+  await page.getByRole('button', { name: 'Delete conversation' }).click();
+  await page.getByRole('button', { name: 'Delete conversation' }).isDisabled();
+  assert.equal(await page.getByText(/^Conversation \(\d+\)$/).count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+const TUTORIAL_TITLES = ['Insert, change, delete and restore a table', 'Fix a spelling mistake', 'Make a protected backup of your workspace', 'Fill a shape with a gradient that fades to transparent'];
+async function startTutorialByTitle(page, title) {
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: title }).getByRole('button', { name: 'Start' }).click();
+  await page.locator('.kw-tour-card').waitFor();
+}
+
+test('KaiAcademy QA: every published tutorial finds a real control for its first step on desktop, tablet and phone, and the card never covers it', async () => {
+  const { devices } = require('playwright');
+  const failures = [];
+  for (const [name, options] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', devices['iPad (gen 7)']], ['phone', devices['iPhone 13']]]) {
+    for (const title of TUTORIAL_TITLES) {
+      const context = await browser.newContext(options);
+      const page = await context.newPage();
+      const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+      await startTutorialByTitle(page, title);
+      await page.waitForTimeout(4500); // longer than the 4 s after which a missing control is reported
+      const r = await page.evaluate(() => {
+        const card = document.querySelector('.kw-tour-card').getBoundingClientRect();
+        const spot = document.querySelector('.kw-tour-spot')?.getBoundingClientRect();
+        const cx = spot ? spot.x + spot.width / 2 : 0, cy = spot ? spot.y + spot.height / 2 : 0;
+        return {
+          spot: !!spot, covered: !!spot && cx >= card.left && cx <= card.right && cy >= card.top && cy <= card.bottom,
+          cardOnScreen: card.left >= 0 && card.right <= innerWidth + 1 && card.top >= 0 && card.bottom <= innerHeight + 1,
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+          missing: /cannot find/.test(document.querySelector('.kw-tour-card [role=status]')?.textContent ?? ''),
+        };
+      });
+      if (!r.spot || r.covered || !r.cardOnScreen || r.overflowX || r.missing || errors.length) failures.push(`${name} · ${title}: ${JSON.stringify(r)} ${errors.join(' ')}`);
+      await context.close();
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('KaiAcademy QA: on a phone, the table tutorial leads through More ▾ to the Insert tab', async () => {
+  const { devices } = require('playwright');
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+  await page.getByRole('heading', { name: 'Open the Insert tab', exact: true }).waitFor();
+  await page.getByText('First select More ▾.').waitFor();
+  await page.locator('[data-kw-target="editor.tab.more"]').click();
+  await page.getByRole('menuitem', { name: 'Insert' }).click();
+  await page.getByRole('heading', { name: 'Open Table', exact: true }).waitFor();
+  await context.close();
+});
+
+test('KaiAcademy QA: tutorials work from the keyboard and announce each step to screen readers', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+  const announce = page.getByTestId('tour-announce');
+  await announce.getByText(/^Guided tutorial, step 1 of 8: Open the Insert tab\./).waitFor();
+  assert.equal(await announce.getAttribute('aria-live'), 'polite');
+  // Wait for the practice document to finish opening (it takes the focus when it does).
+  await page.locator('[contenteditable="true"]').first().waitFor();
+  await page.waitForTimeout(1200);
+  // Alt+Shift+G moves into the guide card and back.
+  await page.keyboard.press('Alt+Shift+G');
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.kw-tour-card')), 'focus is in the guide card');
+  await page.keyboard.press('Alt+Shift+G');
+  assert.ok(await page.evaluate(() => !document.activeElement?.closest('.kw-tour-card')), 'focus is back in KaiWriter');
+  // Step 1 with the keyboard only, as the card says: Alt+Shift+R to the ribbon, Tab until Insert, then Enter.
+  await page.locator('[contenteditable="true"]').first().focus();
+  await page.keyboard.press('Alt+Shift+R');
+  assert.ok(await page.evaluate(() => document.activeElement?.hasAttribute('data-kw-tab')), 'Alt+Shift+R moves to the ribbon tabs');
+  for (let i = 0; i < 20; i++) {
+    if (await page.evaluate(() => document.activeElement?.getAttribute('data-kw-tab') === 'Insert')) break;
+    await page.keyboard.press('Tab');
+  }
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-kw-tab')), 'Insert', 'Insert can be reached with Tab');
+  await page.keyboard.press('Enter');
+  await announce.getByText(/^Guided tutorial, step 2 of 8: Open Table\./).waitFor();
+  // The card's own buttons work from the keyboard: Pause, then Resume.
+  await page.keyboard.press('Alt+Shift+G');
+  for (let i = 0; i < 12 && (await page.evaluate(() => document.activeElement?.textContent)) !== 'Pause tutorial'; i++) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await announce.getByText('Tutorial paused at step 2 of 8.').waitFor();
+  await context.close();
+});
+
+test('KaiAcademy QA: no serious accessibility problems (axe, WCAG 2 AA) in KaiAcademy, Ask Kai, paths, guides and the tutorial card, in light and dark', async () => {
+  const axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const found = [];
+  for (const theme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript((t) => { try { localStorage.setItem('kaiwriter-theme', t); } catch { /* blocked */ } }, theme);
+    const scan = async (where) => {
+      await page.addScriptTag({ content: axe });
+      const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => `${x.id} ×${x.nodes.length} ${x.nodes[0].target.join(' ')}`));
+      for (const x of v) found.push(`${theme} · ${where}: ${x}`);
+    };
+    await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+    await scan('Learn');
+    for (const tab of ['Ask Kai', 'Learning paths', 'All courses', 'Projects', 'My learning', 'Keyboard shortcuts', 'Feature health']) { await page.getByRole('tab', { name: tab }).click(); await page.waitForTimeout(300); await scan(tab); }
+    await page.getByRole('tab', { name: 'Learning paths' }).click();
+    await page.getByRole('button', { name: 'Beginner path' }).click();
+    await scan('Beginner path');
+    for (const l of ['qg-insert-table', 'ks-gradients', 'pr-spelling']) { await page.goto(`${BASE}/app?view=academy&lesson=${l}`, { waitUntil: 'networkidle' }); await scan(l); }
+    await page.goto(`${BASE}/app?view=academy&ask=delete%20a%20table`, { waitUntil: 'networkidle' });
+    await scan('Ask Kai answer');
+    await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+    await scan('tutorial card');
+    await context.close();
+  }
+  assert.deepEqual(found, []);
+});
+
+test('KaiAcademy QA: after one visit, KaiAcademy works with no internet connection, even after a reload', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  const sw = await page.evaluate(async () => { if (!('serviceWorker' in navigator)) return false; await navigator.serviceWorker.ready; return true; });
+  assert.ok(sw, 'the offline service worker is installed');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // Let the worker finish caching the app files.
+  await page.waitForTimeout(3000);
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Beginner path' }).waitFor();
+  await page.getByRole('tab', { name: 'Ask Kai' }).click();
+  await page.getByLabel('Your question').fill('delete a table');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await page.getByRole('region', { name: 'From KaiAcademy' }).locator('ol li').first().waitFor();
+  await page.goto(`${BASE}/app?view=academy&lesson=qg-insert-table`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Insert a table and give it a style' }).waitFor();
   await context.close();
 });

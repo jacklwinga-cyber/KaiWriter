@@ -36,6 +36,8 @@ export interface Feature {
   tests: string[];
   /** For experimental or planned features: what is missing. */
   limits?: string;
+  /** Set when the feature exists but is switched off in this edition or on this kind of device: why. */
+  unavailable?: string;
 }
 
 const L = 'src/lib/__tests__/';
@@ -99,7 +101,7 @@ export const FEATURES: Feature[] = [
   { id: 'ocr', name: 'Read scans as text (OCR)', module: 'Pictures', status: 'available', where: 'Dashboard ▸ Scan to text', summary: 'Turns a photographed or scanned page into editable text on this device.', keywords: 'ocr scan text recognition', offline: true, tests: [L + 'documentOcr.test.ts'] },
 
   // Proofreading
-  { id: 'spelling-grammar', name: 'Spelling and grammar', module: 'Proofreading', status: 'available', where: 'Review tab ▸ Proofing ▸ Spelling & Grammar (F7)', summary: 'Mistakes are underlined as you type; click one to fix it. Works offline.', keywords: 'spell check grammar proofread kaiproofread', offline: true, tests: [L + 'liveProofreading.test.tsx', L + 'grammarRules.test.ts', L + 'proofreadBenchmark.test.ts', E] },
+  { id: 'spelling-grammar', name: 'Spelling and grammar', module: 'Proofreading', status: 'available', where: 'Review tab ▸ Proofing ▸ Spelling & Grammar (F7)', summary: 'Mistakes are underlined as you type; click one to fix it. Works offline.', shortcut: 'F7', keywords: 'spell check grammar proofread kaiproofread', offline: true, tests: [L + 'liveProofreading.test.tsx', L + 'grammarRules.test.ts', L + 'proofreadBenchmark.test.ts', E] },
   { id: 'clarity-tone', name: 'Clarity and tone', module: 'Proofreading', status: 'available', where: 'Review tab ▸ Writing Suggestions', summary: 'Suggestions for wordy, unclear or too casual sentences.', keywords: 'style tone wordy formal', offline: true, tests: [L + 'clarityTone.test.ts'] },
   { id: 'thesaurus', name: 'Thesaurus', module: 'Proofreading', status: 'available', where: 'Review tab ▸ Thesaurus', summary: 'Words with a similar meaning.', shortcut: 'Shift+F7', keywords: 'synonym similar word', offline: true, tests: [L + 'kaiLexicon.test.ts'] },
   { id: 'word-count', name: 'Word count and readability', module: 'Proofreading', status: 'available', where: 'Review tab ▸ Word Count', summary: 'Words, characters and how easy the text is to read.', shortcut: 'Ctrl+Shift+G', keywords: 'count characters readability', offline: true, tests: [L + 'readability.test.ts'] },
@@ -159,8 +161,8 @@ export const FEATURES: Feature[] = [
   { id: 'shortcuts-list', name: 'Keyboard shortcuts list', module: 'Shortcuts', status: 'available', where: 'Ctrl+/ in a document', summary: 'Every keyboard shortcut KaiWriter has.', shortcut: 'Ctrl+/', keywords: 'keys hotkeys', offline: true, tests: [ED + 'wordShortcuts.test.ts'] },
 
   // KaiAcademy itself
-  { id: 'kaiacademy', name: 'KaiAcademy learning centre', module: 'Shortcuts', status: 'experimental', where: 'Dashboard ▸ side panel ▸ KaiAcademy', summary: 'Courses, quick guides, search and feature health in one place.', keywords: 'help learn tutorial training course', offline: true, tests: [L + 'kaiacademy.test.ts'], limits: 'Milestone 1: quick guides and course plan; full courses and guided tutorials come next.' },
-  { id: 'academy-guided', name: 'Guided tutorials inside the app', module: 'Shortcuts', status: 'planned', where: 'Not in the app yet', summary: 'Highlights the real controls and checks each step as you practise.', keywords: 'interactive tutorial walkthrough', offline: true, tests: [], limits: 'KaiAcademy Milestone 2.' },
+  { id: 'kaiacademy', name: 'KaiAcademy learning centre', module: 'Shortcuts', status: 'experimental', where: 'Dashboard ▸ side panel ▸ KaiAcademy', summary: 'Courses, guides, projects, search, bookmarks, your learning history and feature health in one place.', keywords: 'help learn tutorial training course bookmark history progress', offline: true, tests: [L + 'kaiacademy.test.ts', L + 'kaiacademyFoundation.test.ts', E], limits: 'Guided tutorials inside the app, Help on each tool, learning paths, assessments and the AI tutor are still to come.' },
+  { id: 'academy-guided', name: 'Guided tutorials inside the app', module: 'Shortcuts', status: 'experimental', where: 'KaiAcademy ▸ Learn ▸ Guided tutorials, or Guide me in the app on a guide', summary: 'Highlights the real controls and checks each step as you practise, in a separate practice document.', keywords: 'interactive tutorial walkthrough guide me show me', offline: true, tests: [L + 'kaiacademyTutorials.test.ts', E], limits: 'Three tutorials so far: tables, spelling and grammar, and backups. More come with later milestones.' },
 ];
 
 export const featureById = (id: string): Feature | undefined => FEATURES.find((f) => f.id === id);

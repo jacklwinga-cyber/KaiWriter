@@ -10,12 +10,12 @@ import {
 import { EFFECT_LABELS, newEffect, sampleStops, type Effect, type EffectKind, type Gradient, type Paint } from '../../lib/design/style';
 import type { EditorApi } from './editorTypes';
 
-export function Num({ label, value, onChange, step = 1, min, max, suffix }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string }) {
+export function Num({ label, value, onChange, step = 1, min, max, suffix, kwTarget }: { label: string; value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string; kwTarget?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className="kw-ds-num">
       <span>{label}</span>
-      <input type="number" step={step} min={min} max={max} value={draft ?? String(value)}
+      <input type="number" data-kw-target={kwTarget} step={step} min={min} max={max} value={draft ?? String(value)}
         onChange={(e) => { setDraft(e.target.value); const v = parseFloat(e.target.value); if (Number.isFinite(v)) onChange(min !== undefined ? Math.max(min, max !== undefined ? Math.min(max, v) : v) : max !== undefined ? Math.min(max, v) : v); }}
         onBlur={() => setDraft(null)} />
       {suffix && <small>{suffix}</small>}
@@ -106,10 +106,13 @@ type PaintMode = 'solid' | 'linear' | 'radial' | 'conic' | 'field';
 const MODE_LABELS: Record<PaintMode, string> = { solid: 'Solid', linear: 'Linear', radial: 'Radial', conic: 'Conic', field: 'Colour field' };
 
 /** Fill or stroke paint: a solid colour, a multi-stop gradient or a colour field, all editable. */
-export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, against, allowNone = true }: {
+export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, against, allowNone = true, guided = false }: {
+  /** The shape's Fill: the controls KaiAcademy's gradient tutorial points at. */
+  guided?: boolean;
   label: string; solid: string | null; paint: Paint | undefined; onSolid: (v: string | null) => void; onPaint: (p: Paint | undefined) => void; api: EditorApi; against?: string | null; allowNone?: boolean;
 }) {
   const mode: PaintMode = paint ? paint.kind : 'solid';
+  const kwT = (id: string) => (guided ? id : undefined);
   const [stop, setStop] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const setMode = (m: PaintMode) => {
@@ -125,13 +128,13 @@ export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, agains
   const setStopAt = (i: number, patch: Partial<Gradient['stops'][number]>) => setGrad({ stops: stops.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const offsetAt = (clientX: number) => { const r = bar.current!.getBoundingClientRect(); return Math.max(0, Math.min(1, (clientX - r.left) / r.width)); };
   return (
-    <div className="kw-ks-paint" role="group" aria-label={`${label} paint`}>
+    <div className="kw-ks-paint" role="group" aria-label={`${label} paint`} data-kw-help="kaistudio-style" data-kw-target={kwT('studio.fill')}>
       <div className="kw-ks-seg" role="radiogroup" aria-label={`${label} type`}>
-        {(Object.keys(MODE_LABELS) as PaintMode[]).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>{MODE_LABELS[m]}</button>)}
+        {(Object.keys(MODE_LABELS) as PaintMode[]).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} data-kw-target={m === 'linear' ? kwT('studio.fill.linear') : m === 'radial' ? kwT('studio.fill.radial') : undefined} onClick={() => setMode(m)}>{MODE_LABELS[m]}</button>)}
       </div>
       {mode === 'solid' && <ColourField label={label} value={solid} onChange={onSolid} api={api} allowNone={allowNone} against={against} />}
       {grad && <>
-        <div ref={bar} className="kw-ks-stopbar" style={{ background: paintCss({ ...grad, kind: 'linear', angle: 0 }) }} aria-label={`${label} gradient stops. Click to add a stop.`}
+        <div ref={bar} className="kw-ks-stopbar" style={{ background: paintCss({ ...grad, kind: 'linear', angle: 0 }) }} aria-label={`${label} gradient stops. Click to add a stop.`} data-kw-target={kwT('studio.fill.stops')}
           onPointerDown={(e) => {
             if ((e.target as HTMLElement).closest('[data-stop]')) return;
             const t = offsetAt(e.clientX);
@@ -140,7 +143,7 @@ export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, agains
             setGrad({ stops: next }); setStop(next.length - 1);
           }}>
           {stops.map((s, i) => (
-            <button key={i} type="button" data-stop={i} className="kw-ks-stop" aria-pressed={i === sel} aria-label={`Stop ${i + 1} at ${Math.round(s.offset * 100)}%`} style={{ left: `${s.offset * 100}%`, background: s.colour }}
+            <button key={i} type="button" data-stop={i} data-kw-target={kwT('studio.fill.stop')} className="kw-ks-stop" aria-pressed={i === sel} aria-label={`Stop ${i + 1} at ${Math.round(s.offset * 100)}%`} style={{ left: `${s.offset * 100}%`, background: s.colour }}
               onPointerDown={(e) => { e.stopPropagation(); setStop(i); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
               onPointerMove={(e) => { if (e.buttons && i === sel) setStopAt(i, { offset: Math.round(offsetAt(e.clientX) * 1000) / 1000 }); }}
               onKeyDown={(e) => { const d = e.key === 'ArrowLeft' ? -0.01 : e.key === 'ArrowRight' ? 0.01 : 0; if (d) { e.preventDefault(); setStopAt(i, { offset: Math.max(0, Math.min(1, Math.round((s.offset + d) * 100) / 100)) }); } }} />
@@ -149,7 +152,7 @@ export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, agains
         {stops[sel] && <>
           <div className="kw-ds-grid2">
             <Num label="Stop position" value={Math.round(stops[sel].offset * 100)} min={0} max={100} suffix="%" onChange={(v) => setStopAt(sel, { offset: v / 100 })} />
-            <Num label="Stop opacity" value={Math.round(stops[sel].opacity * 100)} min={0} max={100} suffix="%" onChange={(v) => setStopAt(sel, { opacity: v / 100 })} />
+            <Num label="Stop opacity" kwTarget={kwT('studio.fill.stopOpacity')} value={Math.round(stops[sel].opacity * 100)} min={0} max={100} suffix="%" onChange={(v) => setStopAt(sel, { opacity: v / 100 })} />
           </div>
           <ColourField label={`Stop ${sel + 1}`} value={stops[sel].colour} onChange={(v) => v && setStopAt(sel, { colour: v })} api={api} allowNone={false} against={against} />
           <div className="kw-ds-row">

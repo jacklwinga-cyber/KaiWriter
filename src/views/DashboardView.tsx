@@ -500,20 +500,20 @@ export function DashboardView() {
             <Clock size={22} />
             Recents
           </button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='academy'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('academy')} title="KaiAcademy: learn KaiWriter step by step"><GraduationCap size={22}/>KaiAcademy</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} data-kw-help="kaipresent" title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='academy'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('academy')} data-kw-help="kaiacademy" title="KaiAcademy: learn KaiWriter step by step"><GraduationCap size={22}/>KaiAcademy</button>
           <button
             type="button"
             className={`${styles.sidebarBtn} ${activeView === 'trash' ? styles.sidebarBtnActive : ''}`}
-            onClick={() => setActiveView('trash')}
+            onClick={() => setActiveView('trash')} data-kw-help="trash"
           >
             <Trash2 size={22} />
             Trash
             {trashedDocs.length > 0 && <span className={styles.trashCount}>{trashedDocs.length}</span>}
           </button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()}><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button><button type="button" className={styles.sidebarBtn} onClick={()=>setTravelOpen(true)} title="Carry your documents on a flash disk in a password-locked file"><Usb size={22}/>Travel mode</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')}><CalendarDays size={22}/>Calendar</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')}><Palette size={22}/>Brand Studio</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()} data-kw-help="open-files"><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button><button type="button" className={styles.sidebarBtn} onClick={()=>setTravelOpen(true)} title="Carry your documents on a flash disk in a password-locked file"><Usb size={22}/>Travel mode</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')} data-kw-help="calendar"><CalendarDays size={22}/>Calendar</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')} data-kw-help="brand-profiles" data-kw-target="dashboard.brandStudio"><Palette size={22}/>Brand Studio</button>
         </nav>
 
         {/* ── Folders section ── */}
@@ -641,7 +641,7 @@ export function DashboardView() {
               </div>
             )}
           </div>
-          <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings">
+          <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings" data-kw-target="dashboard.settings">
             <Settings size={20} />
           </button>
           <a href={getKaiHubOrigin()} className={styles.sidebarBtn} title="KaiHub — all apps">
@@ -1126,7 +1126,7 @@ export function DashboardView() {
 <dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
           <div className={`kw-tools ${styles.workspaceActions}`}>
             <button title="Manage reusable company details, clients and saved templates" onClick={()=>{setIsSettingsOpen(false);setIsLibraryOpen(true);}}>Business library</button>
-            <button onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
+            <button data-kw-target="backup.workspace.export" onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
             <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().then(s=>setToolMessage(s?`Backup saved: ${describeBackup(s)}.`:'Save cancelled. No backup was saved.')).catch(e=>setToolMessage(e instanceof Error?e.message:String(e)))}>Download backup (unencrypted)</button>
             <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
             <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const r=await restoreWorkspaceBackupDetailed(file);setToolMessage(`Restored ${r.documents} documents and ${r.presentations} presentations as new copies.${r.warnings.length?` Not restored: ${r.warnings.join('; ')}`:''}`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
