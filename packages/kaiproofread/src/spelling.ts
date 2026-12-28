@@ -33,7 +33,7 @@ export interface SpellingOptions {
 }
 
 /** Spans that are not prose: links (also mistyped ones, "http//:www.…"), e-mail addresses, @handles, #tags, file paths and `code`. */
-const NOT_PROSE = /\b(?:https?:\/\/|www\.)[^\s<>"]+|\b(?:h?tt?ps?(?:[:;]?\/{1,3}:?|:\\{1,2})|w{2,}\.)(?=[\w-]+\.[a-z]{2,})[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:^|\s)[@#][\w-]+|`[^`\n]*`|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
+const NOT_PROSE = /\b(?:https?:\/\/|www\.)[^\s<>"]+|\b(?:h?tt?ps?(?:[:;]?\/{1,3}:?|:\\{1,2})|w{2,}\.)(?=[\w-]+\.[a-z]{2,})[^\s<>"]+|[\w.+-]+@[\w-]+(?:[.,][\w-]+)+|(?:^|\s)[@#][\w-]+|`[^`\n]*`|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
 
 const WORD = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 

@@ -3722,3 +3722,24 @@ test('Business card: a mistyped web address is pointed out and fixed with one cl
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Business card: a mistyped e-mail address is pointed out and fixed with one click', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Business cards' }).click();
+  const email = page.getByLabel('Email', { exact: true });
+  await email.fill('jo@hotmial,co.uk');
+  const note = page.locator('#kw-card-email-fix');
+  await note.waitFor();
+  assert.match(await note.innerText(), /Did you mean jo@hotmail\.co\.uk\?/);
+  await note.getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await email.inputValue(), 'jo@hotmail.co.uk');
+  assert.equal(await note.count(), 0);
+  await email.fill('info@jlinteriorsandelectrical.co.uk');
+  assert.equal(await note.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
