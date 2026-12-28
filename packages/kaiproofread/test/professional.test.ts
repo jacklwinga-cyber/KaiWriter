@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findProfessionalTerms, listProfessionalPacks, lookupProfessional, professionalInfo, searchProfessional, proofread, contextualProfessional, exportProfessionalPack, ENGINE_VERSION } from '../src/index';
 import { PROFESSIONAL_EVIDENCE } from '../src/professionalEvidence';
@@ -63,7 +65,7 @@ describe('professional reference lexicon', () => {
 });
 
 type Fixture = {prefix:string;context:string;requestedPack?: import('../src/index').ProfessionalPackId;language?: 'en-GB'|'en-US';mode:string;pack:string|null;evidence:string[];terms:string[]};
-const fixtures = JSON.parse(readFileSync(new URL('../rules/professional-context-fixtures.json',import.meta.url),'utf8')) as Fixture[];
+const fixtures = JSON.parse(readFileSync(resolve('packages/kaiproofread/rules/professional-context-fixtures.json'),'utf8')) as Fixture[];
 describe('professional 1.8 context and portable data',()=>{
   it.each(fixtures)('shares deterministic native parity fixture: $prefix / $mode', fixture=>{
     const r = contextualProfessional(fixture.prefix,fixture.context,{pack:fixture.requestedPack,language:fixture.language});
@@ -78,7 +80,7 @@ describe('professional 1.8 context and portable data',()=>{
     expect(contextualProfessional('heat','combi boiler and expansion vessel',{language:'en-US'}).mode).toBe('insufficient-context');
   });
   it('exports a reproducible versioned data-only pack',()=>{
-    const portable = JSON.parse(readFileSync(new URL('../rules/professional-lexicon.json',import.meta.url),'utf8'));
+    const portable = JSON.parse(readFileSync(resolve('packages/kaiproofread/rules/professional-lexicon.json'),'utf8'));
     expect(portable).toEqual({...exportProfessionalPack(),engine:ENGINE_VERSION});
   });
 });
