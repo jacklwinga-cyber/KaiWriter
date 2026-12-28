@@ -19,7 +19,7 @@ export const lookUp = (word: string) => thesaurus.lookUp(word);
 /** Rank existing local meanings only when nearby text gives sufficient evidence.
  * No document context is sent to the shard loader or any provider.
  */
-export async function lookUpWithContext(word: string, context = ''): Promise<{ entry: ThesaurusEntry | null; contextMatch: boolean }> {
+export async function lookUpWithContext(word: string, context = ''): Promise<{ entry: ThesaurusEntry | null; contextMatch: boolean; contextEvidence?: string[] }> {
   const entry = await lookUp(word);
   if (!entry || !context) return { entry, contextMatch: false };
   const semantic = createLegacySemanticLexicon({lookUp: async form => form === entry.word ? entry : null});
@@ -28,7 +28,7 @@ export async function lookUpWithContext(word: string, context = ''): Promise<{ e
   return { entry: { word: entry.word, senses: ranked.senses.map(s => ({
     pos:s.pos, gloss:s.definitions[0], synonyms:s.synonyms, antonyms:s.antonyms,
     broader:s.related.hypernym?.items.flatMap(x=>x.words) ?? [],
-  })) }, contextMatch: true };
+  })) }, contextMatch: true, contextEvidence: [...ranked.senses[0].relevance.evidence] };
 }
 
 /** Match a replacement's capitals to the word it replaces ("Happy" → "Glad", "HAPPY" → "GLAD"). */

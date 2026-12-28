@@ -16,7 +16,7 @@ const thesaurus = createThesaurus(async () => ({
   sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
   happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
 }));
-const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : '');
+const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : letter === 'k' ? 'know\t35\t24\n' : '');
 const glossary = {format:'kailexicon-glossary',schema:1,id:'my-notes',title:'Trade notes',author:'Example author',rights:'original',rightsNote:'I wrote these entries.',entries:[{term:'project handover',definition:'Our final document delivery.'}]};
 let now = 0;
 let server, base;
@@ -210,4 +210,37 @@ test('startup loader accepts only bounded, explicit local JSON glossaries',async
     await writeFile(join(dir,'duplicate.json'),JSON.stringify(glossary));
     await assert.rejects(loadLocalGlossaries(dir));
   } finally { await rm(dir,{recursive:true,force:true}); }
+});
+
+test('contextual intelligence: review-only evidence, phrase completion, auth and validation',async()=>{
+  now+=60_001;
+  assert.equal((await post('/v1/context/analyse',{text:'He has already went.'},'bad')).status,401);
+  const text='😀 Notes. The price of the products are rising.';
+  const response=await post('/v1/context/analyse',{text});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.mode,'review-only');assert.equal(result.findings.length,1);
+  const hit=result.findings[0];
+  assert.equal(hit.reviewOnly,true);assert.equal(hit.suggestions[0],'is');
+  assert.equal(text.slice(hit.offset,hit.offset+hit.length),'are');
+  assert.ok(hit.evidence.length>=2);
+  const grammar=await (await post('/v1/grammar',{text})).json();
+  assert.ok(grammar.findings.some(f=>f.rule==='context-head-singular'));
+  assert.equal((await (await post('/v1/context/analyse',{text,language:'fr'})).json()).findings.length,0);
+  for(const body of [{text,provider:'openai'},{text,limit:201},{text,language:'bad locale'},{text:null}])
+    assert.equal((await post('/v1/context/analyse',body)).status,400);
+  assert.equal((await post('/v1/context/analyse',{text:'a'.repeat(20001)})).status,413);
+  assert.equal((await post('/v1/context/complete',{previous:'please let me',prefix:'kn'},'bad')).status,401);
+  const completed=await (await post('/v1/context/complete',{previous:'please let me',prefix:'kn',language:'en-GB'})).json();
+  assert.equal(completed.matchedContext,'please let me');
+  assert.deepEqual(completed.suggestions.map(x=>x.word),['know']);
+  assert.equal(completed.mode,'curated-phrase-completion');
+  const absent=await (await post('/v1/context/complete',{previous:'unknown word please'})).json();
+  assert.deepEqual(absent.suggestions,[]);
+  for(const body of [{previous:'one two three four five'},{previous:'../bad'},{previous:'please',prefix:'../bad'},{previous:'please',limit:21},{previous:'please',language:'fr'},{previous:'please',provider:'openai'}])
+    assert.equal((await post('/v1/context/complete',body)).status,400);
+  const caps=await (await get('/v1/capabilities')).json();
+  assert.equal(caps.contextualIntelligence.neural,false);
+  assert.ok(caps.endpoints.includes('/v1/context/analyse'));
+  assert.ok(caps.endpoints.includes('/v1/context/complete'));
 });

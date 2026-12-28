@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.9.0)
+# KaiProofread API: local reference implementation (2.0.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -45,6 +45,8 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/professional/context | Context-supported prefix references or explicit abstention |
 | GET | /v1/dictionary/sources | Local source inventory and manual official website links |
 | POST | /v1/dictionary/lookup | Unified local reference results, separately labelled by source |
+| POST | /v1/context/analyse | New review-only contextual rules with evidence ranges |
+| POST | /v1/context/complete | Curated 1–4-word phrase completion, dictionary-confirmed; requires catalog |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
@@ -237,3 +239,50 @@ Browser glossaries are stored separately on the device; the server does not sync
 Merriam-Webster and Oxford Learner's Dictionaries are manual site links only.
 No term, context or key is sent to these sites by the API. No commercial API
 integration, licence, scraping, online fallback, or provider account is configured.
+
+
+## Contextual Language Intelligence (2.0)
+
+The existing `/v1/proofread` and `/v1/grammar` routes include the new context rules
+through the shared grammar engine. The original Finding object is unchanged.
+For explicit explainable findings, use:
+
+    curl -s http://127.0.0.1:7172/v1/context/analyse \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"text":"The price of the products are rising.","language":"en-GB"}'
+
+The `review-only` response includes only the 2.0 contextual rules, not the full
+proofreader. Each finding carries the usual original, suggestion and UTF-16
+offset/length, plus `category`, `contextOffset`, `contextLength`, human-readable
+`evidence` cue labels and `reviewOnly:true`. Context ranges are in the original
+document. Inputs: text (20,000 UTF-16 units maximum), optional BCP 47 language
+(default en-GB), and optional integer limit 1–200 (default 200). Non-English
+returns no contextual findings. Rules are conservative bounded patterns, not
+a general-purpose grammatical parser. New real-word and grammar suggestions
+are never applied by the spelling-only autocorrect preview.
+
+    curl -s http://127.0.0.1:7172/v1/context/complete \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"previous":"please let me","prefix":"kn","language":"en-GB","limit":5}'
+
+This separate endpoint accepts 1–4 space-separated English words (120 characters
+maximum), optional nonempty prefix (1–40 characters), locale en-GB/en-US, and limit
+1–20 (default 5). It returns mode `curated-phrase-completion`, the longest
+explicit known suffix (or null), and dictionary-confirmed completion candidates.
+Unknown longer phrases do not fall back to a generic final word; results do not
+invent words, train on writing, or insert anything. The existing 1–2-word
+`/v1/next` and `/v1/predict` request contracts remain unchanged.
+
+Semantic lookup now collapses overlapping inflected evidence and requires at least
+two cue families not shared with each competing sense, the existing score threshold
+and margin, and no explicit negation/contrast signal. Ambiguous passages abstain.
+KaiWriter's Thesaurus shows local evidence when a sense qualifies. This is a
+heuristic ranking, not verified substitution or statistical confidence.
+
+The 308-reference portable professional pack remains byte-identical to 1.8;
+Dictionary Connect, user-authorised glossaries and manual publisher links remain
+unchanged. This release is the TypeScript/Node reference and KaiWriter integration;
+native KaiKeys parity is still gated on compiling the previous native review
+branch. There is no new hosted service or paid API activation.

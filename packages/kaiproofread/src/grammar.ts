@@ -9,6 +9,7 @@
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
+import { contextualGrammarFindings } from './contextualGrammar.js';
 import { maskNonProse, isProseRange } from './spelling.js';
 
 export interface GrammarFinding {
@@ -496,5 +497,10 @@ export function englishGrammarFindings(text: string, options: { consistency?: bo
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (inProse(f) && !taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
   for (const f of sentenceGrammarFindings(text)) if (inProse(f) && !out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  // Explanation metadata is available through the standalone context API.
+  // Preserve the original Finding contract for editor and SDK clients.
+  for (const f of contextualGrammarFindings(text)) if (!out.some(g => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) {
+    out.push({rule:f.rule,kind:f.kind,offset:f.offset,length:f.length,original:f.original,suggestions:f.suggestions,message:f.message});
+  }
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

@@ -194,3 +194,26 @@ SDK has no provider HTTP client or storage. The host manages persistence, and
 the SDK does not use reference matches for spelling acceptance. Manual sites
 are fixed URLs and do not receive a lookup term. See KaiWriter's KaiLexicon and
 API docs for the schema and local configuration.
+
+
+## Contextual Language Intelligence (2.0)
+
+```ts
+import { contextualGrammarFindings, phraseContextFollowers } from '@kainoter/kaiproofread';
+
+const findings = contextualGrammarFindings('The price of the products are rising.');
+// The verb "are" is reviewable as "is"; evidence and original UTF-16 context range are included.
+const phrase = phraseContextFollowers('please let me');
+// { matchedContext: 'please let me', candidates: ['know'] }
+// Use catalog.contextualNext(previous, { language: 'en-GB', prefix: 'kn' })
+// to return only dictionary-confirmed completions.
+```
+
+Twenty bounded rule families handle separated agreement, intervening adverbs in
+auxiliary constructions, narrowly evidenced word choices and fixed phrases.
+The new checks enter existing proofread/grammar findings without changing their
+shape. Standalone contextual findings include cue labels and evidence ranges.
+All corrections are review-only. The existing spelling-only typo preview never
+applies these grammatical changes. The local thesaurus now suppresses a preferred
+sense when evidence is repeated, shared, insufficient or explicitly contrasted.
+Phrase suggestions are authored patterns, not neural or learned predictions.

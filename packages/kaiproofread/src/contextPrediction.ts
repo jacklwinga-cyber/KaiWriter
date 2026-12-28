@@ -46,3 +46,77 @@ export function contextFollowers(previous: string): readonly string[] {
   const fallback = Object.hasOwn(FOLLOWERS, last) ? FOLLOWERS[last] : [];
   return [...new Set([...direct, ...fallback])];
 }
+
+/** Authored phrase continuations (not frequencies or a trained language model).
+ * Longest explicit suffix wins; multiword context never falls back to a lone
+ * generic word, and no completed phrase is inserted automatically. */
+const PHRASE_FOLLOWERS:Readonly<Record<string,readonly string[]>>=Object.freeze({
+  'please send me':['the','your','a'],
+  'please let me':['know'],
+  'could you please':['send','confirm','check','review','provide'],
+  'would you be able':['to'],
+  'i would like':['to'],
+  'i look forward':['to'],
+  'look forward to':['hearing','seeing','meeting'],
+  'thank you for':['your','the','taking','sending'],
+  'thank you for your':['time','help','patience','payment','support'],
+  'please find attached':['the','my','our'],
+  'i have attached':['the','a','my'],
+  'we have received':['your','the','payment'],
+  'we will send':['the','you','a'],
+  'will send the':['invoice','quotation','estimate','report'],
+  'please confirm the':['date','time','address','details'],
+  'let me know if':['you','there','this'],
+  'as soon as possible':['please'],
+  'at the end of':['the','each','this'],
+  'in accordance with':['the','this','your'],
+  'in relation to':['the','your','this'],
+  'for more information':['please','contact','see'],
+  'for further information':['please','contact','see'],
+  'if you have any':['questions','concerns','queries'],
+  'please do not':['hesitate','reply','share'],
+  'do not hesitate to':['contact','ask','call'],
+  'we apologise for':['the','any','our'],
+  'we apologize for':['the','any','our'],
+  'payment is due':['on','within','by'],
+  'the amount due':['is','includes'],
+  'amount due by':['the'],
+  'on completion of':['the','this'],
+  'completion of the':['work','project','job','installation'],
+  'before starting the':['work','job','project'],
+  'the site inspection':['is','was','will'],
+  'the work has':['been','started','finished'],
+  'in the event of':['a','an','any'],
+  'on behalf of':['the','our','my'],
+  'with reference to':['the','your','our'],
+  'as discussed during':['the','our','your'],
+  'based on the':['information','results','report','evidence'],
+  'we recommend that':['you','the','this'],
+  'please ensure that':['the','you','all'],
+  'the next step is':['to'],
+  'a number of':['people','items','issues','options'],
+  'the results of':['the','our','this'],
+  'in response to':['the','your','this'],
+  'by the end of':['the','this','next'],
+  'i hope you':['are','have','can'],
+  'i am writing to':['confirm','request','inform','ask'],
+  'we are pleased to':['confirm','announce','inform'],
+  'we would like to':['confirm','thank','request'],
+});
+export interface PhraseContext {
+  matchedContext:string|null;
+  candidates:string[];
+}
+export function phraseContextFollowers(previous:string):PhraseContext {
+  const value=previous.trim().toLowerCase().replaceAll('’',"'");
+  if(value.length>120||!/^[a-z]+(?:['-][a-z]+)*(?: [a-z]+(?:['-][a-z]+)*){0,3}$/.test(value))
+    return {matchedContext:null,candidates:[]};
+  const parts=value.split(' ');
+  for(let count=parts.length;count>=Math.min(2,parts.length);count--){
+    const suffix=parts.slice(-count).join(' ');
+    const exact=Object.hasOwn(PHRASE_FOLLOWERS,suffix)?PHRASE_FOLLOWERS[suffix]:
+      Object.hasOwn(FOLLOWERS,suffix)?FOLLOWERS[suffix]:undefined;
+    if(exact) return {matchedContext:suffix,candidates:[...exact]};
+  }
+  return {matchedContext:null,candidates:[]};
+}

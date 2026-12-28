@@ -13,6 +13,9 @@ describe('KaiWriter contextual thesaurus', () => {
     expect(noContext.entry).toEqual(original);
     const context=await lookUpWithContext('bank','The financial institution accepts deposits of money.');
     expect(context.contextMatch).toBe(true);
+    expect(context.contextEvidence).toContain('deposits');
+    const negated=await lookUpWithContext('bank','Not a financial institution accepting deposits of money.');
+    expect(negated.contextMatch).toBe(false);
     expect(context.entry?.senses[0].synonyms).toContain('depository');
     expect(loaded).toEqual(['b']);
     expect((await lookUp('bank'))?.senses[0].synonyms).toContain('riverbank');
