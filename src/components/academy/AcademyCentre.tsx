@@ -22,16 +22,19 @@ import { openHelp } from '../../lib/academy/help';
 import { clearProblems, readProblems } from '../../lib/academy/tour';
 import { targetById } from '../../lib/academy/targets';
 import { CompletionSummary, LearningPaths } from './LearningPaths';
+import { TutorPanel } from './TutorPanel';
 import { PATHS, pathRecommendations } from '../../lib/academy/paths';
 import './academy.css';
 
-type Tab = 'learn' | 'paths' | 'courses' | 'projects' | 'history' | 'shortcuts' | 'health';
+type Tab = 'learn' | 'ask' | 'paths' | 'courses' | 'projects' | 'history' | 'shortcuts' | 'health';
 const APP_VERSION = `${import.meta.env.VITE_APP_VERSION ?? 'development'}${import.meta.env.VITE_BUILD_ID ? ` (${import.meta.env.VITE_BUILD_ID})` : ''}`;
 const STATUS_LABEL: Record<FeatureStatus, string> = { available: 'Available', experimental: 'Experimental', planned: 'Planned' };
 
 export function AcademyCentre() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('learn');
+  // ?ask=<question> opens Ask Kai with the question answered (from Help).
+  const [askQ] = useState(() => new URLSearchParams(window.location.search).get('ask')?.slice(0, 600) ?? '');
+  const [tab, setTab] = useState<Tab>(askQ ? 'ask' : 'learn');
   const [query, setQuery] = useState('');
   // ?lesson=<id> opens a guide directly, for help links elsewhere in KaiWriter.
   const [open, setOpen] = useState<string | null>(() => { const id = new URLSearchParams(window.location.search).get('lesson'); return id && lessonById(id) ? id : null; });
@@ -91,7 +94,7 @@ export function AcademyCentre() {
       ) : (
         <>
           <div className="kw-ac-tabs" role="tablist" aria-label="KaiAcademy sections">
-            {([['learn', 'Learn'], ['paths', 'Learning paths'], ['courses', 'All courses'], ['projects', 'Projects'], ['history', 'My learning'], ['shortcuts', 'Keyboard shortcuts'], ['health', 'Feature health']] as const).map(([id, label]) => (
+            {([['learn', 'Learn'], ['ask', 'Ask Kai'], ['paths', 'Learning paths'], ['courses', 'All courses'], ['projects', 'Projects'], ['history', 'My learning'], ['shortcuts', 'Keyboard shortcuts'], ['health', 'Feature health']] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
@@ -178,6 +181,7 @@ export function AcademyCentre() {
               </section>
             </div>
           )}
+          {tab === 'ask' && <TutorPanel progress={progress} learner={learner} initialQuestion={askQ} onOpen={setOpen} onPath={() => setTab('paths')} />}
           {tab === 'paths' && <LearningPaths progress={progress} learner={learner} onLearner={setLearner} onOpen={setOpen} />}
           {tab === 'courses' && <CourseList progress={progress} onOpen={setOpen} />}
           {tab === 'projects' && <ProjectList progress={progress} onOpen={setOpenProject} />}

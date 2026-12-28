@@ -3428,3 +3428,84 @@ test('KaiAcademy learning paths: a path is started, its final project fails with
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiAcademy Ask Kai: answers from KaiAcademy offline, from Help too; the optional AI tutor sends only what it shows, after a tick, and its reply is checked', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const { page } = await openNewDocument(context, 'asks-kai');
+  page.on('pageerror', (e) => errors.push(e.message));
+  await editor(page).focus();
+  await page.keyboard.type('Confidential customer letter for Mrs Example.');
+  await page.waitForTimeout(1200);
+  // From Help in a document: ask Kai about what was searched.
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByLabel('Search help').fill('delete a table');
+  await help.getByRole('button', { name: 'Ask Kai about “delete a table”' }).click();
+  await page.waitForURL(/view=academy&ask=delete/);
+  const fromAcademy = page.getByRole('region', { name: 'From KaiAcademy' });
+  await fromAcademy.waitFor();
+  assert.ok(await fromAcademy.locator('ol li').count() > 0, 'the answer has the guide’s steps');
+  await fromAcademy.getByRole('button', { name: /^Guide me: / }).waitFor();
+  // Offline, with the AI tutor off: nothing is offered to be sent.
+  await context.setOffline(true);
+  await page.getByRole('note', { name: 'Online processing' }).getByText('On this device only: nothing is sent anywhere.').waitFor();
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Creative coach' });
+  await page.getByLabel('Your question').fill('how do I make a gold gradient');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await fromAcademy.getByRole('button', { name: 'Guide me: Fill a shape with a gradient that fades to transparent' }).waitFor();
+  await fromAcademy.getByRole('button', { name: 'Gradients, colour stops and transparency' }).waitFor();
+  assert.equal(await page.getByText('Ask an AI service as well').count(), 0, 'no AI offer while the AI tutor is off');
+  // Unclear questions are answered honestly.
+  await page.getByLabel('Your question').fill('zxqv wibble frobnicate');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await fromAcademy.getByText(/KaiAcademy has no guide that clearly answers this/).waitFor();
+  // Writing coach explains a sentence with KaiProofread on this device.
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Writing coach' });
+  await page.getByLabel('Sentence to explain').fill('We has checked the the measurements.');
+  await page.getByRole('button', { name: 'Explain', exact: true }).click();
+  await page.getByRole('region', { name: 'Explain my writing' }).getByRole('button', { name: /^Guide: / }).first().waitFor();
+  await context.setOffline(false);
+  // Turn the AI tutor on: still nothing is sent until a key, a tick and a press.
+  const sentBodies = [];
+  await context.route('https://api.anthropic.com/**', async (route) => {
+    sentBodies.push(route.request().postData() ?? '');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'msg_test', type: 'message', role: 'assistant', model: 'test', stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: 'text', text: JSON.stringify({ answer: 'Select the shape, then choose Linear under Fill paint and add a light gold and a dark gold stop.', steps: ['Draw a shape', 'Choose Linear', 'Add colour stops'], lessons: ['ks-gradients', 'not-a-guide'], tutorial: 'tut-gradient', uncertain: false }) }],
+    }) });
+  });
+  await page.getByLabel('Tutor mode').selectOption({ label: 'Creative coach' });
+  await page.getByLabel('Your question').fill('how do I make a gold gradient');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await page.getByLabel('Use the AI tutor as well (optional)').check();
+  assert.equal(await page.getByText('Ask an AI service as well').count(), 0, 'KaiAcademy only is still on');
+  await page.getByLabel('KaiAcademy only: never offer to send a question').uncheck();
+  await page.getByRole('note', { name: 'Online processing' }).getByText(/AI tutor on/).waitFor();
+  await page.getByText('Ask an AI service as well').click();
+  await page.getByLabel('Anthropic API key').fill(`sk-ant-test-${'x'.repeat(40)}`);
+  await page.getByRole('button', { name: 'Add key' }).click();
+  assert.match(await page.getByLabel('What will be sent').innerText(), /Question: how do I make a gold gradient/);
+  await page.getByText('See everything that will be sent').click();
+  const everything = await page.getByLabel('Everything that will be sent').innerText();
+  assert.match(everything, /\[guide ks-gradients\]/);
+  assert.doesNotMatch(everything, /Learning context/, 'learning context only when ticked');
+  assert.equal(sentBodies.length, 0, 'nothing sent before the tick and the press');
+  await page.getByLabel(/^Allow sending the lines above to Anthropic/).check();
+  await page.getByRole('button', { name: 'Ask Claude' }).click();
+  const fromAi = page.getByRole('region', { name: 'From the AI service (check it against the guides)' });
+  await fromAi.waitFor();
+  await fromAi.getByRole('alert').filter({ hasText: 'The AI named guides that do not exist; they were left out.' }).waitFor();
+  await fromAi.getByRole('button', { name: 'Guide me: Fill a shape with a gradient that fades to transparent' }).waitFor();
+  assert.equal(sentBodies.length, 1);
+  assert.match(sentBodies[0], /how do I make a gold gradient/);
+  assert.match(sentBodies[0], /guide ks-gradients/);
+  assert.doesNotMatch(sentBodies[0], /Confidential customer letter|Mrs Example/, 'the document is never sent');
+  // History can be deleted.
+  await page.getByText(/^Conversation \(\d+\)$/).click();
+  await page.getByRole('button', { name: 'Delete conversation' }).click();
+  await page.getByRole('button', { name: 'Delete conversation' }).isDisabled();
+  assert.equal(await page.getByText(/^Conversation \(\d+\)$/).count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

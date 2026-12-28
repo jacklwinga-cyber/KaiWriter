@@ -87,3 +87,8 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-checks li.is-fail{border-color:color-mix(in srgb,#dc2626 55%,var(--border-color))}
 .kw-ac-checks li p{margin:4px 0 0}
 .kw-ac-done{color:#16a34a;font-weight:600}
+.kw-ac-online{margin:4px 0;padding:6px 10px;border-radius:8px;font-size:13px;border:1px solid var(--border-color)}
+.kw-ac-online.is-off{border-color:color-mix(in srgb,#16a34a 50%,var(--border-color))}
+.kw-ac-online.is-on{border-color:color-mix(in srgb,#d97706 60%,var(--border-color))}
+.kw-ac-card textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary);font:inherit}
+.kw-ac-sent{white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px;padding:8px;border:1px solid var(--border-color);border-radius:8px}
