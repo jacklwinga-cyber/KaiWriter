@@ -26,6 +26,7 @@ export function ThesaurusPlugin() {
   const [entry, setEntry] = useState<ThesaurusEntry | null>(null);
   const [status, setStatus] = useState('');
   const [contextMatch, setContextMatch] = useState(false);
+  const [senseEvidence, setSenseEvidence] = useState<string[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const lookups = useRef(0);
   // The word at the caret, remembered as the person edits: by the time the pane opens, focus may
@@ -48,6 +49,7 @@ export function ThesaurusPlugin() {
     setQuery(word);
     setSearchedTerm(word);
     setContextMatch(false);
+    setSenseEvidence([]);
     setEntry(null);
     const options = {pack:selectedPack || undefined};
     const exact = lookupProfessional(word, options);
@@ -62,10 +64,11 @@ export function ThesaurusPlugin() {
     }
     if (!word.trim()) { setStatus('Type a word or professional phrase, or choose a pack to browse.'); return; }
     setStatus('Looking up…');
-    lookUpWithContext(word, context).then(({entry:found, contextMatch:matched}) => {
+    lookUpWithContext(word, context).then(({entry:found, contextMatch:matched, contextEvidence}) => {
       if (id !== lookups.current) return;
       setEntry(found);
       setContextMatch(matched);
+      setSenseEvidence(contextEvidence ?? []);
       setStatus(found || terms.length ? '' : `No general or professional entries for “${word.trim()}”. Check local glossaries below.`);
     }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
   }, []);
@@ -141,7 +144,7 @@ export function ThesaurusPlugin() {
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>
-            {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match</div>}
+            {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match{senseEvidence.length > 0 ? ": " + senseEvidence.slice(0,4).join(', ') : ""}</div>}
             {list('Similar', sense.synonyms)}
             {list('Opposite', sense.antonyms)}
             {list('More general', sense.broader)}

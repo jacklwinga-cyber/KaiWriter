@@ -2,7 +2,7 @@
  * Source-backed vocabulary discovery and prefix completion, not an automatic
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
-import { contextFollowers } from './contextPrediction.js';
+import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
 
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
@@ -122,5 +122,24 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     }
     return found;
   }
-  return { lookup, complete, next };
+  /** Longer, explicit context: known phrase suffix, optional prefix and
+   * independent locale acceptance. Never fall back to arbitrary vocabulary. */
+  async function contextualNext(previous:string, options:Pick<CompletionOptions,'language'|'limit'>&{prefix?:string}={}) {
+    const language=options.language??'en-GB';
+    if(language!=='en-GB'&&language!=='en-US')throw new Error('Unsupported vocabulary language');
+    const limit=options.limit??5;
+    if(!Number.isInteger(limit)||limit<1||limit>20)throw new Error('Completion limit must be 1–20');
+    const prefix=options.prefix===undefined?'':normalize(options.prefix);
+    if(options.prefix!==undefined&&!allowedWord(prefix))throw new Error('Invalid completion prefix');
+    const {matchedContext,candidates}=phraseContextFollowers(previous);
+    const suggestions:CatalogEntry[]=[];
+    for(const word of candidates){
+      if(suggestions.length>=limit)break;
+      if(!word.startsWith(prefix)||word===prefix)continue;
+      const candidate=await lookup(word);
+      if(candidate?.dictionaryLanguages.includes(language))suggestions.push(candidate);
+    }
+    return {matchedContext,suggestions,mode:'curated-phrase-completion' as const};
+  }
+  return { lookup, complete, next, contextualNext };
 }

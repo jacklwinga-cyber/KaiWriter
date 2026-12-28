@@ -3,6 +3,21 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.0.0
+- Add 20 constrained contextual English rule families with precise UTF-16 correction
+  ranges, context ranges, category and review-only evidence labels.
+- Include new rules in existing KaiWriter/SDK grammar checks without changing the
+  established Finding response shape; add authenticated /v1/context/analyse.
+- Add 51 original longer phrase anchors and dictionary-confirmed, optional-prefix
+  /v1/context/complete; preserve legacy /v1/next and /v1/predict contracts.
+- Tighten local sense disambiguation: deduplicate inflected evidence, require
+  independent discriminating cues against competing senses and abstain on explicit
+  negation/contrast. Show qualifying evidence in the KaiWriter Thesaurus.
+- Add exact correction/corrected-twin tests, ambiguity and protected-text controls,
+  clean-text corpus regression, semantic/prediction and HTTP validation tests.
+- Keep professional 1.8 portable data and 1.9 Dictionary Connect unchanged.
+  No neural inference, paid providers, live deployment or native 2.0 port implied.
+
 ## 1.9.0
 - Add a dependency-free local Dictionary Connect SDK, fixed manual official dictionary links,
   and strict validated original/authorised local glossary format.

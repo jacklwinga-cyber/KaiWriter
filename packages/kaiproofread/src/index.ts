@@ -160,7 +160,7 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
 }
 
 export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
-export { contextFollowers } from './contextPrediction.js';
+export { contextFollowers, phraseContextFollowers, type PhraseContext } from './contextPrediction.js';
 export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';
 export { createSemanticLexicon, createLegacySemanticLexicon, normaliseSemanticWord, PRINCETON_SEMANTIC_SOURCE,
   type SemanticSource, type SemanticSense, type SemanticRelation, type SemanticLookup, type SemanticOptions, type RankedSense } from './semanticLexicon.js';
@@ -169,3 +169,5 @@ export { listProfessionalPacks, professionalInfo, lookupProfessional, searchProf
 
 export { GLOSSARY_LIMITS, listDictionarySources, parseDictionaryGlossary, validateDictionaryGlossaries, glossarySummary, lookupGlossaries, createDictionaryConnect,
   type DictionarySourceDescriptor, type DictionaryGlossary, type GlossaryEntry, type GlossarySummary, type GlossaryReference, type DictionaryLookup, type DictionaryConnectOptions } from "./dictionaryConnect.js";
+
+export { contextualGrammarFindings, type ContextFinding, type ContextCategory } from './contextualGrammar.js';

@@ -54,7 +54,13 @@ export function normaliseSemanticWord(value: string): string | null {
 const words = (value: string) => [...new Set((value.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? [])
   .filter(w => w.length >= 3 && !STOP.has(w)))];
 const terms = (items: string[]) => new Set(items.flatMap(words));
-const expand = (word: string) => [word, ...baseForms(word).slice(1).filter(w => w.length >= 3)];
+// Only inflection-like alternatives count as shared evidence. Derivational
+// guesses such as 'closer' -> 'close' cannot become two independent signals.
+const expand = (word: string) => [word, ...(/(?:s|ed|ing)$/.test(word) ? baseForms(word).slice(1).filter(w => w.length >= 3) : [])];
+const distinctFrom = (evidence:string[], other:string[]) => {
+  const shared=new Set(other.flatMap(expand));
+  return evidence.filter(word=>!expand(word).some(form=>shared.has(form)));
+};
 function relevance(sense: SemanticSense, context: string[], omitted: Set<string>) {
   const definitions = terms(sense.definitions);
   const examples = terms(sense.examples);
@@ -62,12 +68,14 @@ function relevance(sense: SemanticSense, context: string[], omitted: Set<string>
   const related = terms(Object.entries(sense.related).filter(([k]) => ['hypernym', 'hyponym', 'similar', 'derivation'].includes(k)).flatMap(([, v]) => v.items.flatMap(item => item.words)));
   const evidence: string[] = [];
   let score = 0;
+  const seenEvidence = new Set<string>();
   for (const word of context) {
     if (omitted.has(word)) continue;
     const variants = expand(word);
+    if (variants.some(form=>seenEvidence.has(form)||omitted.has(form))) continue;
     const weight = variants.some(x => definitions.has(x)) ? 4 : variants.some(x => examples.has(x)) ? 3 :
       variants.some(x => synonyms.has(x)) ? 3 : variants.some(x => related.has(x)) ? 1 : 0;
-    if (weight) { score += weight; evidence.push(word); }
+    if (weight) { score += weight; evidence.push(word); variants.forEach(form=>seenEvidence.add(form)); }
   }
   return { score, evidence };
 }
@@ -89,7 +97,11 @@ export function createSemanticLexicon(source: SemanticSource, load: (form: strin
     }
     if (options.partOfSpeech) senses = senses.filter(s => s.pos === options.partOfSpeech);
     if (!senses.length) return null;
-    const context = words(maskNonProse((options.context ?? '').slice(0, 512))).slice(0, 64);
+    const contextText=maskNonProse((options.context ?? '').slice(0, 512));
+    const context = words(contextText).slice(0, 64);
+    // Lexical overlap cannot resolve scope or contrast reliably. Abstain rather
+    // than claim a meaning for a negated or explicitly contrasted passage.
+    const contrast = /\b(?:not|never|no|without|rather than|instead of)\b|n['’]t\b/i.test(contextText);
     const omitted = new Set([...words(query), ...words(matchedForm), ...baseForms(query)]);
     const ranked = senses.map(sense => ({
       ...sense, definitions:[...sense.definitions], examples:[...sense.examples],
@@ -103,7 +115,8 @@ export function createSemanticLexicon(source: SemanticSource, load: (form: strin
     const top = ranked[0];
     const runner = ranked[1];
     const selected = ranked.length === 1 ? 'single-sense' : !context.length ? 'no-context' :
-      top.relevance.evidence.length >= 2 && top.relevance.score >= 5 &&
+      !contrast && top.relevance.evidence.length >= 2 && top.relevance.score >= 5 &&
+      ranked.slice(1).every(candidate=>distinctFrom(top.relevance.evidence,candidate.relevance.evidence).length>=2) &&
       top.relevance.score - (runner?.relevance.score ?? 0) >= 2 ? 'context-supported' : 'ambiguous';
     const limit = Number.isInteger(options.limit) ? Math.min(30, Math.max(1, options.limit!)) : 12;
     return {

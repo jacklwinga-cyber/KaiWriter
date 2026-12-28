@@ -55,3 +55,24 @@ describe('independent semantic lookup',()=>{
     expect(x?.senses[0].senseId).toBeNull();expect(x?.suggestedSenseId).toBeNull();
   });
 });
+
+describe('2.0 contrastive evidence',()=>{
+  it('does not mistake repeated inflections or negated context for independent evidence',async()=>{
+    const l=make();
+    for(const context of ['deposits deposit','not financial institution deposits money','rather than a river or body of water']){
+      const result=await l.lookup('bank',{context});
+      expect(result?.selection).toBe('ambiguous');
+      expect(result?.suggestedSenseId).toBeNull();
+    }
+    const result=await l.lookup('bank',{context:'We walked beside the river and the water.'});
+    expect(result?.selection).toBe('context-supported');
+    expect(result?.suggestedSenseId).toBe('water');
+  });
+  it('abstains when another sense shares all but one matched cue',async()=>{
+    const l=createSemanticLexicon(source,async()=>[sense('one','n','money deposits financial'),sense('two','n','money deposits')]);
+    const result=await l.lookup('bank',{context:'money deposits financial'});
+    expect(result?.senses[0].senseId).toBe('one');
+    expect(result?.selection).toBe('ambiguous');
+    expect(result?.suggestedSenseId).toBeNull();
+  });
+});
