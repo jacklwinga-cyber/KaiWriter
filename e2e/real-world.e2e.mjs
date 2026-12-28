@@ -3509,3 +3509,136 @@ test('KaiAcademy Ask Kai: answers from KaiAcademy offline, from Help too; the op
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+const TUTORIAL_TITLES = ['Insert, change, delete and restore a table', 'Fix a spelling mistake', 'Make a protected backup of your workspace', 'Fill a shape with a gradient that fades to transparent'];
+async function startTutorialByTitle(page, title) {
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: title }).getByRole('button', { name: 'Start' }).click();
+  await page.locator('.kw-tour-card').waitFor();
+}
+
+test('KaiAcademy QA: every published tutorial finds a real control for its first step on desktop, tablet and phone, and the card never covers it', async () => {
+  const { devices } = require('playwright');
+  const failures = [];
+  for (const [name, options] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', devices['iPad (gen 7)']], ['phone', devices['iPhone 13']]]) {
+    for (const title of TUTORIAL_TITLES) {
+      const context = await browser.newContext(options);
+      const page = await context.newPage();
+      const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+      await startTutorialByTitle(page, title);
+      await page.waitForTimeout(4500); // longer than the 4 s after which a missing control is reported
+      const r = await page.evaluate(() => {
+        const card = document.querySelector('.kw-tour-card').getBoundingClientRect();
+        const spot = document.querySelector('.kw-tour-spot')?.getBoundingClientRect();
+        const cx = spot ? spot.x + spot.width / 2 : 0, cy = spot ? spot.y + spot.height / 2 : 0;
+        return {
+          spot: !!spot, covered: !!spot && cx >= card.left && cx <= card.right && cy >= card.top && cy <= card.bottom,
+          cardOnScreen: card.left >= 0 && card.right <= innerWidth + 1 && card.top >= 0 && card.bottom <= innerHeight + 1,
+          overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+          missing: /cannot find/.test(document.querySelector('.kw-tour-card [role=status]')?.textContent ?? ''),
+        };
+      });
+      if (!r.spot || r.covered || !r.cardOnScreen || r.overflowX || r.missing || errors.length) failures.push(`${name} · ${title}: ${JSON.stringify(r)} ${errors.join(' ')}`);
+      await context.close();
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('KaiAcademy QA: on a phone, the table tutorial leads through More ▾ to the Insert tab', async () => {
+  const { devices } = require('playwright');
+  const context = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await context.newPage();
+  await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+  await page.getByRole('heading', { name: 'Open the Insert tab', exact: true }).waitFor();
+  await page.getByText('First select More ▾.').waitFor();
+  await page.locator('[data-kw-target="editor.tab.more"]').click();
+  await page.getByRole('menuitem', { name: 'Insert' }).click();
+  await page.getByRole('heading', { name: 'Open Table', exact: true }).waitFor();
+  await context.close();
+});
+
+test('KaiAcademy QA: tutorials work from the keyboard and announce each step to screen readers', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+  const announce = page.getByTestId('tour-announce');
+  await announce.getByText(/^Guided tutorial, step 1 of 8: Open the Insert tab\./).waitFor();
+  assert.equal(await announce.getAttribute('aria-live'), 'polite');
+  // Wait for the practice document to finish opening (it takes the focus when it does).
+  await page.locator('[contenteditable="true"]').first().waitFor();
+  await page.waitForTimeout(1200);
+  // Alt+Shift+G moves into the guide card and back.
+  await page.keyboard.press('Alt+Shift+G');
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.kw-tour-card')), 'focus is in the guide card');
+  await page.keyboard.press('Alt+Shift+G');
+  assert.ok(await page.evaluate(() => !document.activeElement?.closest('.kw-tour-card')), 'focus is back in KaiWriter');
+  // Step 1 with the keyboard only, as the card says: Alt+Shift+R to the ribbon, Tab until Insert, then Enter.
+  await page.locator('[contenteditable="true"]').first().focus();
+  await page.keyboard.press('Alt+Shift+R');
+  assert.ok(await page.evaluate(() => document.activeElement?.hasAttribute('data-kw-tab')), 'Alt+Shift+R moves to the ribbon tabs');
+  for (let i = 0; i < 20; i++) {
+    if (await page.evaluate(() => document.activeElement?.getAttribute('data-kw-tab') === 'Insert')) break;
+    await page.keyboard.press('Tab');
+  }
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-kw-tab')), 'Insert', 'Insert can be reached with Tab');
+  await page.keyboard.press('Enter');
+  await announce.getByText(/^Guided tutorial, step 2 of 8: Open Table\./).waitFor();
+  // The card's own buttons work from the keyboard: Pause, then Resume.
+  await page.keyboard.press('Alt+Shift+G');
+  for (let i = 0; i < 12 && (await page.evaluate(() => document.activeElement?.textContent)) !== 'Pause tutorial'; i++) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await announce.getByText('Tutorial paused at step 2 of 8.').waitFor();
+  await context.close();
+});
+
+test('KaiAcademy QA: no serious accessibility problems (axe, WCAG 2 AA) in KaiAcademy, Ask Kai, paths, guides and the tutorial card, in light and dark', async () => {
+  const axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const found = [];
+  for (const theme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript((t) => { try { localStorage.setItem('kaiwriter-theme', t); } catch { /* blocked */ } }, theme);
+    const scan = async (where) => {
+      await page.addScriptTag({ content: axe });
+      const v = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => `${x.id} ×${x.nodes.length} ${x.nodes[0].target.join(' ')}`));
+      for (const x of v) found.push(`${theme} · ${where}: ${x}`);
+    };
+    await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+    await scan('Learn');
+    for (const tab of ['Ask Kai', 'Learning paths', 'All courses', 'Projects', 'My learning', 'Keyboard shortcuts', 'Feature health']) { await page.getByRole('tab', { name: tab }).click(); await page.waitForTimeout(300); await scan(tab); }
+    await page.getByRole('tab', { name: 'Learning paths' }).click();
+    await page.getByRole('button', { name: 'Beginner path' }).click();
+    await scan('Beginner path');
+    for (const l of ['qg-insert-table', 'ks-gradients', 'pr-spelling']) { await page.goto(`${BASE}/app?view=academy&lesson=${l}`, { waitUntil: 'networkidle' }); await scan(l); }
+    await page.goto(`${BASE}/app?view=academy&ask=delete%20a%20table`, { waitUntil: 'networkidle' });
+    await scan('Ask Kai answer');
+    await startTutorialByTitle(page, TUTORIAL_TITLES[0]);
+    await scan('tutorial card');
+    await context.close();
+  }
+  assert.deepEqual(found, []);
+});
+
+test('KaiAcademy QA: after one visit, KaiAcademy works with no internet connection, even after a reload', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  const sw = await page.evaluate(async () => { if (!('serviceWorker' in navigator)) return false; await navigator.serviceWorker.ready; return true; });
+  assert.ok(sw, 'the offline service worker is installed');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // Let the worker finish caching the app files.
+  await page.waitForTimeout(3000);
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Beginner path' }).waitFor();
+  await page.getByRole('tab', { name: 'Ask Kai' }).click();
+  await page.getByLabel('Your question').fill('delete a table');
+  await page.getByRole('button', { name: 'Ask Kai', exact: true }).click();
+  await page.getByRole('region', { name: 'From KaiAcademy' }).locator('ol li').first().waitFor();
+  await page.goto(`${BASE}/app?view=academy&lesson=qg-insert-table`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Insert a table and give it a style' }).waitFor();
+  await context.close();
+});

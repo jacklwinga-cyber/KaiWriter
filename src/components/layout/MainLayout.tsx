@@ -86,6 +86,18 @@ export function MainLayout({
   // The tab strip scrolls sideways, which clips anything positioned inside it, so the
   // File menu is placed against the window, just under the File tab.
   const [fileMenuAt, setFileMenuAt] = useState<{ top: number; left: number } | null>(null);
+  // Alt+Shift+R moves the keyboard from the document to the ribbon tabs (Tab and Enter from there).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR')) return;
+      const tab = document.querySelector<HTMLElement>('button[data-kw-tab][data-kw-active]') ?? document.querySelector<HTMLElement>('button[data-kw-tab]');
+      if (!tab) return;
+      e.preventDefault();
+      tab.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   useEffect(() => {
     if (!isFileMenuOpen) return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFileMenuOpen(false); };
@@ -252,7 +264,7 @@ export function MainLayout({
             </div>
           ))}
           {moreTabs.length > 0 && (
-            <button type="button" data-kw-more="" className={`${styles.tab} ${moreTabs.includes(activeTab) ? styles.tabActive : ''}`} aria-haspopup="menu" aria-expanded={Boolean(moreOpen)}
+            <button type="button" data-kw-more="" data-kw-target="editor.tab.more" className={`${styles.tab} ${moreTabs.includes(activeTab) ? styles.tabActive : ''}`} aria-haspopup="menu" aria-expanded={Boolean(moreOpen)}
               title={`More tabs: ${moreTabs.join(', ')}`}
               onClick={(event) => {
                 const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -266,7 +278,7 @@ export function MainLayout({
               <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setMoreOpen(null)} />
               <div className={styles.fileDropdown} role="menu" aria-label="More tabs" style={{ position: 'fixed', top: moreOpen.top, left: moreOpen.left, marginTop: 0, minWidth: 180 }}>
                 {RIBBON_TABS.filter((t) => moreTabs.includes(t)).map((t) => (
-                  <button key={t} type="button" role="menuitem" className={styles.fileMenuItem}
+                  <button key={t} type="button" role="menuitem" data-kw-tab={t} className={styles.fileMenuItem}
                     onClick={() => { setMoreOpen(null); onTabChange?.(t); if (ribbonCollapsed) setRibbonCollapsed(false); }}>{t}</button>
                 ))}
               </div>

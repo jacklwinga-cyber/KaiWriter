@@ -22,10 +22,11 @@ export interface Target {
 }
 
 export const TARGETS: Target[] = [
+  { id: 'editor.tab.more', name: 'More ▾', workspace: 'document', purpose: 'On a narrow screen, the ribbon tabs that do not fit are listed here.' },
   { id: 'editor.page', name: 'The page', workspace: 'document', purpose: 'Where you type. Click a word to put the cursor there.' },
-  { id: 'editor.tab.Insert', name: 'Insert tab', workspace: 'document', tab: 'Insert', purpose: 'Things you can add to a document: tables, pictures, shapes, links and more.' },
-  { id: 'editor.tab.Review', name: 'Review tab', workspace: 'document', tab: 'Review', purpose: 'Checking a document: spelling and grammar, comments and tracked changes.' },
-  { id: 'editor.tab.Table Layout', name: 'Table Layout tab', workspace: 'document', tab: 'Table Layout', purpose: 'Appears while the cursor is in a table: add and delete rows and columns, merge cells and set sizes.' },
+  { id: 'editor.tab.Insert', name: 'Insert tab', workspace: 'document', tab: 'Insert', opens: ['editor.tab.more'], purpose: 'Things you can add to a document: tables, pictures, shapes, links and more.' },
+  { id: 'editor.tab.Review', name: 'Review tab', workspace: 'document', tab: 'Review', opens: ['editor.tab.more'], purpose: 'Checking a document: spelling and grammar, comments and tracked changes.' },
+  { id: 'editor.tab.Table Layout', name: 'Table Layout tab', workspace: 'document', tab: 'Table Layout', opens: ['editor.tab.more'], purpose: 'Appears while the cursor is in a table: add and delete rows and columns, merge cells and set sizes.' },
   { id: 'editor.insert.table', name: 'Table', workspace: 'document', opens: ['editor.tab.Insert'], purpose: 'Opens a grid: move over it to choose how many columns and rows, then click.' },
   { id: 'editor.insert.tableGrid', name: 'Table grid', workspace: 'document', opens: ['editor.insert.table'], purpose: 'Each square is a cell. The label above the grid shows the size, columns first.' },
   { id: 'editor.table.insertRowBelow', name: 'Insert Below', workspace: 'document', opens: ['editor.tab.Table Layout'], purpose: 'Adds a row under the row the cursor is in.' },

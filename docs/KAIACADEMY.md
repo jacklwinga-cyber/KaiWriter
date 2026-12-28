@@ -215,3 +215,59 @@ Course 7's kerning lesson and Course 4's texture and perspective lessons are the
 - No Prowire.io-run Kai AI service exists yet.
 - The tutor does not highlight controls by itself. It hands over to the existing guided tutorials, which do.
 - It cannot see pictures.
+
+## Milestone 7: quality assurance
+
+**New regression tests** (e2e, Chromium):
+
+| Test | What it proves |
+|---|---|
+| Every tutorial × desktop, tablet (iPad), phone (iPhone 13) | Step 1 finds and highlights a real control within 4.5 s; the card is on screen and never covers the control; no sideways scrolling; no page errors (12 combinations) |
+| Phone table tutorial | On a phone the Insert tab is inside **More ▾**: the tutorial points at More ▾ first, then at Insert in the menu, and the step completes |
+| Keyboard and screen readers | A polite live region announces every step; **Alt+Shift+G** moves between the guide card and KaiWriter; **Alt+Shift+R** moves from the document to the ribbon tabs; step 1 is completed with keys only; Pause works from the keyboard |
+| Accessibility (axe-core, WCAG 2 A/AA) | No serious or critical problems in every KaiAcademy tab, a path, three guides, an Ask Kai answer and the tutorial card, in light and dark themes |
+| Offline | After one visit, with the network off and the page reloaded: Learning paths, Ask Kai (answered from KaiAcademy) and a guide all work |
+
+The tests from Milestones 2–6 already cover: pause, reload and resume; a missing control reported in Feature health and nothing unrelated highlighted; the practice document leaving the person's own document untouched; skipped steps not counted; backup round-trip of progress.
+
+**Defects found by these tests and fixed:**
+1. On a phone, the table tutorial waited forever at "Open the Insert tab": the tab is inside More ▾, whose menu items had no tutorial name. The menu items now carry the tab name, More ▾ is a target, and tutorials look one level further for a hidden control's opener.
+2. On a phone, the guide card covered the control it asked you to tap (Settings, Brand Studio). The card now moves to the top when the control is in the lower part of the screen, and is limited to 46% of the screen height.
+3. In dark mode, the green, amber and red status labels failed colour contrast (3.2:1). Brighter dark-theme colours now pass.
+4. New steps were not announced to screen readers. There is now one live region that stays mounted.
+5. There was no keyboard way from the document to the ribbon: Tab inside the document types a tab, so the hint "Press Tab until Insert is highlighted" could not work. Alt+Shift+R was added and the hint corrected.
+
+**Other browsers, checked by hand with WebKitGTK (the engine Safari uses), through WebDriver:**
+- KaiAcademy tabs, the 7 learning paths, an Ask Kai answer with steps and Guide me, and a guide page all work.
+- The table tutorial highlights the real Insert tab, advances when it is clicked, and announces step 2.
+- Not checked: Firefox (not installed in the test environment), real iPhone and iPad hardware, and Android devices.
+
+**Not done: watching real people.** The brief asks for representative users to try the lessons. That needs people and the owner's permission, so it has not been done; no results are claimed. A short script for it is in `docs/KAIACADEMY-USER-STUDY.md`.
+
+## Acceptance criteria (Module 13), as tested
+
+| Area | Result | Evidence |
+|---|---|---|
+| Guided tutorials highlight real controls | Met | Every tutorial on 3 device sizes in Chromium; WebKit by hand |
+| Tutorials check real actions, not clicks | Met | Table size, rows, deletion and Undo; spelling fixed; a backup file downloaded; gradient stops and opacity checked in the saved design |
+| Contextual Help opens instructions for the selected tool | Met | F1 and Pick a tool (M3 tests) |
+| Learning paths, beginner to advanced | Met, with listed gaps | 7 paths; mail merge, charts on slides, UK English settings, personal dictionary and four AI topics are listed as not covered yet |
+| Creative courses include original practical projects | Met | 14 creative lessons; poster project checked structurally, with unscored creative questions |
+| Advanced courses cover verified functionality | Met | Every control named in a guide is found in the app (controls test) |
+| Missing controls recover or report | Met | Opener recovery (including More ▾ on phones); missing controls reported in Feature health |
+| Practice projects protect user work | Met | Practice documents are new; the person's own document is checked as unchanged |
+| Progress persists and survives backup restore | Met | Learner record merge tests (paths, attempts, tutorials) |
+| Offline learning | Met | Offline after reload: paths, Ask Kai, guides |
+| Kai AI tutor optional, private, grounded | Met | Off by default; own key and a tick; no document text sent; replies checked |
+| Accessibility | Met for automated checks | axe clean in light and dark; keyboard-only step; live announcements. No screen-reader user has tried it |
+| Essential tutorials have regression tests | Met | All 4 tutorials end to end, plus the cross-device test |
+| Unsupported features never shown as available | Met | Planned features flagged in Ask Kai, lessons and AI replies |
+
+| Validation target | Result |
+|---|---|
+| Level 1 workflows have Help and lessons | Met for the registry's available Level 1 features (coverage test) |
+| Published tutorials reference valid controls | 4 of 4, on desktop, tablet and phone |
+| No critical tutorial interaction loses data | No loss found: own documents unchanged in every tutorial test |
+| ≥ 90% success of tutorial test workflows | 100% (4 of 4 tutorials completed in their end-to-end tests) |
+| ≥ 80% unaided completion in a user study | Not measured: no user study done |
+| Known critical defects resolved | The 5 defects above are fixed; none known open |

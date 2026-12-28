@@ -92,3 +92,7 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-online.is-on{border-color:color-mix(in srgb,#d97706 60%,var(--border-color))}
 .kw-ac-card textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary);font:inherit}
 .kw-ac-sent{white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px;padding:8px;border:1px solid var(--border-color);border-radius:8px}
+/* Dark theme: status colours bright enough to read on the dark background (WCAG AA, found by the M7 axe scan). */
+.dark-theme .kw-ac-status.is-available,.dark-theme .kw-ac-status.is-verified,.dark-theme .kw-ac-done{color:#4ade80}
+.dark-theme .kw-ac-status.is-experimental,.dark-theme .kw-ac-status.is-review{color:#fbbf24}
+.dark-theme .kw-ac-status.is-unavailable{color:#f87171}

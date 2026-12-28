@@ -54,6 +54,8 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Shift+F7', mac: 'Shift+F7', label: 'Thesaurus', group: 'Review' },
 
   { keys: 'Alt+Q', label: 'Tell me what you want to do', group: 'File and view' },
+  { keys: 'Alt+Shift+R', label: 'Move to the ribbon tabs', group: 'File and view' },
+  { keys: 'Alt+Shift+G', label: 'Move between a guided tutorial and KaiWriter', group: 'File and view' },
   { keys: 'Ctrl+/', label: 'Keyboard shortcuts (this list)', group: 'File and view' },
   { keys: 'Ctrl+P', label: 'Print (with preview and page range)', group: 'File and view' },
   { keys: 'Ctrl+Shift+G', label: 'Word count and readability', group: 'File and view' },
