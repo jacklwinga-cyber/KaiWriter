@@ -25,6 +25,7 @@ import { $applyLink, $linkAt, $linkDialogDefaults, $removeLink, $selectedLink } 
 import { $findHeadingByAnchor, $listHeadings, AUTO_LINK_MATCHERS, isOpenableUrl, type HeadingEntry } from '../links/linkUtils';
 import { OPEN_LINK_DIALOG_COMMAND } from '../links/linkCommands';
 import { showEditorNotice } from '../editorNotice';
+import { smooth } from '../../../lib/ui/motion';
 
 interface Floating {
   url: string;
@@ -54,7 +55,7 @@ export function LinksPlugin() {
       const key = editor.read(() => $findHeadingByAnchor(url.slice(1))?.getKey() ?? null);
       const el = key ? editor.getElementByKey(key) : null;
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: smooth(), block: 'start' });
         editor.update(() => $findHeadingByAnchor(url.slice(1))?.selectStart());
       } else {
         showEditorNotice('The heading this link points to is no longer in the document.');

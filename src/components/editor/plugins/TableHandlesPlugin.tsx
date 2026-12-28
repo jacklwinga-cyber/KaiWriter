@@ -16,6 +16,7 @@ import { isTracking } from '../trackChanges';
 import { Move } from 'lucide-react';
 import { MIN_ROW_HEIGHT, scaleTable } from '../../../lib/tableLayout';
 import { $getTableIndent, $setTableIndent } from '../table/tableIndent';
+import { smooth } from '../../../lib/ui/motion';
 
 interface Box { key: NodeKey; left: number; top: number; right: number; bottom: number; showMove: boolean; showResize: boolean }
 
@@ -241,7 +242,7 @@ export function TableHandlesPlugin() {
         onUpdate: () => {
           const el = editor.getElementByKey(key);
           if (!el) return;
-          el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+          el.scrollIntoView?.({ block: 'nearest', behavior: smooth() });
           el.classList.add('kw-table-moved');
           window.setTimeout(() => el.classList.remove('kw-table-moved'), 1400);
         },

@@ -13,6 +13,7 @@ import { $isImageNode } from '../nodes/ImageNode';
 import { $giveTableHeaderRow } from '../table/tableActions';
 import { setAccessibilityPaneOpen, useAccessibilityPaneOpen } from './accessibilityPane';
 import { $checkAccessibility, RULE_LABELS, type AccessibilityIssue, type IssueRule } from './accessibility';
+import { smooth } from '../../../lib/ui/motion';
 
 function goTo(editor: LexicalEditor, key: string) {
   editor.update(() => {
@@ -26,7 +27,7 @@ function goTo(editor: LexicalEditor, key: string) {
     else if ($isTableNode(node)) node.getFirstDescendant()?.selectStart?.();
     else if ($isElementNode(node)) node.selectStart();
   });
-  editor.getElementByKey(key)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  editor.getElementByKey(key)?.scrollIntoView({ block: 'center', behavior: smooth() });
 }
 
 function fixFor(issue: AccessibilityIssue): { label: string; apply: () => void } | null {

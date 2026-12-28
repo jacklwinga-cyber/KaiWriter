@@ -39,6 +39,7 @@ import { useDocumentStyles } from '../styles/useDocumentStyles';
 import { OPEN_FIND_COMMAND, type FindPanelMode } from '../find/findCommands';
 import { currentTrackingInfo } from '../trackChanges';
 import { TOGGLE_FIND_REPLACE_COMMAND } from '../editorCommands';
+import { smooth } from '../../../lib/ui/motion';
 
 const HL_ALL = 'kw-find';
 const HL_CURRENT = 'kw-find-current';
@@ -170,7 +171,7 @@ export function FindReplacePlugin() {
         const s = $getSelection();
         return s ? s.getNodes()[0]?.getKey() ?? null : null;
       });
-      editor.getElementByKey(key ?? '')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      editor.getElementByKey(key ?? '')?.scrollIntoView({ block: 'center', behavior: smooth() });
     });
   }, [editor]);
 
@@ -237,7 +238,7 @@ export function FindReplacePlugin() {
       node?.selectStart();
     });
     setNotice(null);
-    (n === 1 || !marker ? root : marker).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    (n === 1 || !marker ? root : marker).scrollIntoView({ block: 'start', behavior: smooth() });
     editor.focus();
   };
 

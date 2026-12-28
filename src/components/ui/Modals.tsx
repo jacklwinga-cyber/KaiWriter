@@ -46,7 +46,7 @@ export function SettingsModal({ isOpen, onClose, children }: ModalProps & {child
       <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Settings" style={{ ...modalStyle, width: isDev ? '440px' : undefined }} onClick={e => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Settings</h2>
-          <button onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button onClick={onClose} style={closeBtnStyle} aria-label="Close" title="Close"><X size={20} aria-hidden /></button>
         </div>
         
         <div style={contentStyle}>
@@ -286,7 +286,7 @@ export function ProfileModal({ isOpen, onClose, defaultView = 'main' }: ModalPro
       <div className="kw-dialog" role="dialog" aria-modal="true" aria-label="Account" style={{ ...modalStyle, width: '420px' }} onClick={e => e.stopPropagation()}>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Account</h2>
-          <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close" title="Close"><X size={20} aria-hidden /></button>
         </div>
 
         <div style={contentStyle}>
@@ -556,7 +556,7 @@ export function ProUpgradeModal({ isOpen, onClose, reason }: ModalProps & { reas
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={20} style={{ color: 'var(--accent-gold)' }} /> KaiWriter Pro
           </h2>
-          <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close" title="Close"><X size={20} aria-hidden /></button>
         </div>
         <div style={contentStyle}>
           {reason && (
@@ -669,7 +669,7 @@ export function VersionHistoryModal({
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <History size={20} /> Version History
           </h2>
-          <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close" title="Close"><X size={20} aria-hidden /></button>
         </div>
         <div style={{ ...contentStyle, overflow: 'auto', flex: 1 }}>
           {!isPro&&!LOCAL_ONLY ? (
@@ -811,7 +811,7 @@ export function BrandSettingsModal({
           <h2 style={{ margin: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Palette size={20} /> Document Branding
           </h2>
-          <button type="button" onClick={onClose} style={closeBtnStyle}><X size={20} /></button>
+          <button type="button" onClick={onClose} style={closeBtnStyle} aria-label="Close" title="Close"><X size={20} aria-hidden /></button>
         </div>
         <div style={contentStyle}>
           {!isPro&&!LOCAL_ONLY ? (

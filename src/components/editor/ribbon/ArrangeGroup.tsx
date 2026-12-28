@@ -10,6 +10,7 @@ import { $isImageNode, type ImageNode } from '../nodes/ImageNode';
 import { rotate, WRAP_LABELS, type ImageHAlign, type ImageLayout, type ImageWrap } from '../nodes/imageLayout';
 import { pictureSize, usePictureSelection } from '../picture/pictureSelection';
 import { Dropdown } from './RibbonDropdown';
+import { smooth } from '../../../lib/ui/motion';
 
 const item: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '6px 8px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 13 };
 const picked = (on: boolean): React.CSSProperties => ({ ...item, background: on ? 'var(--bg-hover)' : 'transparent', fontWeight: on ? 600 : 400 });
@@ -87,7 +88,7 @@ export function ArrangeGroup({ disabled: tabDisabled = false }: { disabled?: boo
   });
   const choose = (k: NodeKey) => {
     editor.update(() => { const selection = $createNodeSelection(); selection.add(k); $setSelection(selection); });
-    editor.getElementByKey(k)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    editor.getElementByKey(k)?.scrollIntoView({ block: 'center', behavior: smooth() });
   };
   const wrap = info?.layout.wrap;
   const why = tabDisabled ? undefined : 'Select a picture, shape or chart first';

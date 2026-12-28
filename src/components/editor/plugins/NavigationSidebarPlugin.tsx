@@ -20,6 +20,7 @@ import { $isHeadingNode } from '@lexical/rich-text';
 import { Search, X } from 'lucide-react';
 import styles from '../../layout/MainLayout.module.css';
 import { type OutlineEntry, headingIndentDepth } from '../../../lib/outlineStore';
+import { smooth } from '../../../lib/ui/motion';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -99,8 +100,8 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
     return()=>{unregister();observer?.disconnect();window.removeEventListener('resize',measure);cancelAnimationFrame(frame);};
   },[editor,navTab]);
   const results=searchDocument(parts,searchQuery);
-  const openResult=(result:SearchResult,index:number)=>{editor.update(()=>{const selection=$createRangeSelection();selection.anchor.set(result.key,result.start,'text');selection.focus.set(result.endKey,result.end,'text');$setSelection(selection);},{discrete:true});editor.focus();editor.getElementByKey(result.key)?.scrollIntoView({behavior:'smooth',block:'center'});setSelectedResult(index);};
-  const openPage=(number:number)=>{const root=editor.getRootElement();if(!root)return;const css=getComputedStyle(root);const stride=Number(root.dataset.kwPageStride)||0;const height=stride||Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));const scale=root.getBoundingClientRect().width/(root.offsetWidth||1);const scroll=getScrollParent(root);const top=scroll.getBoundingClientRect().top;scroll.scrollTo({top:scroll.scrollTop+root.getBoundingClientRect().top-top+(number-1)*height*scale,behavior:'smooth'});};
+  const openResult=(result:SearchResult,index:number)=>{editor.update(()=>{const selection=$createRangeSelection();selection.anchor.set(result.key,result.start,'text');selection.focus.set(result.endKey,result.end,'text');$setSelection(selection);},{discrete:true});editor.focus();editor.getElementByKey(result.key)?.scrollIntoView({behavior: smooth(),block:'center'});setSelectedResult(index);};
+  const openPage=(number:number)=>{const root=editor.getRootElement();if(!root)return;const css=getComputedStyle(root);const stride=Number(root.dataset.kwPageStride)||0;const height=stride||Math.max(100,(parseFloat(css.getPropertyValue('--page-min-height'))||1122)-2*(parseFloat(css.getPropertyValue('--page-padding'))||96));const scale=root.getBoundingClientRect().width/(root.offsetWidth||1);const scroll=getScrollParent(root);const top=scroll.getBoundingClientRect().top;scroll.scrollTo({top:scroll.scrollTop+root.getBoundingClientRect().top-top+(number-1)*height*scale,behavior: smooth()});};
 
   // ── 1. Initial load + live updates ──────────────────────────────────────
 
@@ -160,7 +161,7 @@ export function NavigationSidebarPlugin({ onClose }: { onClose?: () => void }) {
     (key: string) => {
       const el = editor.getElementByKey(key);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: smooth(), block: 'start' });
         setActiveKey(key);
       }
     },
