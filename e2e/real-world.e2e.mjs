@@ -3743,3 +3743,24 @@ test('Business card: a mistyped e-mail address is pointed out and fixed with one
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Business card: a UK phone number with a digit missing is pointed out', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Business cards' }).click();
+  const phone = page.getByLabel('Phone', { exact: true });
+  await phone.fill('07700 90012');
+  const note = page.locator('#kw-card-phone-check');
+  await note.waitFor();
+  assert.match(await note.innerText(), /11 digits.*This one has 10/);
+  assert.equal(await phone.getAttribute('aria-describedby'), 'kw-card-phone-check');
+  await phone.fill('07700 900123');
+  assert.equal(await note.count(), 0);
+  await phone.fill('+44 (0)20 7946 0958');
+  assert.equal(await note.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
