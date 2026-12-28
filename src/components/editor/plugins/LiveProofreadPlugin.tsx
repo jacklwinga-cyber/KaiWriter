@@ -1,3 +1,4 @@
+import { explainFinding, openHelp } from '../../../lib/academy/help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -32,6 +33,8 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const ignoredRef = useRef<Set<string>>(new Set());
   const [card, setCard] = useState<Card | null>(null);
   const [pack, setPack] = useState<{ word: string; id: SubjectPackId; name: string } | null>(null);
+  // Why? is open for this card only: another card starts closed.
+  const [whyFor, setWhyFor] = useState<Card | null>(null);
   const active = enabled && supportsHighlights();
 
   // Spelling paints red; grammar and punctuation paint blue (the "style" set), as in Word.
@@ -159,6 +162,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     close();
   };
   const offer = pack && pack.word === issue.original ? pack : null;
+  const why = whyFor === card;
   const canAdd = issue.kind === 'spelling' && /^[\p{L}'’-]{1,60}$/u.test(issue.original);
 
   return createPortal(
@@ -175,9 +179,21 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
         ))}
         {!issue.suggestions.length && <span className={styles.liveCardNone}>No suggestions</span>}
         <button type="button" onClick={ignore}>Ignore</button>
+        <button type="button" aria-expanded={why} onClick={() => setWhyFor(why ? null : card)}>Why?</button>
         {canAdd && <button type="button" onClick={addWord}>Add to dictionary</button>}
         {offer && <button type="button" onClick={() => void addPack(offer.id)}>Add {offer.name} words</button>}
       </div>
+      {why && (() => {
+        const info = explainFinding(issue);
+        return (
+          <div className={styles.liveCardWhy} aria-label="Why this is flagged">
+            <strong>{info.name}</strong>
+            <p>{info.rule}</p>
+            <p>{info.necessity === 'style' ? 'A suggestion about style: keep your wording if you prefer it.' : 'A correction: usually a mistake, but names, quotations and trade words can be right as they are.'}</p>
+            <button type="button" onClick={() => { const f = { rule: issue.rule, kind: issue.kind, message: issue.message, original: issue.original, suggestions: issue.suggestions }; close(); openHelp({ finding: f }); }}>More help</button>
+          </div>
+        );
+      })()}
     </div>,
     document.body,
   );

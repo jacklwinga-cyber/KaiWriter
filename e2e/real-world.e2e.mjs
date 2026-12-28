@@ -3138,3 +3138,96 @@ test('KaiAcademy guided tutorial: when a needed control cannot be found, it says
   await page.getByRole('region', { name: 'Tutorial problems' }).getByText(/step “layout-tab”: Table Layout tab was not found on this screen\./).waitFor();
   await context.close();
 });
+
+test('KaiHelp: F1 on a tool shows its help, Pick a tool explains a button without using it, and Guide me starts the real tutorial', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  const { page } = await openNewDocument(context, 'kaihelp');
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.locator('button[data-kw-tab="Insert"]').click();
+  await page.locator('[data-kw-target="editor.insert.table"]').hover();
+  await editor(page).focus();
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'Insert a table', exact: true }).waitFor();
+  for (const h of ['What it does', 'When to use it', 'How to use it', 'Settings and options', 'Common mistakes', 'Related guides', 'Interactive tutorial']) await help.getByRole('heading', { name: h, exact: true }).waitFor();
+  // Pick a tool: clicking Convert shows its help, and does not open Convert.
+  await help.getByRole('button', { name: 'Pick a tool' }).click();
+  await page.getByRole('status').filter({ hasText: 'Click any button or tool' }).waitFor();
+  await page.getByRole('button', { name: 'Convert', exact: true }).click();
+  await help.getByRole('heading', { name: 'Convert to another format' }).waitFor();
+  assert.equal(await page.getByRole('dialog', { name: /Convert document|Convert to/ }).count(), 0, 'Convert did not open');
+  // A ribbon tab lists the tools on it.
+  await help.getByRole('button', { name: 'Pick a tool' }).click();
+  await page.locator('button[data-kw-tab="Review"]').click();
+  await help.getByRole('heading', { name: 'Review tab' }).waitFor();
+  await help.getByRole('button', { name: 'Spelling and grammar' }).click();
+  await help.getByRole('heading', { name: 'Spelling and grammar' }).waitFor();
+  await help.getByText('F7: Spelling & Grammar').waitFor();
+  // Back to the table help, then Guide me.
+  await help.getByLabel('Search help').fill('insert a table');
+  await help.locator('.kw-help-results button').filter({ hasText: 'Tool' }).filter({ hasText: 'Insert a table' }).click();
+  await help.getByRole('button', { name: /Guide me: Insert, change, delete and restore a table/ }).click();
+  await page.waitForURL(/\/doc\/practice-tut-table-/);
+  await page.getByRole('heading', { name: 'Open the Insert tab' }).waitFor();
+  await page.getByRole('button', { name: 'Exit tutorial' }).click();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiHelp: Why? on a suggestion explains the engine’s rule, and help search answers everyday questions offline', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const { page } = await openNewDocument(context, 'kaihelp-why');
+  await editor(page).type('He are late. We will collect the matierals tomorrow.');
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0 && (CSS.highlights.get('kw-live-style')?.size ?? 0) > 0, null, { timeout: 15_000 });
+  const clickWord = async (word) => {
+    const at = await page.evaluate((w) => { const t = document.createTreeWalker(document.querySelector('[data-lexical-editor]'), NodeFilter.SHOW_TEXT); let n; while ((n = t.nextNode())) { const i = n.textContent.indexOf(w); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 2); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; }, word);
+    await page.mouse.click(at.x, at.y);
+  };
+  const card = page.getByRole('dialog', { name: 'Spelling and grammar suggestion' });
+  await clickWord('are late');
+  await card.getByRole('button', { name: 'Why?' }).click();
+  await card.getByLabel('Why this is flagged').getByText('Subject and verb agreement').waitFor();
+  await card.getByLabel('Why this is flagged').getByText(/A correction/).waitFor();
+  await card.getByRole('button', { name: 'More help' }).click();
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'Why is this flagged? Subject and verb agreement' }).waitFor();
+  await help.getByText(/KaiWriter flagged “He are”/).waitFor();
+  await help.getByRole('heading', { name: 'Suggested', exact: true }).waitFor();
+  // Everyday questions, with no network.
+  await context.setOffline(true);
+  await help.getByLabel('Search help').fill('How do I attach my document to an email?');
+  await help.locator('.kw-help-results button').filter({ hasText: 'Attach my document to an email' }).click();
+  await help.getByRole('heading', { name: 'Attach my document to an email' }).waitFor();
+  await help.getByText(/Prepare files/).waitFor();
+  await help.getByLabel('Search help').fill('Why is sweetener not appearing in my vocabulary suggestions?');
+  await help.locator('.kw-help-results li').first().getByText('A word I use is not suggested, or is underlined as a mistake').waitFor();
+  await context.setOffline(false);
+  await help.getByRole('button', { name: 'Close help' }).click();
+  // The guide link opens KaiAcademy on the language lesson.
+  await clickWord('matierals');
+  await card.getByRole('button', { name: 'Why?' }).click();
+  await card.getByRole('button', { name: 'More help' }).click();
+  await help.getByRole('button', { name: /Learn this in KaiAcademy: Check spelling and grammar/ }).click();
+  await page.waitForURL(/view=academy&lesson=pr-spelling/);
+  await page.getByRole('heading', { name: 'Check spelling and grammar' }).waitFor();
+  await context.close();
+});
+
+test('KaiHelp: on the dashboard, F1 over KaiPresent gives KaiPresent help, and the KaiAcademy search opens answers', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.locator('[data-kw-help="kaipresent"]').hover();
+  await page.keyboard.press('F1');
+  const help = page.getByRole('dialog', { name: 'KaiHelp' });
+  await help.getByRole('heading', { name: 'KaiPresent presentations' }).waitFor();
+  await help.getByText(/PowerPoint \(\.pptx\), PDF slides/).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await help.count(), 0);
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('searchbox').first().fill('How do I restore my documents?');
+  await page.getByRole('button', { name: /Answer.*Restore my documents/ }).click();
+  await help.getByRole('heading', { name: 'Restore my documents' }).waitFor();
+  await context.close();
+});

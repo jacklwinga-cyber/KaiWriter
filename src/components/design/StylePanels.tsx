@@ -125,7 +125,7 @@ export function PaintEditor({ label, solid, paint, onSolid, onPaint, api, agains
   const setStopAt = (i: number, patch: Partial<Gradient['stops'][number]>) => setGrad({ stops: stops.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const offsetAt = (clientX: number) => { const r = bar.current!.getBoundingClientRect(); return Math.max(0, Math.min(1, (clientX - r.left) / r.width)); };
   return (
-    <div className="kw-ks-paint" role="group" aria-label={`${label} paint`}>
+    <div className="kw-ks-paint" role="group" aria-label={`${label} paint`} data-kw-help="kaistudio-style">
       <div className="kw-ks-seg" role="radiogroup" aria-label={`${label} type`}>
         {(Object.keys(MODE_LABELS) as PaintMode[]).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>{MODE_LABELS[m]}</button>)}
       </div>
