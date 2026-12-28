@@ -3,6 +3,19 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.6.0
+- Add dependency-free semantic lookup with source attribution, exact phrases, labelled inflection
+  fallback, explicitly requested part of speech, related concepts, context evidence and abstention.
+- Add an opt-in verified local Open English WordNet 2025 pack (data-only redistribution), with
+  131,094 unique lookup keys, 185,129 distinct sense IDs, and 107,519 distinct synsets. These
+  counts overlap previous vocabulary; none is automatically accepted by the spellchecker.
+- Add authenticated `/v1/lexicon` with the existing WordNet fallback and truthful capability data.
+  One-time pack installation is explicit; all runtime lookups are local, bounded and read-only.
+- KaiWriter Thesaurus now places a strongly supported context match first for the selected word,
+  using its existing local shards; preserve original order if evidence is ambiguous.
+- Preserve existing proofreading and autocorrect contracts. No external dictionary APIs,
+  purchases, model training, KaiKeys native port or production release.
+
 ## 1.5.0
 - Add conservative, dictionary-confirmed, lowercase typo correction previews.
   Real-word findings remain review-only; personal words, code, links and identifiers

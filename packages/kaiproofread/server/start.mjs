@@ -1,6 +1,9 @@
 /** npm run serve:local (inside packages/kaiproofread). No cloud deployment. */
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { resolve } from 'node:path';
+import { openOewnPack } from './oewn-pack.mjs';
 import nspell from 'nspell';
 import american from 'dictionary-en';
 import british from 'dictionary-en-gb';
@@ -31,9 +34,20 @@ const catalog = createVocabularyCatalog(async letter => {
   if (!info || info.bytes !== bytes.length || info.sha256 !== createHash('sha256').update(bytes).digest('hex')) throw new Error('Vocabulary shard checksum mismatch');
   return bytes.toString('utf8');
 });
+// A missing optional pack uses the existing local thesaurus; a configured or
+// present but incompatible pack fails closed rather than returning corrupt data.
+const defaultPack = resolve(homedir(), '.config/kai-ai/lexicon/oewn-2025');
+const configuredPack = process.env.KAILEXICON_PACK_DIR;
+let semantic;
+if (configuredPack) semantic = await openOewnPack(configuredPack);
+else {
+  let found = false;
+  try { await stat(defaultPack); found = true; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (found) semantic = await openOewnPack(defaultPack);
+}
 const server = createKaiProofreadServer({
   apiKey: key, dictionaries: { 'en-US': nspell(american), 'en-GB': nspell(british) },
-  rank: word => ranks.get(word), thesaurus, catalog, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices, quality:quality.counts }
+  rank: word => ranks.get(word), thesaurus, catalog, semantic:semantic?.lexicon, semanticInfo:semantic?.info, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices, quality:quality.counts }
 });
 server.listen(port, '127.0.0.1', () => {
   console.info('KaiProofread local API listening on http://127.0.0.1:' + port);
