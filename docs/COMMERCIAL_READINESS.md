@@ -35,6 +35,8 @@ service with its own running costs, and none of them exists yet.
 
 ## Beta plan
 
+**Updated 28/12/2026:** the full beta plan, the frozen release candidate checklist, targets and the tester pack are in [`docs/beta/`](beta/KAIWRITER_BETA_PLAN.md). The outline below is the earlier version.
+
 1. **Closed beta (2–4 weeks, 10–20 people):** writers, small businesses and students. Give
    them the live site and a short feedback form. Ask for Word files that open badly (with
    permission), so they can join the compatibility corpus.

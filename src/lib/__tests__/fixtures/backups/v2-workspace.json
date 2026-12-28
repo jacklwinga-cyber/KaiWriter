@@ -1,0 +1,84 @@
+{
+ "format": "kaiwriter-backup",
+ "version": 2,
+ "exportedAt": "2026-12-14T10:00:00.000Z",
+ "documents": [
+  {
+   "id": "b1",
+   "name": "Bathroom proposal",
+   "lastModified": 1765700000000,
+   "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Proposal for a new bathroom at 3 Example Close.\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}, {\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Labour and materials: \\u00a34,800.00\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+   "folderId": "f9",
+   "revision": 2
+  },
+  {
+   "id": "b2",
+   "name": "Snagging list",
+   "lastModified": 1765701000000,
+   "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Seal around the bath.\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+   "revision": 1
+  }
+ ],
+ "stores": {
+  "folders": [
+   {
+    "id": "f9",
+    "name": "Bathrooms",
+    "createdAt": 1765600000000,
+    "updatedAt": 1765600000000
+   }
+  ],
+  "comments": [
+   {
+    "id": "c1",
+    "documentId": "b1",
+    "authorName": "Sam Example",
+    "body": "Confirm the tile colour.",
+    "resolved": false,
+    "createdAt": 1765700100000,
+    "updatedAt": 1765700100000,
+    "parentId": null,
+    "quote": "tile"
+   }
+  ],
+  "versions": [
+   {
+    "id": "b1-v1",
+    "documentId": "b1",
+    "name": "Bathroom proposal",
+    "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"First draft.\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+    "createdAt": 1765690000000,
+    "source": "manual"
+   }
+  ]
+ },
+ "library": {
+  "businessName": "",
+  "yourName": "",
+  "email": "",
+  "brand": {},
+  "clients": [],
+  "sections": [],
+  "templates": []
+ },
+ "calendar": [
+  {
+   "id": "e9",
+   "title": "Tiling day",
+   "start": "2026-12-20T08:00",
+   "end": "2026-12-20T16:00",
+   "location": "",
+   "notes": "",
+   "allDay": false
+  }
+ ],
+ "brand": {
+  "profiles": [
+   {
+    "id": "bp1",
+    "name": "Example Tiling"
+   }
+  ],
+  "designs": []
+ }
+}
