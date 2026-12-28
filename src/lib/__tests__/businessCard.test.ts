@@ -9,3 +9,4 @@ it('validates custom colours and typefaces and supports the generated Studio log
  const svg=businessCardSvg(d,'back',false,'<svg viewBox="0 0 1000 600"><circle r="20"/></svg>');
  expect(svg).toContain('<circle r="20"/>');expect(svg).toContain('#123456');
 });
+it('lets you put the accent stripe along the top, bottom or left, or leave it off, and runs it into the bleed',()=>{expect(businessCardSvg(DEFAULT_CARD,'front')).toContain('data-kw-stripe="top" x="-3" y="-3" width="91" height="7"');expect(businessCardSvg({...DEFAULT_CARD,stripe:'bottom'},'front')).toContain('data-kw-stripe="bottom"');expect(businessCardSvg({...DEFAULT_CARD,stripe:'left'},'front')).toContain('data-kw-stripe="left"');expect(businessCardSvg({...DEFAULT_CARD,stripe:'none'},'front')).not.toContain('data-kw-stripe');expect(businessCardSvg(DEFAULT_CARD,'back')).not.toContain('data-kw-stripe');expect(normalizeCard({...DEFAULT_CARD,stripe:'diagonal' as never}).stripe).toBe('top');});

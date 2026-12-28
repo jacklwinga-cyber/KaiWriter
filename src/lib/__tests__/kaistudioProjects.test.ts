@@ -124,6 +124,6 @@ describe('Logo designer to KaiStudio', () => {
     expect(badge.artboards[0].children.some((n) => n.name === 'Badge frame')).toBe(true);
     const art = logoToDesign({ ...defaultLogo, artwork: 'data:image/png;base64,iVBORw0KGgo=' });
     const sym = art.artboards[0].children.find((n) => n.name === 'Symbol') as GroupNode;
-    expect(sym.children[0]).toMatchObject({ type: 'image', name: 'Symbol artwork (image)' });
+    expect(sym.children[0]).toMatchObject({ type: 'image', name: 'Your image' });
   });
 });
