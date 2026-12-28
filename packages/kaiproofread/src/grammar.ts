@@ -10,6 +10,7 @@ import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
 import { contextGrammarFindings } from './context.js';
+import { editDistance } from './spelling.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -501,6 +502,70 @@ function webAddressRules(text: string, out: GrammarFinding[] = []): GrammarFindi
   return out;
 }
 
+// ---------------------------------------------------------------- e-mail addresses
+
+/** The big e-mail providers, with the endings each one really uses. */
+const MAIL_PROVIDERS: [string, string[]][] = [
+  ['gmail', ['com']], ['googlemail', ['com', 'co.uk']], ['hotmail', ['com', 'co.uk']], ['outlook', ['com', 'co.uk']],
+  ['yahoo', ['com', 'co.uk']], ['icloud', ['com']], ['btinternet', ['com']], ['virginmedia', ['com']],
+  ['protonmail', ['com']], ['talktalk', ['net']], ['blueyonder', ['co.uk']], ['ntlworld', ['com']],
+];
+/** Real mail domains that sit close to a big provider's name, so they are never "corrected". */
+const REAL_MAIL_NAMES = new Set(['mail', 'email', 'gmx', 'live', 'msn', 'aol', 'me', 'mac', 'sky', 'post', 'fastmail', 'zoho', 'yandex', 'hushmail', 'outlook']);
+/** Endings typed by mistake for ".com". */
+const COM_SLIPS = new Set(['con', 'cmo', 'ocm', 'vom', 'xom', 'comm', 'cpm', 'cim', 'coom', 'cm', 'om']);
+
+/** The corrected domain for a mistyped e-mail domain, or null when it looks right. */
+function fixMailDomain(domain: string): string | null {
+  const lower = domain.toLowerCase().replace(/,/g, '.');
+  const parts = lower.split('.');
+  const name = parts[0], ending = parts.slice(1).join('.');
+  let fixedName = name, fixedEnding = ending;
+  const exact = MAIL_PROVIDERS.find(([n]) => n === name);
+  if (!exact && name.length >= 4 && !REAL_MAIL_NAMES.has(name)) {
+    const close = MAIL_PROVIDERS.filter(([n]) => editDistance(name, n) <= (n.length >= 8 ? 2 : 1) || (n.length >= 5 && editDistance(name, n) === 2 && [...name].sort().join('') === [...n].sort().join('')));
+    if (close.length === 1) fixedName = close[0][0];
+  }
+  const provider = MAIL_PROVIDERS.find(([n]) => n === fixedName);
+  if (COM_SLIPS.has(parts[parts.length - 1]) && (provider ? provider[1].includes('com') : parts.length === 2)) fixedEnding = [...parts.slice(1, -1), 'com'].join('.');
+  if (provider && !provider[1].includes(fixedEnding)) {
+    // "gmail.co" or "hotmail.uk": only put right an ending the provider uses one of.
+    const near = provider[1].find((e) => editDistance(e, fixedEnding) <= 1);
+    if (near) fixedEnding = near;
+  }
+  const fixed = `${fixedName}.${fixedEnding}`;
+  // A comma typed for the full stop ("hotmail,co.uk") is a fix too, even when nothing else changed.
+  return fixed === lower && !domain.includes(',') ? null : fixed;
+}
+
+function emailRules(text: string, out: GrammarFinding[] = []): GrammarFinding[] {
+  for (const m of text.matchAll(/(?<![\w.+-])[\w.+-]+@([\w-]+(?:[.,][\w-]+)+)/gu)) {
+    const domain = m[1].replace(/[.,]+$/, '');
+    const fixed = fixMailDomain(domain);
+    if (!fixed || fixed === domain) continue;
+    const at = (m.index ?? 0) + m[0].indexOf('@') + 1;
+    out.push({
+      rule: 'email-address', kind: 'punctuation', offset: at, length: domain.length, original: domain,
+      message: `This e-mail address looks mistyped. Did you mean “${fixed}”?`, suggestions: [fixed],
+    });
+  }
+  return out;
+}
+
+/** Mistyped e-mail addresses in `text` ("jo@gmial.com"), for fields such as a business card. */
+export function emailAddressFindings(text: string): GrammarFinding[] {
+  return emailRules(text).sort((a, b) => a.offset - b.offset);
+}
+
+/** `text` with every mistyped e-mail address put right, or null when nothing needs fixing. */
+export function fixEmailAddresses(text: string): string | null {
+  const found = emailAddressFindings(text);
+  if (!found.length) return null;
+  let out = text;
+  for (const f of [...found].reverse()) out = out.slice(0, f.offset) + f.suggestions[0] + out.slice(f.offset + f.length);
+  return out;
+}
+
 /** Mistyped web addresses in `text` ("http//:www.…"), for fields outside the document such as a business card. */
 export function webAddressFindings(text: string): GrammarFinding[] {
   return webAddressRules(text).sort((a, b) => a.offset - b.offset);
@@ -527,6 +592,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   sentenceRules(text, out);
   consistencyRules(text, out);
   webAddressRules(text, out);
+  emailRules(text, out);
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);

@@ -19,7 +19,7 @@ export type { GrammarFinding } from './grammar.js';
 export type { ToneGoal, ToneProfile, StyleFinding, StyleKind } from './clarityTone.js';
 export type { ReadabilityStats } from './readability.js';
 export type { EnglishVariant, VariantMatch } from './englishVariants.js';
-export { englishGrammarFindings, webAddressFindings, fixWebAddresses } from './grammar.js';
+export { englishGrammarFindings, webAddressFindings, fixWebAddresses, emailAddressFindings, fixEmailAddresses } from './grammar.js';
 export { sentenceGrammarFindings, tokenize, sentences, type Token, type Tag } from './sentence.js';
 export { contextGrammarFindings } from './context.js';
 export { vocabularyFindings } from './vocabulary.js';

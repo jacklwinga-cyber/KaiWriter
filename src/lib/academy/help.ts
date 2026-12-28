@@ -181,6 +181,7 @@ export interface RuleHelp { name: string; rule: string; necessity: Necessity; le
  */
 const RULE_HELP: [RegExp, Omit<RuleHelp, 'lesson'>][] = [
   [/^(spelling|nonword-form)$/, { name: 'Spelling', rule: 'The word is not in KaiWriter’s dictionary, or is a common misspelling of a word that is. Names and trade words may be correct: add them to your dictionary.', necessity: 'correction' }],
+  [/^email-address$/, { name: 'E-mail addresses', rule: 'The part after the @ looks like a slip in a well-known address, such as “gmial.com” for “gmail.com”, “.con” for “.com”, or a comma for a full stop. Check it before you print or send it.', necessity: 'correction' }],
   [/^web-address$/, { name: 'Web addresses', rule: 'A web address must start exactly “https://” or “http://”, or simply “www.”. A slip such as “http//:” or “wwww.” stops it working when someone types it in, for example from a business card.', necessity: 'correction' }],
   [/^variant-spelling$/, { name: 'UK and US spelling', rule: 'The word is spelled the other country’s way. KaiWriter follows the proofing language of the document.', necessity: 'correction' }],
   [/^(agreement|be-agree|am|third-person-s|plural-subject|there-is-plural|each-of-singular)/, { name: 'Subject and verb agreement', rule: 'The verb must match its subject: one person or thing takes “is”, “has”, “does”; more than one take “are”, “have”, “do”.', necessity: 'correction' }],
