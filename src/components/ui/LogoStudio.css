@@ -11,3 +11,8 @@
 .kw-logo-art[data-kw-has-image]{touch-action:none}
 .kw-logo-image-controls{border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;display:grid;gap:6px;margin:8px 0}
 .kw-logo-image-controls legend{font-weight:600;padding:0 4px}
+
+/* Business card: a mistyped web address and its fix. */
+.kw-card-web-fix { margin: 4px 0 8px; padding: 8px 10px; border-left: 3px solid #b45309; background: #fffbeb; color: #78350f; font-size: 0.85rem; border-radius: 4px; }
+.kw-card-web-fix button { margin-left: 6px; }
+[data-theme="dark"] .kw-card-web-fix { background: #3a2a0a; color: #fde68a; border-color: #f59e0b; }
