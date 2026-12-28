@@ -5,6 +5,9 @@ import { FEATURES, FEATURE_MODULES } from '../academy/featureRegistry';
 import { COURSES, LESSONS, LEVELS } from '../academy/courses';
 import { practiceContent, practiceName } from '../academy/practice';
 import { ESSENTIAL_LESSONS } from '../academy/lessonsEssential';
+import { ADVANCED_LESSONS } from '../academy/lessonsAdvanced';
+import { BRIEF_COURSES } from '../academy/courses';
+import { PROJECTS, defectReport, qaReport } from '../academy/projects';
 import { academyHelpActions, academyGuideUrl } from '../../components/editor/shortcuts/academyHelp';
 import { matchesQuery } from '../../components/editor/shortcuts/tellMeState';
 import { searchAcademy } from '../academy/academySearch';
@@ -31,9 +34,9 @@ describe('KaiAcademy feature registry', () => {
 });
 
 describe('KaiAcademy courses and lessons', () => {
-  it('has the 17 courses across the four levels', () => {
-    expect(COURSES).toHaveLength(17);
-    expect(COURSES.map((c) => c.number)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+  it('has the 22 courses across the four levels', () => {
+    expect(COURSES).toHaveLength(22);
+    expect(COURSES.map((c) => c.number)).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
     for (const c of COURSES) expect(Object.keys(LEVELS).map(Number)).toContain(c.level);
   });
   it('every lesson has the standard structure and teaches only features the app has', () => {
@@ -134,5 +137,50 @@ describe('KaiAcademy contextual help and UI checks', () => {
     const file = resolve(root, 'e2e/academy-ui-checks.json');
     if (process.env.KW_WRITE_ACADEMY_UI) writeFileSync(file, want);
     expect(readFileSync(file, 'utf8')).toBe(want);
+  });
+});
+
+describe('KaiAcademy 1.0 courses, projects and tutorial checks (Phase 10)', () => {
+  it('every course the brief lists is covered by a KaiAcademy course that has guides', () => {
+    expect(BRIEF_COURSES).toHaveLength(20);
+    for (const b of BRIEF_COURSES) {
+      for (const id of b.courses) expect(COURSES.some((c) => c.id === id), `${b.title}: ${id}`).toBe(true);
+      expect(LESSONS.some((l) => b.courses.includes(l.courseId)), b.title).toBe(true);
+    }
+  });
+  it('every new guide that names a control lists it for the browser check', () => {
+    // ks-export names controls inside the KaiStudio export dialog, off-work names none to click.
+    expect(ADVANCED_LESSONS.filter((l) => !l.ui?.length).map((l) => l.id).sort()).toEqual(['ks-export', 'off-work']);
+  });
+  it('the nine projects use real guides, build their practice documents and are each done by a real browser test', () => {
+    expect(PROJECTS).toHaveLength(9);
+    const e2e = readFileSync(resolve(root, 'e2e/real-world.e2e.mjs'), 'utf8');
+    const titles = [...e2e.matchAll(/^test\('([^']+)'/gm)].map((m) => m[1]);
+    for (const p of PROJECTS) {
+      for (const id of p.lessons) expect(LESSONS.some((l) => l.id === id), `${p.id} → ${id}`).toBe(true);
+      expect(p.verifiedBy.length, p.id).toBeGreaterThan(0);
+      for (const t of p.verifiedBy) expect(titles.some((x) => x.startsWith(t)), `${p.id}: no browser test starts “${t}”`).toBe(true);
+      if (p.practice) expect(practiceContent(p.practice), p.id).not.toBeNull();
+    }
+  });
+  it('a problem report says which guide, which version, which step and what happened, so it can be repeated', () => {
+    const r = defectReport({ kind: 'guide', id: 'pdf-smaller', appVersion: '1.0.0 (test)', step: '2. Select Make smaller and save the new copy.', happened: 'Nothing downloaded.' });
+    expect(r).toContain('Guide: Make a PDF smaller and save its pictures (pdf-smaller, guide version 1, checked against KaiWriter 1.0.0');
+    expect(r).toContain('KaiWriter version: 1.0.0 (test)');
+    expect(r).toContain('Step: 2. Select Make smaller and save the new copy.');
+    expect(r).toContain('What should happen: A new, smaller PDF; the original is unchanged.');
+    expect(r).toContain('What happened: Nothing downloaded.');
+    expect(r).toMatch(/Steps in the guide:\n1\. Open the PDF/);
+    expect(defectReport({ kind: 'project', id: 'proj-recover', appVersion: 'x', happened: 'y' })).toContain('Project: Recover an entire workspace (proj-recover)');
+  });
+  it('finds the new guides in ordinary words', () => {
+    expect(searchAcademy('make a pdf smaller').slice(0, 3).map((r) => r.id)).toContain('pdf-smaller');
+    expect(searchAcademy('rehearse my talk').slice(0, 3).map((r) => r.id)).toContain('kp-rehearse');
+    expect(searchAcademy('quotation proposal').slice(0, 3).map((r) => r.id)).toContain('biz-proposal');
+  });
+  it('the tutorial check record in docs is up to date', () => {
+    const file = resolve(root, 'docs/KAIACADEMY_QA.md');
+    if (process.env.KW_WRITE_ACADEMY_UI) writeFileSync(file, qaReport());
+    expect(readFileSync(file, 'utf8')).toBe(qaReport());
   });
 });
