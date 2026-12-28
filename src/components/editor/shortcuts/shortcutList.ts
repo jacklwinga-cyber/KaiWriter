@@ -50,6 +50,7 @@ export const SHORTCUTS: ShortcutInfo[] = [
   { keys: 'Ctrl+G', label: 'Go To (page, heading, table, picture, link)', group: 'Editing' },
 
   { keys: 'Ctrl+Alt+M', label: 'New comment', group: 'Review' },
+  { keys: 'F7', mac: 'F7', label: 'Spelling & Grammar', group: 'Review' },
   { keys: 'Shift+F7', mac: 'Shift+F7', label: 'Thesaurus', group: 'Review' },
 
   { keys: 'Alt+Q', label: 'Tell me what you want to do', group: 'File and view' },

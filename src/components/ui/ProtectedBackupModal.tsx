@@ -47,7 +47,7 @@ export function ProtectedBackupModal({file,onClose,onRestored}:Props) {
    }
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
- return <div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="protected-backup-title">
+ return <div className="kw-overlay"><section className="kw-dialog" role="dialog" aria-modal="true" aria-labelledby="protected-backup-title" data-kw-target="backup.dialog">
  <header><h2 id="protected-backup-title">{restoring?'Restore protected backup':'Export protected backup'}</h2><button disabled={busy} onClick={onClose} aria-label="Close protected backup">×</button></header>
  <p>{restoring?`Unlock ${file?.name}. Restoration creates new copies.`:'Protect this whole workspace with a password: documents and their history, presentations, designs, brand profiles, logos, business details, calendar, fonts, your dictionary and saved signatures. Encryption happens on this device.'}</p>
  {!restoring&&<p className="kw-muted">Not included: {BACKUP_COVERAGE.excluded.join('; ')}.</p>}

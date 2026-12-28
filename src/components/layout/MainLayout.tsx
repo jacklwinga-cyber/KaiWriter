@@ -171,7 +171,7 @@ export function MainLayout({
 
             <span className={styles.compactBrand}>KaiWriter</span>
 
-            <button type="button" className={styles.iconButton} onClick={onUndo} disabled={!canUndo||readOnly} title="Undo (Ctrl+Z)" style={{ opacity: canUndo ? 1 : 0.4 }}>
+            <button type="button" data-kw-target="editor.undo" className={styles.iconButton} onClick={onUndo} disabled={!canUndo||readOnly} title="Undo (Ctrl+Z)" style={{ opacity: canUndo ? 1 : 0.4 }}>
               <Undo size={20} />
             </button>
             <button type="button" className={styles.iconButton} onClick={onRedo} disabled={!canRedo||readOnly} title="Redo (Ctrl+Y)" style={{ opacity: canRedo ? 1 : 0.4 }}>
@@ -186,6 +186,7 @@ export function MainLayout({
               <button
                 type="button"
                 data-kw-tab={tab}
+                data-kw-active={activeTab === tab ? '' : undefined}
                 className={`${styles.tab} ${activeTab === tab && tab !== 'File' ? styles.tabActive : ''}`}
                 style={tab === 'File' ? { backgroundColor: isFileMenuOpen ? 'var(--accent-light)' : 'transparent' } : contextTabs.includes(tab) ? { color: 'var(--accent-primary)', fontWeight: 600 } : {}}
                 onClick={(event) => {

@@ -1,0 +1,120 @@
+/**
+ * KaiAcademy 2.0 (Module 2): guided tutorials that point at the real controls.
+ *
+ * Each step names a control from the target registry and how to tell that the action
+ * really happened. Steps are checked against the application's state (the tables in the
+ * document, its text, the open tab, what is shown on screen), never against clicks alone,
+ * so the keyboard, mouse and touch all count.
+ */
+import { TARGETS, findTarget, type Workspace } from './targets';
+import type { PracticeSpec } from './practice';
+
+export type Expect =
+  | { kind: 'visible'; target: string }
+  | { kind: 'tab'; tab: string }
+  | { kind: 'tableAdded'; cols: number; rows: number }
+  | { kind: 'rowAdded' }
+  | { kind: 'tableRemoved' }
+  | { kind: 'tableRestored' }
+  | { kind: 'textGone'; text: string }
+  | { kind: 'status'; match: string };
+
+export interface TutorialStep {
+  id: string;
+  target: string;
+  title: string;
+  instruction: string;
+  /** How to do it from the keyboard. */
+  keyboard?: string;
+  expect: Expect;
+  /** What to try if it does not work. */
+  recovery: string;
+}
+
+export interface Tutorial {
+  id: string;
+  title: string;
+  /** The written guide it belongs to. */
+  lessonId: string;
+  featureIds: string[];
+  workspace: Workspace;
+  /** A separate practice document to work in. Tutorials without one never change a document. */
+  practice?: PracticeSpec;
+  /** Said before starting, when the tutorial makes something outside a practice document. */
+  note?: string;
+  /** App version the tutorial was checked against. */
+  checkedOn: { version: string; date: string };
+  steps: TutorialStep[];
+}
+
+const CHECKED = { version: '1.0.0', date: '2026-12-28' };
+
+export const TUTORIALS: Tutorial[] = [
+  {
+    id: 'tut-table', title: 'Insert, change, delete and restore a table', lessonId: 'qg-insert-table', featureIds: ['insert-table', 'table-layout', 'delete-table'], workspace: 'document', checkedOn: CHECKED,
+    practice: { lines: ['Practice: a table of materials for a fictional job.', 'Put the table below this line.'] },
+    steps: [
+      { id: 'insert-tab', target: 'editor.tab.Insert', title: 'Open the Insert tab', instruction: 'Select Insert. It holds everything you can add to a document.', keyboard: 'Press Tab until Insert is highlighted, then Enter.', expect: { kind: 'tab', tab: 'Insert' }, recovery: 'The Insert tab is in the row of tabs above the ribbon. On a narrow screen, look under More.' },
+      { id: 'table-button', target: 'editor.insert.table', title: 'Open Table', instruction: 'Select Table to open the table grid.', keyboard: 'Move to Table with Tab and press Enter.', expect: { kind: 'visible', target: 'editor.insert.tableGrid' }, recovery: 'If the grid closes, select Table again.' },
+      { id: 'choose-size', target: 'editor.insert.tableGrid', title: 'Choose 3 columns and 4 rows', instruction: 'Move over the grid until the label says 3 × 4 table, then click. Columns come first.', keyboard: 'Use Tab to move through the squares; the label shows the size. Press Enter on “3 by 4 table”.', expect: { kind: 'tableAdded', cols: 3, rows: 4 }, recovery: 'If you made a different size, press Ctrl+Z (Cmd+Z on a Mac) and try again.' },
+      { id: 'layout-tab', target: 'editor.tab.Table Layout', title: 'Open Table Layout', instruction: 'With the cursor in the table, the Table Design and Table Layout tabs appear. Select Table Layout.', expect: { kind: 'tab', tab: 'Table Layout' }, recovery: 'Click inside any cell of the table first, so the table tabs appear.' },
+      { id: 'add-row', target: 'editor.table.insertRowBelow', title: 'Add a row', instruction: 'Select Insert Below to add a row under the row the cursor is in.', expect: { kind: 'rowAdded' }, recovery: 'Click in a cell of the table, then select Insert Below again.' },
+      { id: 'open-delete', target: 'editor.table.delete', title: 'Open Delete', instruction: 'Select Delete to see what can be deleted.', expect: { kind: 'visible', target: 'editor.table.deleteTable' }, recovery: 'Delete is on the Table Layout tab, next to the row and column buttons.' },
+      { id: 'delete-table', target: 'editor.table.deleteTable', title: 'Delete the table', instruction: 'Select Delete Table. It is only a practice document, and the next step brings it back.', expect: { kind: 'tableRemoved' }, recovery: 'Click in the table, then open Delete again.' },
+      { id: 'undo', target: 'editor.undo', title: 'Bring it back with Undo', instruction: 'Select Undo to put the table back.', keyboard: 'Press Ctrl+Z (Cmd+Z on a Mac).', expect: { kind: 'tableRestored' }, recovery: 'Undo is the curved arrow at the top left.' },
+    ],
+  },
+  {
+    id: 'tut-proofread', title: 'Fix a spelling mistake and check a whole document', lessonId: 'pr-spelling', featureIds: ['spelling-grammar'], workspace: 'document', checkedOn: CHECKED,
+    practice: { lines: ['Thank you for your letter. We will recieve the materials on Monday.', 'Please let us know if the dates suit you.'] },
+    steps: [
+      { id: 'click-word', target: 'editor.page', title: 'Click the underlined word', instruction: '“recieve” is underlined in red. Click it to see suggestions. Checking happens on this device.', expect: { kind: 'visible', target: 'proofread.suggestion' }, recovery: 'Wait a moment for the underline to appear, then click on the word itself.' },
+      { id: 'accept', target: 'proofread.suggestion', title: 'Accept the correction', instruction: 'Select “receive” to correct the word.', expect: { kind: 'textGone', text: 'recieve' }, recovery: 'If the card closed, click the word again.' },
+      { id: 'review-tab', target: 'editor.tab.Review', title: 'Open the Review tab', instruction: 'To check a whole document, select Review.', expect: { kind: 'tab', tab: 'Review' }, recovery: 'Review is in the row of tabs above the ribbon.' },
+      { id: 'check-all', target: 'proofread.check', title: 'Check the whole document', instruction: 'Select Spelling & Grammar. A pane lists anything else to look at.', keyboard: 'Click in the document, then press F7.', expect: { kind: 'visible', target: 'proofread.pane' }, recovery: 'Spelling & Grammar is the first button on the Review tab.' },
+    ],
+  },
+  {
+    id: 'tut-backup', title: 'Make a protected backup of your workspace', lessonId: 'gs-backup', featureIds: ['backups'], workspace: 'dashboard', checkedOn: CHECKED,
+    note: 'This saves a real backup file of your workspace to your device. It does not change or remove anything.',
+    steps: [
+      { id: 'settings', target: 'dashboard.settings', title: 'Open Settings', instruction: 'Select Settings in the side panel.', expect: { kind: 'visible', target: 'backup.workspace.export' }, recovery: 'Settings is near the bottom of the side panel. If the panel is hidden, open it first.' },
+      { id: 'export', target: 'backup.workspace.export', title: 'Choose Export protected backup', instruction: 'Under Workspace & backups, select Export protected backup.', expect: { kind: 'visible', target: 'backup.dialog' }, recovery: 'Scroll down in Settings to Workspace & backups.' },
+      { id: 'save', target: 'backup.dialog', title: 'Set a password and save', instruction: 'Type a password twice, tick that you understand it cannot be recovered, then save. Keep the password somewhere safe, apart from the file.', expect: { kind: 'status', match: 'Encrypted backup verified' }, recovery: 'Both passwords must match and the box must be ticked before you can save.' },
+    ],
+  },
+];
+
+export const tutorialById = (id: string) => TUTORIALS.find((t) => t.id === id);
+export const tutorialsForLesson = (lessonId: string) => TUTORIALS.filter((t) => t.lessonId === lessonId);
+
+/** What a step's check looks at: read from the screen and the document, not from clicks. */
+export interface Snapshot { tables: { rows: number; cols: number }[]; text: string; tab: string | null; visible: string[]; status: string }
+
+export function takeSnapshot(doc: Document = document): Snapshot {
+  const ed = doc.querySelector<HTMLElement>('[data-lexical-editor="true"]');
+  const tables = ed ? [...ed.querySelectorAll('table')].map((t) => ({ rows: t.rows.length, cols: Math.max(0, ...[...t.rows].map((r) => r.cells.length)) })) : [];
+  return {
+    tables,
+    text: ed?.textContent ?? '',
+    tab: doc.querySelector<HTMLElement>('button[data-kw-tab][data-kw-active]')?.dataset.kwTab ?? null,
+    visible: TARGETS.filter((t) => findTarget(t.id, doc)).map((t) => t.id),
+    status: [...doc.querySelectorAll('[role="status"]')].map((e) => e.textContent ?? '').join('\n'),
+  };
+}
+
+const total = (s: Snapshot) => s.tables.reduce((n, t) => n + t.rows, 0);
+
+/** Whether the step's action really happened, comparing the screen now with when the step began. */
+export function stepDone(e: Expect, before: Snapshot, now: Snapshot): boolean {
+  switch (e.kind) {
+    case 'visible': return now.visible.includes(e.target);
+    case 'tab': return now.tab === e.tab;
+    case 'tableAdded': return now.tables.length > before.tables.length && now.tables.some((t) => t.cols === e.cols && t.rows === e.rows);
+    case 'rowAdded': return now.tables.length === before.tables.length && total(now) > total(before);
+    case 'tableRemoved': return now.tables.length < before.tables.length;
+    case 'tableRestored': return now.tables.length > before.tables.length;
+    case 'textGone': return before.text.includes(e.text) ? !now.text.includes(e.text) : false;
+    case 'status': return now.status.includes(e.match);
+  }
+}

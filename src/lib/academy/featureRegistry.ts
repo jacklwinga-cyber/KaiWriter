@@ -162,7 +162,7 @@ export const FEATURES: Feature[] = [
 
   // KaiAcademy itself
   { id: 'kaiacademy', name: 'KaiAcademy learning centre', module: 'Shortcuts', status: 'experimental', where: 'Dashboard ▸ side panel ▸ KaiAcademy', summary: 'Courses, guides, projects, search, bookmarks, your learning history and feature health in one place.', keywords: 'help learn tutorial training course bookmark history progress', offline: true, tests: [L + 'kaiacademy.test.ts', L + 'kaiacademyFoundation.test.ts', E], limits: 'Guided tutorials inside the app, Help on each tool, learning paths, assessments and the AI tutor are still to come.' },
-  { id: 'academy-guided', name: 'Guided tutorials inside the app', module: 'Shortcuts', status: 'planned', where: 'Not in the app yet', summary: 'Highlights the real controls and checks each step as you practise.', keywords: 'interactive tutorial walkthrough', offline: true, tests: [], limits: 'KaiAcademy Milestone 2.' },
+  { id: 'academy-guided', name: 'Guided tutorials inside the app', module: 'Shortcuts', status: 'experimental', where: 'KaiAcademy ▸ Learn ▸ Guided tutorials, or Guide me in the app on a guide', summary: 'Highlights the real controls and checks each step as you practise, in a separate practice document.', keywords: 'interactive tutorial walkthrough guide me show me', offline: true, tests: [L + 'kaiacademyTutorials.test.ts', E], limits: 'Three tutorials so far: tables, spelling and grammar, and backups. More come with later milestones.' },
 ];
 
 export const featureById = (id: string): Feature | undefined => FEATURES.find((f) => f.id === id);

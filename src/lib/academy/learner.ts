@@ -17,7 +17,9 @@ export interface LearnPrefs {
   length: LearnLength;
 }
 export interface HistoryEntry { lesson: string; at: number; event: 'opened' | 'finished' }
-export interface Learner { bookmarks: string[]; history: HistoryEntry[]; prefs: LearnPrefs }
+/** A guided tutorial's last run: steps carried out, steps skipped, and whether every step was carried out. */
+export interface TutorialRun { at: number; done: number; skipped: number; total: number; completed: boolean }
+export interface Learner { bookmarks: string[]; history: HistoryEntry[]; prefs: LearnPrefs; tutorials: Record<string, TutorialRun> }
 
 export const DEFAULT_PREFS: LearnPrefs = { style: 'reading', length: 'any' };
 export const HISTORY_LIMIT = 200;
@@ -37,7 +39,16 @@ export function cleanLearner(v: unknown): Learner {
     style: p.style === 'practice' ? 'practice' : 'reading',
     length: p.length === 'short' || p.length === 'comprehensive' ? p.length : 'any',
   };
-  return { bookmarks, history, prefs };
+  const tutorials: Record<string, TutorialRun> = {};
+  if (o.tutorials && typeof o.tutorials === 'object' && !Array.isArray(o.tutorials)) {
+    for (const [id, r] of Object.entries(o.tutorials as Record<string, unknown>).slice(0, 200)) {
+      const x = r as Partial<TutorialRun> | null;
+      const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+      if (/^tut-[a-z0-9-]{1,60}$/.test(id) && x && n(x.at) !== null && n(x.done) !== null && n(x.skipped) !== null && n(x.total) !== null)
+        tutorials[id] = { at: x.at!, done: x.done!, skipped: x.skipped!, total: x.total!, completed: x.done === x.total && x.skipped === 0 };
+    }
+  }
+  return { bookmarks, history, prefs, tutorials };
 }
 
 export function readLearner(scope = getStorageOwner()): Learner {
@@ -65,6 +76,13 @@ export function recordHistory(lesson: string, event: HistoryEntry['event'], at =
   return write(l);
 }
 
+/** Records how a guided tutorial ended. "Completed" only when every step was carried out, none skipped. */
+export function recordTutorial(id: string, done: number, skipped: number, total: number, at = Date.now()): Learner {
+  const l = readLearner();
+  l.tutorials = cleanLearner({ tutorials: { ...l.tutorials, [id]: { at, done, skipped, total } } }).tutorials;
+  return write(l);
+}
+
 export function clearHistory(): Learner { const l = readLearner(); l.history = []; return write(l); }
 
 export function savePrefs(prefs: Partial<LearnPrefs>): Learner {
@@ -82,5 +100,7 @@ export function mergeLearner(mine: unknown, restored: unknown): Learner {
   const seen = new Set<string>();
   const history = [...a.history, ...b.history].sort((x, y) => y.at - x.at).filter((h) => { const k = `${h.lesson}|${h.at}|${h.event}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, HISTORY_LIMIT);
   const hasPrefs = !!mine && typeof mine === 'object' && 'prefs' in (mine as object);
-  return { bookmarks: [...new Set([...a.bookmarks, ...b.bookmarks])], history, prefs: hasPrefs ? a.prefs : b.prefs };
+  const tutorials = { ...b.tutorials };
+  for (const [id, r] of Object.entries(a.tutorials)) if (!tutorials[id] || tutorials[id].at < r.at) tutorials[id] = r;
+  return { bookmarks: [...new Set([...a.bookmarks, ...b.bookmarks])], history, prefs: hasPrefs ? a.prefs : b.prefs, tutorials };
 }
