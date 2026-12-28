@@ -3,6 +3,16 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.8.0
+- Expand seven original professional reference packs to 308 terms (44 each), with regenerated
+  audited evidence: 111 exact OEWN lookup keys, 91 catalog keys, 79 in both, 185 in neither.
+- Add context-supported prefix references using two distinct phrase signals and a clear score
+  margin; abstain on ambiguity, repetition, protected literals or insufficient evidence.
+- Add authenticated local /v1/professional/context; no provider calls or automatic replacements.
+- Export a versioned portable professional JSON resource and shared context fixtures for native
+  consumers. KaiWriter's Thesaurus labels supported reference matches separately from synonyms.
+- Existing spelling acceptance, prior rules and catalogue data remain unchanged.
+
 ## 1.7.0
 - Add seven bundled, offline professional reference packs (238 original curated terms and phrases).
   Construction, plumbing/heating, electrical, engineering, business/finance, software and academia.

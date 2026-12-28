@@ -1,6 +1,6 @@
 {
   "name": "@kainoter/kaiproofread",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Offline English proofreading: grammar, confused words, UK/US spelling, clarity, tone and readability. No network, no dependencies.",
   "type": "module",
   "license": "UNLICENSED",
@@ -26,6 +26,7 @@
     "test:api": "npm run build && node --test server/service.test.mjs",
     "semantic:install": "node scripts/install-semantic-pack.mjs",
     "test:semantic": "npm run build && node --test server/oewn-pack.test.mjs",
-    "professional:audit": "npm run build && node scripts/audit-professional.mjs"
+    "professional:audit": "npm run build && node scripts/audit-professional.mjs",
+    "professional:export": "npm run build && node scripts/export-professional.mjs"
   }
 }

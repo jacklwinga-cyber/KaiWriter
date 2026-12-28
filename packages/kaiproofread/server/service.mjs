@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms } from '../dist/index.js';
+import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -13,7 +13,7 @@ const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
 const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
 const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions', '/v1/lexicon']);
 const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict', '/v1/next']);
-const PROFESSIONAL_ROUTES = new Set(['/v1/professional/lookup','/v1/professional/search','/v1/professional/analyse']);
+const PROFESSIONAL_ROUTES = new Set(['/v1/professional/lookup','/v1/professional/search','/v1/professional/analyse','/v1/professional/context']);
 const PROFESSIONAL_INFO = professionalInfo();
 const PACK_IDS = new Set(PROFESSIONAL_INFO.packs.map(p=>p.id));
 const TONES = new Set(TONE_GOALS.map(x => x.id));
@@ -68,8 +68,9 @@ function validateSemantic(body) {
 
 function validateProfessional(body, path) {
   const analyse = path === '/v1/professional/analyse', search = path === '/v1/professional/search';
-  const key = analyse ? 'text' : search ? 'prefix' : 'term';
-  const fields = [key,'pack','language',...(analyse || search ? ['limit'] : [])];
+  const context = path === '/v1/professional/context';
+  const key = analyse ? 'text' : search || context ? 'prefix' : 'term';
+  const fields = [key,'pack','language',...(analyse || search || context ? ['limit'] : []),...(context ? ['context'] : [])];
   if (!isObject(body) || Object.keys(body).some(k=>!fields.includes(k)) || typeof body[key] !== 'string') fail(400,'invalid_professional_request');
   if (analyse) {
     if (body.text.length > LIMITS.textUtf16) fail(413,'text_too_large');
@@ -78,6 +79,7 @@ function validateProfessional(body, path) {
   if (owns(body,'pack') && !PACK_IDS.has(body.pack)) fail(400,'invalid_pack');
   if (owns(body,'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
   if (owns(body,'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > (analyse ? 200 : 50))) fail(400,'invalid_limit');
+  if (context && (typeof body.context !== 'string' || body.context.length > 2000 || body.prefix.trim().length < 2)) fail(400,'invalid_context');
   if (search && !body.pack && body.prefix.trim().length < 2) fail(400,'invalid_prefix');
   return key;
 }
@@ -153,10 +155,11 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       const body = await readJson(req);
       if (PROFESSIONAL_ROUTES.has(path)) {
         const key = validateProfessional(body,path);
-        meter(body[key].length);
+        meter(body[key].length + (body.context?.length ?? 0));
         const options = {pack:body.pack,language:body.language,limit:body.limit};
         const envelope = {engine:'kaiproofread@'+ENGINE_VERSION,mode:'curated-reference-only'};
         if (key === 'text') return respond(res,200,{...envelope,matches:findProfessionalTerms(body.text,options)});
+        if (path === '/v1/professional/context') return respond(res,200,{...envelope,...contextualProfessional(body.prefix,body.context,options)});
         if (key === 'prefix') return respond(res,200,{...envelope,entries:searchProfessional(body.prefix,options)});
         const entries = lookupProfessional(body.term,options);
         if (!entries.length) return respond(res,404,{error:'term_not_found'});

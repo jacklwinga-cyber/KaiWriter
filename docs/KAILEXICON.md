@@ -229,3 +229,27 @@ work. These are writing aids, not technical, safety, financial, legal or complia
 Next: expand tested domain coverage based on real user documents (with consent); introduce a
 native reference lookup UI with parity tests; assess licensed display-only dictionary connectors
 only where offline coverage is insufficient. No commercial source is enabled by default.
+
+
+## KaiLexicon Professional Intelligence (1.8)
+
+All seven packs increase from 34 to 44 references, totalling 308 unique terms and phrases.
+Reproducible audit: 111 exact OEWN 2025 keys, 91 existing catalog keys, 79 in both,
+185 in neither. Original glosses and exact source-key evidence remain separate.
+New topics include method statements, hot water cylinders, fault current, dimensional
+accuracy, progress payments, release candidates and research design.
+
+Context-supported prefix suggestions use distinct matched lexical entries. Each distinct
+term contributes one point, plus one for a multiword term. The leading pack must have
+at least two multiword signals and a lead of two points; terms beginning with the input
+prefix are excluded. Protected data is excluded. If evidence is insufficient, abstain.
+An explicit selected pack takes precedence. This is conservative heuristic evidence,
+not learned intent detection or a verified professional writing standard.
+
+The deterministic portable JSON pack (`packages/kaiproofread/rules/professional-lexicon.json`)
+contains original glosses and source flags. The adjacent fixture file supplies cross-platform
+context examples and abstention cases. Neither contains upstream dictionary definitions or
+the full WordNet pack. The existing dictionary and native language pack are not enlarged
+or reclassified. Native integration is separately reviewable; iOS build and simulator
+verification are release gates, not implied by web SDK tests. No external provider,
+paid allowance or runtime network connection is required for these references.

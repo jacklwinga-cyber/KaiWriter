@@ -1,0 +1,13 @@
+[
+  {"prefix":"heat","context":"The combi boiler and expansion vessel need inspection.","mode":"context-supported","pack":"plumbing","evidence":["combi boiler","expansion vessel"],"terms":["heat exchanger"]},
+  {"prefix":"cir","context":"The consumer unit and socket outlet are listed.","mode":"context-supported","pack":"electrical","evidence":["consumer unit","socket outlet"],"terms":["circuit breaker","circuit schedule"]},
+  {"prefix":"pay","context":"The pro forma invoice and credit note are ready.","mode":"context-supported","pack":"business","evidence":["credit note","pro forma invoice"],"terms":["payment schedule","payment terms"]},
+  {"prefix":"hot","context":"The flow temperature and return temperature were recorded.","mode":"context-supported","pack":"plumbing","evidence":["flow temperature","return temperature"],"terms":["hot water cylinder"]},
+  {"prefix":"heat","context":"combi boiler combi boiler combi boiler","mode":"insufficient-context","pack":null,"evidence":[],"terms":[]},
+  {"prefix":"heat","context":"combi boiler and expansion vessel. consumer unit and socket outlet.","mode":"insufficient-context","pack":null,"evidence":[],"terms":[]},
+  {"prefix":"heat","context":"`combi boiler` and `expansion vessel`","mode":"insufficient-context","pack":null,"evidence":[],"terms":[]},
+  {"prefix":"hea","context":"invoice invoice torque schema","mode":"insufficient-context","pack":null,"evidence":[],"terms":[]},
+  {"prefix":"galv","context":"","requestedPack":"engineering","language":"en-GB","mode":"explicit-pack","pack":"engineering","evidence":[],"terms":["galvanising"]},
+  {"prefix":"galv","context":"","requestedPack":"engineering","language":"en-US","mode":"explicit-pack","pack":"engineering","evidence":[],"terms":["galvanizing"]},
+  {"prefix":"heat","context":"The `combi boiler and expansion vessel","mode":"insufficient-context","pack":null,"evidence":[],"terms":[]}
+]

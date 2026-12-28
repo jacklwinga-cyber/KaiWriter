@@ -118,3 +118,44 @@ export function findProfessionalTerms(text: string, options: ProfessionalOptions
   }
   return results;
 }
+
+export interface ProfessionalContextResult {
+  mode: 'explicit-pack' | 'context-supported' | 'insufficient-context';
+  pack: ProfessionalPackId | null;
+  evidence: string[];
+  entries: ProfessionalEntry[];
+}
+/** Explicit reference suggestions only. Require two distinct multiword signals and
+ * a clear lead over other domains; repetition, isolated common words and literals
+ * cannot establish a domain. Never silently enable a pack or change spelling. */
+export function contextualProfessional(prefix: string, context: string, options: ProfessionalOptions = {}): ProfessionalContextResult {
+  const limit = validate(options, 50, 8);
+  const key = normaliseSemanticWord(prefix);
+  const none: ProfessionalContextResult = {mode:'insufficient-context',pack:null,evidence:[],entries:[]};
+  if (context.length > 2_000 || !key || key.length < 2) return none;
+  if (options.pack) return {mode:'explicit-pack',pack:options.pack,evidence:[],entries:searchProfessional(key,{...options,limit})};
+  const observed = new Map<ProfessionalPackId, Set<string>>();
+  for (const match of findProfessionalTerms(context,{language:options.language,limit:200})) {
+    for (const entry of match.entries) {
+      const term = entry.term.toLowerCase();
+      if (term.startsWith(key)) continue;
+      const seen = observed.get(entry.pack) ?? new Set<string>();
+      seen.add(term);
+      observed.set(entry.pack,seen);
+    }
+  }
+  const scores = [...observed].map(([pack,terms]) => {
+    const phrases = [...terms].filter(t=>t.includes(' ')).length;
+    return {pack,terms,phrases,score:terms.size+phrases};
+  }).sort((a,b)=>b.score-a.score || compare(a.pack,b.pack));
+  const first = scores[0];
+  if (!first || first.phrases < 2 || first.score-(scores[1]?.score ?? 0) < 2) return none;
+  return {mode:'context-supported',pack:first.pack,evidence:[...first.terms].sort(compare),
+    entries:searchProfessional(key,{...options,pack:first.pack,limit})};
+}
+
+/** Portable, versioned data-only pack; all consumers retain original gloss/evidence labels. */
+export function exportProfessionalPack() {
+  return {format:'kaiproofread-professional' as const,schema:1,info:professionalInfo(),
+    entries:ordered.flatMap(key=>byTerm.get(key)!.map(copy))};
+}
