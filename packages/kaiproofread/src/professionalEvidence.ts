@@ -179,6 +179,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "balancing valve": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "baseboard": {
     "oewnExactSenses": 1,
     "catalogSources": [
@@ -234,6 +239,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "build pipeline": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "busbar": {
     "oewnExactSenses": 1,
     "catalogSources": [
@@ -243,6 +253,16 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "dictionaryLanguages": []
   },
   "cable gland": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "cable rating": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "cable tray": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -362,6 +382,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "cold water supply": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "combi boiler": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -475,6 +500,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "cost estimate": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "coupling": {
     "oewnExactSenses": 3,
     "catalogSources": [
@@ -515,6 +545,16 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "data collection": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "data validation": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "database migration": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -536,6 +576,16 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     ]
   },
   "debit note": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "defects liability period": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "delivery note": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -580,7 +630,27 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "descriptive statistics": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "design load": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "dimensional accuracy": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "distribution board": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "distribution circuit": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -635,6 +705,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "earth fault": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "earthing": {
     "oewnExactSenses": 1,
     "catalogSources": [
@@ -665,6 +740,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "electrical installation": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "encryption": {
     "oewnExactSenses": 1,
     "catalogSources": [
@@ -685,6 +765,16 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "error handling": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "exclusion criteria": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "expansion joint": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -692,6 +782,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
   },
   "expansion vessel": {
     "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "factor of safety": {
+    "oewnExactSenses": 1,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
@@ -730,7 +825,27 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "fault current": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "feature flag": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "final account": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "finite element analysis": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "fire stopping": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -755,8 +870,18 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "floor level": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "flow rate": {
     "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "flow temperature": {
+    "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
@@ -781,6 +906,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "scowl2016",
       "esdb"
     ],
+    "dictionaryLanguages": []
+  },
+  "fracture toughness": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
     "dictionaryLanguages": []
   },
   "galvanising": {
@@ -832,6 +962,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "handover certificate": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "hardness": {
     "oewnExactSenses": 5,
     "catalogSources": [
@@ -862,6 +997,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "hot water cylinder": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "hypothesis": {
     "oewnExactSenses": 3,
     "catalogSources": [
@@ -889,6 +1029,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "inclusion criteria": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "independent variable": {
     "oewnExactSenses": 1,
     "catalogSources": [],
@@ -908,6 +1053,21 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-GB",
       "en-US"
     ]
+  },
+  "inferential statistics": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "informed consent": {
+    "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "inspection report": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
   },
   "insulation resistance": {
     "oewnExactSenses": 0,
@@ -972,6 +1132,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "labour cost": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "late payment": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -991,6 +1156,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-GB",
       "en-US"
     ]
+  },
+  "leak detection": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
   },
   "liability": {
     "oewnExactSenses": 3,
@@ -1066,12 +1236,47 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "material cost": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "material specification": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "material takeoff": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "measurement bias": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "measurement uncertainty": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "memory footprint": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "meta-analysis": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "meter tails": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "method statement": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1106,8 +1311,23 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "moisture content": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "net profit": {
     "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "neutral conductor": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "non-destructive testing": {
+    "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
@@ -1124,6 +1344,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     ],
     "dictionaryLanguages": []
   },
+  "offline mode": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "offline-first": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -1135,6 +1360,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "dictionaryLanguages": []
   },
   "operational definition": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "outstanding balance": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1168,6 +1398,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "payment schedule": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "payment terms": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -1175,6 +1410,16 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
   },
   "peer review": {
     "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "phase conductor": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "pipe insulation": {
+    "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
@@ -1237,6 +1482,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "pressure gauge": {
+    "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "pressure relief valve": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -1247,7 +1497,17 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "primary circuit": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "pro forma invoice": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "process control": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1272,7 +1532,17 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "progress payment": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "protective conductor": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "protective device": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1442,6 +1712,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "release candidate": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "reliability": {
     "oewnExactSenses": 1,
     "catalogSources": [
@@ -1496,12 +1771,32 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     ],
     "dictionaryLanguages": []
   },
+  "request payload": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "research design": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "research ethics": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "research question": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
   },
   "residual current device": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "response payload": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1521,7 +1816,17 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "return temperature": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "ring final circuit": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "risk assessment": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1601,6 +1906,21 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "secondary circuit": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "sensitivity analysis": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "service endpoint": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "shear stress": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -1612,6 +1932,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "dictionaryLanguages": []
   },
   "single phase": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "site inspection": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1674,6 +1999,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "catalogSources": [],
     "dictionaryLanguages": []
   },
+  "statement of account": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "statistical significance": {
     "oewnExactSenses": 0,
     "catalogSources": [],
@@ -1699,7 +2029,17 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-US"
     ]
   },
+  "strain gauge": {
+    "oewnExactSenses": 1,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
   "stress concentration": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "structural opening": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1768,6 +2108,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
     "dictionaryLanguages": []
   },
   "thermal bridge": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
+  },
+  "thermal expansion": {
     "oewnExactSenses": 0,
     "catalogSources": [],
     "dictionaryLanguages": []
@@ -1930,6 +2275,11 @@ export const PROFESSIONAL_EVIDENCE: Record<string, ProfessionalEvidence> = {
       "en-GB",
       "en-US"
     ]
+  },
+  "unit price": {
+    "oewnExactSenses": 0,
+    "catalogSources": [],
+    "dictionaryLanguages": []
   },
   "unit test": {
     "oewnExactSenses": 0,

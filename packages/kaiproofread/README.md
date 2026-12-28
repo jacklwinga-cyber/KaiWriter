@@ -121,7 +121,7 @@ Use `listProfessionalPacks()`, `lookupProfessional('consumer unit')`,
 ranges; they identify lexical occurrences, not confirmed word senses. Prefix search
 does not guess misspellings. A selected pack can be browsed with an empty prefix.
 Optional en-GB/en-US filters include shared terms and the requested regional label.
-All 238 reference glosses are original, bundled and available without the installed
+All 308 reference glosses are original, bundled and available without the installed
 semantic pack, a network connection or a provider account. Exact key evidence was audited
 against the pinned OEWN and existing catalog and is not evidence of regulatory validation.
 No entry changes spellchecker acceptance or performs automated text replacements.
@@ -131,6 +131,25 @@ To regenerate or check evidence with the verified installed pack:
 
 Remove --check to generate. Commit resulting evidence with seed changes.
 See docs/KAILEXICON.md for coverage, provenance and limitations.
+
+## Professional intelligence (1.8)
+
+The 308 entries include 70 new curated technical and business phrases. Use
+`contextualProfessional('heat', 'combi boiler and expansion vessel')` to obtain
+plumbing prefix references with explicit lexical evidence. Context is bounded to 2,000 UTF-16
+units, a prefix must be at least two characters, at least two distinct multiword signals must
+support a domain and the winning score must lead alternatives by at least two points.
+Repeated terms and protected code/URLs/emails do not establish context. Explicit pack selection
+is also supported. The result is reference-only; no confidence percentage, neural inference or
+silent pack activation.
+
+`npm --prefix packages/kaiproofread run professional:export -- --check` verifies the
+deterministic `rules/professional-lexicon.json` data-only bundle against the SDK;
+remove --check to regenerate after auditing evidence. The adjacent
+`professional-context-fixtures.json` captures shared cross-platform expected cases.
+Native integration must copy both files exactly and verify hashes; the existing spelling engine
+and native language pack are independent. Importing this reference data is not a full native
+port of all 1.5–1.8 proofreading/semantic features.
 
 A loopback-only service is available from the KaiWriter checkout:
 

@@ -1,18 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findProfessionalTerms, listProfessionalPacks, lookupProfessional, professionalInfo, searchProfessional, proofread } from '../src/index';
+import { findProfessionalTerms, listProfessionalPacks, lookupProfessional, professionalInfo, searchProfessional, proofread, contextualProfessional, exportProfessionalPack, ENGINE_VERSION } from '../src/index';
 import { PROFESSIONAL_EVIDENCE } from '../src/professionalEvidence';
 import { PROFESSIONAL_SEEDS } from '../src/professionalSeeds';
 
 describe('professional reference lexicon', () => {
   it('reports unique terms and reproducible source evidence without implying new spelling words', () => {
     const info = professionalInfo();
-    expect(info.uniqueTerms).toBe(238);
-    expect(info.entries).toBe(238);
-    expect(info.exactOpenWordNet).toBe(107);
+    expect(info.uniqueTerms).toBe(308);
+    expect(info.entries).toBe(308);
+    expect(info.exactOpenWordNet).toBe(111);
     expect(info.catalogBacked).toBe(91);
     expect(info.autoAcceptsSpelling).toBe(false);
     expect(info.packs).toHaveLength(7);
-    expect(info.packs.every(p=>p.terms===34)).toBe(true);
+    expect(info.packs.every(p=>p.terms===44)).toBe(true);
     const seeds = Object.values(PROFESSIONAL_SEEDS).flat().map(s=>s[0].toLowerCase()).sort();
     expect(Object.keys(PROFESSIONAL_EVIDENCE).sort()).toEqual(seeds);
     expect(listProfessionalPacks().reduce((n,p)=>n+p.terms,0)).toBe(info.entries);
@@ -29,7 +30,7 @@ describe('professional reference lexicon', () => {
     expect(lookupProfessional('consumer unit', {language:'en-GB'})).toHaveLength(1);
   });
   it('browses each pack and searches prefixes with explicit dialect filters', () => {
-    expect(searchProfessional('',{pack:'construction',limit:50})).toHaveLength(34);
+    expect(searchProfessional('',{pack:'construction',limit:50})).toHaveLength(44);
     expect(searchProfessional('galv',{language:'en-GB'}).map(e=>e.term)).toEqual(['galvanising']);
     expect(searchProfessional('galv',{language:'en-US'}).map(e=>e.term)).toEqual(['galvanizing']);
     expect(searchProfessional('con',{pack:'electrical',limit:2})).toHaveLength(2);
@@ -58,5 +59,26 @@ describe('professional reference lexicon', () => {
     expect(findProfessionalTerms(text).map(x=>x.original)).toEqual(['invoice']);
     expect(proofread(text)).toEqual(before);
     expect(before.findings.some(f=>f.original==='of')).toBe(true);
+  });
+});
+
+type Fixture = {prefix:string;context:string;requestedPack?: import('../src/index').ProfessionalPackId;language?: 'en-GB'|'en-US';mode:string;pack:string|null;evidence:string[];terms:string[]};
+const fixtures = JSON.parse(readFileSync(new URL('../rules/professional-context-fixtures.json',import.meta.url),'utf8')) as Fixture[];
+describe('professional 1.8 context and portable data',()=>{
+  it.each(fixtures)('shares deterministic native parity fixture: $prefix / $mode', fixture=>{
+    const r = contextualProfessional(fixture.prefix,fixture.context,{pack:fixture.requestedPack,language:fixture.language});
+    expect(r.mode).toBe(fixture.mode);
+    expect(r.pack).toBe(fixture.pack);
+    expect(r.evidence).toEqual(fixture.evidence);
+    expect(r.entries.map(e=>e.term)).toEqual(fixture.terms);
+  });
+  it('abstains from excessive context and invalid prefixes',()=>{
+    expect(contextualProfessional('heat','x'.repeat(2001)).mode).toBe('insufficient-context');
+    expect(contextualProfessional('h','combi boiler and expansion vessel').entries).toEqual([]);
+    expect(contextualProfessional('heat','combi boiler and expansion vessel',{language:'en-US'}).mode).toBe('insufficient-context');
+  });
+  it('exports a reproducible versioned data-only pack',()=>{
+    const portable = JSON.parse(readFileSync(new URL('../rules/professional-lexicon.json',import.meta.url),'utf8'));
+    expect(portable).toEqual({...exportProfessionalPack(),engine:ENGINE_VERSION});
   });
 });

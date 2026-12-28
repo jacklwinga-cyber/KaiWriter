@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.7.0)
+# KaiProofread API: local reference implementation (1.8.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -42,6 +42,7 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/professional/lookup | Exact word/phrase reference |
 | POST | /v1/professional/search | Prefix search or explicit pack browsing |
 | POST | /v1/professional/analyse | Read-only lexical matches with original UTF-16 ranges |
+| POST | /v1/professional/context | Context-supported prefix references or explicit abstention |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
@@ -97,6 +98,19 @@ mode; lexical matches are not judgments of correct word choice. Analyse returns
 offset, length, original substring and entry list for each match. None of these
 routes modifies text, retains documents, approves spelling or calls a provider.
 All work even when the optional OEWN pack is not installed. See docs/KAILEXICON.md.
+
+### Professional context (1.8)
+
+POST /v1/professional/context with
+{"prefix":"heat","context":"The combi boiler and expansion vessel need inspection.","language":"en-GB","limit":8}.
+Returns `mode` (context-supported, explicit-pack, insufficient-context), nullable `pack`,
+exact `evidence` terms and read-only `entries`. Optional explicit pack is supported;
+prefix must be 2–80 characters with valid English term syntax, context a string of
+at most 2,000 UTF-16 units, limit 1–50 (default 8). Context and prefix are metered
+under the existing authenticated local quota. Evidence is deterministic and may
+abstain; no text is sent to external providers, retained or changed. A context
+match does not guarantee a semantically appropriate wording. The complete pack
+now contains 308 original curated references in seven domains.
 
 ### Semantic dictionary (1.6)
 

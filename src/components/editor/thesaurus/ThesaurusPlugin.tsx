@@ -8,7 +8,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND } from 'lexical';
 import { ArrowRight, BookA, X } from 'lucide-react';
 import { lookUpWithContext, POS_LABELS, type ThesaurusEntry } from '../../../lib/thesaurus';
-import { listProfessionalPacks, lookupProfessional, searchProfessional, type ProfessionalEntry, type ProfessionalPackId } from '../../../../packages/kaiproofread/src/professional';
+import { listProfessionalPacks, lookupProfessional, searchProfessional, contextualProfessional, type ProfessionalEntry, type ProfessionalPackId } from '../../../../packages/kaiproofread/src/professional';
 import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
 
@@ -19,6 +19,7 @@ export function ThesaurusPlugin() {
   const { open, request } = useThesaurusPane();
   const [query, setQuery] = useState('');
   const [pack, setPack] = useState<ProfessionalPackId | ''>('');
+  const [professionalContext, setProfessionalContext] = useState<string[]>([]);
   const [professional, setProfessional] = useState<ProfessionalEntry[]>([]);
   const [entry, setEntry] = useState<ThesaurusEntry | null>(null);
   const [status, setStatus] = useState('');
@@ -47,7 +48,10 @@ export function ThesaurusPlugin() {
     setEntry(null);
     const options = {pack:selectedPack || undefined};
     const exact = lookupProfessional(word, options);
-    const terms = exact.length ? exact : searchProfessional(word, {...options,limit:selectedPack ? 50 : 12});
+    const contextual = !selectedPack && !exact.length ? contextualProfessional(word,context) : null;
+    const useContext = contextual?.mode === 'context-supported' && contextual.entries.length > 0;
+    const terms = exact.length ? exact : useContext ? contextual.entries : searchProfessional(word, {...options,limit:selectedPack ? 50 : 12});
+    setProfessionalContext(useContext ? contextual.evidence : []);
     setProfessional(terms);
     if (selectedPack) {
       setStatus(terms.length ? '' : 'No matching professional terms in this pack.');
@@ -122,6 +126,7 @@ export function ThesaurusPlugin() {
       <div style={{ overflow: 'auto', padding: '0 12px 12px' }}>
         {professional.length > 0 && <section aria-label="Professional terminology">
           <strong style={{ display: 'block', marginBottom: 5 }}>Professional terminology</strong>
+          {professionalContext.length > 0 && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5 }}>Context match: {professionalContext.slice(0,4).join(', ')}</div>}
           {professional.map(term => <div key={term.pack + ':' + term.term} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <strong>{term.term}</strong>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 4 }}>{professionalPacks.find(p => p.id === term.pack)?.name}{term.locale !== 'shared' ? ' · ' + term.locale : ''}</div>
