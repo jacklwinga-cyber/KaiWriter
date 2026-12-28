@@ -58,7 +58,7 @@ describe('KaiAcademy 2.0 learning foundation', () => {
     expect(readLearner().prefs).toEqual({ style: 'practice', length: 'any' });
     clearHistory();
     expect(readLearner()).toMatchObject({ bookmarks: [b.id], history: [], prefs: { style: 'practice' } });
-    expect(cleanLearner({ prefs: { style: 'video' }, history: [{ lesson: a.id, at: 'x', event: 'opened' }] })).toEqual({ bookmarks: [], history: [], prefs: { style: 'reading', length: 'any' }, tutorials: {} });
+    expect(cleanLearner({ prefs: { style: 'video' }, history: [{ lesson: a.id, at: 'x', event: 'opened' }] })).toEqual({ bookmarks: [], history: [], prefs: { style: 'reading', length: 'any' }, tutorials: {}, paths: {} });
   });
 
   it('starts empty: no made-up progress, recommendations only for beginners', () => {

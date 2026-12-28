@@ -3360,3 +3360,71 @@ test('KaiAcademy creative export guide: a KaiStudio PNG with Transparent backgro
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiAcademy learning paths: a path is started, its final project fails with reasons, is corrected, passes, and is in the printable summary', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const remote = []; page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) remote.push(r.url()); });
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  // All seven paths, each with honest progress.
+  for (const t of ['Beginner', 'Professional business', 'Creative designer', 'Presentation designer', 'Advanced writing and language', 'AI productivity', 'Privacy and data protection'])
+    await page.getByRole('button', { name: `${t} path` }).waitFor();
+  await page.getByRole('button', { name: 'AI productivity path' }).click();
+  await page.getByRole('region', { name: 'Not covered yet' }).waitFor();
+  await page.getByRole('button', { name: '← All learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Start this path' }).click();
+  await page.getByText(/^Started \d\d\/\d\d\/\d{4}/).waitFor();
+  // The final project opens a practice report with the planted mistakes.
+  await page.getByRole('button', { name: 'Start the project' }).click();
+  await page.waitForURL(/\/doc\/practice-path-writing-/);
+  const ed = page.locator('[contenteditable="true"]').first();
+  await ed.waitFor();
+  await page.waitForTimeout(1200);
+  assert.match(await ed.innerText(), /Their is a mistake in this sentense/);
+  const projectUrl = page.url();
+  // Checking it before correcting: each mistake is named, with what to change and why.
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  // A started path is recommended on the Learn tab.
+  await page.getByRole('region', { name: 'From your learning paths' }).waitFor();
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Check my work' }).click();
+  const results = page.getByRole('region', { name: 'Check results' });
+  await results.getByText('1 of 9 checks passed.').waitFor();
+  assert.match(await results.innerText(), /“recieve” is still there[\s\S]*Change it to “receive”/);
+  assert.ok(await results.getByRole('button', { name: /^Guide: / }).count() > 0, 'a failed check links to its guide');
+  // Correct the report in the editor.
+  await page.goto(projectUrl, { waitUntil: 'networkidle' });
+  await ed.waitFor();
+  await page.waitForTimeout(800);
+  await ed.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
+  for (const line of ['Practice report (example data)', 'There is a mistake in this sentence, and we will receive the parts on Monday.', 'We have checked the measurements twice.', 'The new lighting is complementary to the kitchen design, and the team made fewer mistakes this week.', 'Sam Sample, Sample Ltd']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForTimeout(2500);
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Learning paths' }).click();
+  await page.getByRole('button', { name: 'Advanced writing and language path' }).click();
+  await page.getByRole('button', { name: 'Check my work' }).click();
+  await results.getByText('All 9 checks passed.').waitFor();
+  await page.getByText(/2 checks so far · best 9 of 9/).waitFor();
+  // My learning lists the path and the last check; the summary says what it is and is not.
+  await page.getByRole('button', { name: '← All learning paths' }).click();
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  assert.match(await page.getByRole('region', { name: 'My learning paths' }).innerText(), /Advanced writing and language · last project check 9 of 9/);
+  await page.evaluate(() => { window.__printed = ''; const open = window.open; window.open = (u, ...r) => { fetch(u).then((x) => x.text()).then((t) => { window.__printed = t; }); return open.call(window, 'about:blank', ...r); }; });
+  await page.getByRole('button', { name: 'Print completion summary' }).click();
+  await page.waitForFunction(() => window.__printed.length > 0);
+  const printed = await page.evaluate(() => window.__printed);
+  assert.match(printed, /not an accredited professional qualification/);
+  assert.match(printed, /Advanced writing and language: 0 of 5 guides, final project passed/);
+  assert.deepEqual(remote, [], 'nothing is sent anywhere');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
