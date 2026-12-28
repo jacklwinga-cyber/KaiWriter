@@ -43,6 +43,27 @@ export function nextLesson(p: Progress): string | null {
   return LESSONS.find((l) => !p[l.id]?.done)?.id ?? null;
 }
 
+/** Courses where every guide is finished. Courses with no guides yet are never "completed". */
+export function completedCourses(p: Progress): string[] {
+  return COURSES.filter((c) => { const cp = courseProgress(c.id, p); return cp.total > 0 && cp.done === cp.total; }).map((c) => c.id);
+}
+
+/**
+ * Up to `max` guides to suggest, each with the plain reason it is suggested. Built only from
+ * what was finished on this device and the guides' own "next" links, never from guesses
+ * about the person. `length` follows the learning preference.
+ */
+export function recommendations(p: Progress, length: 'short' | 'any' | 'comprehensive' = 'any', max = 3): { lesson: string; why: string }[] {
+  const fits = (id: string) => { const l = lessonById(id); return !!l && !p[id]?.done && (length === 'any' || (length === 'short' ? l.kind === 'quick guide' : l.kind === 'lesson')); };
+  const out: { lesson: string; why: string }[] = [];
+  const add = (id: string, why: string) => { if (out.length < max && fits(id) && !out.some((o) => o.lesson === id)) out.push({ lesson: id, why }); };
+  const done = Object.entries(p).filter(([, r]) => r.done).sort((a, b) => b[1].at - a[1].at);
+  for (const [id] of done) for (const n of lessonById(id)?.next ?? []) add(n, `Suggested after “${lessonById(id)!.title}”, which you finished.`);
+  for (const [id] of done) { const l = lessonById(id); if (l) for (const x of LESSONS.filter((y) => y.courseId === l.courseId)) add(x.id, `Next in ${COURSES.find((c) => c.id === l.courseId)?.title}, a course you started.`); }
+  for (const x of LESSONS.filter((y) => y.level === 1)) add(x.id, 'A beginner guide you have not finished.');
+  return out;
+}
+
 export function courseProgress(courseId: string, p: Progress): { done: number; total: number } {
   const ls = LESSONS.filter((l) => l.courseId === courseId);
   return { done: ls.filter((l) => p[l.id]?.done).length, total: ls.length };
