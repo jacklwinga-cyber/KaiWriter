@@ -162,6 +162,7 @@ function HelpPanel({ req, onClose, onPick, onOpen }: { req: HelpRequest; onClose
         <button type="button" aria-label="Close help" onClick={onClose}>×</button>
       </div>
       <label className="kw-help-search">Search help<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="For example: how do I delete a table?" /></label>
+      {query.trim() && <p className="kw-help-ask"><button type="button" onClick={() => { onClose(); navigate(`/app?view=academy&ask=${encodeURIComponent(query.trim().slice(0, 600))}`, helpNav()); }}>Ask Kai about “{query.trim().length > 40 ? `${query.trim().slice(0, 40)}…` : query.trim()}”</button></p>}
       {error && <p role="alert">{error}</p>}
       {searching ? (
         <section aria-label="Help results">

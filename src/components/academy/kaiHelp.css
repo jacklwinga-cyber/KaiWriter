@@ -23,3 +23,4 @@
 .kw-help-picking button{margin-left:8px;font:inherit;font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
 body:has(.kw-help-picking) *{cursor:help}
 @media (max-width:600px){.kw-help{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:70vh}}
+.kw-help-ask{margin:4px 0}.kw-help-ask button{padding:4px 10px;border:1px solid var(--border-color);border-radius:8px;background:transparent;color:var(--accent-primary);cursor:pointer}

@@ -178,3 +178,40 @@ Course 7's kerning lesson and Course 4's texture and perspective lessons are the
 **Records and backups:** started paths, the project's practice document and every attempt are stored in the learner record, which is in the workspace backup. Restoring merges: attempts from both sides are kept, nothing is removed.
 
 **Completion summary:** Print completion summary (Learning paths and My learning) lists the paths, guides and guided tutorials actually completed on this device, and says it is not an accredited professional qualification.
+
+## Milestone 6: Ask Kai, the optional tutor
+
+**Where:** KaiAcademy ▸ **Ask Kai**, and from KaiHelp: type a search and choose **Ask Kai about “…”**.
+
+**Always on this device** (`src/lib/academy/tutor.ts`, `localAnswer`):
+- Every question is answered first from KaiAcademy's checked content: help answers, guides (their real steps), guided tutorials, proofreading rule explanations, keyboard shortcuts and the feature registry. It works offline with no AI service.
+- **Guide me** starts the matching guided tutorial on the real controls.
+- An unclear question gets "KaiAcademy has no guide that clearly answers this" and the closest guides, never a guess.
+- A planned feature is named as "Not in KaiWriter yet".
+- **Explain for:** a beginner (objective, explanation and steps) or a confident user (just the steps).
+- **Six modes**, each giving its courses a small lift in the search: Personal tutor, Writing coach, Creative coach, Presentation coach, Business workflow coach and Troubleshooting. "Guide me" is the tutorial button on any answer.
+- **Writing coach:** paste a sentence and KaiProofread's own findings are shown with its rule explanation and a link to the guide.
+- **Creative coach:** choose a KaiStudio design to review. It is only read, never changed. The coach reports how the design is built (colours, typefaces, named layers, groups, gradients, text) and suggestions that follow from those facts. Taste is left to the person.
+- **My goals:** the seven goals from the brief, ticked by the person. They suggest learning paths. Nothing is inferred.
+
+**Optional AI tutor:**
+- Off by default. It takes two settings to offer it: "Use the AI tutor as well" on, then "KaiAcademy only" off.
+- It reuses the existing Kai AI pieces: the shared key panel (the person's own Anthropic or OpenAI key, kept for this tab only), the per-request consent tick, the shared daily limit, the minimum gap between requests, the cache and the usage history (`guarded`). No new service or subscription.
+- What is sent: the question, the mode and level, and the matching KaiAcademy content. The learning context (last guide, paths, goals, a reviewed design's summary) is sent only when ticked, and text of the person's own only when they type it. Documents, designs and photos are never read for it.
+- "See everything that will be sent" shows the full text.
+- The reply is checked:
+  - plain text only;
+  - guides and tutorials that don't exist are dropped, with a warning;
+  - a planned feature it mentions is flagged;
+  - it is labelled "From the AI service (check it against the guides)".
+- The person can turn the history off (which deletes it) or delete the conversation at any time.
+
+**Tests:**
+- `kaiacademyTutor.test.ts`: 11 unit tests, including a fake service: counted once, the cache reused, refused at limit 0.
+- An e2e test covers Help → Ask Kai; offline answers; Writing coach; the AI tutor sending nothing until key, tick and press; one request that holds the question and guide content but not the open document's text; an invented guide flagged; and conversation deletion.
+
+**Not done:**
+- No on-device AI model is used: none has passed KaiWriter's quality bar (the route's `local-model` tier).
+- No Prowire.io-run Kai AI service exists yet.
+- The tutor does not highlight controls by itself. It hands over to the existing guided tutorials, which do.
+- It cannot see pictures.
