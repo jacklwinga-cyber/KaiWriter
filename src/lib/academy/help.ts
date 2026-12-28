@@ -181,6 +181,7 @@ export interface RuleHelp { name: string; rule: string; necessity: Necessity; le
  */
 const RULE_HELP: [RegExp, Omit<RuleHelp, 'lesson'>][] = [
   [/^(spelling|nonword-form)$/, { name: 'Spelling', rule: 'The word is not in KaiWriter’s dictionary, or is a common misspelling of a word that is. Names and trade words may be correct: add them to your dictionary.', necessity: 'correction' }],
+  [/^web-address$/, { name: 'Web addresses', rule: 'A web address must start exactly “https://” or “http://”, or simply “www.”. A slip such as “http//:” or “wwww.” stops it working when someone types it in, for example from a business card.', necessity: 'correction' }],
   [/^variant-spelling$/, { name: 'UK and US spelling', rule: 'The word is spelled the other country’s way. KaiWriter follows the proofing language of the document.', necessity: 'correction' }],
   [/^(agreement|be-agree|am|third-person-s|plural-subject|there-is-plural|each-of-singular)/, { name: 'Subject and verb agreement', rule: 'The verb must match its subject: one person or thing takes “is”, “has”, “does”; more than one take “are”, “have”, “do”.', necessity: 'correction' }],
   [/^article/, { name: 'A, an and the', rule: '“An” goes before a vowel sound (an hour, an invoice), “a” before a consonant sound (a user). Some words, such as “advice” and “information”, take no “a”.', necessity: 'correction' }],

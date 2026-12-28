@@ -3701,3 +3701,24 @@ test('Logo designer: insert your own image, drag it into place and resize it; bu
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Business card: a mistyped web address is pointed out and fixed with one click', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Business cards' }).click();
+  const website = page.getByLabel('Website', { exact: true });
+  await website.fill('http//:www.jlinteriorsandelectrical.co.uk');
+  const note = page.locator('#kw-card-web-fix');
+  await note.waitFor();
+  assert.match(await note.innerText(), /should read http:\/\/www\.jlinteriorsandelectrical\.co\.uk/);
+  await note.getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await website.inputValue(), 'http://www.jlinteriorsandelectrical.co.uk');
+  assert.equal(await note.count(), 0);
+  await website.fill('www.jlinteriorsandelectrical.co.uk');
+  assert.equal(await note.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

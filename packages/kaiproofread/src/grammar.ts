@@ -471,6 +471,50 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
   }
 }
 
+// ---------------------------------------------------------------- web addresses
+
+/**
+ * A web address typed with the punctuation wrong: "http//:www.", "https:/", "http;//", "htp://",
+ * "wwww.". Browsers and printers don't forgive these, and they are easy to miss on a business
+ * card or a letterhead.
+ */
+function webAddressRules(text: string, out: GrammarFinding[] = []): GrammarFinding[] {
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}@./])(h?tt?ps?)([:;]?\/{1,3}:?|:\\{1,2}|:)(?=(?:www\.|[a-z0-9-]+\.[a-z]{2,})[^\s]*)/giu)) {
+    const scheme = m[1].toLowerCase(), sep = m[2];
+    const fixed = `${/s$/.test(scheme) ? 'https' : 'http'}://`;
+    if (m[0].toLowerCase() === fixed) continue;
+    // A plain "http:" or "https:" with no slashes needs the slashes too; anything that isn't an
+    // http word at all ("tps:") is left alone.
+    if (!/^h/.test(scheme) && sep === ':') continue;
+    out.push({
+      rule: 'web-address', kind: 'punctuation', offset: m.index ?? 0, length: m[0].length, original: m[0],
+      message: `This web address is written incorrectly. It should start “${fixed}”.`,
+      suggestions: [fixed],
+    });
+  }
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(w{4,}|ww)\.(?=[a-z0-9-]+\.[a-z]{2,})/giu)) {
+    out.push({
+      rule: 'web-address', kind: 'punctuation', offset: m.index ?? 0, length: m[1].length, original: m[1],
+      message: 'Web addresses start with three w’s: “www.”.', suggestions: ['www'],
+    });
+  }
+  return out;
+}
+
+/** Mistyped web addresses in `text` ("http//:www.…"), for fields outside the document such as a business card. */
+export function webAddressFindings(text: string): GrammarFinding[] {
+  return webAddressRules(text).sort((a, b) => a.offset - b.offset);
+}
+
+/** `text` with every mistyped web address put right, or null when nothing needs fixing. */
+export function fixWebAddresses(text: string): string | null {
+  const found = webAddressFindings(text);
+  if (!found.length) return null;
+  let out = text;
+  for (const f of [...found].reverse()) out = out.slice(0, f.offset) + f.suggestions[0] + out.slice(f.offset + f.length);
+  return out;
+}
+
 // ---------------------------------------------------------------- entry point
 
 /** All offline English grammar findings for `text`, in document order. */
@@ -482,6 +526,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   capitalisationRules(text, out);
   sentenceRules(text, out);
   consistencyRules(text, out);
+  webAddressRules(text, out);
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);
   for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
