@@ -111,6 +111,21 @@ test('autocorrect preview and contextual next-word routes are authenticated and 
   const prefix=await post('/v1/predict',{prefix:'colo',previous:'good',language:'en-GB'});
   assert.equal(prefix.status,200);assert.equal((await prefix.json()).mode,'context-ranked-prefix');
 });
+test('semantic lookup augments legacy reference data and rejects invalid or unauthenticated requests', async () => {
+  assert.equal((await post('/v1/lexicon',{word:'sweetener'},'bad')).status,401);
+  const r=await post('/v1/lexicon',{word:'sweeteners',context:'food taste',partOfSpeech:'n',limit:1});
+  assert.equal(r.status,200);
+  const x=await r.json();
+  assert.equal(x.matchedForm,'sweetener');assert.equal(x.match,'inflected');
+  assert.equal(x.source.id,'princeton-wordnet-3.1');assert.equal(x.senses[0].senseId,null);
+  assert.equal((await post('/v1/lexicon',{word:'unknownzz'})).status,404);
+  for(const bad of [{word:'../bad'},{word:'sweetener',context:'x'.repeat(513)},
+    {word:'sweetener',limit:31},{word:'sweetener',partOfSpeech:'bad'},{word:'sweetener',provider:'oxford'}])
+    assert.equal((await post('/v1/lexicon',bad)).status,400);
+  const caps=await (await get('/v1/capabilities')).json();
+  assert.equal(caps.semanticLexicon.id,'princeton-wordnet-3.1');
+  assert.ok(caps.endpoints.includes('/v1/lexicon'));assert.equal(caps.externalProviders,false);
+});
 test('rate limit resets and character quota is enforced', async () => {
   now += 60_001;
   for (let i = 0; i < 60; i++) assert.equal((await post('/v1/proofread', { text: '' })).status, 200);

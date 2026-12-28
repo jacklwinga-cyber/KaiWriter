@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND } from 'lexical';
 import { ArrowRight, BookA, X } from 'lucide-react';
-import { lookUp, POS_LABELS, type ThesaurusEntry } from '../../../lib/thesaurus';
-import { $wordAtSelection, replaceTarget, type Target } from './thesaurusSelection';
+import { lookUpWithContext, POS_LABELS, type ThesaurusEntry } from '../../../lib/thesaurus';
+import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
 
 export function ThesaurusPlugin() {
@@ -17,6 +17,7 @@ export function ThesaurusPlugin() {
   const [query, setQuery] = useState('');
   const [entry, setEntry] = useState<ThesaurusEntry | null>(null);
   const [status, setStatus] = useState('');
+  const [contextMatch, setContextMatch] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
   const lookups = useRef(0);
   // The word at the caret, remembered as the person edits: by the time the pane opens, focus may
@@ -34,14 +35,16 @@ export function ThesaurusPlugin() {
     return true;
   }, COMMAND_PRIORITY_LOW), [editor]);
 
-  const search = (word: string) => {
+  const search = (word: string, context = '') => {
     const id = ++lookups.current;
     setQuery(word);
+    setContextMatch(false);
     if (!word.trim()) { setEntry(null); setStatus('Type a word to look it up.'); return; }
     setStatus('Looking up…');
-    lookUp(word).then((found) => {
+    lookUpWithContext(word, context).then(({entry:found, contextMatch:matched}) => {
       if (id !== lookups.current) return;
       setEntry(found);
+      setContextMatch(matched);
       setStatus(found ? '' : `No entries for “${word.trim()}”. Check the spelling or try another form of the word.`);
     }).catch(() => { if (id === lookups.current) setStatus('The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
   };
@@ -49,9 +52,12 @@ export function ThesaurusPlugin() {
   useEffect(() => {
     if (!open) return;
     // Each opening (a new request from the ribbon, Shift+F7 or Tell Me) picks up the word at the caret.
-    const picked = editor.getEditorState().read(() => ($isRangeSelection($getSelection()) ? $wordAtSelection() : lastWord.current));
+    const {picked, context} = editor.getEditorState().read(() => {
+      const picked = $isRangeSelection($getSelection()) ? $wordAtSelection() : lastWord.current;
+      return {picked, context:$contextForTarget(picked)};
+    });
     setTarget(picked);
-    search(picked?.text ?? '');
+    search(picked?.text ?? '', context);
   }, [open, request, editor]);
 
   if (!open) return null;
@@ -92,6 +98,7 @@ export function ThesaurusPlugin() {
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>
+            {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match</div>}
             {list('Similar', sense.synonyms)}
             {list('Opposite', sense.antonyms)}
             {list('More general', sense.broader)}

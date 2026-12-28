@@ -5,13 +5,13 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS } from '../dist/index.js';
+import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
 const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
 const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
-const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions']);
+const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions', '/v1/lexicon']);
 const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict', '/v1/next']);
 const TONES = new Set(TONE_GOALS.map(x => x.id));
 const digest = s => createHash('sha256').update(s).digest();
@@ -55,6 +55,14 @@ function validateWord(body) {
       !/^[A-Za-z][A-Za-z'’]{0,39}$/.test(body.word.trim())) fail(400, 'invalid_word');
 }
 
+function validateSemantic(body) {
+  if (!isObject(body) || Object.keys(body).some(k => !['word','context','partOfSpeech','limit'].includes(k)) ||
+      typeof body.word !== 'string' || !normaliseSemanticWord(body.word)) fail(400,'invalid_word');
+  if (owns(body,'context') && (typeof body.context !== 'string' || body.context.length > 512)) fail(400,'invalid_context');
+  if (owns(body,'partOfSpeech') && !['n','v','a','r'].includes(body.partOfSpeech)) fail(400,'invalid_part_of_speech');
+  if (owns(body,'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 30)) fail(400,'invalid_limit');
+}
+
 async function readJson(req) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) fail(415, 'json_required');
   const declared = Number(req.headers['content-length'] ?? 0);
@@ -85,9 +93,11 @@ function respond(res, status, value, extra = {}) {
 }
 
 /** The server is deliberately bound by start.mjs to loopback only. */
-export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, catalog, catalogInfo, clock = Date.now }) {
+export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, catalog, catalogInfo, semantic, semanticInfo, clock = Date.now }) {
   if (typeof apiKey !== 'string' || apiKey.length < 32 || /\s/.test(apiKey)) throw new Error('A non-whitespace API key of at least 32 characters is required.');
   if (!dictionaries?.['en-GB'] || !dictionaries?.['en-US'] || typeof thesaurus?.lookUp !== 'function') throw new Error('Local dictionaries and thesaurus required.');
+  if (semantic && (typeof semantic.lookup !== 'function' || !semanticInfo?.id)) throw new Error('Semantic loader and source metadata required.');
+  const lexical = semantic ?? createLegacySemanticLexicon(thesaurus);
   const expected = digest(apiKey);
   let windowStart = clock(), requests = 0, chars = 0;
   function meter(length) {
@@ -108,10 +118,10 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
           engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
+          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
-            'Definitions and thesaurus use local WordNet data.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
+            'Definitions and thesaurus use local WordNet data. Semantic lookup ranks senses using bounded lexical overlap; no auto-correction or external calls.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
         });
       }
       if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
@@ -134,6 +144,13 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         const entry = await catalog.lookup(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });
         return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...entry });
+      }
+      if (path === '/v1/lexicon') {
+        validateSemantic(body);
+        meter(body.word.length + (body.context?.length ?? 0));
+        const result = await lexical.lookup(body.word, {context:body.context,partOfSpeech:body.partOfSpeech,limit:body.limit});
+        if (!result) return respond(res,404,{error:'word_not_found'});
+        return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...result});
       }
       if (LEXICAL_ROUTES.has(path)) {
         validateWord(body);

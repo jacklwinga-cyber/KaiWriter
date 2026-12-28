@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.5.0)
+# KaiProofread API: local reference implementation (1.6.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -37,6 +37,7 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/readability | Readability, no corrections |
 | POST | /v1/thesaurus | WordNet senses, synonyms, antonyms and broader terms |
 | POST | /v1/definitions | Same WordNet sense records with glosses |
+| POST | /v1/lexicon | Source-labelled contextual sense ranking, exact phrase/inflection lookup, related concepts |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
@@ -70,6 +71,36 @@ it does not fabricate predictions or store user text. The catalog contains
 270,529 distinct source-backed forms, including 80,571 dictionary-backed forms. An exact
 catalog match does not imply spellcheck acceptance. The capabilities endpoint exposes
 counts and licence links; see [KaiLexicon](KAILEXICON.md) for sourcing and limitations.
+
+### Semantic dictionary (1.6)
+
+    curl -s http://127.0.0.1:7172/v1/lexicon \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"word":"bank","context":"A financial institution accepts deposits of money.","partOfSpeech":"n","limit":5}'
+
+The new route accepts one English word or up to five words (80 characters total), optional
+short contextual text (512 UTF-16 units), part of speech (n/v/a/r), and 1–30 senses.
+The response exposes query, matchedForm, match, source, senses, totalSenses, selection,
+suggestedSenseId; each sense has relevance.score and evidence. Scores are deterministic
+lexical overlaps, not confidence probabilities. Ambiguous or context-free results have
+no suggested sense ID (unless the source has only one sense). A fallback record has
+null source IDs rather than manufactured identifiers. No suggestions are auto-applied.
+The existing /v1/definitions and /v1/thesaurus payloads are unchanged.
+
+Default source: existing compact Princeton WordNet 3.1. Install the stronger full local
+pack explicitly, without root package dependency changes:
+
+    npm --prefix packages/kaiproofread run semantic:install -- --download
+    # Optional actual-data verification (set the directory if not using the default):
+    KAILEXICON_PACK_DIR="$HOME/.config/kai-ai/lexicon/oewn-2025" npm --prefix packages/kaiproofread run test:semantic
+
+The installer verifies the exact npm archive, pack, index and licence files. The server
+auto-detects the default installed directory or uses KAILEXICON_PACK_DIR. A configured
+corrupt/missing pack fails closed. Capabilities report active source and measured pack
+counts; only the separate /v1/lexicon route uses the modern pack. All dictionary
+provider calls are disabled; redistributable licensed data is local. Do not expose the
+loopback reference service directly to a network.
 
 ### Autocorrect preview (1.5)
 

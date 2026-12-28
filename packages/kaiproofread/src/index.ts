@@ -162,3 +162,5 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
 export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
 export { contextFollowers } from './contextPrediction.js';
 export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';
+export { createSemanticLexicon, createLegacySemanticLexicon, normaliseSemanticWord, PRINCETON_SEMANTIC_SOURCE,
+  type SemanticSource, type SemanticSense, type SemanticRelation, type SemanticLookup, type SemanticOptions, type RankedSense } from './semanticLexicon.js';

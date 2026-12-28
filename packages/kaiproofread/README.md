@@ -90,6 +90,27 @@ explicitly confirm application. Literal protection includes incomplete inline an
 code. The separate quality audit measures source-family corroboration without promoting
 extended words into spelling acceptance.
 
+## Local semantic intelligence (1.6)
+
+`createSemanticLexicon(source, load)` accepts an asynchronous local entry loader. It returns
+a source-labelled meaning list, part of speech, definitions, synonyms, antonyms, examples,
+related concepts and transparent context-overlap evidence. Exact phrases and explicitly labelled
+inflection lookups are supported. The engine abstains when multiple senses have insufficient
+evidence; it never automatically replaces words or promotes them into spelling acceptance.
+
+The browser's existing Thesaurus ranks supported meanings using only nearby text and its
+existing Princeton WordNet 3.1 shard loader. No request contains the surrounding context.
+The local HTTP service can additionally use an installed, checksum-pinned Open English
+WordNet 2025 indexed pack. To install the full optional pack once:
+
+    npm --prefix packages/kaiproofread run semantic:install -- --download
+
+Or supply the verified npm archive path instead of `--download`. The pack is stored by
+default at `~/.config/kai-ai/lexicon/oewn-2025`; use KAILEXICON_PACK_DIR for another location.
+The service never downloads assets automatically. Without it, semantic lookup uses the
+existing WordNet 3.1 fallback with null upstream sense IDs and a truthful source label.
+See docs/KAILEXICON.md and docs/KAIPROOFREAD_API.md.
+
 A loopback-only service is available from the KaiWriter checkout:
 
     npm --prefix packages/kaiproofread run serve:local

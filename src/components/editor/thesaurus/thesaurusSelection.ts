@@ -27,6 +27,16 @@ export function $wordAtSelection(): Target | null {
   return { key: node.getKey(), start, end, text: text.slice(start, end) };
 }
 
+/** Bounded text-node-local context, only while the target still matches. */
+export function $contextForTarget(target: Target | null): string {
+  if (!target) return '';
+  const node = $getNodeByKey(target.key);
+  if (!$isTextNode(node)) return '';
+  const text = node.getTextContent();
+  if (text.slice(target.start, target.end) !== target.text) return '';
+  return text.slice(Math.max(0, target.start - 160), Math.min(text.length, target.end + 160));
+}
+
 export function replaceTarget(editor: LexicalEditor, target: Target, word: string): Target | null {
   let next: Target | null = null;
   editor.update(() => {

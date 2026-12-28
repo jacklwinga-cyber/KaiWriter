@@ -125,3 +125,67 @@ npm run bench:proofread   # re-measure, then commit the data and the benchmark t
 - WordNet's topic labels are uneven, so the packs are small (26–781 words) and include some
   older or rare words. They only stop words being flagged; they never add suggestions.
 - WordNet glosses are American in spelling.
+
+
+## KaiLexicon Intelligence (1.6) — semantic layer
+
+Existing discovery (270,529 forms) and spellcheck datasets remain unchanged. The 1.6
+layer adds meaning, not a new spelling acceptance threshold. KaiWriter's embedded
+Thesaurus uses its existing WordNet 3.1 shards to rank clearly supported senses from
+a bounded text-node-local context. The editor never sends the text to an external
+dictionary. If evidence is ambiguous it preserves the existing meaning order.
+
+The optional full local reference pack is **Open English WordNet 2025**, as independently
+indexed and redistributed by TreeHouse Creations in the data-only npm package
+`@treehousecreations/oewn-data@2025.0.0`. It is not the official 2026 release, nor an
+official endorsement. We verified the package's SHA-256, its full index, every
+compressed bucket and distinct data counts. Its upstream identity is attributed by
+the redistributor; no claim of byte identity with the canonical upstream release is made.
+
+| Measured data | Count |
+| --- | ---: |
+| Distinct lookup keys (including phrases/inflection aliases) | 131,094 |
+| Distinct lexical sense IDs | 185,129 |
+| Distinct synset IDs (concepts) | 107,519 |
+| Lookup-to-sense records (includes aliases) | 196,425 |
+| Compressed data bytes | 20,946,681 |
+| Verified compressed buckets | 256 |
+
+These are overlapping word/sense datasets, not additive vocabulary totals. The source
+is separately attributable to [Open English WordNet 2025](https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition)
+(CC BY 4.0) and Princeton WordNet. Full verbatim notices:
+[OEWN licence](../public/licenses/KaiLexicon-OEWN-2025.txt) and
+[Princeton notice](../public/licenses/KaiLexicon-OEWN-2025-Princeton.txt). The installer
+preserves both notices next to the downloaded data. Related-concept lists in this
+redistribution are bounded to eight per relation. The source's English glosses and
+examples are preserved, not rewritten to imply UK-specific authority.
+
+### One-time local installation and verification
+
+    npm --prefix packages/kaiproofread run semantic:install -- --download
+    KAILEXICON_PACK_DIR="$HOME/.config/kai-ai/lexicon/oewn-2025" npm --prefix packages/kaiproofread run test:semantic
+
+Or independently download the pinned package using `npm pack --ignore-scripts
+@treehousecreations/oewn-data@2025.0.0` and pass the resulting archive file path to the
+installer. The installer never executes package scripts. The 20.9 MB pack is not checked
+into the repository or bundled into the iOS keyboard; install once on the host where
+semantic lookup is run. The service verifies the complete pack once at startup; each
+lookup reads and validates only its required compressed bucket with an eight-bucket
+LRU cache. The loader never calls a provider. No API token, subscription or ongoing
+lookup bill from the dataset is required. If the optional pack is absent, the existing
+compact Princeton WordNet thesaurus remains the local fallback.
+
+The SDK is platform-neutral; adding full data to the web browser or native mobile
+keyboard needs separate memory, latency, attribution and packaging work. The checked-in
+web editor enhancement deliberately uses the existing thesaurus shards. Tests demonstrate
+financial vs riverside bank meanings, sweeteners → sweetener, business/contextual
+lookup and phrases like heat pump. Real-world context ranking is lexical overlap, not
+a learned language model or validated word-sense-disambiguation benchmark; it abstains
+when evidence is insufficient. It never changes spelling approval or silently rewrites
+the document.
+
+Future sources: evaluate verified official OEWN 2026, open domain terminology, and optional
+commercial dictionary **display-only** integrations after written licensing approval.
+Oxford standard terms prohibit use with AI tools and storage outside permitted terms;
+do not scrape, bulk import, train on, or route user documents to proprietary providers.
+No paid sources or external provider adapters are activated in 1.6.
