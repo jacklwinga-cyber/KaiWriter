@@ -1,0 +1,225 @@
+{
+  "format": "kailexicon-catalog",
+  "version": 1,
+  "counts": {
+    "uniqueWords": 270529,
+    "currentRank": 84178,
+    "scowl2016": 115511,
+    "wordnet": 82758,
+    "british": 78064,
+    "american": 78019,
+    "esdb": 241734,
+    "dictionaryBacked": 80571,
+    "extendedOnly": 189958
+  },
+  "flags": {
+    "currentRank": 1,
+    "scowl2016": 2,
+    "wordnet": 4,
+    "british": 8,
+    "american": 16,
+    "esdb": 32
+  },
+  "sources": {
+    "currentRank": {
+      "path": "src/vendor/lexicon/rank-en.txt",
+      "sha256": "5114de99c8403cfeb07facfaab1d94b65055161b77066fc2dc7dfdc21184b914"
+    },
+    "scowl2016": {
+      "package": "wordlist-english@1.2.1",
+      "archiveSha256": "478eb732b831172d8212d26628fab33df08585b821fcfffa871760e060c76432"
+    },
+    "wordnet": {
+      "package": "wordnet-db@3.1.14",
+      "archiveSha256": "9b93831ae01771d02f360c1ebf3fe415ed2426a31f2201cb0943025c7403e79a"
+    },
+    "esdb": {
+      "repo": "en-wl/wordlist",
+      "revision": "92f7c7b7943e0f51d29a267cb5f402d5ed78f28b",
+      "sha256": "a5fe3f11682a6ab9d31f2ea2a185833b1a01be7af83409c671bd0756a870f6c7",
+      "licenceSha256": "9101b00a7d504f925073d1360c4745c58bd76329f163542ab01fb8de710ad96a",
+      "maxLevel": 85
+    },
+    "dictionaries": {
+      "enumerator": "nspell@2.1.5",
+      "en-GB": {
+        "affSha256": "8ae1f19d4840d957728ad90555d5a8dff6cc5c046279c95ff0c00fc0a0136c7b",
+        "dicSha256": "869fe17ba4ee4b5401c60a666ee2d6a3dcc237f460b7294435df1cc6a799aa57"
+      },
+      "en-US": {
+        "affSha256": "8ae1f19d4840d957728ad90555d5a8dff6cc5c046279c95ff0c00fc0a0136c7b",
+        "dicSha256": "f0b1a234bd178bdd01875b2a392a9647f888b8fe879f79c52aae62c2759b3647"
+      }
+    }
+  },
+  "licences": [
+    "/licenses/KaiLexicon-ESDB.txt",
+    "/licenses/SCOWL.txt",
+    "/licenses/KaiLexicon-SCOWL-2016.txt",
+    "/licenses/WordNet.txt",
+    "/licenses/KaiLexicon-Hunspell-GB.txt",
+    "/licenses/KaiLexicon-Hunspell-US.txt"
+  ],
+  "notices": [
+    "UK Advanced Cryptics Dictionary: Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.",
+    "Full verbatim source notices are supplied in /licenses/KaiLexicon-ESDB.txt."
+  ],
+  "shards": {
+    "a": {
+      "file": "a.tsv",
+      "words": 16354,
+      "bytes": 264878,
+      "sha256": "e8d3de478556926c1e726402afa3279c3d8110c19c80c602a709ff75fa24cc1a"
+    },
+    "b": {
+      "file": "b.tsv",
+      "words": 14146,
+      "bytes": 217338,
+      "sha256": "8591af5cf0974ed5d0cb2548bd9ad3c6185ee12466c71ebedf637aa03c4e0798"
+    },
+    "c": {
+      "file": "c.tsv",
+      "words": 24719,
+      "bytes": 406815,
+      "sha256": "8e2103c4e4d7a03882eed2d4b202bda469038c49198b2b6691f00f13436fad24"
+    },
+    "d": {
+      "file": "d.tsv",
+      "words": 15716,
+      "bytes": 259216,
+      "sha256": "b1405fff6e861384c0a49fc45575428511494a6dcc7dc71a7d746b61b28d645e"
+    },
+    "e": {
+      "file": "e.tsv",
+      "words": 10650,
+      "bytes": 174697,
+      "sha256": "450da3a43e1083375d56bf7906ad8ed9604508640a45c612f39bc596e1b53710"
+    },
+    "f": {
+      "file": "f.tsv",
+      "words": 9722,
+      "bytes": 151963,
+      "sha256": "c51adb3283477d863a8910e197dbd0994ac7ec278db2c47ee9d14a67e5c3255b"
+    },
+    "g": {
+      "file": "g.tsv",
+      "words": 8739,
+      "bytes": 134809,
+      "sha256": "d3410985a10ac2a5fbb58ae2acc6e4a0374f33e2d6cf472b6f072a4a2364b064"
+    },
+    "h": {
+      "file": "h.tsv",
+      "words": 10665,
+      "bytes": 173719,
+      "sha256": "572bbe41229eb881324634468422ee148364952b77f00e296e69b04eab497f43"
+    },
+    "i": {
+      "file": "i.tsv",
+      "words": 9801,
+      "bytes": 172332,
+      "sha256": "72fbcea0e1b6812b83204766baee31427047a75561c6662b7f25635bbabc5c9a"
+    },
+    "j": {
+      "file": "j.tsv",
+      "words": 2334,
+      "bytes": 33863,
+      "sha256": "223224bae48ccd7874e22305c3c54a487b5b61b92b429f2dd952238b906fcbe4"
+    },
+    "k": {
+      "file": "k.tsv",
+      "words": 3289,
+      "bytes": 47065,
+      "sha256": "4f4a9aaa8a4ac2f65393b1c7d8da110a3d0a51fd263f293d953a40cef1e607b3"
+    },
+    "l": {
+      "file": "l.tsv",
+      "words": 8140,
+      "bytes": 124300,
+      "sha256": "c5ae81d265fb5bca52d60aa6bf9f1d1bbf63f467aab5c58b9c6c82ee1805d997"
+    },
+    "m": {
+      "file": "m.tsv",
+      "words": 15578,
+      "bytes": 252250,
+      "sha256": "0741530515ba5b1e59f7bc3c12d61923fd20a297c186a162b74fa02da31d5dc6"
+    },
+    "n": {
+      "file": "n.tsv",
+      "words": 6907,
+      "bytes": 114008,
+      "sha256": "fb9bc8bfde0a90e3ec57417c40aa42710e6b06adfc02e669e3d789aaea295b30"
+    },
+    "o": {
+      "file": "o.tsv",
+      "words": 8637,
+      "bytes": 142374,
+      "sha256": "10d05595187305ce41b1f3246ea35d9acab3c15c63c07ed5d32f3e34e70c4a88"
+    },
+    "p": {
+      "file": "p.tsv",
+      "words": 23539,
+      "bytes": 391885,
+      "sha256": "9f9d1183faf36e0d9f4977e45d46ebd538b75287e96218063d2d0464681a1a4f"
+    },
+    "q": {
+      "file": "q.tsv",
+      "words": 1329,
+      "bytes": 21406,
+      "sha256": "8cb91c6089e097f81d2f976a1de1ceb582dcbd5a5050e28efa8753996dc646d8"
+    },
+    "r": {
+      "file": "r.tsv",
+      "words": 14342,
+      "bytes": 231578,
+      "sha256": "519d56271407d79f5733113d621e2f481cdbabb0fbb0dd7cd6d5d5340add5106"
+    },
+    "s": {
+      "file": "s.tsv",
+      "words": 29995,
+      "bytes": 482131,
+      "sha256": "26879fb8b0e5bfc088117e3e31477bdaad0566372244ef823c235b0496e044de"
+    },
+    "t": {
+      "file": "t.tsv",
+      "words": 14170,
+      "bytes": 225354,
+      "sha256": "c58112b5fba1f57be7d36e3fa6175562f23a94e4f0e03422b1029a549cb8d27e"
+    },
+    "u": {
+      "file": "u.tsv",
+      "words": 9248,
+      "bytes": 157334,
+      "sha256": "5de52ce8b5c9048d9beb8531d5addf94c892082165f0136b654001c58d4db81f"
+    },
+    "v": {
+      "file": "v.tsv",
+      "words": 4308,
+      "bytes": 67905,
+      "sha256": "a29252e9293c1f8afa2586367a1472d61269b6d39fecb278363dd1859a58cea0"
+    },
+    "w": {
+      "file": "w.tsv",
+      "words": 5646,
+      "bytes": 85900,
+      "sha256": "5e6ad767dfc71cd25faab25b5751bea7f2b0e2e60295ad9ed25a633928571703"
+    },
+    "x": {
+      "file": "x.tsv",
+      "words": 390,
+      "bytes": 5925,
+      "sha256": "c3bc72a5c16cf8fd3f0a82563f3a6cbcd54ccf799266ccc5a642d4592f7afafd"
+    },
+    "y": {
+      "file": "y.tsv",
+      "words": 979,
+      "bytes": 13478,
+      "sha256": "94f19476d3fb6eec29ac467a1d21bb2c2bde4740610105870551a668a7d74203"
+    },
+    "z": {
+      "file": "z.tsv",
+      "words": 1186,
+      "bytes": 17364,
+      "sha256": "025a3463f34da60d8fbfe12e69153f7aa45a243d6f6c5ab5345452743aa0ef3b"
+    }
+  }
+}

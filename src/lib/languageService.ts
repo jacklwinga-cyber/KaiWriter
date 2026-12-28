@@ -4,7 +4,7 @@
  * of the worker, so later checks skip the ~0.1 s build.
  */
 import nspell from 'nspell';
-import { spellingFindings, splitIntoChunks, type SpellDictionary } from '../../packages/kaiproofread/src/index';
+import { spellingFindings, splitIntoChunks, documentConsistencyFindings, maskNonProse, isProseRange, type SpellDictionary } from '../../packages/kaiproofread/src/index';
 import { offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
 import type { SpellingMatch } from './spellingEngine';
@@ -86,15 +86,24 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
     const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(ctx.language)), commonnessRank()]);
     const cache = new Map<string, string[] | null>();
     const chunks = splitIntoChunks(text, req.chunkSize ?? 8000);
+    const masked = maskNonProse(text);
+    const global = chunks.length > 1 && ctx.prefs.clarity && ctx.consistency !== false ? documentConsistencyFindings(text) : [];
     let total = 0;
     for (let i = 0; i < chunks.length; i += 1) {
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
       const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
-      const issues = total >= 5000 ? [] : offlineIssues(part, ctx, spelling).slice(0, 5000 - total).map((issue) => ({
+      const issues = total >= 5000 ? [] : offlineIssues(part, { ...ctx, consistency: chunks.length === 1 ? ctx.consistency : false }, spelling).map((issue) => ({
         ...issue, id: `${issue.id}@${start}`, offset: issue.offset + start, context: snippet(text, issue.offset + start, issue.length),
-      }));
+      })).filter(issue => isProseRange(text, masked, issue.offset, issue.length)).slice(0, 5000 - total);
+      for (const f of global) {
+        if (issues.length + total >= 5000) break;
+        if (f.offset < start || f.offset + f.length > start + part.length ||
+            issues.some(i => i.offset < f.offset + f.length && f.offset < i.offset + i.length)) continue;
+        issues.push({ ...f, id: `consistency-${f.offset}`, source: 'local', context: snippet(text, f.offset, f.length) });
+      }
+      issues.sort((a, b) => a.offset - b.offset);
       total += issues.length;
       post({ id: req.id, progress: { done: i + 1, total: chunks.length }, issues });
       if (i + 1 < chunks.length) await breathe(); // lets a cancel message in

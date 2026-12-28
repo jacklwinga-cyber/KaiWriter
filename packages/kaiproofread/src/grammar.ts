@@ -410,6 +410,7 @@ const VARIANT_GROUPS: string[][] = [
   ['setup', 'set-up'],
   ['healthcare', 'health care'],
   ['ecommerce', 'e-commerce'],
+  ['followup', 'follow-up'],
 ];
 const MAX_CONSISTENCY_FINDINGS = 10;
 
@@ -418,11 +419,11 @@ function wordRegex(word: string, flags: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}-])${escaped}(?![\\p{L}\\p{N}-])`, flags);
 }
 
-function consistencyRules(text: string, out: GrammarFinding[]) {
+function consistencyRules(text: string, out: GrammarFinding[], masked = maskNonProse(text), inferHyphens = true) {
   const groups: string[][] = [...VARIANT_GROUPS];
   // Any hyphenated word that also appears closed up ("follow-up" and "followup").
   const seen = new Set<string>();
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}-])(\p{L}{2,})-(\p{L}{2,})(?![\p{L}\p{N}-])/gu)) {
+  if (inferHyphens) for (const m of masked.matchAll(/(?<![\p{L}\p{N}-])(\p{L}{2,})-(\p{L}{2,})(?![\p{L}\p{N}-])/gu)) {
     const hyphenated = m[0].toLowerCase();
     // "re-sign"/"resign", "co-op"/"coop" are different words.
     if (seen.has(hyphenated) || seen.size >= 100 || /^(?:re|co)$/i.test(m[1])) continue;
@@ -436,7 +437,7 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
     const uses = group.map((form) => {
       // "OK" is matched case-sensitively so "ok" in other senses isn't counted.
       const flags = form === 'OK' ? 'gu' : 'giu';
-      return [...text.matchAll(wordRegex(form, flags))];
+      return [...masked.matchAll(wordRegex(form, flags))].filter(m => isProseRange(text, masked, m.index ?? 0, m[0].length) && (inferHyphens || m[0] === m[0].toLowerCase()));
     });
     const used = uses.filter((u) => u.length > 0);
     if (used.length < 2) continue;
@@ -467,10 +468,19 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
   }
 }
 
+/** Evaluate consistency across the whole document, without counting non-prose uses. */
+export function documentConsistencyFindings(text: string): GrammarFinding[] {
+  const out: GrammarFinding[] = [];
+  // A broad, inferred closed-up pair can alter a proper name in another chapter.
+  // Across chunks use the explicit equivalent-form list and lowercase prose only.
+  consistencyRules(text, out, maskNonProse(text), false);
+  return out.sort((a, b) => a.offset - b.offset);
+}
+
 // ---------------------------------------------------------------- entry point
 
 /** All offline English grammar findings for `text`, in document order. */
-export function englishGrammarFindings(text: string): GrammarFinding[] {
+export function englishGrammarFindings(text: string, options: { consistency?: boolean } = {}): GrammarFinding[] {
   let out: GrammarFinding[] = [];
   const masked = maskNonProse(text);
   const inProse = (f: GrammarFinding) => isProseRange(text, masked, f.offset, f.length);
@@ -479,7 +489,7 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   punctuationRules(text, out);
   capitalisationRules(text, out);
   sentenceRules(text, out);
-  consistencyRules(text, out);
+  if (options.consistency !== false) consistencyRules(text, out, masked);
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
   out = out.filter(inProse);
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);

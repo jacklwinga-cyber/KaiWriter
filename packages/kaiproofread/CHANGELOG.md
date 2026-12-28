@@ -3,6 +3,19 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.4.0
+- Add an independently licensed, source-traceable discovery catalog of 270,529 unique
+  normalized forms and its deterministic builder, manifest, hashes and source notices.
+- Lazy vocabulary lookup and ranked locale-aware prefix completion in the SDK and local API
+  (`/v1/vocabulary`, `/v1/predict`); default completion excludes discovery-only words.
+- Narrow real-word contextual rules for common confusions, including weather/whether,
+  passed/past, breath/breathe, accept/except, sight/site and stationery/stationary.
+- Whole-document consistency for explicit spelling variants across chunks, with code and URL
+  protection. Prevent legitimate effect-as-verb usage and broad hyphenation changes.
+- Add catalog integrity, context precision and API regression coverage.
+- No external providers, neural prediction, native deployment or automatic lexicon expansion
+  of spellcheck acceptance.
+
 ## 1.3.0
 - More precise context rules for payments, quotations, advice, reading vs physical pouring
   and common switch/turn-off phrases; narrow false-positive-prone noun/verb patterns.
