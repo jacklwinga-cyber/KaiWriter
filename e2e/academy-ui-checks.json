@@ -1,5 +1,84 @@
 [
  {
+  "id": "qg-new-document",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Blank document"
+   },
+   {
+    "at": "document",
+    "file": "Save Word document (.docx)…"
+   }
+  ]
+ },
+ {
+  "id": "qg-template",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Browse templates"
+   }
+  ]
+ },
+ {
+  "id": "qg-send",
+  "ui": [
+   {
+    "at": "document",
+    "button": "Send and export"
+   }
+  ]
+ },
+ {
+  "id": "qg-insert-table",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Insert",
+    "button": "Table"
+   }
+  ]
+ },
+ {
+  "id": "qg-delete-table",
+  "ui": [
+   {
+    "at": "document",
+    "context": "table",
+    "button": "Delete"
+   }
+  ]
+ },
+ {
+  "id": "qg-find-replace",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Home",
+    "title": "Replace (Ctrl+H)"
+   }
+  ]
+ },
+ {
+  "id": "qg-presentation-template",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "KaiPresent"
+   }
+  ]
+ },
+ {
+  "id": "qg-calendar-import",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Calendar"
+   }
+  ]
+ },
+ {
   "id": "gs-open-file",
   "ui": [
    {
@@ -294,6 +373,311 @@
    {
     "at": "document",
     "file": "Browse version history…"
+   }
+  ]
+ },
+ {
+  "id": "kp-blank",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "KaiPresent"
+   },
+   {
+    "at": "present-home",
+    "button": "Create blank presentation"
+   },
+   {
+    "at": "present",
+    "button": "+ New slide"
+   },
+   {
+    "at": "present",
+    "tab": "Insert"
+   }
+  ]
+ },
+ {
+  "id": "kp-play",
+  "ui": [
+   {
+    "at": "present",
+    "button": "▶ Play"
+   },
+   {
+    "at": "present",
+    "button": "From this slide"
+   },
+   {
+    "at": "present",
+    "button": "Presenter view"
+   }
+  ]
+ },
+ {
+  "id": "kp-animate",
+  "ui": [
+   {
+    "at": "present",
+    "tab": "Animate"
+   }
+  ]
+ },
+ {
+  "id": "kp-files",
+  "ui": [
+   {
+    "at": "present",
+    "button": "Export / share"
+   }
+  ]
+ },
+ {
+  "id": "kp-plan",
+  "ui": [
+   {
+    "at": "present-home",
+    "tab": "From an idea"
+   },
+   {
+    "at": "present-home",
+    "tab": "From a document"
+   }
+  ]
+ },
+ {
+  "id": "story-board",
+  "ui": [
+   {
+    "at": "present",
+    "button": "Storyboard"
+   }
+  ]
+ },
+ {
+  "id": "kp-rehearse",
+  "ui": [
+   {
+    "at": "present",
+    "button": "Rehearse"
+   }
+  ]
+ },
+ {
+  "id": "kp-refresh",
+  "ui": [
+   {
+    "at": "present",
+    "button": "Refresh"
+   },
+   {
+    "at": "present",
+    "button": "Save version"
+   }
+  ]
+ },
+ {
+  "id": "kp-check",
+  "ui": [
+   {
+    "at": "present",
+    "tab": "Check"
+   }
+  ]
+ },
+ {
+  "id": "kp-comments",
+  "ui": [
+   {
+    "at": "present",
+    "tab": "Comments"
+   }
+  ]
+ },
+ {
+  "id": "kp-diagram",
+  "ui": [
+   {
+    "at": "present",
+    "tab": "Insert"
+   }
+  ]
+ },
+ {
+  "id": "pdf-searchable",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   }
+  ]
+ },
+ {
+  "id": "pdf-smaller",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   }
+  ]
+ },
+ {
+  "id": "pdf-organise",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   }
+  ]
+ },
+ {
+  "id": "pdf-notes",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   }
+  ]
+ },
+ {
+  "id": "ks-shapes",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   }
+  ]
+ },
+ {
+  "id": "brand-logo",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   }
+  ]
+ },
+ {
+  "id": "brand-profile",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   }
+  ]
+ },
+ {
+  "id": "brand-document",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Layout",
+    "button": "Document branding"
+   }
+  ]
+ },
+ {
+  "id": "biz-proposal",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Open"
+   },
+   {
+    "at": "document",
+    "tab": "Layout",
+    "button": "Document branding"
+   }
+  ]
+ },
+ {
+  "id": "biz-report",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Insert",
+    "button": "Table"
+   }
+  ]
+ },
+ {
+  "id": "bk-restore",
+  "ui": [
+   {
+    "at": "dashboard",
+    "title": "Settings"
+   }
+  ]
+ },
+ {
+  "id": "bk-trash-clean",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Trash"
+   }
+  ]
+ },
+ {
+  "id": "off-ai",
+  "ui": [
+   {
+    "at": "dashboard",
+    "title": "Settings"
+   }
+  ]
+ },
+ {
+  "id": "hub-quote-slides",
+  "ui": [
+   {
+    "at": "present-home",
+    "tab": "From KaiHub apps"
+   }
+  ]
+ },
+ {
+  "id": "rv-comments",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "New Comment"
+   },
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Show Comments"
+   }
+  ]
+ },
+ {
+  "id": "rv-track",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Track Changes"
+   },
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Accept All"
+   },
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Reject All"
+   }
+  ]
+ },
+ {
+  "id": "rv-compare",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Compare"
    }
   ]
  }

@@ -32,13 +32,31 @@ Everything in it is bundled with the app and works offline. No AI service and no
 | Contextual help | **Tell me** (Alt+Q) inside a document now also lists matching guides as “Learn: …”. Choosing one opens that guide in KaiAcademy. Guides can be linked directly with `/app?view=academy&lesson=<id>`. | Unit test; browser test |
 | Guided tutorials inside the app | **Not done.** Highlighting the real controls step by step inside the editor is still planned. The written steps are checked against the app instead (see above). | Feature health lists it as planned |
 
+## KaiWriter 1.0 Phase 10: complete courses, projects and tutorial checks
+
+| Item | Status | Where / evidence |
+|---|---|---|
+| The 20 courses in the brief (§10.1) | **All 20 are covered by a course that has guides.** There are 5 new courses: Advanced presentation editing, Professional business workflows, Backup and recovery, Offline and privacy-first working, and KaiHub integrations. That makes 22 courses; the brief's list maps onto them in `BRIEF_COURSES`. Two older courses still have no guides of their own: "Mastering Kai AI" (Kai Assist needs an AI key and is experimental) and "Project planning". They say so on screen. | `courses.ts`; unit test |
+| New guides | **30 new guides**, 65 in all. They cover KaiPresent (blank presentation, slideshow, animations, PowerPoint files, planning), the Storyboard, Rehearse, Refresh Studio, Check, comments, diagrams, PDF Studio (searchable, smaller, organise pages, highlights and notes), KaiStudio shapes and export, Logo designer, brand profiles, document branding, quotation to proposal, a customer report, recovering a workspace, Bin clean-up, offline working, where your text goes, slides from a quotation, and review (comments, track changes, compare). | `lessonsAdvanced.ts` |
+| Lesson structure (§10.2) | Every guide has an objective, prerequisites, explanation, steps (with Mac wording where keys differ), an example, an exercise, the expected result, common mistakes, troubleshooting, shortcuts and a check. A unit test fails if any part is missing. Guides that need something not yet released say so under "You will need". The two quotation guides need KaiInvoice's export, which is not yet merged. | Unit test |
+| Practical projects (§10.3) | **All 9 projects in the brief:** cover letter, renovation proposal, customer report with photos, letterhead, original logo, ten-slide presentation, correcting grammar, a Word-compatible document, and recovering a workspace. Each lists its guides in order, the steps that join them, and how to tell it worked. Four of them have a practice document. | Projects tab; `projects.ts` |
+| Tutorial-driven checks (§10.4) | Every guide records the version and date it was checked against. 59 guides name 87 controls, and the browser test finds each one in the running app, now including the KaiPresent screen and the presentation editor. Every project names the browser test that does the same job from start to finish. A unit test fails if that test does not exist. One new test was written for this: the ten-slide presentation, saved as PowerPoint and checked to have 10 slides. | `e2e/academy-ui-checks.json`; `docs/KAIACADEMY_QA.md` (generated) |
+| Problem reports | **Report a problem with this guide** (or project) makes a report with the guide, its version, the KaiWriter version, the step, what should happen and what happened. You can copy it or save it as a text file. Nothing is sent anywhere. A browser test checks the saved file and that no network request was made. | Browser test |
+
+Still not done, and not taught anywhere:
+- Guided tutorials that point at the real buttons as you go.
+- Help buttons on each tool.
+- Learning paths.
+- A Kai AI tutor.
+- Screenshots in guides. The brief asks for "illustrations or accurate screenshots". None were added, because a screenshot goes out of date silently, while the control checks fail loudly. Screenshots should come with an automatic compare on each release.
+
 ## Acceptance criteria — results so far
 
 | # | Criterion | Result now |
 |---|---|---|
 | 1 | Every released feature is in the registry | **Partly.** 79 features are registered. Smaller options (for example each table border style or each export setting) are covered inside their parent feature, not listed one by one. |
-| 2 | Every major feature has an accurate written tutorial | **Partly.** 38 of 77 available or experimental features now have a guide (35 guides). The Feature health tab shows which. |
-| 3 | Every major workspace has a course | **Partly.** The six essential courses have guides (4 to 8 each). The creative and advanced courses are milestones 3 to 5. |
+| 2 | Every major feature has an accurate written tutorial | **Partly.** 66 of 87 available or experimental features have a guide (65 guides). The Feature health tab lists the 21 without one, mostly smaller tools such as equations, mail merge and signatures. |
+| 3 | Every major workspace has a course | **Yes.** Every workspace has a course with guides. The exceptions are the Kai AI course (Kai Assist is experimental and needs an AI key) and Project planning. |
 | 4 | Every course includes practical examples | **Yes, for the guides written.** Each has an example and an exercise, using labelled fictional data. |
 | 5 | Guided tutorials work against the current interface | **Partly.** There is no in-app guided mode yet. Every control the written steps name is found in the running app by a browser test, which fails if one goes missing. |
 | 6 | Exercises cannot damage important files | **Yes.** Practice opens a separate “Practice: …” document. A browser test types into one of your own documents, opens practice twice, and checks your document is unchanged and each practice copy is new. |

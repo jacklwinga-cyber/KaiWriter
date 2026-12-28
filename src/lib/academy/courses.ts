@@ -10,6 +10,7 @@
 import type { FeatureModule } from './featureRegistry';
 import type { PracticeSpec } from './practice';
 import { ESSENTIAL_LESSONS } from './lessonsEssential';
+import { ADVANCED_LESSONS } from './lessonsAdvanced';
 
 export type Level = 1 | 2 | 3 | 4;
 export const LEVELS: Record<Level, { name: string; aim: string }> = {
@@ -48,6 +49,35 @@ export const COURSES: Course[] = [
   { id: 'reading', number: 15, title: 'Reading, research and document analysis', level: 2, modules: ['Reading and PDFs'], summary: 'PDFs, emails, scans and finding things in long documents.', milestone: 4 },
   { id: 'productivity', number: 16, title: 'Productivity, shortcuts and advanced workflows', level: 2, modules: ['Shortcuts'], summary: 'Keyboard shortcuts, Tell me, mail merge and quicker ways of working.', milestone: 4 },
   { id: 'files', number: 17, title: 'File management, compatibility and troubleshooting', level: 2, modules: ['Dashboard and files'], summary: 'Formats, Word compatibility, file safety, backups, recovery and fixing problems.', milestone: 4 },
+  { id: 'present-advanced', number: 18, title: 'Advanced presentation editing', level: 3, modules: ['KaiPresent'], summary: 'Refresh Studio, checking slides, comments and diagrams.', milestone: 10 },
+  { id: 'business-workflows', number: 19, title: 'Professional business workflows', level: 4, modules: ['Documents', 'Brand Studio', 'Pictures'], summary: 'Whole jobs: a quotation into a branded proposal, and a customer report with photographs.', milestone: 10 },
+  { id: 'backup-recovery', number: 20, title: 'Backup and recovery', level: 2, modules: ['Dashboard and files'], summary: 'Backups, recovering a whole workspace, Trash and clearing clutter safely.', milestone: 10 },
+  { id: 'offline-privacy', number: 21, title: 'Offline and privacy-first working', level: 1, modules: ['Documents', 'Kai AI'], summary: 'Working with no connection, and seeing where your text goes.', milestone: 10 },
+  { id: 'kaihub', number: 22, title: 'KaiHub integrations', level: 3, modules: ['KaiPresent', 'Documents'], summary: 'Bringing KaiInvoice quotations into KaiWriter documents and KaiPresent slides.', milestone: 10 },
+];
+
+/** The courses the KaiWriter 1.0 brief lists (§10.1), and the KaiAcademy course that covers each. */
+export const BRIEF_COURSES: { title: string; courses: string[] }[] = [
+  { title: 'Getting started with KaiWriter', courses: ['getting-started'] },
+  { title: 'Professional document editing', courses: ['documents'] },
+  { title: 'Document formatting and styles', courses: ['documents'] },
+  { title: 'Tables and images', courses: ['tables', 'pictures'] },
+  { title: 'File importing and exporting', courses: ['files'] },
+  { title: 'KaiProofread', courses: ['proofreading'] },
+  { title: 'Advanced vocabulary and thesaurus', courses: ['proofreading'] },
+  { title: 'Kai AI writing assistance', courses: ['kai-ai', 'offline-privacy'] },
+  { title: 'PDF Studio and OCR', courses: ['reading', 'pictures'] },
+  { title: 'KaiPresent foundations', courses: ['kaipresent'] },
+  { title: 'Presentation storytelling', courses: ['storytelling'] },
+  { title: 'Advanced presentation editing', courses: ['present-advanced', 'refresh'] },
+  { title: 'Vector artwork creation', courses: ['kaistudio'] },
+  { title: 'Logo Studio', courses: ['logo-studio'] },
+  { title: 'Brand Studio', courses: ['brand-kit'] },
+  { title: 'Professional business workflows', courses: ['business-workflows'] },
+  { title: 'Backup and recovery', courses: ['backup-recovery'] },
+  { title: 'Offline and privacy-first workflows', courses: ['offline-privacy'] },
+  { title: 'Advanced productivity shortcuts', courses: ['productivity'] },
+  { title: 'KaiHub integrations', courses: ['kaihub'] },
 ];
 
 export interface LessonStep {
@@ -94,7 +124,9 @@ export type RibbonTab = 'Home' | 'Insert' | 'Design' | 'Layout' | 'References' |
 /** A control a guide names: a dashboard button, a ribbon button (by its tooltip or name) or a File menu item. */
 export type UiCheck =
   | { at: 'dashboard'; button?: string; title?: string }
-  | { at: 'document'; tab?: RibbonTab; title?: string; button?: string; file?: string; context?: 'table' };
+  | { at: 'document'; tab?: RibbonTab; title?: string; button?: string; file?: string; context?: 'table' }
+  /** On the KaiPresent screen, or inside a blank presentation: a button or a tab, by name. */
+  | { at: 'present-home' | 'present'; button?: string; tab?: string };
 
 const CHECKED = { version: '1.0.0', date: '2026-12-27' };
 const FIRST = [{ version: 1, date: '2026-12-27', note: 'First version.' }];
@@ -119,6 +151,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'Where does KaiWriter keep the document while you type?', options: ['On this device', 'Only in the Word file', 'Nowhere until you select Save'], answer: 0, why: 'It saves on this device as you type; Save makes a separate Word copy.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: ['qg-template', 'qg-send'],
+    ui: [{ at: 'dashboard', button: 'Blank document' }, { at: 'document', file: 'Save Word document (.docx)…' }],
   },
   {
     id: 'qg-template', version: 1, title: 'Start from a template', courseId: 'getting-started', level: 1, featureIds: ['document-templates'], kind: 'quick guide', minutes: 3,
@@ -138,6 +171,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'Can you change everything in a template?', options: ['Yes, it is a normal document', 'No, only the coloured fields'], answer: 0, why: 'A template becomes an ordinary document you can edit.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: ['qg-insert-table'],
+    ui: [{ at: 'dashboard', button: 'Browse templates' }],
   },
   {
     id: 'qg-send', version: 1, title: 'Send a document as PDF and Word', courseId: 'getting-started', level: 1, featureIds: ['send-export'], kind: 'quick guide', minutes: 4,
@@ -157,6 +191,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'Which button prepares files for an email?', options: ['Send', 'Print', 'Convert'], answer: 0, why: 'Send prepares PDF, Word and pictures to email or share.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: ['qg-find-replace'],
+    ui: [{ at: 'document', button: 'Send and export' }],
   },
   {
     id: 'qg-insert-table', version: 1, title: 'Insert a table and give it a style', courseId: 'tables', level: 1, featureIds: ['insert-table', 'table-design'], kind: 'quick guide', minutes: 5,
@@ -177,6 +212,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'When does the Table Design tab appear?', options: ['While the cursor is in a table', 'Always', 'Only after saving'], answer: 0, why: 'It is shown while the cursor is in a table.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: ['qg-delete-table'],
+    ui: [{ at: 'document', tab: 'Insert', button: 'Table' }],
   },
   {
     id: 'qg-delete-table', version: 1, title: 'Delete a table, rows, columns or cell text', courseId: 'tables', level: 1, featureIds: ['delete-table'], kind: 'quick guide', minutes: 3,
@@ -197,6 +233,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: ['Ctrl+Z (Undo)'],
     check: [{ question: 'Which option keeps the table but removes its text?', options: ['Clear Cell Text', 'Delete Table', 'Delete Rows'], answer: 0, why: 'Clear Cell Text empties the selected cells and keeps the table.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: [],
+    ui: [{ at: 'document', context: 'table', button: 'Delete' }],
   },
   {
     id: 'qg-find-replace', version: 1, title: 'Find and replace words', courseId: 'documents', level: 1, featureIds: ['find-replace'], kind: 'quick guide', minutes: 3,
@@ -216,6 +253,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: ['Ctrl+F (Find)', 'Ctrl+H (Replace)', 'Ctrl+G (Go To)'],
     check: [{ question: 'Which keys open Replace?', options: ['Ctrl+H', 'Ctrl+R', 'Ctrl+P'], answer: 0, why: 'Ctrl+H is Find and replace; Ctrl+R aligns right.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: ['qg-tell-me'],
+    ui: [{ at: 'document', tab: 'Home', title: 'Replace (Ctrl+H)' }],
   },
   {
     id: 'qg-tell-me', version: 1, title: 'Find any command with Tell me', courseId: 'productivity', level: 1, featureIds: ['tell-me', 'shortcuts-list'], kind: 'quick guide', minutes: 2,
@@ -256,6 +294,7 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'What does [bracketed] text mean in a template?', options: ['Replace it with your own details', 'It is a real figure', 'It is hidden when presenting'], answer: 0, why: 'Templates never present example figures as real; brackets mark what to fill in.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: [],
+    ui: [{ at: 'dashboard', button: 'KaiPresent' }],
   },
   {
     id: 'qg-calendar-import', version: 1, title: 'Bring events in from another calendar', courseId: 'files', level: 1, featureIds: ['calendar'], kind: 'quick guide', minutes: 4,
@@ -276,10 +315,11 @@ const BASE_LESSONS: Lesson[] = [
     shortcuts: [],
     check: [{ question: 'Does importing the same file twice make duplicates?', options: ['No', 'Yes'], answer: 0, why: 'Events already imported are recognised and not added again.' }],
     needs: [], checkedOn: CHECKED, revisions: FIRST, next: [],
+    ui: [{ at: 'dashboard', button: 'Calendar' }],
   },
 ];
 
-export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS];
+export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVANCED_LESSONS];
 
 export const lessonById = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const courseById = (id: string): Course | undefined => COURSES.find((c) => c.id === id);

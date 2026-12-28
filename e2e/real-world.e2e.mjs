@@ -869,7 +869,7 @@ test('KaiPresent tables and charts: type and paste data, survive reopening, and 
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('.kw-kp-item').nth(2).waitFor();
   await page.getByRole('button', { name: 'Export / share' }).click();
-  await page.getByRole('radio', { name: /^PowerPoint/ }).check();
+  await page.getByRole('radio', { name: /^PowerPoint/ }).first().check();
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
   const dir = mkdtempSync(join(tmpdir(), 'kp-')); const to = join(dir, 'deck.pptx'); await d.saveAs(to);
   const zip = await JSZip.loadAsync(readFileSync(to));
@@ -1439,7 +1439,7 @@ test('KaiAcademy: search in ordinary words, open a guide, answer the check, fini
   const rows = page.getByRole('tabpanel', { name: 'Feature health' }).locator('tbody tr');
   assert.equal(await rows.count(), 2);
   await page.getByRole('tab', { name: 'All courses' }).click();
-  assert.equal(await page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card').count(), 17);  assert.deepEqual(errors, []);
+  assert.equal(await page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card').count(), 22);  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -1474,12 +1474,25 @@ test('KaiAcademy guides only name controls that exist: every button, tab and Fil
         await page.locator(`[data-kw-tab="${tab}"]`).first().click();
         if ((ok = await found(want))) break;
       }
-    } else {
+    } else if (c.tab) {
       await ed.locator('p').first().click();
       await page.getByRole('button', { name: c.tab, exact: true }).first().click();
       ok = await found(want);
+    } else {
+      ok = await found(want); // the bar above the page (Save, Send…)
     }
-    if (!ok) missing.push(`${id}: ${c.file ? `File ▸ ${c.file}` : `${c.context === 'table' ? 'table tabs' : c.tab} ▸ ${c.title ?? c.button}`}`);
+    if (!ok) missing.push(`${id}: ${c.file ? `File ▸ ${c.file}` : `${c.context === 'table' ? 'table tabs' : c.tab ?? 'top bar'} ▸ ${c.title ?? c.button}`}`);
+  }
+  // KaiPresent controls: on the KaiPresent screen, then inside a new blank presentation.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  const presentControl = (c) => c.tab ? page.getByRole('tab', { name: c.tab, exact: true }) : page.getByRole('button', { name: c.button, exact: true });
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present-home')) {
+    if (!(await found(presentControl(c)))) missing.push(`${id}: KaiPresent screen ▸ ${c.tab ?? c.button}`);
+  }
+  await page.getByRole('button', { name: 'Create blank presentation' }).click();
+  await page.getByRole('toolbar', { name: 'Presentation' }).waitFor();
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present')) {
+    if (!(await found(presentControl(c)))) missing.push(`${id}: presentation ▸ ${c.tab ?? c.button}`);
   }
   assert.deepEqual(missing, [], 'controls named in guides but not found in the app');
   await context.close();
@@ -2708,5 +2721,66 @@ test('Documents made in Microsoft Word open through Open with all their words, a
   }
   console.log('Word files through Open and back:', JSON.stringify(report));
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy project: a ten-slide presentation is planned, made, brought to ten slides, rehearsed and saved as PowerPoint with ten slides', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  // The project page lists its guides and what it is checked by.
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: /^Build a ten-slide presentation/ }).click();
+  await page.getByRole('heading', { name: 'Build a ten-slide presentation' }).waitFor();
+  assert.ok(await page.getByRole('region', { name: 'Guides to follow' }).getByRole('button').count() >= 4);
+  // The job itself, as the project describes it: plan with the Storyboard, make the slides, bring them to ten.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Kind of presentation').selectOption('customer-pitch');
+  await page.getByLabel('Subject or title').fill('New kitchen for Alex Example (example data)');
+  await page.getByRole('button', { name: 'Build the storyboard' }).click();
+  await page.getByRole('list', { name: 'Storyboard' }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-pick').nth(1).waitFor();
+  const count = () => page.locator('.kw-kp-pick').count();
+  while ((await count()) < 10) { const n = await count(); await page.getByRole('button', { name: '+ New slide' }).click(); await page.locator('.kw-kp-pick').nth(n).waitFor(); }
+  while ((await count()) > 10) { const n = await count(); await page.locator('.kw-kp-pick').last().click(); await page.getByTitle('Delete the selected slides (Delete)').click(); await page.waitForFunction((m) => document.querySelectorAll('.kw-kp-pick').length < m, n); }
+  assert.equal(await count(), 10);
+  // Rehearse: the timing report has a row for every slide.
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  const rehearse = page.getByRole('dialog', { name: 'Rehearse' });
+  await rehearse.getByRole('button', { name: '5 minutes', exact: true }).click();
+  assert.match(await rehearse.getByRole('region', { name: 'Timing' }).innerText(), /for 10 slides/);
+  await rehearse.getByRole('button', { name: 'Close' }).click();
+  // Saved as PowerPoint: the file has ten slides.
+  await page.getByRole('button', { name: 'Export / share' }).click();
+  await page.getByRole('radio', { name: /^PowerPoint/ }).first().check();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save file' }).click()]);
+  const zip = await JSZip.loadAsync(readFileSync(await download.path()));
+  assert.equal(Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length, 10, 'the PowerPoint file has ten slides');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy problem report: a guide makes a report with its version, the step and what happened, saved on this device and sent nowhere', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const outside = []; context.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) outside.push(r.url()); });
+  await page.goto(`${BASE}/app?view=academy&lesson=pdf-smaller`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'Make a PDF smaller and save its pictures' }).waitFor();
+  await page.getByRole('button', { name: 'Report a problem with this guide' }).click();
+  const form = page.getByRole('region', { name: 'Report a problem' });
+  await form.getByLabel('Which step?').selectOption({ index: 2 });
+  await form.getByLabel('What happened?').fill('Nothing downloaded.');
+  const [download] = await Promise.all([page.waitForEvent('download'), form.getByRole('button', { name: 'Save the report' }).click()]);
+  const text = readFileSync(await download.path(), 'utf8');
+  assert.match(text, /Guide: Make a PDF smaller and save its pictures \(pdf-smaller, guide version 1/);
+  assert.match(text, /KaiWriter version: /);
+  assert.match(text, /Step: 2\. Select Make smaller/);
+  assert.match(text, /What happened: Nothing downloaded\./);
+  assert.equal(download.suggestedFilename(), 'KaiAcademy problem - pdf-smaller.txt');
+  await form.getByRole('status').filter({ hasText: 'Saved the report' }).waitFor();
+  assert.deepEqual(outside, [], 'nothing was sent anywhere');
   await context.close();
 });
