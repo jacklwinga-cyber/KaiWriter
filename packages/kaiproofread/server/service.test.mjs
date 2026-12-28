@@ -126,6 +126,30 @@ test('semantic lookup augments legacy reference data and rejects invalid or unau
   assert.equal(caps.semanticLexicon.id,'princeton-wordnet-3.1');
   assert.ok(caps.endpoints.includes('/v1/lexicon'));assert.equal(caps.externalProviders,false);
 });
+test('professional routes expose read-only local reference packs and enforce validation', async () => {
+  now += 60_001;
+  assert.equal((await get('/v1/professional/packs','bad')).status,401);
+  const info = await (await get('/v1/professional/packs')).json();
+  assert.equal(info.uniqueTerms,238); assert.equal(info.packs.length,7);
+  assert.equal(info.autoAcceptsSpelling,false);
+  const capabilities = await (await get('/v1/capabilities')).json();
+  assert.equal(capabilities.professionalLexicon.uniqueTerms,238);
+  assert.ok(capabilities.endpoints.includes('/v1/professional/analyse'));
+  const term = await (await post('/v1/professional/lookup',{term:'consumer unit'})).json();
+  assert.equal(term.entries[0].pack,'electrical');
+  assert.equal((await post('/v1/professional/lookup',{term:'consumer unitt'})).status,404);
+  const browse = await (await post('/v1/professional/search',{prefix:'',pack:'plumbing',limit:50})).json();
+  assert.equal(browse.entries.length,34);
+  const text = '🔧 pro forma invoice and `consumer unit`, heat exchanger';
+  const scan = await (await post('/v1/professional/analyse',{text})).json();
+  assert.deepEqual(scan.matches.map(m=>text.slice(m.offset,m.offset+m.length)),['pro forma invoice','heat exchanger']);
+  for (const [route,body] of [['lookup',{term:'a',unknown:true}],['search',{prefix:'xx',pack:'unknown'}],['search',{prefix:'',limit:4}],['search',{prefix:'co',limit:51}],['analyse',{text:'invoice',language:'fr'}],['analyse',{text:null}]]) {
+    assert.equal((await post('/v1/professional/'+route,body)).status,400);
+  }
+  assert.equal((await post('/v1/professional/analyse',{text:'a'.repeat(20001)})).status,413);
+  assert.equal((await post('/v1/professional/analyse',{text:'invoice'},'bad')).status,401);
+  assert.equal((await get('/v1/professional/lookup')).status,405);
+});
 test('rate limit resets and character quota is enforced', async () => {
   now += 60_001;
   for (let i = 0; i < 60; i++) assert.equal((await post('/v1/proofread', { text: '' })).status, 200);

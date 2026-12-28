@@ -189,3 +189,43 @@ commercial dictionary **display-only** integrations after written licensing appr
 Oxford standard terms prohibit use with AI tools and storage outside permitted terms;
 do not scrape, bulk import, train on, or route user documents to proprietary providers.
 No paid sources or external provider adapters are activated in 1.6.
+
+
+## KaiLexicon Professional (1.7) — reference packs
+
+Professional vocabulary was prioritised ahead of optional commercial Dictionary Connect.
+The new layer preserves the five pre-existing opt-in spellchecker subject packs and the
+270,529-form catalog without modification. All new glosses are original writing references.
+
+| Pack | Curated term/phrase entries |
+| --- | ---: |
+| Construction and building | 34 |
+| Plumbing and heating | 34 |
+| Electrical services | 34 |
+| Engineering and manufacturing | 34 |
+| Business and finance | 34 |
+| Software and technology | 34 |
+| Academic and scientific writing | 34 |
+| **Total unique keys** | **238** |
+
+The reproducible audit reports 107 exact Open English WordNet 2025 lookup keys, 91 existing
+KaiLexicon catalog keys, 79 present in both and 119 present in neither. Key presence includes
+aliases; it does not demonstrate that the source shares the curated domain-specific meaning.
+Use the `evidence` field to distinguish lexical attestation from original curation.
+The original source notices linked above remain applicable; the output includes only counts
+and source flags, not upstream definitions. Evidence includes the verified semantic pack SHA-256
+and catalog manifest SHA-256. The full pack is needed to regenerate the audit, not at runtime.
+
+The SDK supports exact case-insensitive phrase lookup, regional filtering, prefix matching and
+pack browsing. Its explicit document scan returns occurrences (UTF-16 offsets, longest matching
+phrase first) with code, URLs and email excluded; it is not word-sense classification or
+automatic correction. KaiWriter's Thesaurus can also open on a selected exact phrase within
+one text node, and browse professional packs without fetching a thesaurus shard. Professional
+glosses are never presented as replacement synonyms. The 238 references are **not additive**
+to the 270,529 catalog or KaiKeys' existing native language pack. No new words are added to the
+spelling acceptance list; the native keyboard port and measured mobile size/latency are future
+work. These are writing aids, not technical, safety, financial, legal or compliance advice.
+
+Next: expand tested domain coverage based on real user documents (with consent); introduce a
+native reference lookup UI with parity tests; assess licensed display-only dictionary connectors
+only where offline coverage is insufficient. No commercial source is enabled by default.
