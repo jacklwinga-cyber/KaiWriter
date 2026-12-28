@@ -152,3 +152,29 @@ Fourteen new guides (in `lessonsCreative.ts`) and a guided tutorial. They teach 
 - There is no perspective grid.
 
 Course 7's kerning lesson and Course 4's texture and perspective lessons are therefore not written.
+
+## Milestone 5: learning paths and assessments
+
+**Where:** KaiAcademy ▸ Learning paths (a new tab). Started paths also show under My learning and as "From your learning paths" on the Learn tab.
+
+**Seven paths** (`src/lib/academy/paths.ts`), each built only from guides that exist (a unit test fails if one is missing):
+
+| Path | Guides | Final project | How it is checked |
+|---|---|---|---|
+| Beginner | 10 | A business letter with a logo and a small table | Practice letter: a picture, a table ≥ 2 × 2, a heading or bold text, ≥ 60 words, no `[bracketed]` parts left |
+| Professional business | 10 | A renovation proposal | A chosen document: ≥ 3 headings, ≥ 2 photographs, a table, document branding, nothing left in brackets |
+| Creative designer | 11 | An illustrated poster and matching logo | A chosen KaiStudio design: ≥ 8 objects, ≥ 3 named layers, a group, a gradient, a text item; plus unscored questions |
+| Presentation designer | 10 | A customer pitch | A chosen presentation: 6–15 slides, a title, notes on every slide, a theme or brand, a picture, chart or table |
+| Advanced writing and language | 5 | Correct a report with 8 deliberate mistakes | Practice report: each mistake gone, and the rest of the report kept |
+| AI productivity | 4 | none | — |
+| Privacy and data protection | 7 | Back up and restore | The guided backup tutorial completed, plus self-check questions |
+
+**Not covered yet** is listed on each path rather than filled with an unrelated guide: mail merge, charts on slides, British English settings, the personal dictionary, and four AI topics (writing instructions, summarising, AI email writing, reviewing AI output).
+
+**Checks** (`src/lib/academy/assess.ts`) only measure what can be measured. Each failed check says what was found, what to try and which guide teaches it. Creative and presentation projects also get "Only you can judge" questions, which are never scored. Checking reads the work on this device; nothing is changed or sent anywhere (the e2e test asserts no outside requests).
+
+**Retry and reset:** check as often as you like; every attempt is kept (the last 20). "Start again with a fresh copy" makes a new practice document and keeps the earlier one.
+
+**Records and backups:** started paths, the project's practice document and every attempt are stored in the learner record, which is in the workspace backup. Restoring merges: attempts from both sides are kept, nothing is removed.
+
+**Completion summary:** Print completion summary (Learning paths and My learning) lists the paths, guides and guided tutorials actually completed on this device, and says it is not an accredited professional qualification.

@@ -21,9 +21,11 @@ import { startTutorial } from '../../lib/academy/startTutorial';
 import { openHelp } from '../../lib/academy/help';
 import { clearProblems, readProblems } from '../../lib/academy/tour';
 import { targetById } from '../../lib/academy/targets';
+import { CompletionSummary, LearningPaths } from './LearningPaths';
+import { PATHS, pathRecommendations } from '../../lib/academy/paths';
 import './academy.css';
 
-type Tab = 'learn' | 'courses' | 'projects' | 'history' | 'shortcuts' | 'health';
+type Tab = 'learn' | 'paths' | 'courses' | 'projects' | 'history' | 'shortcuts' | 'health';
 const APP_VERSION = `${import.meta.env.VITE_APP_VERSION ?? 'development'}${import.meta.env.VITE_BUILD_ID ? ` (${import.meta.env.VITE_BUILD_ID})` : ''}`;
 const STATUS_LABEL: Record<FeatureStatus, string> = { available: 'Available', experimental: 'Experimental', planned: 'Planned' };
 
@@ -45,7 +47,8 @@ export function AcademyCentre() {
 
   const next = nextLesson(progress);
   const done = LESSONS.filter((l) => progress[l.id]?.done).length;
-  const recs = recommendations(progress, learner.prefs.length, 4).filter((r) => r.lesson !== next).slice(0, 3);
+  const pathRecs = pathRecommendations(progress, learner);
+  const recs = recommendations(progress, learner.prefs.length, 4).filter((r) => r.lesson !== next && !pathRecs.some((x) => x.lesson === r.lesson)).slice(0, 3);
   const finishedCourses = completedCourses(progress);
   const lastOpened = learner.history.find((h) => h.event === 'opened' && !progress[h.lesson]?.done)?.lesson;
   const openResult = (kind: string, id: string) => {
@@ -88,7 +91,7 @@ export function AcademyCentre() {
       ) : (
         <>
           <div className="kw-ac-tabs" role="tablist" aria-label="KaiAcademy sections">
-            {([['learn', 'Learn'], ['courses', 'All courses'], ['projects', 'Projects'], ['history', 'My learning'], ['shortcuts', 'Keyboard shortcuts'], ['health', 'Feature health']] as const).map(([id, label]) => (
+            {([['learn', 'Learn'], ['paths', 'Learning paths'], ['courses', 'All courses'], ['projects', 'Projects'], ['history', 'My learning'], ['shortcuts', 'Keyboard shortcuts'], ['health', 'Feature health']] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
@@ -100,6 +103,16 @@ export function AcademyCentre() {
                 {lastOpened && lastOpened !== next && <p><button type="button" className="kw-ac-link" onClick={() => setOpen(lastOpened)}>Back to the guide you last opened: {lessonById(lastOpened)?.title}</button></p>}
                 {next ? <button type="button" className="kw-ac-primary" onClick={() => setOpen(next)}>{done ? 'Next' : 'Start'}: {lessonById(next)?.title}</button> : <p>You have finished every guide written so far.</p>}
               </section>
+              {pathRecs.length > 0 && (
+                <section aria-label="From your learning paths">
+                  <h3>From your learning paths</h3>
+                  <ul className="kw-ac-grid">
+                    {pathRecs.map((r) => (
+                      <li key={r.path}><button type="button" className="kw-ac-card" onClick={() => (r.lesson ? setOpen(r.lesson) : setTab('paths'))}><strong>{r.lesson ? lessonById(r.lesson)?.title : PATHS.find((x) => x.id === r.path)?.final?.title}</strong><small>{r.why}</small></button></li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               {recs.length > 0 && (
                 <section aria-label="Recommended for you">
                   <h3>Recommended for you</h3>
@@ -165,6 +178,7 @@ export function AcademyCentre() {
               </section>
             </div>
           )}
+          {tab === 'paths' && <LearningPaths progress={progress} learner={learner} onLearner={setLearner} onOpen={setOpen} />}
           {tab === 'courses' && <CourseList progress={progress} onOpen={setOpen} />}
           {tab === 'projects' && <ProjectList progress={progress} onOpen={setOpenProject} />}
           {tab === 'history' && <History learner={learner} progress={progress} finishedCourses={finishedCourses} onOpen={setOpen} onClear={() => setLearner(clearHistory())} />}
@@ -259,6 +273,10 @@ function History({ learner, progress, finishedCourses, onOpen, onClear }: { lear
   return (
     <div role="tabpanel" aria-label="My learning" className="kw-ac-learn">
       <p className="kw-ac-muted">Only what you did on this device: guides you opened, finished or bookmarked. It is kept in this workspace and included in your backups. Nothing is sent anywhere.</p>
+      <section aria-label="My learning paths">
+        <h3>Learning paths</h3>
+        {Object.keys(learner.paths).length ? <ul>{PATHS.filter((p) => learner.paths[p.id]).map((p) => { const r = learner.paths[p.id]!; const last = r.attempts[r.attempts.length - 1]; return <li key={p.id}>{p.title}{last ? <small className="kw-ac-muted"> · last project check {last.passed} of {last.total}</small> : null}</li>; })}</ul> : <p className="kw-ac-muted">None started. Start one on the Learning paths tab.</p>}
+      </section>
       <section aria-label="Completed courses">
         <h3>Completed courses</h3>
         {finishedCourses.length ? <ul>{finishedCourses.map((id) => <li key={id}>{courseById(id)?.title}</li>)}</ul> : <p className="kw-ac-muted">None yet. A course is complete when every guide in it is finished.</p>}
@@ -277,6 +295,7 @@ function History({ learner, progress, finishedCourses, onOpen, onClear }: { lear
           </>
         ) : <p className="kw-ac-muted">Nothing yet.</p>}
       </section>
+      <CompletionSummary progress={progress} learner={learner} />
     </div>
   );
 }

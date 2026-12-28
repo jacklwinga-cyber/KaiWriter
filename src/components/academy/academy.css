@@ -77,3 +77,13 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 @media (max-width:600px){.kw-ac-details dl{grid-template-columns:1fr}}
 .kw-ac-tutorial{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .kw-ac-tutorial.is-inline{margin:12px 0;border-left:4px solid var(--brand-primary,#1e9e8a)}
+.kw-ac-paths{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.kw-ac-paths progress{width:100%;height:8px;accent-color:var(--accent-primary)}
+.kw-ac-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+.kw-ac-row select{max-width:100%;padding:5px 8px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-primary);color:var(--text-primary)}
+.kw-ac-checks{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.kw-ac-checks li{padding:6px 10px;border-radius:8px;border:1px solid var(--border-color)}
+.kw-ac-checks li.is-pass{border-color:color-mix(in srgb,#16a34a 50%,var(--border-color))}
+.kw-ac-checks li.is-fail{border-color:color-mix(in srgb,#dc2626 55%,var(--border-color))}
+.kw-ac-checks li p{margin:4px 0 0}
+.kw-ac-done{color:#16a34a;font-weight:600}
