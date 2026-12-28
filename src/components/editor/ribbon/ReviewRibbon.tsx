@@ -58,7 +58,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
   return (
     <div className={`${styles.ribbonToolbar} ${styles.denseRibbon}`} style={{ flex: '1 1 auto', overflow: 'visible' }}>
       <div className={styles.compactRibbonGroup} role="group" aria-label="Proofing">
-        <button type="button" className={styles.largeToolBtn} style={large} onClick={onProofread} title="Spelling & Grammar (F7)">
+        <button type="button" className={styles.largeToolBtn} style={large} onClick={onProofread} title="Spelling & Grammar (F7)" data-kw-target="proofread.check">
           <SpellCheck {...icon} /><span>Spelling &amp; Grammar</span>
         </button>
         <div className={styles.ribbonColumn} style={column}>

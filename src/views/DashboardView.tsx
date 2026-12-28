@@ -641,7 +641,7 @@ export function DashboardView() {
               </div>
             )}
           </div>
-          <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings">
+          <button type="button" className={styles.sidebarBtn} onClick={() => setIsSettingsOpen(true)} title="Settings" data-kw-target="dashboard.settings">
             <Settings size={20} />
           </button>
           <a href={getKaiHubOrigin()} className={styles.sidebarBtn} title="KaiHub — all apps">
@@ -1126,7 +1126,7 @@ export function DashboardView() {
 <dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
           <div className={`kw-tools ${styles.workspaceActions}`}>
             <button title="Manage reusable company details, clients and saved templates" onClick={()=>{setIsSettingsOpen(false);setIsLibraryOpen(true);}}>Business library</button>
-            <button onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
+            <button data-kw-target="backup.workspace.export" onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
             <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().then(s=>setToolMessage(s?`Backup saved: ${describeBackup(s)}.`:'Save cancelled. No backup was saved.')).catch(e=>setToolMessage(e instanceof Error?e.message:String(e)))}>Download backup (unencrypted)</button>
             <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
             <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const r=await restoreWorkspaceBackupDetailed(file);setToolMessage(`Restored ${r.documents} documents and ${r.presentations} presentations as new copies.${r.warnings.length?` Not restored: ${r.warnings.join('; ')}`:''}`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>

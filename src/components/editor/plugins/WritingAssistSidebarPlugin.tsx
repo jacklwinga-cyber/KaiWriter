@@ -168,7 +168,7 @@ export function WritingAssistSidebarPlugin({
   };
 
   return (
-    <div className={styles.navigationPane}>
+    <div className={styles.navigationPane} data-kw-target="proofread.pane">
       <div className={styles.paneHeader}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <SpellCheck size={16} />

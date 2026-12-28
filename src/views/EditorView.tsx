@@ -364,6 +364,22 @@ function EditorLayout({
     setIsLeftSidebarOpen(true);
     onTabChange('Review');
   };
+  // F7 checks spelling and grammar, as in Word (the ribbon button says so). Shift+F7 is the thesaurus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F7' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      e.preventDefault();
+      setIsFocusMode(false);
+      setWritingAssistTab('grammar');
+      setWritingAssistAutoRun(true);
+      setWritingAssistSession((n) => n + 1);
+      setLeftPane('writing');
+      setIsLeftSidebarOpen(true);
+      onTabChange('Review');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onTabChange, setIsFocusMode, setIsLeftSidebarOpen]);
   // Review ▸ Rewrite with AI (and Tell Me) open the side pane on its Rewrite tab.
   useEffect(() => {
     const open = () => {

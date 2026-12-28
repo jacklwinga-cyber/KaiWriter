@@ -75,3 +75,5 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-details ul{margin:0;padding-left:18px}
 .kw-ac-filters label{display:inline-flex;gap:6px;align-items:center}
 @media (max-width:600px){.kw-ac-details dl{grid-template-columns:1fr}}
+.kw-ac-tutorial{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.kw-ac-tutorial.is-inline{margin:12px 0;border-left:4px solid var(--brand-primary,#1e9e8a)}

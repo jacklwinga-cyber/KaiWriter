@@ -16,6 +16,10 @@ import { isApplePlatform } from '../../lib/platform';
 import { createPracticeDocument, practiceName, type PracticeSpec } from '../../lib/academy/practice';
 import { PROJECTS, defectReport, projectById, projectLessons, type Project } from '../../lib/academy/projects';
 import { downloadBlob } from '../../lib/exportPlainText';
+import { TUTORIALS, tutorialsForLesson, type Tutorial } from '../../lib/academy/tutorials';
+import { startTutorial } from '../../lib/academy/startTutorial';
+import { clearProblems, readProblems } from '../../lib/academy/tour';
+import { targetById } from '../../lib/academy/targets';
 import './academy.css';
 
 type Tab = 'learn' | 'courses' | 'projects' | 'history' | 'shortcuts' | 'health';
@@ -123,6 +127,11 @@ export function AcademyCentre() {
                   })}
                 </ul>
               </section>
+              <section aria-label="Guided tutorials">
+                <h3>Guided tutorials</h3>
+                <p className="kw-ac-muted">KaiAcademy points at the real buttons one step at a time and checks that each step worked. Tutorials with a practice document work only in that document, never in yours.</p>
+                <ul className="kw-ac-grid">{TUTORIALS.map((t) => <li key={t.id}><TutorialCard tutorial={t} run={learner.tutorials[t.id]} /></li>)}</ul>
+              </section>
               <section className="kw-ac-card" aria-label="How you like to learn">
                 <h3>How you like to learn</h3>
                 <div className="kw-ac-filters">
@@ -147,7 +156,7 @@ export function AcademyCentre() {
               </section>
               <section className="kw-ac-card" aria-label="Still to come">
                 <h3>Still to come</h3>
-                <p className="kw-ac-muted">Guided tutorials that point at the real buttons as you go, visual demonstrations, Help buttons on each tool, learning paths, assessments and the optional Kai AI tutor are planned. They are not in KaiWriter yet, so no guide teaches them and there is no setting for them.</p>
+                <p className="kw-ac-muted">More guided tutorials, visual demonstrations, Help buttons on each tool, learning paths, assessments and the optional Kai AI tutor are planned. They are not in KaiWriter yet, so no guide teaches them and there is no setting for them.</p>
               </section>
             </div>
           )}
@@ -186,6 +195,37 @@ function CourseList({ progress, onOpen }: { progress: Progress; onOpen: (id: str
         </section>
       ))}
     </div>
+  );
+}
+
+/** Starts a guided tutorial. It is withheld when a feature it needs is not available. */
+function TutorialCard({ tutorial: t, run, inline }: { tutorial: Tutorial; run?: Learner['tutorials'][string]; inline?: boolean }) {
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const blocked = t.featureIds.map((id) => FEATURES.find((f) => f.id === id)).filter((f) => !f || f.status === 'planned' || f.unavailable);
+  const start = () => { setError(''); startTutorial(t.id, navigate).catch((e) => setError(e instanceof Error ? e.message : 'The tutorial could not start.')); };
+  return (
+    <div className={`kw-ac-card kw-ac-tutorial${inline ? ' is-inline' : ''}`} aria-label={`Guided tutorial: ${t.title}`} role="group">
+      <strong>{inline ? 'Guide me in the app' : t.title}</strong>
+      <small className="kw-ac-muted">{t.steps.length} steps · {t.practice ? 'in a new practice document' : t.note ?? ''}</small>
+      {run && <small>{run.completed ? `✓ Completed ${new Date(run.at).toLocaleDateString('en-GB')}: all ${run.total} steps carried out.` : `Last run: ${run.done} of ${run.total} steps carried out, ${run.skipped} skipped.`}</small>}
+      {blocked.length ? <p className="kw-ac-note">Not available: it needs {blocked.map((f) => f?.name ?? 'a feature that is not in KaiWriter').join(', ')}.</p>
+        : <button type="button" className="kw-ac-primary" onClick={start}>{inline ? `Start: ${t.title}` : run ? 'Start again' : 'Start'}</button>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function TutorialProblems() {
+  const [list, setList] = useState(() => readProblems());
+  if (!list.length) return null;
+  return (
+    <section aria-label="Tutorial problems" className="kw-ac-card">
+      <h3>Problems found by guided tutorials ({list.length})</h3>
+      <p className="kw-ac-muted">A tutorial could not find a control it needed. Each one may be a problem in KaiWriter. Kept on this device only.</p>
+      <ul>{list.map((p) => <li key={`${p.tutorial}-${p.step}-${p.at}`}><b>{TUTORIALS.find((t) => t.id === p.tutorial)?.title ?? p.tutorial}</b>, step “{p.step}”: {p.reason} ({targetById(p.target)?.name ?? p.target}, KaiWriter {p.appVersion}, {new Date(p.at).toLocaleString('en-GB')})</li>)}</ul>
+      <button type="button" onClick={() => { clearProblems(); setList([]); }}>Clear this list</button>
+    </section>
   );
 }
 
@@ -270,6 +310,7 @@ function FeatureHealth() {
         <li><strong>{cov.covered.length}</strong> of {cov.covered.length + cov.notCovered.length} with a guide</li>
       </ul>
       <GuideStatus />
+      <TutorialProblems />
       <div className="kw-ac-filters">
         <select aria-label="Filter features by area" value={module} onChange={(e) => setModule(e.target.value)}><option value="">All areas</option>{FEATURE_MODULES.map((m) => <option key={m}>{m}</option>)}</select>
         <select aria-label="Filter features by status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any status</option>{(['available', 'experimental', 'planned'] as const).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
@@ -338,6 +379,7 @@ function LessonView({ lesson: l, progress, learner, onLearner, onDone, onReset, 
         {feats.some((f) => f!.status === 'experimental') && <p className="kw-ac-note">This uses an experimental feature: {feats.filter((f) => f!.status === 'experimental').map((f) => `${f!.name}. ${f!.limits}`).join(' ')}</p>}
       </header>
       <section aria-label="What it does"><h3>What it does</h3><p>{l.explanation}</p></section>
+      {tutorialsForLesson(l.id).map((t) => <TutorialCard key={t.id} tutorial={t} run={learner.tutorials[t.id]} inline />)}
       {practiceFirst && tryIt}
       <section aria-label="Steps"><h3>Steps</h3><ol className="kw-ac-steps">{l.steps.map((s, i) => <li key={i}>{mac && s.mac ? s.mac : s.text}</li>)}</ol></section>
       <section aria-label="Example"><h3>Example</h3><p>{l.example} <i>(example data)</i></p></section>

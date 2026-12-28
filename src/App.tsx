@@ -12,6 +12,7 @@ const LandingView = lazy(() => import('./views/LandingView').then(m => ({default
 const PresentView = lazy(() => import('./views/PresentView').then(m => ({default:m.PresentView})));
 const KaiHubView = lazy(() => import('./views/KaiHubView').then(m => ({default:m.KaiHubView})));
 import { isHubHost } from './lib/site';
+const GuidedTour = lazy(() => import('./components/academy/GuidedTour').then(m => ({default:m.GuidedTour})));
 
 function WriterRoutes() {
   return (
@@ -40,7 +41,7 @@ function App() {
   const hub = isHubHost();
   return (
     <AppErrorBoundary><Suspense fallback={<p role="status">Opening KaiWriter…</p>}><Router>
-      <NativeSaveNotice/>{!hub&&<TravelBar/>}{hub ? <HubRoutes /> : <WriterRoutes />}
+      <NativeSaveNotice/>{!hub&&<TravelBar/>}{hub ? <HubRoutes /> : <><WriterRoutes /><GuidedTour /></>}
     </Router></Suspense></AppErrorBoundary>
   );
 }

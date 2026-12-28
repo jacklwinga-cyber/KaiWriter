@@ -51,6 +51,7 @@ export function InsertTableMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         title="Insert a table"
+        data-kw-target="editor.insert.table"
       >
         <TableIcon size={24} style={{ color: 'var(--brand-primary)' }} />
         <span>Table</span>
@@ -61,6 +62,7 @@ export function InsertTableMenu() {
           <div
             role="menu"
             aria-label="Insert table"
+            data-kw-target="editor.insert.tableGrid"
             style={{
               position: 'absolute', top: '100%', left: 0, zIndex: 200, marginTop: 4, padding: 8,
               background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)',

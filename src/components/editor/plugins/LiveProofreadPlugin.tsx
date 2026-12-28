@@ -162,7 +162,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const canAdd = issue.kind === 'spelling' && /^[\p{L}'’-]{1,60}$/u.test(issue.original);
 
   return createPortal(
-    <div className={styles.liveCard} role="dialog" aria-label="Spelling and grammar suggestion"
+    <div className={styles.liveCard} role="dialog" aria-label="Spelling and grammar suggestion" data-kw-target="proofread.suggestion"
       style={{ left: Math.max(8, Math.min(card.left, window.innerWidth - 300)), top: Math.min(card.top, window.innerHeight - 120) }}
       onMouseDown={(e) => e.preventDefault()}>
       <div className={styles.liveCardHeader}>

@@ -10,7 +10,7 @@ const panelStyle: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 8,
 };
 
-export function Dropdown({ label, icon, children, active, small, title, disabled, caption }: {
+export function Dropdown({ label, icon, children, active, small, title, disabled, caption, target }: {
   label: string;
   icon: React.ReactNode;
   active?: boolean;
@@ -22,6 +22,8 @@ export function Dropdown({ label, icon, children, active, small, title, disabled
   /** Two-line label under a large button (Word's "Bring Forward"); defaults to the label. */
   caption?: React.ReactNode;
   children: (close: () => void) => React.ReactNode;
+  /** A stable KaiAcademy tutorial target name for the button. */
+  target?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function Dropdown({ label, icon, children, active, small, title, disabled
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       {small ? (
-        <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled}
+        <button type="button" data-kw-target={target} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled}
           onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}
           style={{ opacity: disabled ? 0.45 : 1, display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {icon}
@@ -60,7 +62,7 @@ export function Dropdown({ label, icon, children, active, small, title, disabled
           <ChevronDown size={10} aria-hidden />
         </button>
       ) : (
-        <button type="button" className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled} aria-label={caption ? label : undefined}
+        <button type="button" data-kw-target={target} className={styles.largeToolBtn} aria-haspopup="dialog" aria-expanded={open} aria-pressed={active} title={title} disabled={disabled} aria-label={caption ? label : undefined}
           onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)} style={{ border: 'none', background: active || open ? 'var(--bg-hover)' : 'transparent', color: 'inherit', opacity: disabled ? 0.45 : 1 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>{icon}<ChevronDown size={10} aria-hidden /></span>
           <span>{caption ?? label}</span>
