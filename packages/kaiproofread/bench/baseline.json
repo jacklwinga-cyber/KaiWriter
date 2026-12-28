@@ -10,12 +10,12 @@
   },
   "typos": {
     "errors": 1248,
-    "recall": 0.588,
-    "top1": 0.204,
-    "top4": 0.243,
+    "recall": 0.589,
+    "top1": 0.224,
+    "top4": 0.256,
     "nonwordErrors": 556,
-    "nonwordRecall": 0.941,
-    "nonwordTop1": 0.428
+    "nonwordRecall": 0.942,
+    "nonwordTop1": 0.473
   },
   "grammar": {
     "cases": 68,
