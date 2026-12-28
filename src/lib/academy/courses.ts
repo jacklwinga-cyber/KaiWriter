@@ -11,6 +11,7 @@ import type { FeatureModule } from './featureRegistry';
 import type { PracticeSpec } from './practice';
 import { ESSENTIAL_LESSONS } from './lessonsEssential';
 import { ADVANCED_LESSONS } from './lessonsAdvanced';
+import { CREATIVE_LESSONS } from './lessonsCreative';
 
 export type Level = 1 | 2 | 3 | 4;
 export const LEVELS: Record<Level, { name: string; aim: string }> = {
@@ -126,7 +127,15 @@ export type UiCheck =
   | { at: 'dashboard'; button?: string; title?: string }
   | { at: 'document'; tab?: RibbonTab; title?: string; button?: string; file?: string; context?: 'table' }
   /** On the KaiPresent screen, or inside a blank presentation: a button or a tab, by name. */
-  | { at: 'present-home' | 'present'; button?: string; tab?: string };
+  | { at: 'present-home' | 'present'; button?: string; tab?: string; region?: string }
+  /**
+   * In KaiStudio (Brand Studio ▸ KaiStudio), in a new design: a tool or button by name, a field by its label, a
+   * paint type, a group of buttons, a side tab or a control in the Export window. `selected` means a shape is
+   * selected first, so its Properties are shown; `'two'` means two shapes are.
+   */
+  | { at: 'studio'; button?: string; title?: string; label?: string; radio?: string; group?: string; tab?: string; dialogLabel?: string; selected?: boolean | 'two' }
+  /** In Brand Studio ▸ Logo designer. */
+  | { at: 'logo'; button?: string; label?: string };
 
 const CHECKED = { version: '1.0.0', date: '2026-12-27' };
 const FIRST = [{ version: 1, date: '2026-12-27', note: 'First version.' }];
@@ -319,7 +328,7 @@ const BASE_LESSONS: Lesson[] = [
   },
 ];
 
-export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVANCED_LESSONS];
+export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVANCED_LESSONS, ...CREATIVE_LESSONS];
 
 export const lessonById = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const courseById = (id: string): Course | undefined => COURSES.find((c) => c.id === id);

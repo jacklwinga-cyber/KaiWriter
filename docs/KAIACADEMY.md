@@ -123,3 +123,32 @@ Status: guided tutorials are marked **experimental** in Feature health, because 
 | Optional Ask Kai AI (§3.2) | Not shown. It belongs to the optional Kai AI tutor in milestone 6 and will appear only once it works. | — |
 
 Found while testing: spelling suggestions for some two-letter slips are poor. For "matierals" the first suggestion is "laterals", not "materials". This is noted for a later proofreading improvement and is not changed in this milestone.
+
+## KaiAcademy 2.0 — Milestone 4: creative and advanced courses
+
+Fourteen new guides (in `lessonsCreative.ts`) and a guided tutorial. They teach only tools, effects and export formats that KaiStudio, the Logo designer, Brand Studio, KaiPresent and the PDF tools have today. Every button, field, tab and Export setting a guide names is found in the running app by the browser test "guides only name controls that exist". That test now also opens KaiStudio with a shape selected, the Export window and the Logo designer. Writing these guides found eight places where my first draft did not match the screen, all fixed before commit. For example, Rectangle draws when you drag on the artboard (one click does nothing), and Transparent background appears only once PNG or WebP is ticked.
+
+| Brief course (Module 5 and 6) | Guides | Practical exercise |
+|---|---|---|
+| 1 Vector design fundamentals | Vector artwork, artboards and the drawing tools; Fill, stroke, outlines and rounded corners; Rotate, scale, align, distribute and group | An original geometric icon placed by X, Y, W and H |
+| 2 Advanced paths and Bézier curves | Draw with the Pen: anchors, curves and closed paths; Cut, subtract and overlap shapes to make silhouettes (plus the existing Unite guide) | A botanical illustration or animal silhouette from Pen paths |
+| 3 Colour, gradients and lighting | Colour harmony, palettes and readable contrast; Gradients, colour stops and transparency; Lighting, shadows, glows and metallic surfaces | A desert landscape with a sunset, layered terrain and separate, editable lighting |
+| 4 Professional illustration | Plan and build a layered illustration (studying the built-in "Beyond the Crimson Horizon" example) | A retro-futuristic scene in named layers and groups |
+| 5 Advanced logo design | Logo variants: transparent, vector, one-colour and icon-only (plus the existing logo guide) | A logo for a fictional electrical or renovation business in four variants |
+| 6 Brand identity | Apply your brand to designs and presentations (plus the existing brand profile and document branding guides) | A brand package applied to a proposal and a presentation |
+| 7 Typography and layout | Typography: fonts, hierarchy, spacing and alignment | Redesign an overcrowded flyer |
+| 8 Artwork production and export | Prepare artwork for the web, documents and print | One illustration for web, document and vector print |
+| 6.2 Advanced PDF Studio | Combine PDFs and split out pages (plus the existing organise, searchable, smaller and notes guides) | Combine two PDFs, then split a page out |
+| 6.3 Advanced KaiPresent | The 11 existing KaiPresent guides already cover the course's topics (outline, themes, diagrams, charts, refresh, comments, PowerPoint files); brand application is added above | — |
+
+**Guided gradient tutorial (brief §2.3):** "Fill a shape with a gradient that fades to transparent". It goes from the dashboard to Brand Studio, KaiStudio and a new practice design, then a rectangle, a linear gradient, an added colour stop, a stop faded to 0% opacity, and a radial gradient. Each step is checked against what is really on screen: a new design's message, a rectangle drawn (selecting the tool is not enough), one more stop on the bar, the opacity field holding 0, and Radial being on. Your other designs are not changed. KaiHelp on Fill paint now offers this tutorial and the written guide; Milestone 3 listed both as "not yet".
+
+**Creative exports verified:** a new browser test exports a KaiStudio PNG with and without Transparent background and reads the corner pixel: transparent (alpha 0) with it, and opaque without it. The existing test opens KaiStudio's SVG and PDF in LibreOffice.
+
+**Gaps marked as improvement opportunities (not taught):**
+- There is no one-click one-colour (monochrome) logo export; the guide shows how to do it by hand in KaiStudio.
+- There is no kerning control for single letter pairs; letter spacing applies to whole text.
+- There are no vector textures or pattern fills in KaiStudio.
+- There is no perspective grid.
+
+Course 7's kerning lesson and Course 4's texture and perspective lessons are therefore not written.

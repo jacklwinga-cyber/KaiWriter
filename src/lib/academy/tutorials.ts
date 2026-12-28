@@ -6,7 +6,7 @@
  * document, its text, the open tab, what is shown on screen), never against clicks alone,
  * so the keyboard, mouse and touch all count.
  */
-import { TARGETS, findTarget, type Workspace } from './targets';
+import { TARGETS, findTarget, targetSelector, type Workspace } from './targets';
 import type { PracticeSpec } from './practice';
 
 export type Expect =
@@ -17,7 +17,13 @@ export type Expect =
   | { kind: 'tableRemoved' }
   | { kind: 'tableRestored' }
   | { kind: 'textGone'; text: string }
-  | { kind: 'status'; match: string };
+  | { kind: 'status'; match: string; fresh?: boolean }
+  /** More of a control than when the step began (a gradient stop added). */
+  | { kind: 'moreOf'; target: string }
+  /** A choice is on (a radio or toggle with aria-checked or aria-pressed). */
+  | { kind: 'checked'; target: string }
+  /** A field holds this value (a number typed or chosen). */
+  | { kind: 'value'; target: string; value: string };
 
 export interface TutorialStep {
   id: string;
@@ -83,13 +89,27 @@ export const TUTORIALS: Tutorial[] = [
       { id: 'save', target: 'backup.dialog', title: 'Set a password and save', instruction: 'Type a password twice, tick that you understand it cannot be recovered, then save. Keep the password somewhere safe, apart from the file.', expect: { kind: 'status', match: 'Encrypted backup verified' }, recovery: 'Both passwords must match and the box must be ticked before you can save.' },
     ],
   },
+  {
+    id: 'tut-gradient', title: 'Fill a shape with a gradient that fades to transparent', lessonId: 'ks-gradients', featureIds: ['kaistudio-style'], workspace: 'dashboard', checkedOn: CHECKED,
+    note: 'This makes a new KaiStudio design to practise in. Your other designs are not changed.',
+    steps: [
+      { id: 'brand', target: 'dashboard.brandStudio', title: 'Open Brand Studio', instruction: 'Select Brand Studio in the side panel.', expect: { kind: 'visible', target: 'studio.open' }, recovery: 'Brand Studio is in the side panel on the left. If the panel is hidden, open it first.' },
+      { id: 'studio', target: 'studio.open', title: 'Open KaiStudio', instruction: 'Select KaiStudio at the top of Brand Studio.', expect: { kind: 'visible', target: 'studio.newDesign' }, recovery: 'KaiStudio is in the row of Brand Studio tools at the top.' },
+      { id: 'new', target: 'studio.newDesign', title: 'Start a practice design', instruction: 'Open New design… and choose any size, such as one under Social media.', keyboard: 'Move to New design… with Tab, then use the arrow keys to choose a size.', expect: { kind: 'status', match: 'New ', fresh: true }, recovery: 'New design… is a list at the top of KaiStudio, next to the design’s name.' },
+      { id: 'rect', target: 'studio.tool.rect', title: 'Draw a rectangle', instruction: 'Select Rectangle in the tools down the side, then drag on the artboard to draw one.', keyboard: 'Press R, then drag on the artboard.', expect: { kind: 'visible', target: 'studio.fill' }, recovery: 'Press the mouse button on the artboard and move before letting go. If Properties does not show Fill paint, click the rectangle to select it.' },
+      { id: 'linear', target: 'studio.fill.linear', title: 'Choose a linear gradient', instruction: 'Under Fill paint, select Linear. The rectangle now blends between two colours.', expect: { kind: 'visible', target: 'studio.fill.stops' }, recovery: 'Linear is in the row Solid, Linear, Radial, Conic under Fill paint.' },
+      { id: 'stop', target: 'studio.fill.stops', title: 'Add a colour stop', instruction: 'Click the middle of the gradient bar to add a third stop, then pick a colour for it below the bar.', expect: { kind: 'moreOf', target: 'studio.fill.stop' }, recovery: 'Click the bar itself, between the stops, not on a stop.' },
+      { id: 'fade', target: 'studio.fill.stopOpacity', title: 'Fade one end to transparent', instruction: 'Select the last stop and set Stop opacity to 0. That end of the shape fades to nothing, like a glow.', expect: { kind: 'value', target: 'studio.fill.stopOpacity', value: '0' }, recovery: 'Stop opacity is under the gradient bar once a stop is selected.' },
+      { id: 'radial', target: 'studio.fill.radial', title: 'Try a radial gradient', instruction: 'Select Radial. The same stops now spread out from the centre, as for a sun or a glow.', expect: { kind: 'checked', target: 'studio.fill.radial' }, recovery: 'Radial is next to Linear under Fill paint.' },
+    ],
+  },
 ];
 
 export const tutorialById = (id: string) => TUTORIALS.find((t) => t.id === id);
 export const tutorialsForLesson = (lessonId: string) => TUTORIALS.filter((t) => t.lessonId === lessonId);
 
 /** What a step's check looks at: read from the screen and the document, not from clicks. */
-export interface Snapshot { tables: { rows: number; cols: number }[]; text: string; tab: string | null; visible: string[]; status: string }
+export interface Snapshot { tables: { rows: number; cols: number }[]; text: string; tab: string | null; visible: string[]; status: string; counts: Record<string, number>; checked: string[]; values: Record<string, string> }
 
 export function takeSnapshot(doc: Document = document): Snapshot {
   const ed = doc.querySelector<HTMLElement>('[data-lexical-editor="true"]');
@@ -100,6 +120,9 @@ export function takeSnapshot(doc: Document = document): Snapshot {
     tab: doc.querySelector<HTMLElement>('button[data-kw-tab][data-kw-active]')?.dataset.kwTab ?? null,
     visible: TARGETS.filter((t) => findTarget(t.id, doc)).map((t) => t.id),
     status: [...doc.querySelectorAll('[role="status"]')].map((e) => e.textContent ?? '').join('\n'),
+    counts: Object.fromEntries(TARGETS.map((t) => [t.id, doc.querySelectorAll(targetSelector(t)).length])),
+    values: Object.fromEntries(TARGETS.flatMap((t) => { const el = findTarget(t.id, doc); return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? [[t.id, el.value]] : []; })),
+    checked: TARGETS.filter((t) => { const el = findTarget(t.id, doc); return !!el && (el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-pressed') === 'true'); }).map((t) => t.id),
   };
 }
 
@@ -115,6 +138,9 @@ export function stepDone(e: Expect, before: Snapshot, now: Snapshot): boolean {
     case 'tableRemoved': return now.tables.length < before.tables.length;
     case 'tableRestored': return now.tables.length > before.tables.length;
     case 'textGone': return before.text.includes(e.text) ? !now.text.includes(e.text) : false;
-    case 'status': return now.status.includes(e.match);
+    case 'status': return now.status.includes(e.match) && (!e.fresh || now.status !== before.status);
+    case 'moreOf': return (now.counts[e.target] ?? 0) > (before.counts[e.target] ?? 0);
+    case 'checked': return now.checked.includes(e.target);
+    case 'value': return now.values[e.target] === e.value;
   }
 }

@@ -513,7 +513,7 @@ export function DashboardView() {
           </button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='open'?styles.sidebarBtnActive:''}`} onClick={()=>openDocument()} data-kw-help="open-files"><FolderOpen size={22}/>Open</button><button type="button" className={styles.sidebarBtn} onClick={()=>setEditOcr(true)}><ScanText size={22}/>Edit / OCR</button><button type="button" className={styles.sidebarBtn} onClick={()=>setSafetyOpen(true)} title="Check files for programs, damage and risky content before opening them"><Shield size={22}/>File safety</button><button type="button" className={styles.sidebarBtn} onClick={()=>setTravelOpen(true)} title="Carry your documents on a flash disk in a password-locked file"><Usb size={22}/>Travel mode</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='calendar'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('calendar')} data-kw-help="calendar"><CalendarDays size={22}/>Calendar</button>
-          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')} data-kw-help="brand-profiles"><Palette size={22}/>Brand Studio</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='logo'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('logo')} data-kw-help="brand-profiles" data-kw-target="dashboard.brandStudio"><Palette size={22}/>Brand Studio</button>
         </nav>
 
         {/* ── Folders section ── */}

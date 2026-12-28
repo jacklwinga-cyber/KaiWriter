@@ -136,6 +136,9 @@ export const TARGET_HELP: Record<string, string> = {
   'editor.table.insertRowBelow': 'table-layout', 'editor.table.delete': 'delete-table', 'editor.table.deleteTable': 'delete-table',
   'proofread.check': 'spelling-grammar', 'proofread.pane': 'spelling-grammar', 'proofread.suggestion': 'spelling-grammar',
   'dashboard.settings': 'backups', 'backup.workspace.export': 'backups', 'backup.dialog': 'backups', 'editor.undo': 'text-formatting',
+  'dashboard.brandStudio': 'brand-profiles', 'studio.open': 'kaistudio', 'studio.newDesign': 'kaistudio', 'studio.tool.rect': 'kaistudio',
+  'studio.fill': 'kaistudio-style', 'studio.fill.linear': 'kaistudio-style', 'studio.fill.radial': 'kaistudio-style', 'studio.fill.stops': 'kaistudio-style',
+  'studio.fill.stop': 'kaistudio-style', 'studio.fill.stopOpacity': 'kaistudio-style',
 };
 
 /** Features found on a ribbon tab, from where the registry says they are. */

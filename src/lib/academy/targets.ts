@@ -37,6 +37,16 @@ export const TARGETS: Target[] = [
   { id: 'proofread.suggestion', name: 'Suggestion card', workspace: 'document', purpose: 'Shows what may be wrong and the suggested correction. Click a suggestion to use it, or Ignore to keep your word.' },
   { id: 'dashboard.settings', name: 'Settings', workspace: 'dashboard', purpose: 'Your KaiWriter settings, including workspace backups.' },
   { id: 'backup.workspace.export', name: 'Export protected backup', workspace: 'dashboard', opens: ['dashboard.settings'], purpose: 'Saves everything in this workspace into one password-protected file.' },
+  { id: 'dashboard.brandStudio', name: 'Brand Studio', workspace: 'dashboard', purpose: 'Brand profiles, the logo designer, KaiStudio and print designs.' },
+  { id: 'studio.open', name: 'KaiStudio', workspace: 'dashboard', opens: ['dashboard.brandStudio'], purpose: 'The vector design canvas: shapes, paths, text, colour, gradients and effects.' },
+  { id: 'studio.newDesign', name: 'New design…', workspace: 'dashboard', opens: ['studio.open'], purpose: 'Starts a new design at a size you choose. Your other designs are kept.' },
+  { id: 'studio.tool.rect', name: 'Rectangle', workspace: 'dashboard', opens: ['studio.open'], purpose: 'Adds a rectangle to the artboard and selects it.' },
+  { id: 'studio.fill', name: 'Fill paint', workspace: 'dashboard', purpose: 'How the inside of the selected shape is painted: a colour, a gradient or a colour field.' },
+  { id: 'studio.fill.linear', name: 'Linear', workspace: 'dashboard', purpose: 'A gradient that blends in a straight line, at the angle you set.' },
+  { id: 'studio.fill.radial', name: 'Radial', workspace: 'dashboard', purpose: 'A gradient that blends outwards from a centre.' },
+  { id: 'studio.fill.stops', name: 'Gradient bar', workspace: 'dashboard', purpose: 'Shows the gradient. Click it to add a colour stop; select a stop to change its colour, position and opacity.' },
+  { id: 'studio.fill.stop', name: 'Colour stop', workspace: 'dashboard', purpose: 'One colour in the gradient. Drag it along the bar to move it.' },
+  { id: 'studio.fill.stopOpacity', name: 'Stop opacity', workspace: 'dashboard', purpose: 'How see-through the selected stop is. 0% fades the gradient to nothing there.' },
   { id: 'backup.dialog', name: 'Export protected backup window', workspace: 'dashboard', purpose: 'Choose a password, confirm it, then save the backup file.' },
 ];
 
