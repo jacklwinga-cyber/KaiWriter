@@ -3,6 +3,19 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.7.0
+- Add seven bundled, offline professional reference packs (238 original curated terms and phrases).
+  Construction, plumbing/heating, electrical, engineering, business/finance, software and academia.
+- Audit exact lexical-key evidence against the pinned OEWN 2025 data and existing KaiLexicon
+  catalog: 107 OEWN matches, 91 catalog matches, 79 in both; 119 match neither. These are
+  overlapping reference entries, not new dictionary-approved words or validated domain meanings.
+- Add exact lookup, prefix search, pack browsing, optional UK/US filtering and a bounded lexical
+  occurrence scanner with original UTF-16 positions and protected code/URL/email spans.
+- KaiWriter Thesaurus supports browsing, exact multiword selection and reference-only explanations.
+  Existing synonym actions and subject spelling packs remain separate; no automatic acceptance.
+- Add authenticated local professional/packs, lookup, search, analyse endpoints. No providers,
+  runtime downloads, paid subscriptions, cloud deployment or native port.
+
 ## 1.6.0
 - Add dependency-free semantic lookup with source attribution, exact phrases, labelled inflection
   fallback, explicitly requested part of speech, related concepts, context evidence and abstention.

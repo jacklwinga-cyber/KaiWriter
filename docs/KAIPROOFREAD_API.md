@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.6.0)
+# KaiProofread API: local reference implementation (1.7.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -38,6 +38,10 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/thesaurus | WordNet senses, synonyms, antonyms and broader terms |
 | POST | /v1/definitions | Same WordNet sense records with glosses |
 | POST | /v1/lexicon | Source-labelled contextual sense ranking, exact phrase/inflection lookup, related concepts |
+| GET | /v1/professional/packs | Bundled packs, counts, evidence scope and audit hashes |
+| POST | /v1/professional/lookup | Exact word/phrase reference |
+| POST | /v1/professional/search | Prefix search or explicit pack browsing |
+| POST | /v1/professional/analyse | Read-only lexical matches with original UTF-16 ranges |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
@@ -71,6 +75,28 @@ it does not fabricate predictions or store user text. The catalog contains
 270,529 distinct source-backed forms, including 80,571 dictionary-backed forms. An exact
 catalog match does not imply spellcheck acceptance. The capabilities endpoint exposes
 counts and licence links; see [KaiLexicon](KAILEXICON.md) for sourcing and limitations.
+
+### Professional reference (1.7)
+
+    curl -s http://127.0.0.1:7172/v1/professional/lookup \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"term":"consumer unit","pack":"electrical","language":"en-GB"}'
+
+Other examples: POST search with {"prefix":"heat","pack":"plumbing","limit":10},
+or {"prefix":"","pack":"construction","limit":50} to browse. POST analyse with
+{"text":"The pro forma invoice includes a heat exchanger.","limit":20}. All four
+routes use the existing bearer authentication, rate and character budgets; packs
+is GET. Optional pack IDs: construction, plumbing, electrical, engineering, business,
+technology, academic. Optional language: en-GB or en-US; omitted returns both and shared
+terms. Term/prefix length max 80 characters; non-pack prefix min 2 characters.
+Search limit 1–50 (default 12); analyse accepts at most 20,000 UTF-16 units and
+limit 1–200 (default 100). Lookup returns 404 if no exact entry; search and analyse
+return empty arrays when none match. Responses identify `curated-reference-only`
+mode; lexical matches are not judgments of correct word choice. Analyse returns
+offset, length, original substring and entry list for each match. None of these
+routes modifies text, retains documents, approves spelling or calls a provider.
+All work even when the optional OEWN pack is not installed. See docs/KAILEXICON.md.
 
 ### Semantic dictionary (1.6)
 

@@ -1,10 +1,11 @@
 /** The word the Thesaurus pane works on, and replacing it in the document. */
 import { $getNodeByKey, $getSelection, $isRangeSelection, $isTextNode, type LexicalEditor } from 'lexical';
+import { lookupProfessional } from '../../../../packages/kaiproofread/src/professional';
 import { matchCase } from '../../../lib/thesaurus';
 
 export interface Target { key: string; start: number; end: number; text: string }
 
-/** The word at the caret, or the selected text when it is a single word in one text node. */
+/** The word at the caret, or the selected text when it is a single word or exact professional phrase in one text node. */
 export function $wordAtSelection(): Target | null {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return null;
@@ -16,7 +17,7 @@ export function $wordAtSelection(): Target | null {
     const [a, b] = [selection.anchor.offset, selection.focus.offset].sort((x, y) => x - y);
     const picked = text.slice(a, b);
     const trimmed = picked.trim();
-    if (!/^[\p{L}'’-]{1,40}$/u.test(trimmed)) return null;
+    if (!/^[\p{L}'’-]{1,40}$/u.test(trimmed) && !lookupProfessional(trimmed).length) return null;
     const start = a + picked.indexOf(trimmed);
     return { key: node.getKey(), start, end: start + trimmed.length, text: trimmed };
   }
@@ -38,6 +39,7 @@ export function $contextForTarget(target: Target | null): string {
 }
 
 export function replaceTarget(editor: LexicalEditor, target: Target, word: string): Target | null {
+  if (/\s/.test(target.text)) return null; // Professional phrase selections are reference-only.
   let next: Target | null = null;
   editor.update(() => {
     const node = $getNodeByKey(target.key);

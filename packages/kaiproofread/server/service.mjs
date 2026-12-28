@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE } from '../dist/index.js';
+import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -13,6 +13,9 @@ const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
 const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
 const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions', '/v1/lexicon']);
 const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict', '/v1/next']);
+const PROFESSIONAL_ROUTES = new Set(['/v1/professional/lookup','/v1/professional/search','/v1/professional/analyse']);
+const PROFESSIONAL_INFO = professionalInfo();
+const PACK_IDS = new Set(PROFESSIONAL_INFO.packs.map(p=>p.id));
 const TONES = new Set(TONE_GOALS.map(x => x.id));
 const digest = s => createHash('sha256').update(s).digest();
 const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -61,6 +64,22 @@ function validateSemantic(body) {
   if (owns(body,'context') && (typeof body.context !== 'string' || body.context.length > 512)) fail(400,'invalid_context');
   if (owns(body,'partOfSpeech') && !['n','v','a','r'].includes(body.partOfSpeech)) fail(400,'invalid_part_of_speech');
   if (owns(body,'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 30)) fail(400,'invalid_limit');
+}
+
+function validateProfessional(body, path) {
+  const analyse = path === '/v1/professional/analyse', search = path === '/v1/professional/search';
+  const key = analyse ? 'text' : search ? 'prefix' : 'term';
+  const fields = [key,'pack','language',...(analyse || search ? ['limit'] : [])];
+  if (!isObject(body) || Object.keys(body).some(k=>!fields.includes(k)) || typeof body[key] !== 'string') fail(400,'invalid_professional_request');
+  if (analyse) {
+    if (body.text.length > LIMITS.textUtf16) fail(413,'text_too_large');
+  } else if (!(search && body.pack && body.prefix.trim() === '') && !normaliseSemanticWord(body[key])) fail(400,'invalid_term');
+  if (body[key].length > (analyse ? LIMITS.textUtf16 : 80)) fail(400,'invalid_term');
+  if (owns(body,'pack') && !PACK_IDS.has(body.pack)) fail(400,'invalid_pack');
+  if (owns(body,'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
+  if (owns(body,'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > (analyse ? 200 : 50))) fail(400,'invalid_limit');
+  if (search && !body.pack && body.prefix.trim().length < 2) fail(400,'invalid_prefix');
+  return key;
 }
 
 async function readJson(req) {
@@ -118,15 +137,31 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
           engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
+          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
             'Definitions and thesaurus use local WordNet data. Semantic lookup ranks senses using bounded lexical overlap; no auto-correction or external calls.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
         });
       }
-      if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
+      if (path === '/v1/professional/packs') {
+        if (req.method !== 'GET') return respond(res,405,{error:'method_not_allowed'},{allow:'GET'});
+        meter(0);
+        return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...PROFESSIONAL_INFO});
+      }
+      if (!TEXT_ROUTES.has(path) && !PROFESSIONAL_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
       const body = await readJson(req);
+      if (PROFESSIONAL_ROUTES.has(path)) {
+        const key = validateProfessional(body,path);
+        meter(body[key].length);
+        const options = {pack:body.pack,language:body.language,limit:body.limit};
+        const envelope = {engine:'kaiproofread@'+ENGINE_VERSION,mode:'curated-reference-only'};
+        if (key === 'text') return respond(res,200,{...envelope,matches:findProfessionalTerms(body.text,options)});
+        if (key === 'prefix') return respond(res,200,{...envelope,entries:searchProfessional(body.prefix,options)});
+        const entries = lookupProfessional(body.term,options);
+        if (!entries.length) return respond(res,404,{error:'term_not_found'});
+        return respond(res,200,{...envelope,entries});
+      }
       if (catalog && CATALOG_ROUTES.has(path)) {
         if (path === '/v1/next') {
           validateNext(body);

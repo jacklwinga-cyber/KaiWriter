@@ -3,18 +3,23 @@
  * selected word, grouped by meaning, from KaiWriter's offline thesaurus. Click a word to put it
  * in the document in place of the selected word; the arrow beside it looks that word up instead.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND } from 'lexical';
 import { ArrowRight, BookA, X } from 'lucide-react';
 import { lookUpWithContext, POS_LABELS, type ThesaurusEntry } from '../../../lib/thesaurus';
+import { listProfessionalPacks, lookupProfessional, searchProfessional, type ProfessionalEntry, type ProfessionalPackId } from '../../../../packages/kaiproofread/src/professional';
 import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
+
+const professionalPacks = listProfessionalPacks();
 
 export function ThesaurusPlugin() {
   const [editor] = useLexicalComposerContext();
   const { open, request } = useThesaurusPane();
   const [query, setQuery] = useState('');
+  const [pack, setPack] = useState<ProfessionalPackId | ''>('');
+  const [professional, setProfessional] = useState<ProfessionalEntry[]>([]);
   const [entry, setEntry] = useState<ThesaurusEntry | null>(null);
   const [status, setStatus] = useState('');
   const [contextMatch, setContextMatch] = useState(false);
@@ -35,19 +40,28 @@ export function ThesaurusPlugin() {
     return true;
   }, COMMAND_PRIORITY_LOW), [editor]);
 
-  const search = (word: string, context = '') => {
+  const search = useCallback((word: string, context = '', selectedPack: ProfessionalPackId | '' = '') => {
     const id = ++lookups.current;
     setQuery(word);
     setContextMatch(false);
-    if (!word.trim()) { setEntry(null); setStatus('Type a word to look it up.'); return; }
+    setEntry(null);
+    const options = {pack:selectedPack || undefined};
+    const exact = lookupProfessional(word, options);
+    const terms = exact.length ? exact : searchProfessional(word, {...options,limit:selectedPack ? 50 : 12});
+    setProfessional(terms);
+    if (selectedPack) {
+      setStatus(terms.length ? '' : 'No matching professional terms in this pack.');
+      return;
+    }
+    if (!word.trim()) { setStatus('Type a word or professional phrase, or choose a pack to browse.'); return; }
     setStatus('Looking up…');
     lookUpWithContext(word, context).then(({entry:found, contextMatch:matched}) => {
       if (id !== lookups.current) return;
       setEntry(found);
       setContextMatch(matched);
-      setStatus(found ? '' : `No entries for “${word.trim()}”. Check the spelling or try another form of the word.`);
-    }).catch(() => { if (id === lookups.current) setStatus('The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
-  };
+      setStatus(found || terms.length ? '' : `No entries for “${word.trim()}”. Check the spelling or try another form of the word.`);
+    }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -57,13 +71,14 @@ export function ThesaurusPlugin() {
       return {picked, context:$contextForTarget(picked)};
     });
     setTarget(picked);
+    setPack('');
     search(picked?.text ?? '', context);
-  }, [open, request, editor]);
+  }, [open, request, editor, search]);
 
   if (!open) return null;
-  const canReplace = !!target && editor.isEditable();
+  const canReplace = !!target && !/\s/.test(target.text) && editor.isEditable();
   const use = (word: string) => {
-    if (!target) return;
+    if (!target || !canReplace) return;
     const next = replaceTarget(editor, target, word);
     if (next) { setTarget(next); setStatus(`Replaced with “${next.text}”. Ctrl+Z undoes it.`); }
     else setStatus('The word in the document has changed. Select it again and reopen the thesaurus.');
@@ -88,13 +103,33 @@ export function ThesaurusPlugin() {
         <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}><BookA size={16} aria-hidden /> Thesaurus</strong>
         <button type="button" aria-label="Close thesaurus" onClick={() => { closeThesaurus(); editor.focus(); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={16} /></button>
       </div>
-      <form style={{ padding: '8px 12px', display: 'flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); search(query); }}>
-        <input aria-label="Word to look up" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
+      <form style={{ padding: '8px 12px', display: 'flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); search(query, '', pack); }}>
+        <input aria-label="Word or professional term to look up" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
           style={{ flex: 1, minWidth: 0, padding: '5px 8px', border: '1px solid var(--border-color)', borderRadius: 6, background: 'var(--bg-primary)', color: 'inherit', font: 'inherit' }} />
         <button type="submit" style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'inherit', cursor: 'pointer' }}>Look up</button>
       </form>
+      <div style={{ padding: '0 12px 8px' }}>
+        <label style={{ display: 'block', fontSize: 11, marginBottom: 3, color: 'var(--text-secondary)' }} htmlFor="professional-pack">Reference pack</label>
+        <select id="professional-pack" value={pack} onChange={e => {
+          const selected = e.target.value as ProfessionalPackId | '';
+          setPack(selected); search(selected ? '' : query, '', selected);
+        }} style={{ width: '100%', padding: '5px 6px', border: '1px solid var(--border-color)', borderRadius: 6, background: 'var(--bg-primary)', color: 'inherit', font: 'inherit' }}>
+          <option value="">General + professional terms</option>
+          {professionalPacks.map(p => <option key={p.id} value={p.id}>{p.name} ({p.terms})</option>)}
+        </select>
+      </div>
       <div aria-live="polite" style={{ padding: status ? '0 12px 8px' : 0, color: 'var(--text-secondary)' }}>{status}</div>
       <div style={{ overflow: 'auto', padding: '0 12px 12px' }}>
+        {professional.length > 0 && <section aria-label="Professional terminology">
+          <strong style={{ display: 'block', marginBottom: 5 }}>Professional terminology</strong>
+          {professional.map(term => <div key={term.pack + ':' + term.term} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
+            <strong>{term.term}</strong>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 4 }}>{professionalPacks.find(p => p.id === term.pack)?.name}{term.locale !== 'shared' ? ' · ' + term.locale : ''}</div>
+            <div>{term.definition}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>{term.evidence.oewnExactSenses || term.evidence.catalogSources.length ? 'Curated gloss · lexical match in ' + [term.evidence.oewnExactSenses ? 'Open English WordNet' : '', term.evidence.catalogSources.length ? 'KaiLexicon' : ''].filter(Boolean).join(' and ') : 'Curated reference'}</div>
+          </div>)}
+          <p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Writing reference only; no automatic substitutions or technical guidance.</p>
+        </section>}
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>

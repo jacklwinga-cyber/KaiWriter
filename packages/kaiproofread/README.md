@@ -111,6 +111,27 @@ The service never downloads assets automatically. Without it, semantic lookup us
 existing WordNet 3.1 fallback with null upstream sense IDs and a truthful source label.
 See docs/KAILEXICON.md and docs/KAIPROOFREAD_API.md.
 
+## Professional terminology (1.7)
+
+Seven bundled packs cover construction, plumbing and heating, electrical services,
+engineering, business and finance, software and technology, and academic writing.
+Use `listProfessionalPacks()`, `lookupProfessional('consumer unit')`,
+`searchProfessional('heat', {pack:'plumbing', limit:10})` and
+`findProfessionalTerms(text, {pack:'business'})`. Scan results carry exact UTF-16
+ranges; they identify lexical occurrences, not confirmed word senses. Prefix search
+does not guess misspellings. A selected pack can be browsed with an empty prefix.
+Optional en-GB/en-US filters include shared terms and the requested regional label.
+All 238 reference glosses are original, bundled and available without the installed
+semantic pack, a network connection or a provider account. Exact key evidence was audited
+against the pinned OEWN and existing catalog and is not evidence of regulatory validation.
+No entry changes spellchecker acceptance or performs automated text replacements.
+To regenerate or check evidence with the verified installed pack:
+
+    KAILEXICON_PACK_DIR="$HOME/.config/kai-ai/lexicon/oewn-2025" npm --prefix packages/kaiproofread run professional:audit -- --check
+
+Remove --check to generate. Commit resulting evidence with seed changes.
+See docs/KAILEXICON.md for coverage, provenance and limitations.
+
 A loopback-only service is available from the KaiWriter checkout:
 
     npm --prefix packages/kaiproofread run serve:local
