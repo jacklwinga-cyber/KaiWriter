@@ -147,7 +147,7 @@ export const FEATURES: Feature[] = [
   { id: 'kaipresent-collaboration', name: 'Real-time collaboration on presentations', module: 'KaiPresent', status: 'planned', where: 'Not in the app yet', summary: 'Several people editing the same presentation at once.', keywords: 'share team collaborate', offline: false, tests: [], limits: 'Needs a decision on hosting and running costs before it is built.' },
 
   // Calendar
-  { id: 'calendar', name: 'Calendar', module: 'Calendar', status: 'available', where: 'Dashboard ▸ Calendar', summary: 'Events on this device, with Import .ics and Export .ics to move them to and from Google, Apple and Outlook calendars.', keywords: 'events ics google outlook apple sync', offline: true, tests: [L + 'calendar.test.ts', L + 'calendarImport.test.ts', E] },
+  { id: 'calendar', name: 'Calendar', module: 'Calendar', status: 'available', where: 'Dashboard ▸ Calendar', summary: 'Events on this device. Import calendar file reads an .ics file or Google Calendar\'s .zip export; Export .ics sends events to Google, Apple and Outlook. Not a live sync.', keywords: 'events ics google outlook apple sync', offline: true, tests: [L + 'calendar.test.ts', L + 'calendarImport.test.ts', L + 'calendarFile.test.ts', E] },
 
   // Reading and PDFs
   { id: 'pdf-studio', name: 'PDF Studio', module: 'Reading and PDFs', status: 'available', where: 'Dashboard ▸ Open a PDF ▸ Make searchable / Make smaller / Save pictures', summary: 'Make a scanned PDF searchable, make a PDF smaller, and save the pictures in it.', keywords: 'ocr compress shrink reduce size scan searchable images', offline: true, tests: [L + 'pdfSearch.test.ts', E] },
