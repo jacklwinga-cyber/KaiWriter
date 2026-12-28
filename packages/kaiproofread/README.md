@@ -175,3 +175,22 @@ See `CHANGELOG.md`. The package is marked `private` and is not on npm: apps in t
 family vendor a copy of `src/` (see docs/KAIHUB_INTEGRATION.md in KaiWriter). `npm pack` builds a
 compiled SDK tarball (`dist/`, `rules/`, README) ready to publish once a registry, a package
 scope and a licence are chosen.
+
+
+## Dictionary Connect (1.9)
+
+```ts
+import { createDictionaryConnect, parseDictionaryGlossary, listDictionarySources } from '@kainoter/kaiproofread';
+
+const local = createDictionaryConnect(); // optionally inject local semantic/catalog loaders and parsed glossaries
+const reference = await local.lookup('consumer unit', 'en-GB');
+const directory = listDictionarySources();
+```
+
+`parseDictionaryGlossary` validates bounded JSON for user-authored or authorised
+local display; `validateDictionaryGlossaries`, `lookupGlossaries` and
+`glossarySummary` provide validation, exact references and source labels. The
+SDK has no provider HTTP client or storage. The host manages persistence, and
+the SDK does not use reference matches for spelling acceptance. Manual sites
+are fixed URLs and do not receive a lookup term. See KaiWriter's KaiLexicon and
+API docs for the schema and local configuration.

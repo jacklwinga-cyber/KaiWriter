@@ -10,6 +10,7 @@ import { ArrowRight, BookA, X } from 'lucide-react';
 import { lookUpWithContext, POS_LABELS, type ThesaurusEntry } from '../../../lib/thesaurus';
 import { listProfessionalPacks, lookupProfessional, searchProfessional, contextualProfessional, type ProfessionalEntry, type ProfessionalPackId } from '../../../../packages/kaiproofread/src/professional';
 import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
+import { DictionaryConnectPanel } from './DictionaryConnectPanel';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
 
 const professionalPacks = listProfessionalPacks();
@@ -18,6 +19,7 @@ export function ThesaurusPlugin() {
   const [editor] = useLexicalComposerContext();
   const { open, request } = useThesaurusPane();
   const [query, setQuery] = useState('');
+  const [searchedTerm, setSearchedTerm] = useState('');
   const [pack, setPack] = useState<ProfessionalPackId | ''>('');
   const [professionalContext, setProfessionalContext] = useState<string[]>([]);
   const [professional, setProfessional] = useState<ProfessionalEntry[]>([]);
@@ -44,6 +46,7 @@ export function ThesaurusPlugin() {
   const search = useCallback((word: string, context = '', selectedPack: ProfessionalPackId | '' = '') => {
     const id = ++lookups.current;
     setQuery(word);
+    setSearchedTerm(word);
     setContextMatch(false);
     setEntry(null);
     const options = {pack:selectedPack || undefined};
@@ -63,7 +66,7 @@ export function ThesaurusPlugin() {
       if (id !== lookups.current) return;
       setEntry(found);
       setContextMatch(matched);
-      setStatus(found || terms.length ? '' : `No entries for “${word.trim()}”. Check the spelling or try another form of the word.`);
+      setStatus(found || terms.length ? '' : `No general or professional entries for “${word.trim()}”. Check local glossaries below.`);
     }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
   }, []);
 
@@ -104,7 +107,7 @@ export function ThesaurusPlugin() {
       style={{ position: 'fixed', right: 16, top: 150, width: 300, maxHeight: 'calc(100vh - 190px)', display: 'flex', flexDirection: 'column', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: 10, boxShadow: '0 8px 30px rgba(0,0,0,0.18)', zIndex: 60, fontSize: 13 }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeThesaurus(); editor.focus(); } }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid var(--border-color)' }}>
-        <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}><BookA size={16} aria-hidden /> Thesaurus</strong>
+        <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}><BookA size={16} aria-hidden /> Thesaurus &amp; dictionary</strong>
         <button type="button" aria-label="Close thesaurus" onClick={() => { closeThesaurus(); editor.focus(); }} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}><X size={16} /></button>
       </div>
       <form style={{ padding: '8px 12px', display: 'flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); search(query, '', pack); }}>
@@ -145,6 +148,7 @@ export function ThesaurusPlugin() {
           </section>
         ))}
         {entry && <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0' }}>From WordNet 3.1 (Princeton University). Works offline once loaded.</p>}
+        <DictionaryConnectPanel query={searchedTerm} />
       </div>
     </aside>
   );

@@ -9,6 +9,7 @@ import american from 'dictionary-en';
 import british from 'dictionary-en-gb';
 import { createThesaurus, createVocabularyCatalog } from '../dist/index.js';
 import { createKaiProofreadServer } from './service.mjs';
+import { loadLocalGlossaries } from './local-glossaries.mjs';
 
 const root = new URL('../../../', import.meta.url);
 const key = process.env.KAIPROOFREAD_API_KEY;
@@ -45,9 +46,10 @@ else {
   try { await stat(defaultPack); found = true; } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (found) semantic = await openOewnPack(defaultPack);
 }
+const glossaries = process.env.KAIPROOFREAD_GLOSSARY_DIR ? await loadLocalGlossaries(process.env.KAIPROOFREAD_GLOSSARY_DIR) : [];
 const server = createKaiProofreadServer({
   apiKey: key, dictionaries: { 'en-US': nspell(american), 'en-GB': nspell(british) },
-  rank: word => ranks.get(word), thesaurus, catalog, semantic:semantic?.lexicon, semanticInfo:semantic?.info, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices, quality:quality.counts }
+  rank: word => ranks.get(word), thesaurus, catalog, glossaries, semantic:semantic?.lexicon, semanticInfo:semantic?.info, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices, quality:quality.counts }
 });
 server.listen(port, '127.0.0.1', () => {
   console.info('KaiProofread local API listening on http://127.0.0.1:' + port);

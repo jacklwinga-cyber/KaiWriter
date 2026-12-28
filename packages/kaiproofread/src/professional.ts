@@ -154,6 +154,8 @@ export function contextualProfessional(prefix: string, context: string, options:
     entries:searchProfessional(key,{...options,pack:first.pack,limit})};
 }
 
+export const PROFESSIONAL_PACK_ENGINE_VERSION = "1.8.0";
+
 /** Portable, versioned data-only pack; all consumers retain original gloss/evidence labels. */
 export function exportProfessionalPack() {
   return {format:'kaiproofread-professional' as const,schema:1,info:professionalInfo(),
