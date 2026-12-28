@@ -302,8 +302,8 @@ const BASE_LESSONS: Lesson[] = [
     prerequisites: [],
     explanation: 'Calendars exchange events as .ics files. KaiWriter shows a preview before importing and does not add the same event twice.',
     steps: [
-      { text: 'Save an .ics file from your other calendar (each calendar has an export or download option).' },
-      { text: 'On the dashboard, select Calendar, then Import .ics.' },
+      { text: 'Save a calendar file from your other calendar. Google: calendar.google.com ▸ ⚙ Settings ▸ Import & export ▸ Export (a .zip). Apple on a Mac: File ▸ Export ▸ Export…. Outlook on Windows: File ▸ Save Calendar.' },
+      { text: 'On the dashboard, select Calendar, then Import calendar file, and choose the .ics or .zip file. “Where do I get the file?” on the Calendar screen has every step.' },
       { text: 'Check the events in the preview, then select Import.' },
       { text: 'To send events the other way, select Export .ics and open the file in the other calendar.' },
     ],
