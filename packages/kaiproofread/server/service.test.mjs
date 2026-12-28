@@ -1,0 +1,95 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import nspell from 'nspell';
+import american from 'dictionary-en';
+import british from 'dictionary-en-gb';
+import { createThesaurus, proofread } from '../dist/index.js';
+import { createKaiProofreadServer } from './service.mjs';
+
+const secret = 'local-test-key-long-enough-for-authentication';
+const dictionaries = { 'en-US': nspell(american), 'en-GB': nspell(british) };
+const thesaurus = createThesaurus(async () => ({
+  sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
+  happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
+}));
+let now = 0;
+let server, base;
+before(async () => {
+  server = createKaiProofreadServer({ apiKey: secret, dictionaries, thesaurus, clock: () => now });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+after(async () => {
+  await new Promise(resolve => server.close(resolve));
+});
+const get = (path, token = secret) => fetch(base + path, { headers: { authorization: 'Bearer ' + token } });
+const post = (path, body, token = secret) => fetch(base + path, {
+  method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+  body: JSON.stringify(body)
+});
+
+test('health and authenticated capability discovery', async () => {
+  assert.equal((await get('/v1/health', 'bad')).status, 200);
+  assert.equal((await get('/v1/capabilities', 'bad')).status, 401);
+  const r = await get('/v1/capabilities');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const data = await r.json();
+  assert.equal(data.externalProviders, false);
+  assert.ok(data.endpoints.includes('/v1/thesaurus'));
+});
+test('same result contract as SDK, with real Hunspell dictionaries', async () => {
+  const text = 'We could of left. I will recieve the invoice.';
+  const r = await post('/v1/proofread', { text, language: 'en-GB' });
+  assert.equal(r.status, 200);
+  const result = await r.json();
+  assert.deepEqual(result, proofread(text, { language: 'en-GB', dictionary: dictionaries['en-GB'] }));
+  assert.ok(result.findings.some(f => f.original === 'recieve' && f.suggestions.includes('receive')));
+  assert.ok(result.findings.some(f => f.original === 'of' && f.suggestions.includes('have')));
+});
+test('spelling and grammar endpoints filter categories and respect accepted words', async () => {
+  const text = 'We could of left. Prowire will recieve the payment.';
+  const s = await (await post('/v1/spelling', { text, accepted: ['Prowire'] })).json();
+  assert.ok(s.findings.some(f => f.original === 'recieve'));
+  assert.ok(s.findings.every(f => f.kind === 'spelling' && f.original !== 'Prowire'));
+  const g = await (await post('/v1/grammar', { text })).json();
+  assert.ok(g.findings.length);
+  assert.ok(g.findings.every(f => f.kind === 'grammar'));
+});
+test('singular lookup, inflection and not found', async () => {
+  const r = await post('/v1/definitions', { word: 'sweetener' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).word, 'sweetener');
+  assert.equal((await (await post('/v1/thesaurus', { word: 'sweeteners' })).json()).word, 'sweetener');
+  assert.equal((await post('/v1/thesaurus', { word: 'qzzzx' })).status, 404);
+});
+test('invalid, oversized and unknown requests fail without reflecting supplied text', async () => {
+  for (const body of [{ text: null }, { text: 'a', limit: 0 }, { text: 'a', checks: { grammar: 'yes' } },
+    { text: 'a', tone: 'unknown' }, { text: 'a', accepted: ['two words'] }, { text: 'a', unknown: true }]) {
+    const response = await post('/v1/proofread', body);
+    assert.equal(response.status, 400);
+    assert.deepEqual(Object.keys(await response.json()), ['error']);
+  }
+  assert.equal((await post('/v1/proofread', { text: 'a'.repeat(20001) })).status, 413);
+  assert.equal((await post('/v1/proofread', { text: 'a'.repeat(150000) })).status, 413);
+  assert.equal((await get('/v1/proofread')).status, 405);
+  assert.equal((await post('/v1/unknown', {})).status, 404);
+  assert.equal((await post('/v1/definitions', { word: '../bad' })).status, 400);
+});
+test('rate limit resets and character quota is enforced', async () => {
+  now += 60_001;
+  for (let i = 0; i < 60; i++) assert.equal((await post('/v1/proofread', { text: '' })).status, 200);
+  const limited = await post('/v1/proofread', { text: '' });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '60');
+  now += 60_001;
+  assert.equal((await post('/v1/proofread', { text: '' })).status, 200);
+  // A fresh window: six exact-length calls consume the 120,000-character budget.
+  now += 60_001;
+  const text = ' '.repeat(20_000);
+  for (let i = 0; i < 6; i++) assert.equal((await post('/v1/readability', { text })).status, 200);
+  assert.equal((await post('/v1/proofread', { text: 'x' })).status, 429);
+});

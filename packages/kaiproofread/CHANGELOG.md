@@ -3,6 +3,17 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.3.0
+- More precise context rules for payments, quotations, advice, reading vs physical pouring
+  and common switch/turn-off phrases; narrow false-positive-prone noun/verb patterns.
+- Guard URLs, email addresses and code spans against corrections in the SDK and KaiWriter
+  rule pipeline; preserve UTF-16 offsets after Unicode case changes and at chunk boundaries.
+- Respect accepted words for regional spelling checks, and zero spelling-finding limits.
+- Shared loader-independent WordNet lookup with isolated caches; KaiWriter delegates to it.
+- Local-only, authenticated Node HTTP reference API with actual English dictionaries,
+  proofing categories, definitions, thesaurus, request validation and usage limits.
+  No provider calls or paid hosting. This does not change the existing ProofreadResult shape.
+
 ## 1.2.0 (16 December 2026)
 - Sentence-level grammar: a tokenizer with part-of-speech tags for closed-class words and verb
   forms, and context rules (“I seen”, “has wrote”, “did went”, “might of”, “can sings”,

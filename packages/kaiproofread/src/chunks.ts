@@ -11,7 +11,7 @@ export interface TextChunk {
 
 /** Split `text` into chunks of at most about `size` characters (default 8,000). */
 export function splitIntoChunks(text: string, size = 8000): TextChunk[] {
-  if (size < 200) size = 200;
+  size = Number.isFinite(size) ? Math.max(200, Math.floor(size)) : 8000;
   const chunks: TextChunk[] = [];
   let start = 0;
   while (start < text.length) {
@@ -30,6 +30,8 @@ export function splitIntoChunks(text: string, size = 8000): TextChunk[] {
         }
       }
     }
+    // A hard boundary inside a long token must not split a surrogate pair.
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1]) && /[\uDC00-\uDFFF]/.test(text[end])) end += 1;
     chunks.push({ start, text: text.slice(start, end) });
     start = end;
   }

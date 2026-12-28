@@ -1,3 +1,4 @@
+import { maskNonProse } from './spelling.js';
 /**
  * Offline UK/US English spelling consistency.
  *
@@ -62,7 +63,7 @@ export function englishVariantFor(languageCode: string | undefined): EnglishVari
 export function findVariantSpellings(text: string, variant: EnglishVariant): VariantMatch[] {
   const lookup = variant === 'en-GB' ? US_TO_UK : UK_TO_US;
   const matches: VariantMatch[] = [];
-  for (const match of text.matchAll(/[A-Za-z]+/g)) {
+  for (const match of maskNonProse(text).matchAll(/(?<![\p{L}\p{N}_])[A-Za-z]+(?![\p{L}\p{N}_])/gu)) {
     const word = match[0];
     const replacement = lookup.get(word.toLowerCase());
     if (!replacement) continue;

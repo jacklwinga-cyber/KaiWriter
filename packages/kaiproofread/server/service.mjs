@@ -1,0 +1,125 @@
+/**
+ * Local-only KaiProofread HTTP adapter. No provider calls, no database, no
+ * request text logs. Production ingress, distributed quotas and TLS are not
+ * part of this reference service.
+ */
+import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS } from '../dist/index.js';
+
+const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
+  acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
+const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
+const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
+const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions']);
+const TONES = new Set(TONE_GOALS.map(x => x.id));
+const digest = s => createHash('sha256').update(s).digest();
+const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const owns = (obj, key) => Object.hasOwn(obj, key);
+const validWord = w => typeof w === 'string' && /^[\p{L}][\p{L}'’-]{0,39}$/u.test(w);
+const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
+
+function validateText(body) {
+  if (!isObject(body) || Object.keys(body).some(k => !['text', 'language', 'tone', 'style', 'checks', 'limit', 'accepted'].includes(k))) fail(400, 'invalid_request');
+  if (typeof body.text !== 'string') fail(400, 'invalid_text');
+  if (body.text.length > LIMITS.textUtf16) fail(413, 'text_too_large');
+  if (owns(body, 'language') && (typeof body.language !== 'string' || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(body.language))) fail(400, 'invalid_language');
+  if (owns(body, 'tone') && !TONES.has(body.tone)) fail(400, 'invalid_tone');
+  if (owns(body, 'style') && (typeof body.style !== 'string' || body.style.length > 40)) fail(400, 'invalid_style');
+  if (owns(body, 'checks') && (!isObject(body.checks) || Object.entries(body.checks).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'boolean'))) fail(400, 'invalid_checks');
+  if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > LIMITS.findings)) fail(400, 'invalid_limit');
+  if (owns(body, 'accepted') && (!Array.isArray(body.accepted) || body.accepted.length > LIMITS.acceptedWords || !body.accepted.every(validWord))) fail(400, 'invalid_accepted');
+}
+function validateWord(body) {
+  if (!isObject(body) || Object.keys(body).some(k => k !== 'word') || typeof body.word !== 'string' ||
+      !/^[A-Za-z][A-Za-z'’]{0,39}$/.test(body.word.trim())) fail(400, 'invalid_word');
+}
+
+async function readJson(req) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) fail(415, 'json_required');
+  const declared = Number(req.headers['content-length'] ?? 0);
+  if (declared > LIMITS.bodyBytes) fail(413, 'body_too_large');
+  const chunks = [];
+  let count = 0;
+  // Do not destroy the socket on overflow: send a 413 and close the connection.
+  // The normal HTTP server's request timeout bounds slow uploads.
+  const bytes = await new Promise((resolve, reject) => {
+    req.on('data', chunk => {
+      count += chunk.length;
+      if (count > LIMITS.bodyBytes) {
+        req.pause();
+        reject(Object.assign(new Error('body_too_large'), { status: 413, code: 'body_too_large' }));
+      } else chunks.push(chunk);
+    });
+    req.once('end', () => resolve(Buffer.concat(chunks)));
+    req.once('error', reject);
+    req.once('aborted', () => reject(new Error('aborted')));
+  });
+  try { return JSON.parse(bytes.toString('utf8')); } catch { fail(400, 'invalid_json'); }
+}
+
+function respond(res, status, value, extra = {}) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
+  res.end(JSON.stringify(value));
+}
+
+/** The server is deliberately bound by start.mjs to loopback only. */
+export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, clock = Date.now }) {
+  if (typeof apiKey !== 'string' || apiKey.length < 32 || /\s/.test(apiKey)) throw new Error('A non-whitespace API key of at least 32 characters is required.');
+  if (!dictionaries?.['en-GB'] || !dictionaries?.['en-US'] || typeof thesaurus?.lookUp !== 'function') throw new Error('Local dictionaries and thesaurus required.');
+  const expected = digest(apiKey);
+  let windowStart = clock(), requests = 0, chars = 0;
+  function meter(length) {
+    const now = clock();
+    if (now - windowStart >= 60_000 || now < windowStart) { windowStart = now; requests = 0; chars = 0; }
+    if (requests >= LIMITS.requestsPerMinute || chars + length > LIMITS.charactersPerMinute) fail(429, 'rate_limited');
+    requests += 1;
+    chars += length;
+  }
+  const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000, keepAliveTimeout: 5_000 }, async (req, res) => {
+    try {
+      const path = req.url;
+      if (req.method === 'GET' && path === '/v1/health') return respond(res, 200, { status: 'ok', engine: 'kaiproofread@' + ENGINE_VERSION });
+      const auth = req.headers.authorization;
+      if (typeof auth !== 'string' || !auth.startsWith('Bearer ') || !timingSafeEqual(digest(auth.slice(7)), expected))
+        return respond(res, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer', connection: 'close' });
+      if (path === '/v1/capabilities') {
+        if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
+        return respond(res, 200, {
+          engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
+          dictionaryLanguages: ['en-GB', 'en-US'], endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES],
+          limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
+            'Definitions and thesaurus use local WordNet data.', 'No neural rewriting or summarisation.']
+        });
+      }
+      if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path)) return respond(res, 404, { error: 'not_found' });
+      if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
+      const body = await readJson(req);
+      if (LEXICAL_ROUTES.has(path)) {
+        validateWord(body);
+        meter(body.word.length);
+        const entry = await thesaurus.lookUp(body.word);
+        if (!entry) return respond(res, 404, { error: 'word_not_found' });
+        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...entry });
+      }
+      validateText(body);
+      meter(body.text.length);
+      const language = body.language ?? 'en-GB';
+      const variant = englishVariantFor(language);
+      const dictionary = variant ? dictionaries[variant] : (/^en$/i.test(language) ? dictionaries['en-GB'] : undefined);
+      const group = path.slice('/v1/'.length);
+      const checks = group === 'proofread' ? body.checks :
+        Object.fromEntries(GROUPS.map(g => [g, group === g]));
+      const result = proofread(body.text, { language, checks, dictionary, rank,
+        tone: body.tone, style: body.style, limit: body.limit, accepted: body.accepted });
+      return respond(res, 200, result);
+    } catch (error) {
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      const code = status === 500 ? 'internal_error' : error.code;
+      if (!res.headersSent && !res.destroyed) respond(res, status, { error: code },
+        status === 429 ? { 'retry-after': '60' } : status === 413 ? { connection: 'close' } : {});
+    }
+  });
+  return server;
+}

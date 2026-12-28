@@ -5,6 +5,7 @@
  * Each pattern is narrow on purpose, so correct writing is rarely flagged.
  */
 import type { GrammarFinding } from './grammar.js';
+import { maskNonProse, isProseRange } from './spelling.js';
 
 function keepCase(original: string, replacement: string): string {
   if (original === original.toUpperCase() && /\p{Lu}/u.test(original)) return replacement.toUpperCase();
@@ -49,7 +50,6 @@ const MISHEARD: Array<[string, string]> = [
   ['butt naked', 'buck naked'],
   ['chomping at the bit', 'champing at the bit'],
   ['jive with', 'jibe with'],
-  ['pour over the', 'pore over the'],
   ['phase me', 'faze me'],
   ['doesn’t phase', 'doesn’t faze'],
   ["doesn't phase", "doesn't faze"],
@@ -74,14 +74,28 @@ const CONTEXT_RULES: ContextRule[] = [
   // "then" vs "than" after a comparative is handled by the grammar rules; "who's" before a noun.
   { pattern: /\b(who['’]s)\s+(?=(?:car|house|book|phone|idea|fault|turn|job|name|bag|coat|dog|cat|account|responsibility)\b)/giu, group: 1, fix: 'whose', message: 'For ownership use “whose”; “who’s” means “who is”.' },
   // "there" directly before a possessed noun after a verb of having: "they left there bags".
-  { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
-  // "of" for "off" in phrasal verbs.
-  { pattern: /\b(?:turn|turned|switch|switched|log|logged|sign|signed|take|took|get|got|fall|fell|drop|dropped|pay|paid|set|show|showed|cut|kick|kicked|back|backed|call|called|write|wrote|lay|laid)\s+(of)\s+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made|received|sent|checked|reviewed)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own|payment|payments|invoice|invoices|quotation|quotations|order|orders|report|reports|application)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
+  // A specific verb + object context distinguishes "switch of the lights" from
+  // noun phrases such as "the turn of the century" or "the log of the error".
+  { pattern: /\b(?:turn|turned|switch|switched|shut)\s+(of)\b(?=\s+(?:(?:the|your|my|our|a)\s+(?:light|lights|power|heating|boiler|computer|engine|water|gas|phone|tap|supply)|it)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  { pattern: /\b(?:log|logged|sign|signed)\s+(of)\b(?=\s*(?:[.!?]|$))/giu, group: 1, fix: 'off', message: 'Use “off” when ending a session.' },
+  // A physical liquid can be poured over something; only flag the reading sense.
+  { pattern: /\b(pour)\s+over\s+the\s+(?:report|reports|document|documents|records|manual|manuals|notes|figures|evidence|data|accounts)\b/giu, group: 1, fix: 'pore', message: 'To study something closely, use “pore over”.' },
+  { pattern: /\b(?:customer|client|buyer|customer's representative)\s+(excepted)\s+(?:the|our|your|a)\s+(?:quotation|quote|estimate|offer|proposal)\b/giu, group: 1, fix: 'accepted', message: 'To agree to an offer, use “accepted”; “excepted” means excluded.' },
+  { pattern: /\b(?:please|can you|could you|would you|will you)\s+(advice)\b(?=\s+(?:on|whether|if|how|when|what|where)\b)/giu, group: 1, fix: 'advise', message: '“Advise” is the verb; “advice” is the noun.' },
   // "everyday" (adjective) used as an adverb: "I run everyday."
   { pattern: /\b(?:it|this|that|them|run|runs|walk|walks|work|works|train|trains|practise|practice|practices|study|studies|happens|happen|eat|eats|use|uses|do|does|call|calls)\s+(everyday)(?=\s*[.,;!?]|\s+(?:at|in|for|before|after|until|and|but)\b)/giu, group: 1, fix: 'every day', message: '“Everyday” means ordinary; for each day write “every day”.' },
 ];
 
 const REPEATED_WORD = /(?<![\p{L}\p{N}'’-])(\p{L}{1,})([ \t]+)(\1)(?![\p{L}\p{N}'’-])/giu;
+// Compile once, not once per document. Match original-text offsets instead of
+// lowercasing the input (Unicode case folding may change its UTF-16 length).
+const MISHEARD_PATTERNS = MISHEARD.map(([wrong, right]) => {
+  const escaped = wrong.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
+  return { right, pattern };
+});
+
 /** The misheard phrases as [wrong, right], for apps that load the word lists as data. */
 export const MISHEARD_PHRASES: ReadonlyArray<readonly [string, string]> = MISHEARD;
 
@@ -91,17 +105,11 @@ export const REPEAT_OK = new Set(['that', 'had', 'is', 'very', 'so', 'bye', 'no'
 /** Vocabulary findings in document order. `repeatedWords: false` leaves out "the the" (for callers that check it already). */
 export function vocabularyFindings(text: string, options: { repeatedWords?: boolean } = {}): GrammarFinding[] {
   const out: GrammarFinding[] = [];
-  const lower = text.toLowerCase();
-  for (const [wrong, right] of MISHEARD) {
-    let from = 0;
-    for (;;) {
-      const at = lower.indexOf(wrong, from);
-      if (at < 0) break;
-      from = at + wrong.length;
-      const before = text[at - 1] ?? ' ', after = text[at + wrong.length] ?? ' ';
-      if (/[\p{L}\p{N}]/u.test(before) || /[\p{L}\p{N}]/u.test(after)) continue;
-      const original = text.slice(at, at + wrong.length);
-      out.push({ rule: 'misheard-phrase', kind: 'grammar', message: `The usual expression is “${right}”.`, offset: at, length: wrong.length, original, suggestions: [keepCase(original, right)] });
+  const masked = maskNonProse(text);
+  for (const { right, pattern } of MISHEARD_PATTERNS) {
+    for (const m of text.matchAll(pattern)) {
+      const original = m[0], at = m.index!;
+      out.push({ rule: 'misheard-phrase', kind: 'grammar', message: `The usual expression is “${right}”.`, offset: at, length: original.length, original, suggestions: [keepCase(original, right)] });
     }
   }
   for (const rule of CONTEXT_RULES) {
@@ -115,5 +123,5 @@ export function vocabularyFindings(text: string, options: { repeatedWords?: bool
     if (REPEAT_OK.has(m[1].toLowerCase())) continue;
     out.push({ rule: 'repeated-word', kind: 'grammar', message: `“${m[1]}” is repeated.`, offset: m.index ?? 0, length: m[0].length, original: m[0], suggestions: [m[1]] });
   }
-  return out.sort((a, b) => a.offset - b.offset);
+  return out.filter((f) => isProseRange(text, masked, f.offset, f.length)).sort((a, b) => a.offset - b.offset);
 }

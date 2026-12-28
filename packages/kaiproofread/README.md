@@ -9,7 +9,7 @@ It checks English for:
 - grammar: articles (a/an), subject–verb agreement, "could of", than/then, its/it's, your/you're,
   and sentence-level verb forms ("has wrote", "did went", "I seen", "she walk") and comma splices
 - confused words in clear contexts: lose/loose, fewer/less, affect/effect, whose/who's, their/there, off/of, every day/everyday
-- 44 misheard phrases ("for all intensive purposes", "free reign", "baited breath")
+- 43 misheard phrases ("for all intensive purposes", "free reign", "baited breath")
 - repeated words, spacing and punctuation, capitals, comma splices and fragments
 - UK or US spelling, to match the proofing language
 - clarity (wordy phrases, passive voice, long sentences), tone goals (formal, friendly, confident, diplomatic) and readability
@@ -57,6 +57,21 @@ fails if it is out of date.
 
 - KaiWriter: live checking, Spelling & Grammar, Writing Suggestions, Word Count readability
 - KaiNotes (web): Writing Tools ▸ Proofread (a vendored copy in `app/src/lib/kaiproofread`)
+
+## Shared lexicon and local HTTP API
+
+The dependency-free SDK exposes createThesaurus(loader) and baseForms; supply a local WordNet
+shard loader for definitions, synonyms, antonyms and broader terms. KaiWriter uses this same
+lookup. Exact entries (including singular terms) are preferred to heuristic inflections.
+
+A loopback-only service is available from the KaiWriter checkout:
+
+    npm --prefix packages/kaiproofread run serve:local
+
+Set KAIPROOFREAD_API_KEY first. It uses existing local dictionaries and KaiLexicon assets,
+with no external provider calls. See docs/KAIPROOFREAD_API.md for startup, endpoints,
+limits, security boundaries and roadmap. The server is checkout-only (not in the SDK
+tarball), and is not a deployed commercial service.
 
 ## Benchmarks
 

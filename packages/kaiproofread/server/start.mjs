@@ -1,0 +1,27 @@
+/** npm run serve:local (inside packages/kaiproofread). No cloud deployment. */
+import { readFile } from 'node:fs/promises';
+import nspell from 'nspell';
+import american from 'dictionary-en';
+import british from 'dictionary-en-gb';
+import { createThesaurus } from '../dist/index.js';
+import { createKaiProofreadServer } from './service.mjs';
+
+const root = new URL('../../../', import.meta.url);
+const key = process.env.KAIPROOFREAD_API_KEY;
+if (!key || key.length < 32 || /\s/.test(key)) throw new Error('Set KAIPROOFREAD_API_KEY to a strong local token (minimum 32 characters).');
+const port = Number(process.env.KAIPROOFREAD_PORT ?? 7172);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid KAIPROOFREAD_PORT.');
+const rankFile = await readFile(new URL('src/vendor/lexicon/rank-en.txt', root), 'utf8');
+const ranks = new Map();
+for (const line of rankFile.split('\n')) {
+  const [level, words] = line.split('\t');
+  if (words) for (const word of words.split(/\s+/)) if (word && !ranks.has(word)) ranks.set(word, Number(level));
+}
+const thesaurus = createThesaurus(async key => JSON.parse(await readFile(new URL('public/lexicon/thesaurus/' + key + '.json', root), 'utf8')));
+const server = createKaiProofreadServer({
+  apiKey: key, dictionaries: { 'en-US': nspell(american), 'en-GB': nspell(british) },
+  rank: word => ranks.get(word), thesaurus
+});
+server.listen(port, '127.0.0.1', () => {
+  console.info('KaiProofread local API listening on http://127.0.0.1:' + port);
+});

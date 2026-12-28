@@ -1,42 +1,92 @@
-# KaiProofread API: design for an optional commercial service
+# KaiProofread API: local reference implementation (1.3.0)
 
-**Status: design only.** Nothing here is deployed, and no paid service, database or account
-has been created. Building it needs the owner's approval of the costs and terms below.
+**Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
+No hosted service, paid infrastructure or public endpoint is created by this code. The
+existing offline editor does not need to call it. The shared engine remains dependency-free.
 
-## Why it is cheap to run
-The engine is plain TypeScript with no AI model and no dependencies. A check is CPU work
-measured in milliseconds (`docs/KAIPROOFREAD_BENCHMARKS.md`: a 5,000-word document in well
-under a second on one core). There is no per-request provider bill, unlike AI rewriting.
+## Run locally
 
-## Shape
-| | |
-| --- | --- |
-| Endpoint | `POST /v1/proofread` with `{ text, language, tone?, checks? }` |
-| Response | exactly the engine's `ProofreadResult` (`engine`, `language`, `findings`, `readability`, `tone`), so SDK users and API users get the same shape |
-| Limits | 20,000 characters per request; longer text is rejected, not cut short |
-| Auth | `Authorization: Bearer kp_live_…` keys, stored only as SHA-256 hashes; one key per app, revocable |
-| Metering | count of requests and characters per key per day; no text stored or logged |
-| Rate limits | per key, per minute and per day; free tier lower than paid |
-| Versions | `/v1` follows the engine's semantic versioning; a major engine version is a new path |
+From the KaiWriter checkout, install its existing dependencies, then run:
 
-## Hosting options
-1. **Serverless function next to an existing app** (Vercel or Supabase Edge Functions).
-   Smallest to build. Note that Vercel's Hobby plan is for non-commercial use, so a paid API
-   would need a Pro (or higher) team plan.
-2. **A small always-on container** (Fly.io, Railway, Cloud Run). Predictable monthly cost, and
-   the dictionaries stay loaded in memory between requests.
+    npm ci
+    export KAIPROOFREAD_API_KEY="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+    npm --prefix packages/kaiproofread run serve:local
 
-Either way a database is needed only for keys and daily counters (the existing Supabase
-project used by the KaiKeys writing service already has the pattern: hashed caller, daily
-counter).
+Default address: **http://127.0.0.1:7172** (use KAIPROOFREAD_PORT to choose another port).
+The server refuses to start without a key of at least 32 non-whitespace characters. Keep the
+generated key in the local process environment—not in a mobile app, browser bundle or git.
 
-## Privacy rules (same as the apps)
-- Text is processed in memory and never written to logs, analytics or storage.
-- No AI provider is called. Online AI rewriting stays a separate, opt-in feature.
-- The API must not be used to check passwords or other sensitive fields; the docs say so.
+    curl -s http://127.0.0.1:7172/v1/health
+    curl -s http://127.0.0.1:7172/v1/proofread \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"text":"I received there payment. I will recieve it tomorrow.","language":"en-GB"}'
 
-## Decisions needed before building
-1. Hosting option and plan (and who pays for it).
-2. Pricing: free tier size, paid tiers, and how customers pay.
-3. Terms of service and a data-processing statement for business customers.
-4. The package name and licence, if the SDK is also published to npm.
+## Implemented endpoints
+
+| Method | Path | Request / response |
+| --- | --- | --- |
+| GET | /v1/health | Health and engine version |
+| GET | /v1/capabilities | Authenticated list of supported operations and limits |
+| POST | /v1/proofread | Full ProofreadResult |
+| POST | /v1/grammar | Grammar findings only |
+| POST | /v1/spelling | Spelling findings only, actual UK/US Hunspell dictionaries |
+| POST | /v1/punctuation | Punctuation findings only |
+| POST | /v1/clarity | Clarity and style findings |
+| POST | /v1/tone | Tone findings and profile |
+| POST | /v1/readability | Readability, no corrections |
+| POST | /v1/thesaurus | WordNet senses, synonyms, antonyms and broader terms |
+| POST | /v1/definitions | Same WordNet sense records with glosses |
+
+All text endpoints have the same stable response contract: engine, language, findings,
+readability, tone; finding offsets and lengths are UTF-16. Input is a JSON object with
+required text (string) and optional language (default en-GB), tone, style, limit,
+accepted (personal dictionary words), checks (booleans for grammar, spelling,
+punctuation, clarity and tone). The category-specific endpoints select that category
+regardless of checks. Dictionaries are loaded once per service. Other English varieties
+may receive rule checks but full dictionary support is advertised only for UK and US
+English (and locales mapped to them); non-English text receives readability only.
+
+For lexical endpoints use {"word":"sweetener"}. Exact entries are tried before base
+forms; a missing entry returns 404. No online lookup or neural inference occurs.
+WordNet's permissive notice and SCOWL data notices remain in public/licenses.
+Data is loaded from the existing KaiWriter checkout, not duplicated.
+
+## Local safeguards
+
+- 20,000 UTF-16 text units; 128 KiB request body; at most 200 findings and 128 accepted words.
+- One local bearer key, compared by SHA-256 digests with constant-time comparison.
+- Per-process fixed-window allowance: 60 requests and 120,000 text units/minute.
+  Only validated text/lexical requests count; health/capabilities do not.
+- 400 for malformed/invalid JSON, 401 for missing/invalid auth, 404 for unknown route or
+  term, 405 for wrong method, 413 for size limits, 415 for non-JSON and 429 for quotas.
+- No document storage, analytics, provider calls or request text logging; no-store responses.
+- Bind only to loopback. Do not expose this reference server to an untrusted network.
+  Local per-process quotas reset on restart, are not billing counters, and do not implement
+  production multi-tenant isolation. Do not send passwords or other sensitive fields.
+
+Run the actual HTTP tests using:
+
+    npm --prefix packages/kaiproofread run test:api
+
+## Next milestones
+
+1. Improve real-word contextual precision on a fresh, separately authored held-out corpus.
+   Retain the existing grammar/typo benchmark gates and verify desktop/mobile latency.
+2. Expand KaiLexicon with provenance, explicit persistent licensing notices, normalisation
+   and unique validated surface-form counts (target 500,000+, not yet reached). Keep
+   frequency-ranked vocabulary, dictionary stems/inflections and thesaurus senses separate.
+3. Add document-level cross-chunk consistency, confidence-calibrated safe autocorrection
+   and a compact prefix prediction index. Port measured rules, not untested broad patterns.
+4. Package and synchronise a native-friendly SDK for KaiKeys, KaiNotes and KaiHub, then
+   compare quality with KaiWriter's reference implementation. No native app deployment
+   is implied by a KaiWriter package update.
+5. Evaluate Kai AI local neural assistance with a separate opt-in interface for context
+   and rewrite. No external provider should be required for routine proofing.
+6. Before a cloud or commercial launch: select owner-approved hosting and spend ceiling;
+   implement TLS ingress, per-app revocable hashed credentials, persistent quotas,
+   request/concurrency limits, load tests, privacy/retention terms, SDK licensing, pricing
+   and rollback. A reference server is not a production multi-tenant service.
+
+Current lexical manifest (unchanged): 84,210 ranked words, 74,958 WordNet lookup entries,
+five subject packs. These are overlapping datasets, not additive vocabulary counts.

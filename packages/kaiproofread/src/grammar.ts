@@ -9,6 +9,7 @@
 import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
+import { maskNonProse, isProseRange } from './spelling.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -470,7 +471,9 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
 
 /** All offline English grammar findings for `text`, in document order. */
 export function englishGrammarFindings(text: string): GrammarFinding[] {
-  const out: GrammarFinding[] = [];
+  let out: GrammarFinding[] = [];
+  const masked = maskNonProse(text);
+  const inProse = (f: GrammarFinding) => isProseRange(text, masked, f.offset, f.length);
   articleRule(text, out);
   patternRules(text, out);
   punctuationRules(text, out);
@@ -478,9 +481,10 @@ export function englishGrammarFindings(text: string): GrammarFinding[] {
   sentenceRules(text, out);
   consistencyRules(text, out);
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
+  out = out.filter(inProse);
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);
-  for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
+  for (const f of vocabularyFindings(text, { repeatedWords: false })) if (inProse(f) && !taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
-  for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  for (const f of sentenceGrammarFindings(text)) if (inProse(f) && !out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

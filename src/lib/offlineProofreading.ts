@@ -4,6 +4,7 @@
  * background language worker (which cannot read browser storage).
  */
 import type { WritingIssue } from './writingAssist';
+import { maskNonProse, isProseRange } from '../../packages/kaiproofread/src/spelling';
 import type { WritingIssueKind } from '../../packages/kaiproofread/src/types';
 import { advancedGrammarIssues } from './advancedGrammar';
 import { loadAdvancedPreferences, activeDictionaryAddons, type AdvancedPreferences, type DictionaryAddon } from './advancedWriting';
@@ -72,7 +73,8 @@ export function styleIssues(text: string, language = 'en-GB', prefs: AdvancedPre
     ...(prefs.clarity ? clarityFindings(text, { style: prefs.style, strict: prefs.strict, language }) : []),
     ...toneFindings(text, prefs.tone),
   ];
-  return found.map((f, i) => ({
+  const masked = maskNonProse(text);
+  return found.filter((f) => isProseRange(text, masked, f.offset, f.length)).map((f, i) => ({
     id: `local-${f.kind}-${f.offset}-${i}`,
     kind: f.kind,
     message: f.message,
@@ -98,7 +100,8 @@ export function localGrammarIssues(text: string, language = 'en-GB', acceptedWor
   }
   for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
   for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation');
-  return issues;
+  const masked = maskNonProse(text);
+  return issues.filter((f) => isProseRange(text, masked, f.offset, f.length));
 }
 
 /** Every offline check on one passage, given its dictionary spelling results. */
