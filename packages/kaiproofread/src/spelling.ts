@@ -5,6 +5,7 @@
  * repeated words and ranks suggestions.
  */
 import type { Finding } from './index.js';
+import { protectedSpans, maskLiterals } from './literalSpans.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -28,13 +29,13 @@ export interface SpellingOptions {
 }
 
 /** Spans that are not prose: links, e-mail addresses, @handles, #tags, file paths and `code`. */
-const NOT_PROSE = /```[\s\S]*?```|\b(?:https?:\/\/|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:^|\s)[@#][\w-]+|`[^`\n]*`|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
+const NOT_PROSE = /(?:^|\s)[@#][\w-]+|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
 
 const WORD = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 
 /** Blank out spans that are not prose, keeping every offset where it was. */
 export function maskNonProse(text: string): string {
-  return text.replace(NOT_PROSE, (m) => m.replace(/\S/g, ' '));
+  return maskLiterals(text, protectedSpans(text)).replace(NOT_PROSE, (m) => m.replace(/\S/g, '\uFFFC'));
 }
 
 /** True when a finding touches only prose, keeping the original UTF-16 offsets. */

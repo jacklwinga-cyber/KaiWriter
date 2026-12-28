@@ -1,0 +1,25 @@
+{
+  "format": "kailexicon-quality-audit",
+  "version": 1,
+  "catalogManifestSha256": "11ce6cb7edde255228b2aa32f1138fc67beb08aa36801ea0de5666687b3ad18e",
+  "counts": {
+    "uniqueWords": 270529,
+    "dictionaryBacked": 80571,
+    "extendedOnly": 189958,
+    "twoOrMoreSourceFamilies": 106468,
+    "threeSourceFamilies": 40359,
+    "corroboratedExtended": 26104,
+    "singleFamilyExtended": 163854
+  },
+  "familyCounts": {
+    "scowl": 254027,
+    "wordnet": 82758,
+    "hunspell": 80571
+  },
+  "notes": [
+    "SCOWL historical and modern editions plus the current SCOWL-derived rank are a single family.",
+    "UK and US Hunspell dictionaries are one family; Hunspell shares ancestry with SCOWL, so overlap is corroboration, not independent human validation.",
+    "WordNet is a distinct lexical family. No new words are added or accepted by this audit.",
+    "The 500,000 manually or otherwise independently validated word target is not claimed."
+  ]
+}

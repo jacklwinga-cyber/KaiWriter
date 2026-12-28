@@ -92,9 +92,10 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
     for (let i = 0; i < chunks.length; i += 1) {
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
-      const spelling = spellingFindings(part, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
+      const prosePart = masked.slice(start, start + part.length);
+      const spelling = spellingFindings(prosePart, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
-      const issues = total >= 5000 ? [] : offlineIssues(part, { ...ctx, consistency: chunks.length === 1 ? ctx.consistency : false }, spelling).map((issue) => ({
+      const issues = total >= 5000 ? [] : offlineIssues(prosePart, { ...ctx, consistency: chunks.length === 1 ? ctx.consistency : false }, spelling).map((issue) => ({
         ...issue, id: `${issue.id}@${start}`, offset: issue.offset + start, context: snippet(text, issue.offset + start, issue.length),
       })).filter(issue => isProseRange(text, masked, issue.offset, issue.length)).slice(0, 5000 - total);
       for (const f of global) {

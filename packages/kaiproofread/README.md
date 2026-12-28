@@ -78,7 +78,17 @@ The checkout catalog contains 270,529 normalized source-backed forms, 80,571 bac
 existing dictionaries. Default completions are locale-appropriate dictionary words;
 extended forms require explicit opt-in and do not alter proofreading acceptance.
 The app must preserve the asset notices and verify shard integrity when distributing them.
-See docs/KAILEXICON.md. Native SDK integration and keyboard UI adoption are pending.
+See docs/KAILEXICON.md. Native SDK integration and keyboard UI adoption remain separate release milestones.
+Version 1.5 adds `catalog.complete(prefix, { previous: "send the" })` and
+`catalog.next("send the", { language: "en-GB" })`: a small curated phrase table
+boosts existing dictionary-backed suggestions and abstains when context is unknown.
+
+`previewSafeCorrections(text, { dictionary, accepted })` produces a spelling-only
+preview and UTF-16 edits, leaving ambiguous grammar or semantics as review findings.
+It does not apply edits to a host field. The caller must check the source revision and
+explicitly confirm application. Literal protection includes incomplete inline and fenced
+code. The separate quality audit measures source-family corroboration without promoting
+extended words into spelling acceptance.
 
 A loopback-only service is available from the KaiWriter checkout:
 

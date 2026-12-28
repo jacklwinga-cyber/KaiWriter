@@ -5,14 +5,14 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS } from '../dist/index.js';
+import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
 const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
-const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
+const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
 const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions']);
-const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict']);
+const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict', '/v1/next']);
 const TONES = new Set(TONE_GOALS.map(x => x.id));
 const digest = s => createHash('sha256').update(s).digest();
 const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -33,13 +33,22 @@ function validateText(body) {
 }
 function validateCatalog(body, isPrediction) {
   const key = isPrediction ? 'prefix' : 'word';
-  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended'] : [key];
+  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous'] : [key];
   if (!isObject(body) || Object.keys(body).some(k => !fields.includes(k)) ||
       typeof body[key] !== 'string' || !/^[A-Za-z]+(?:['’-][A-Za-z]+)*$/.test(body[key].trim()) ||
       body[key].trim().length > 40 || (isPrediction && body[key].trim().length < 2)) fail(400, 'invalid_catalog_request');
   if (owns(body, 'language') && !['en-GB', 'en-US'].includes(body.language)) fail(400, 'invalid_language');
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400, 'invalid_limit');
   if (owns(body, 'includeExtended') && typeof body.includeExtended !== 'boolean') fail(400, 'invalid_include_extended');
+  if (owns(body, 'previous') && !validPrevious(body.previous)) fail(400, 'invalid_context');
+}
+const validPrevious = value => typeof value === 'string' && value.trim().length <= 80 &&
+  /^[A-Za-z]+(?:['’-][A-Za-z]+)*(?: [A-Za-z]+(?:['’-][A-Za-z]+)*)?$/.test(value.trim());
+function validateNext(body) {
+  if (!isObject(body) || Object.keys(body).some(k=>!['previous','language','limit'].includes(k)) ||
+      !validPrevious(body.previous)) fail(400, 'invalid_context');
+  if (owns(body, 'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
+  if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400,'invalid_limit');
 }
 function validateWord(body) {
   if (!isObject(body) || Object.keys(body).some(k => k !== 'word') || typeof body.word !== 'string' ||
@@ -102,19 +111,25 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
           dictionaryLanguages: ['en-GB', 'en-US'], endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
-            'Definitions and thesaurus use local WordNet data.', 'No neural rewriting or summarisation.']
+            'Definitions and thesaurus use local WordNet data.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
         });
       }
       if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
       const body = await readJson(req);
       if (catalog && CATALOG_ROUTES.has(path)) {
+        if (path === '/v1/next') {
+          validateNext(body);
+          meter(body.previous.length);
+          const suggestions = await catalog.next(body.previous, {language:body.language,limit:body.limit});
+          return respond(res, 200, {engine:'kaiproofread@'+ENGINE_VERSION,mode:'curated-next-word',suggestions});
+        }
         const prediction = path === '/v1/predict';
         validateCatalog(body, prediction);
-        meter(body[prediction ? 'prefix' : 'word'].length);
+        meter(body[prediction ? 'prefix' : 'word'].length + (body.previous?.length ?? 0));
         if (prediction) {
-          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended });
-          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'prefix', suggestions });
+          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous });
+          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
         }
         const entry = await catalog.lookup(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });
@@ -133,6 +148,10 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       const variant = englishVariantFor(language);
       const dictionary = variant ? dictionaries[variant] : (/^en$/i.test(language) ? dictionaries['en-GB'] : undefined);
       const group = path.slice('/v1/'.length);
+      if (group === 'autocorrect') {
+        return respond(res,200,previewSafeCorrections(body.text,{language,dictionary,rank,
+          checks:body.checks, tone:body.tone, style:body.style, limit:body.limit, accepted:body.accepted}));
+      }
       const checks = group === 'proofread' ? body.checks :
         Object.fromEntries(GROUPS.map(g => [g, group === g]));
       const result = proofread(body.text, { language, checks, dictionary, rank,

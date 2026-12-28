@@ -2,6 +2,8 @@
  * Source-backed vocabulary discovery and prefix completion, not an automatic
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
+import { contextFollowers } from './contextPrediction.js';
+
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
 } as const;
@@ -20,6 +22,8 @@ export interface CompletionOptions {
   limit?: number;
   /** Explicitly include additional source-backed terms not in either dictionary. */
   includeExtended?: boolean;
+  /** Optional preceding one or two words: use conservative curated context ranking. */
+  previous?: string;
 }
 type Row = { word: string; rank: number; flags: number };
 const valid = /^[a-z]+(?:['-][a-z]+)*$/;
@@ -98,8 +102,25 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
       if (row.word === w) continue;
       if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
     }
-    results.sort((a, b) => a.rank - b.rank || a.word.length - b.word.length || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
+    const context = new Map(contextFollowers(options.previous ?? '').map((word, i) => [word, i]));
+    // Only dictionary-backed candidates can receive the curated context boost.
+    const ordinal = (r: Row) => (r.flags & own) ? (context.get(r.word) ?? 1_000) : 1_000;
+    results.sort((a, b) => ordinal(a) - ordinal(b) || a.rank - b.rank || a.word.length - b.word.length || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
     return results.slice(0, limit).map(entry);
   }
-  return { lookup, complete };
+  /** Small, curated next-word suggestions; no evidence means an empty result. */
+  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit'> = {}): Promise<CatalogEntry[]> {
+    const language = options.language ?? 'en-GB';
+    if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
+    const limit = options.limit ?? 5;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
+    const found: CatalogEntry[] = [];
+    for (const word of contextFollowers(previous)) {
+      if (found.length >= limit) break;
+      const candidate = await lookup(word);
+      if (candidate?.dictionaryLanguages.includes(language)) found.push(candidate);
+    }
+    return found;
+  }
+  return { lookup, complete, next };
 }
