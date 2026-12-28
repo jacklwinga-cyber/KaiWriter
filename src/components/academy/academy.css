@@ -58,3 +58,8 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-lesson ol,.kw-ac-lesson ul{padding-left:24px;margin:6px 0}
 .kw-ac-finish button{align-self:flex-start}
 .kw-ac-practice{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:8px}
+
+/* Report a problem (tutorial QA) */
+.kw-ac-report label { display: grid; gap: 4px; margin: 10px 0; font-weight: 600; }
+.kw-ac-report select, .kw-ac-report textarea { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: 6px 8px; border-radius: 6px; }
+.kw-ac-report textarea { min-height: 4.5em; resize: vertical; }

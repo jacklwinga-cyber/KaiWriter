@@ -33,7 +33,7 @@ export function practiceContent(spec: PracticeSpec): { content: string; template
 }
 
 /** Makes a new practice document for the lesson and returns its id. */
-export async function createPracticeDocument(lesson: Lesson, now = Date.now()): Promise<string> {
+export async function createPracticeDocument(lesson: Pick<Lesson, "id" | "title" | "practice">, now = Date.now()): Promise<string> {
   if (!lesson.practice) throw new Error('This guide has no practice document.');
   const made = practiceContent(lesson.practice);
   if (!made) throw new Error('The practice document for this guide is not available.');
