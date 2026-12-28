@@ -2,7 +2,7 @@ import {wordFidelityNotes,remainingConverterMessages} from './wordFidelityReport
 import {restoreWordImageLayout} from './wordImageLayout';
 import {revisionState,parseRevision} from './revisionState';
 import { validateDocumentContent,validateDocumentBranding } from './validateDocument';
-import { createEditor, $getRoot,TextNode,$isTextNode,$setState,$isParagraphNode } from 'lexical';
+import { createEditor, $getRoot,TextNode,$isTextNode,$setState,$isParagraphNode,$createParagraphNode,$isElementNode,$isDecoratorNode,type LexicalNode } from 'lexical';
 import { $dfs } from '@lexical/utils';
 import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
 import { headingAnchorState } from '../components/editor/links/linkUtils';
@@ -44,6 +44,12 @@ function typographicSpan(element:HTMLElement){
   }};
  }};
 }
+/** Loose text and inline elements at the top level (decorators such as page breaks may stay at the root) (for example the note left by a picture from another website that was outside any paragraph) go into a paragraph: the document root holds only blocks. */
+function $blocksOnly(nodes:LexicalNode[]):LexicalNode[]{
+ const out:LexicalNode[]=[];let para:ReturnType<typeof $createParagraphNode>|null=null;
+ for(const n of nodes){if(($isElementNode(n)&&!n.isInline())||$isDecoratorNode(n)){para=null;out.push(n);continue;}if(!para){para=$createParagraphNode();out.push(para);}para.append(n);}
+ return out;
+}
 export function htmlToEditorState(html:string,savedStyles:SavedStyles|null=null):string {
  const editor=createEditor({namespace:'KaiWriterImport',nodes:IMPORT_NODES,html:{import:{span:typographicSpan}},onError:error=>{throw error;}});
  editor.update(()=>{
@@ -68,7 +74,7 @@ export function htmlToEditorState(html:string,savedStyles:SavedStyles|null=null)
    const block=marker.closest('p,h1,h2,h3,h4,h5,h6');const page=dom.createElement('div');page.setAttribute('data-page-break','true');
    if(block){const range=dom.createRange();range.setStartAfter(marker);range.setEnd(block,block.childNodes.length);const tail=block.cloneNode(false) as HTMLElement;tail.append(range.extractContents());marker.remove();block.after(page,tail);}else marker.replaceWith(page);
   }
-  const nodes=$generateNodesFromDOM(editor,dom);$getRoot().clear();$getRoot().select();$getRoot().append(...nodes);
+  const nodes=$blocksOnly($generateNodesFromDOM(editor,dom));$getRoot().clear();$getRoot().select();$getRoot().append(...nodes);
   for(const {node} of $dfs()){if(!$isTextNode(node)||!node.getTextContent().includes(IMG_SPACER))continue;const text=node.getTextContent().split(IMG_SPACER).join('');if(text)node.setTextContent(text);else node.remove();}
   const used=new Set<string>();
   for(const {node} of $dfs()){if(!$isHeadingNode(node))continue;const text=node.getTextContent().trim();const match=headingAnchors.find(h=>h.text===text&&!used.has(h.anchor));if(match){used.add(match.anchor);$setState(node,headingAnchorState,match.anchor);}}
@@ -137,7 +143,8 @@ async function importDocumentFileUncached(file:File,signal?:AbortSignal,onProgre
   try{const {drawImportedDrawings}=await import('./docxDrawingImport');const {drawingPng}=await import('./rasterize');content=await drawImportedDrawings(content,drawingPng);}catch{/* placeholders stay until the editor draws them */}
   warnings.push('Imported text, headings, lists, links, images and tables. Review page breaks, fonts and complex layouts before sending.');
   const archive=await wordArchiveParts(arrayBuffer);
-  const converterMessages=result.messages.map(m=>m.message);
+  // KWRevisionN are KaiWriter's own temporary marks for tracked changes (wordReview.ts), not styles from the file.
+  const converterMessages=result.messages.map(m=>m.message).filter(m=>!/\bKWRevision\d+\b/.test(m));
   warnings.push(...wordFidelityNotes(archive.names,prepared.sourceXml??xml,converterMessages),...remainingConverterMessages(converterMessages));
   if(comments?.length)warnings.push(`Imported ${comments.length} comment${comments.length===1?'':'s'} from Word.`);
   if(/<w:fldChar\b/.test(xml)) warnings.push('This file contains Word fields. Tables of contents, notes and cross-references are kept; other fields are kept as their last shown text. Keep the original Word file.');

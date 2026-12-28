@@ -24,4 +24,6 @@ jobs:
       - run: npm test
       # build = tsc -b && vite build
       - run: npm run build
+      # No API keys, private keys or privileged tokens in what ships to users.
+      - run: node scripts/check-bundle-secrets.mjs dist
       - run: npm run lint
