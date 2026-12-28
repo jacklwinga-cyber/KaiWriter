@@ -2899,3 +2899,46 @@ test('KaiAcademy problem report: a guide makes a report with its version, the st
   assert.deepEqual(outside, [], 'nothing was sent anywhere');
   await context.close();
 });
+
+test('KaiWriter accessibility: no serious or critical axe-core problems on the main screens, in light and dark, and windows close with Escape and give focus back', async () => {
+  const axe = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+  const found = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme });
+    const page = await context.newPage();
+    const scan = async (where) => {
+      await page.waitForTimeout(500);
+      await page.addScriptTag({ content: axe });
+      const v = await page.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => `${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));
+      for (const x of v) found.push(`${colorScheme} ${where}: ${x}`);
+    };
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' }); await scan('home');
+    await page.getByRole('button', { name: 'New', exact: true }).first().click(); await scan('new');
+    await page.goto(`${BASE}/doc/e2e-a11y-${colorScheme}-${Date.now()}`, { waitUntil: 'networkidle' });
+    await editor(page).waitFor(); await page.keyboard.type('Ths is a tset.'); await scan('editor');
+    for (const tab of ['Insert', 'Design', 'Review']) { await page.getByRole('button', { name: tab, exact: true }).first().click(); await scan(`${tab} ribbon`); }
+    for (const name of ['Settings', 'Account']) {
+      await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+      const opener = page.getByTitle(name).first();
+      await opener.focus(); await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name });
+      await dialog.waitFor();
+      assert.ok(await dialog.evaluate((d) => d.contains(document.activeElement)), `${name}: focus moves into the window`);
+      await scan(name);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title') ?? document.activeElement?.getAttribute('aria-label')), name, `${name}: focus returns to its button`);
+    }
+    await context.close();
+  }
+  assert.deepEqual(found, []);
+});
+
+test('Reduced motion: with the device set to reduce motion, animations and transitions are off', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((el) => { const s = getComputedStyle(el); return Math.max(...s.transitionDuration.split(',').map(parseFloat), ...s.animationDuration.split(',').map(parseFloat)); })));
+  assert.ok(longest < 0.01, `longest transition or animation ${longest}s`);
+  await context.close();
+});

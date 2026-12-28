@@ -75,11 +75,12 @@ export function FontPicker({
     <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', padding: '6px 10px 2px' }}>{text}</div>
   );
 
+  const shown = value ? ([...FONT_CHOICES, ...extra].find((f) => f.value === current)?.label ?? fontLabel(value)) : emptyLabel;
   return (
     <div ref={rootRef} style={{ position: 'relative' }} title="Choose a font, or import downloaded TTF, OTF, WOFF, WOFF2 or ZIP files">
       <button
         type="button"
-        aria-label="Font"
+        aria-label={`Font: ${shown}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         title="Font"
@@ -95,7 +96,7 @@ export function FontPicker({
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: value || undefined }}>
-          {value ? ([...FONT_CHOICES, ...extra].find((f) => f.value === current)?.label ?? fontLabel(value)) : emptyLabel}
+          {shown}
         </span>
         <ChevronDown size={12} />
       </button>

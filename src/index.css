@@ -229,3 +229,8 @@ html[data-theme="light"] body{background-color:#f3f1ec;color:#172235;color-schem
 .kw-travel-choices{display:grid;gap:10px;margin:12px 0}
 .kw-travel-choices button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:10px}
 .kw-travel-choices button span{font-weight:400;opacity:.85}
+
+/* Less movement when the person has asked their device for it. */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

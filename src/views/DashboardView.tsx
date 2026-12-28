@@ -344,10 +344,9 @@ export function DashboardView() {
       className={`${styles.templateCard} ${selectedTemplateId === id ? styles.templateCardSelected : ''} ${isLocked ? styles.templateCardLocked : ''}`}
       onClick={() => {selectTemplate(id);setActiveView('new');}}
       aria-pressed={selectedTemplateId === id}
-      aria-label={`${name}${isLocked ? ' — Pro template' : ''}`}
       title={`Select ${name} to see details and create a document`}
     >
-      <div className={`${styles.templatePreview} ${isBlank ? styles.blankPreview : ''}`}>
+      <div className={`${styles.templatePreview} ${isBlank ? styles.blankPreview : ''}`} aria-hidden="true">
         {isBlank ? (
           <div className={styles.blankPage}>
             <Plus size={28} className={styles.blankIcon} />
@@ -366,7 +365,7 @@ export function DashboardView() {
           </div>
         )}
       </div>
-      <span className={styles.templateName}>{name}</span>
+      <span className={styles.templateName}>{name}{isLocked && <span className="kw-sr-only"> — Pro template</span>}</span>
       {template?.description && (
         <span className={styles.templateDesc}>{template.description}</span>
       )}

@@ -1,0 +1,21 @@
+{
+ "startup: home screen (first visit)": 3000,
+ "startup: home screen (median)": 3000,
+ "startup: empty document ready": 3000,
+ "typing, short document: median": 30,
+ "typing, short document: 95th percentile": 60,
+ "100 pages: paste until shown": 750,
+ "100 pages: first spelling mark": 5500,
+ "typing, 100 pages: median": 40,
+ "typing, 100 pages: 95th percentile": 90,
+ "100 pages: scroll, slowest frame": 80,
+ "memory: empty document (MB)": 40,
+ "memory: with 100 pages (MB)": 60,
+ "100 pages: prepare PDF": 11500,
+ "photo: 24 MP inserted and shown": 4500,
+ "typing, beside a 24 MP photo: 95th percentile": 60,
+ "presentation: template opened": 400,
+ "presentation: next slide (slowest)": 80,
+ "backup: download": 300,
+ "backup: restore": 150
+}

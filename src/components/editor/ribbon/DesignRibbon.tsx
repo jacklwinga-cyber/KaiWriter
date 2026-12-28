@@ -89,11 +89,11 @@ export function DesignRibbon({ layout, onChange }: { layout: PageLayout; onChang
             {DESIGN_THEMES.map((t) => {
               const on = font === t.font && accent === t.color;
               return (
-                <button key={t.name} type="button" aria-label={`${t.name} theme`} aria-pressed={on} title={`${t.name} theme: ${t.font} with ${t.color} headings`}
+                <button key={t.name} type="button" aria-pressed={on} title={`${t.name} theme: ${t.font} with ${t.color} headings`}
                   onClick={() => applyTheme(t.font, t.color)}
                   style={{ width: 74, height: 62, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: '6px 8px', borderRadius: 6, cursor: 'pointer', background: '#fff', color: '#172b42', border: on ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)', borderTop: `5px solid ${t.color}` }}>
-                  <span style={{ fontFamily: fontValue(t.font), fontSize: 18, lineHeight: 1, color: t.color }}>Aa</span>
-                  <span style={{ fontSize: 11, fontWeight: 600 }}>{t.name}</span>
+                  <span aria-hidden="true" style={{ fontFamily: fontValue(t.font), fontSize: 18, lineHeight: 1, color: t.color }}>Aa</span>
+                  <span style={{ fontSize: 11, fontWeight: 600 }}>{t.name}<span className="kw-sr-only"> theme</span></span>
                 </button>
               );
             })}
