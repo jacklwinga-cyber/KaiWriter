@@ -28,13 +28,18 @@ export interface SpellingOptions {
 }
 
 /** Spans that are not prose: links, e-mail addresses, @handles, #tags, file paths and `code`. */
-const NOT_PROSE = /\b(?:https?:\/\/|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:^|\s)[@#][\w-]+|`[^`\n]*`|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
+const NOT_PROSE = /```[\s\S]*?```|\b(?:https?:\/\/|www\.)[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:^|\s)[@#][\w-]+|`[^`\n]*`|\b[\w-]+(?:[\\/][\w.-]+){2,}/giu;
 
 const WORD = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 
 /** Blank out spans that are not prose, keeping every offset where it was. */
 export function maskNonProse(text: string): string {
   return text.replace(NOT_PROSE, (m) => m.replace(/\S/g, ' '));
+}
+
+/** True when a finding touches only prose, keeping the original UTF-16 offsets. */
+export function isProseRange(text: string, masked: string, offset: number, length: number): boolean {
+  return text.slice(offset, offset + length) === masked.slice(offset, offset + length);
 }
 
 /** Whether a word should be left alone: acronyms, names with inner capitals, and words beside digits. */
@@ -98,6 +103,7 @@ const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc',
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
   const limit = options.limit ?? 1000, per = options.suggestions ?? 4;
+  if (limit <= 0) return [];
   const cache = options.cache ?? new Map<string, string[] | null>();
   const prose = maskNonProse(text);
   const out: Finding[] = [];

@@ -29,9 +29,10 @@ export { englishVariantFor, findVariantSpellings } from './englishVariants.js';
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
-export { spellingFindings, rankSuggestions, editDistance, maskNonProse, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { spellingFindings, rankSuggestions, editDistance, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { baseForms, createThesaurus, POS_LABELS, type ThesaurusEntry, type ThesaurusSense, type ThesaurusShard, type PartOfSpeech } from './lexicon.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
-import { spellingFindings, type SpellDictionary } from './spelling.js';
+import { spellingFindings, maskNonProse, isProseRange, type SpellDictionary } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';
 
 export interface ProofreadOptions {
@@ -82,9 +83,11 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
   const language = options.language ?? 'en-GB';
   const on = (k: keyof NonNullable<ProofreadOptions['checks']>) => options.checks?.[k] !== false;
   const limit = options.limit ?? 200;
-  const english = language.toLowerCase().startsWith('en');
+  const english = /^en(?:-|$)/i.test(language);
+  const masked = maskNonProse(text);
+  const accepted = new Set(Array.from(options.accepted ?? [], (w) => w.toLowerCase()));
   const found: Finding[] = [];
-  const take = (f: Finding) => { if (found.length < limit && !found.some((g) => overlaps(f, g))) found.push(f); };
+  const take = (f: Finding) => { if (found.length < limit && isProseRange(text, masked, f.offset, f.length) && !(f.kind === 'spelling' && accepted.has(f.original.toLowerCase())) && !found.some((g) => overlaps(f, g))) found.push(f); };
   const wanted = (kind: WritingIssueKind) =>
     kind === 'grammar' ? on('grammar') : kind === 'spelling' ? on('spelling') : kind === 'punctuation' ? on('punctuation') : kind === 'tone' ? on('tone') : on('clarity');
 
@@ -93,7 +96,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
-      for (const f of spellingFindings(text, options.dictionary, { accepted: options.accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
+      for (const f of spellingFindings(text, options.dictionary, { accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
     }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {

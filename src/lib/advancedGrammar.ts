@@ -1,10 +1,12 @@
 import type {WritingIssue} from './writingAssist';
+import {maskNonProse,isProseRange} from '../../packages/kaiproofread/src/spelling';
 import {loadAdvancedPreferences,activeDictionaryAddons,type AdvancedPreferences,type DictionaryAddon} from './advancedWriting';
 import {englishGrammarFindings} from './grammarRules';
 import {englishVariantFor,findVariantSpellings} from './englishVariants';
 export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:AdvancedPreferences;addons:DictionaryAddon[]}):WritingIssue[]{
  const p=ctx?.prefs??loadAdvancedPreferences(),issues:WritingIssue[]=[];
- const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150)issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
+ const masked=maskNonProse(text);
+ const add=(offset:number,original:string,suggestions:string[],message:string,kind:WritingIssue['kind']='grammar')=>{if(issues.length<150&&isProseRange(text,masked,offset,original.length))issues.push({id:`advanced-${offset}-${issues.length}`,offset,length:original.length,original,suggestions,message,kind,context:text.slice(Math.max(0,offset-20),offset+original.length+20),source:'local'});};
  const rule=(pattern:RegExp,replacement:(m:RegExpMatchArray)=>string,message:string,kind:WritingIssue['kind']='grammar')=>{for(const m of text.matchAll(pattern))add(m.index!,m[0],[replacement(m)],message,kind);};
  if(p.grammar&&language.startsWith('en')){
   rule(/(?<!\b(?:and|or|nor) )\bI (?:is|are)\b/g,()=> 'I am','Possible subject–verb agreement error.');

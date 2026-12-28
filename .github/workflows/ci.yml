@@ -25,3 +25,5 @@ jobs:
       # build = tsc -b && vite build
       - run: npm run build
       - run: npm run lint
+      # Build the shared SDK and exercise the loopback HTTP adapter.
+      - run: npm --prefix packages/kaiproofread run test:api
