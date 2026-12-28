@@ -32,11 +32,13 @@ export function logoToDesign(input: LogoDesign): Design {
 
   if (d.layout === 'badge') nodes.push({ ...makeShape('rect', { x: 200 * S, y: 50 * S, w: 600 * S, h: 490 * S }, null, d.accent), name: 'Badge frame', radius: 48 * S, strokeWidth: 4 * S });
 
-  if (d.layout !== 'wordmark') {
-    const at = (x: number, y: number) => ({ x: (markX + x) * S, y: (markY + y) * S });
+  if (d.layout !== 'wordmark' || d.artwork) {
+    const cx = d.layout === 'wordmark' ? 500 : markX, cy = d.layout === 'wordmark' ? 300 : markY;
+    const at = (x: number, y: number) => ({ x: (cx + x) * S, y: (cy + y) * S });
     const parts: DesignNode[] = [];
     if (d.artwork) {
-      parts.push(makeImage(d.artwork, { ...at(-90, -90), w: 180 * S, h: 180 * S }, 180, 180, 'Symbol artwork (image)'));
+      const half = 90 * d.artworkScale;
+      parts.push(makeImage(d.artwork, { ...at(d.artworkX - half, d.artworkY - half), w: 2 * half * S, h: 2 * half * S }, 180, 180, 'Your image'));
     } else if (d.mark === 'circle' || d.mark === 'monogram') {
       const r = d.mark === 'circle' ? 76 : 82;
       parts.push({ ...makeShape('ellipse', { ...at(-r, -r), w: 2 * r * S, h: 2 * r * S }, d.accent), name: 'Symbol circle' });
