@@ -82,14 +82,15 @@ export function styleIssues(text: string, language = 'en-GB', prefs: AdvancedPre
     original: f.original,
     suggestions: f.suggestions,
     source: 'local' as const,
+    rule: f.kind,
   }));
 }
 
 /** Common typos, repeated words and repeated punctuation. */
 export function localGrammarIssues(text: string, language = 'en-GB', acceptedWords?: string[]): WritingIssue[] {
   const issues: WritingIssue[] = [];
-  const add = (offset: number, original: string, suggestion: string, message: string, kind: WritingIssueKind = 'spelling') =>
-    issues.push({ id: `offline-${offset}-${issues.length}`, offset, length: original.length, original, suggestions: [suggestion], message, kind, context: snippet(text, offset, original.length), source: 'local' });
+  const add = (offset: number, original: string, suggestion: string, message: string, kind: WritingIssueKind = 'spelling', rule = 'spelling') =>
+    issues.push({ id: `offline-${offset}-${issues.length}`, offset, length: original.length, original, suggestions: [suggestion], message, kind, context: snippet(text, offset, original.length), source: 'local', rule });
   const accepted = new Set((acceptedWords ?? loadProofContext(language).accepted).map((w) => w.toLowerCase()));
   for (const match of text.matchAll(/\b[A-Za-z]+\b/g)) {
     const word = match[0].toLowerCase();
@@ -100,9 +101,9 @@ export function localGrammarIssues(text: string, language = 'en-GB', acceptedWor
     const second = match[0].slice(match[1].length + match[2].length);
     if (/^[A-Z]/.test(second)) continue; // a title or name: "Really Really Love You", "Duran Duran"
     if (/^(?:had|that)$/i.test(match[1])) continue; // "We had had the keys", "He said that that was all": good English
-    add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
+    add(match.index!, match[0], match[1], 'Repeated word.', 'grammar', 'repeated-word');
   }
-  for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation');
+  for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation', 'doubled-punctuation');
   return issues;
 }
 
@@ -115,7 +116,7 @@ export function offlineIssues(text: string, ctx: ProofContext, spelling: Spellin
     .map((m) => ({
       id: `dictionary-${m.offset}`, offset: m.offset, length: m.original.length, original: m.original, suggestions: m.suggestions,
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.',
-      kind: 'spelling' as const, context: snippet(text, m.offset, m.original.length), source: 'local' as const,
+      kind: 'spelling' as const, context: snippet(text, m.offset, m.original.length), source: 'local' as const, rule: 'spelling',
     }));
   return filterIssues([...rules, ...dictionary, ...(ctx.includeSuggestions ? styleIssues(text, ctx.language, ctx.prefs) : [])], ctx);
 }

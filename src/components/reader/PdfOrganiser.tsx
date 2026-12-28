@@ -176,7 +176,7 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
   };
 
   return (
-    <div ref={root} className="kw-pdf-organise" role="dialog" aria-modal="true" aria-label="Organise pages"
+    <div ref={root} className="kw-pdf-organise" data-kw-help="pdf-studio" role="dialog" aria-modal="true" aria-label="Organise pages"
       onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && anySel && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); remove(); } }}>
       <header>
         <div><strong>Organise pages</strong><small>{items.length} {items.length === 1 ? 'page' : 'pages'} · {selected.size} selected · the original file is not changed</small></div>

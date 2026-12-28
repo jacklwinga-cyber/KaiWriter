@@ -6,6 +6,8 @@
 import { FEATURES, type Feature } from './featureRegistry';
 import { COURSES, LESSONS } from './courses';
 import { SHORTCUTS } from '../../components/editor/shortcuts/shortcutList';
+import { TUTORIALS } from './tutorials';
+import { HELP_ANSWERS, RULE_FAMILIES } from './help';
 
 /** Words and phrases that mean the same thing. */
 const SAME: string[][] = [
@@ -44,7 +46,7 @@ function groupsIn(q: string): number[] {
   return out;
 }
 
-export type ResultKind = 'lesson' | 'feature' | 'shortcut';
+export type ResultKind = 'lesson' | 'feature' | 'shortcut' | 'tutorial' | 'answer' | 'rule';
 export interface SearchResult { kind: ResultKind; id: string; title: string; detail: string; score: number }
 
 interface Doc { kind: ResultKind; id: string; title: string; detail: string; text: string }
@@ -61,6 +63,15 @@ function docs(): Doc[] {
     out.push({ kind: 'feature', id: f.id, title: f.name, detail: `${f.module} · ${f.where}${f.status === 'available' ? '' : ` · ${f.status}`}`,
       text: norm(`${f.name} ${f.summary} ${f.where} ${f.keywords ?? ''} ${f.shortcut ?? ''} ${f.module}`) });
   }
+  for (const t of TUTORIALS) {
+    out.push({ kind: 'tutorial', id: t.id, title: t.title, detail: `Guided tutorial · ${t.steps.length} steps`, text: norm([t.title, ...t.steps.map((s) => `${s.title} ${s.instruction}`)].join(' ')) });
+  }
+  for (const a of HELP_ANSWERS) {
+    out.push({ kind: 'answer', id: a.id, title: a.question, detail: 'Help', text: norm([a.question, a.keywords, ...a.answer].join(' ')) });
+  }
+  RULE_FAMILIES.forEach((r, i) => {
+    out.push({ kind: 'rule', id: `rule:${i}`, title: `Why is this flagged? ${r.name}`, detail: r.necessity === 'style' ? 'Proofreading · a suggestion' : 'Proofreading · a correction', text: norm(`${r.name} ${r.rule} flagged underlined error mistake why`) });
+  });
   for (const s of SHORTCUTS) {
     out.push({ kind: 'shortcut', id: `key:${s.keys}`, title: s.label, detail: `${s.keys}${s.mac ? ` (Mac: ${s.mac})` : ''}`, text: norm(`${s.label} ${s.keys} ${s.mac ?? ''} ${s.group}`) });
   }

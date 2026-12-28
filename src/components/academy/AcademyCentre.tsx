@@ -18,6 +18,7 @@ import { PROJECTS, defectReport, projectById, projectLessons, type Project } fro
 import { downloadBlob } from '../../lib/exportPlainText';
 import { TUTORIALS, tutorialsForLesson, type Tutorial } from '../../lib/academy/tutorials';
 import { startTutorial } from '../../lib/academy/startTutorial';
+import { openHelp } from '../../lib/academy/help';
 import { clearProblems, readProblems } from '../../lib/academy/tour';
 import { targetById } from '../../lib/academy/targets';
 import './academy.css';
@@ -27,6 +28,7 @@ const APP_VERSION = `${import.meta.env.VITE_APP_VERSION ?? 'development'}${impor
 const STATUS_LABEL: Record<FeatureStatus, string> = { available: 'Available', experimental: 'Experimental', planned: 'Planned' };
 
 export function AcademyCentre() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('learn');
   const [query, setQuery] = useState('');
   // ?lesson=<id> opens a guide directly, for help links elsewhere in KaiWriter.
@@ -49,6 +51,9 @@ export function AcademyCentre() {
   const openResult = (kind: string, id: string) => {
     if (kind === 'lesson') { setOpen(id); return; }
     if (kind === 'shortcut') { setTab('shortcuts'); setQuery(''); return; }
+    if (kind === 'answer') { openHelp({ answer: id }); return; }
+    if (kind === 'rule') { openHelp({ ruleFamily: Number(id.slice(5)) }); return; }
+    if (kind === 'tutorial') { startTutorial(id, navigate).catch(() => openHelp({ query: id })); return; }
     setTab('health'); setQuery('');
     requestAnimationFrame(() => document.getElementById(`kw-ac-f-${id}`)?.scrollIntoView({ block: 'center' }));
   };
@@ -72,7 +77,7 @@ export function AcademyCentre() {
             {results.map((r) => (
               <li key={`${r.kind}:${r.id}`}>
                 <button type="button" onClick={() => openResult(r.kind, r.id)}>
-                  <span className={`kw-ac-kind is-${r.kind}`}>{r.kind === 'lesson' ? 'Guide' : r.kind === 'feature' ? 'Feature' : 'Shortcut'}</span>
+                  <span className={`kw-ac-kind is-${r.kind}`}>{{ lesson: 'Guide', feature: 'Feature', shortcut: 'Shortcut', tutorial: 'Tutorial', answer: 'Answer', rule: 'Proofreading' }[r.kind]}</span>
                   <strong>{r.title}</strong>
                   <small>{r.detail}</small>
                 </button>

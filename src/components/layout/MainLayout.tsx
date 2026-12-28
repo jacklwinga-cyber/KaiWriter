@@ -1,3 +1,4 @@
+import { openHelp } from '../../lib/academy/help';
 import { createPortal } from 'react-dom';
 import { setTellMeOpen } from '../editor/shortcuts/tellMeState';
 import { useRibbonFit } from './useRibbonFit';
@@ -7,7 +8,7 @@ import { dispatchFileAction } from '../../lib/useFileActions';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './MainLayout.module.css';
-import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail } from 'lucide-react';
+import { User, ChevronLeft, ChevronUp, ChevronDown, Undo, Redo, Printer, Download, Share2, Search, ArrowLeftRight, Mail, CircleHelp } from 'lucide-react';
 import { initialRibbonCollapsed, saveRibbonCollapsed, isToggleRibbonShortcut, TOGGLE_RIBBON_EVENT } from './ribbonCollapse';
 import { ProfileModal } from '../ui/Modals';
 import { LegacyPinProBanner } from '../ui/LegacyPinProBanner';
@@ -276,6 +277,10 @@ export function MainLayout({
             style={{ display: 'flex', alignItems: 'center', marginLeft: 4, color: 'var(--text-secondary)' }}>
             <Search size={15} aria-hidden />
           </button>
+          <button type="button" className={styles.tab} onClick={() => openHelp()} title="Help on KaiWriter's tools (F1)" aria-label="Help" data-kw-help="kaiacademy"
+            style={{ display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
+            <CircleHelp size={15} aria-hidden />
+          </button>
           <button type="button" className={styles.tab} onClick={() => setRibbonCollapsed(!ribbonCollapsed)}
             title={ribbonCollapsed ? 'Show the ribbon (Ctrl+F1)' : 'Collapse the ribbon (Ctrl+F1)'}
             aria-label={ribbonCollapsed ? 'Show the ribbon' : 'Collapse the ribbon'} aria-expanded={!ribbonCollapsed}
@@ -319,7 +324,7 @@ export function MainLayout({
           <button type="button" className={styles.saveAction} onMouseDown={event=>event.preventDefault()} title="Save a Word document to your device" aria-label="Save" onClick={() => dispatchFileAction('saveas')}><Download size={16} aria-hidden="true"/><span className={styles.actionLabel}>Save</span></button>
           <button type="button" className={styles.shareAction} disabled={!shareReady} title={shareError||(!shareReady?'Preparing latest changes for sharing…':'Send a finished PDF using your device share menu')} aria-label={shareReady?'Share':'Preparing share'} onClick={() => onShare?.()}><Share2 size={16} aria-hidden="true"/><span className={styles.actionLabel}>{shareReady?'Share':'Preparing share…'}</span></button>
           <button type="button" className={styles.saveAction} aria-label="Send and export" title="Prepare PDF, Word and pictures to email or share" onClick={()=>onSendExport?.()}><Mail size={16} aria-hidden="true"/><span className={styles.actionLabel}>Send</span></button>
-          <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
+          <button type="button" className={styles.saveAction} aria-label="Convert" title="Convert to another format" data-kw-help="convert" onClick={()=>onConvert?.()}><ArrowLeftRight size={16} aria-hidden="true" className={styles.phoneOnly}/><span className={styles.actionLabel}>Convert</span></button>
           <button type="button" className={styles.iconButton} onClick={() => onExportPdf ? onExportPdf('print') : window.print()} title="Print (Ctrl+P)" aria-label="Print">
             <Printer size={16} />
           </button>

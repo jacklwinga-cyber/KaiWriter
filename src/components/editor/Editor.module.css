@@ -566,3 +566,7 @@
 
 /* A table that was just dragged to a new place glows briefly so it can be found. */
 :global(table.kw-table-moved) { outline: 3px solid var(--brand-primary, #6d28d9); outline-offset: 3px; transition: outline-color 1.2s ease-out; }
+
+.liveCardWhy{margin-top:8px;padding-top:8px;border-top:1px solid var(--border-color,#ddd);font-size:12px;line-height:1.4;max-width:300px}
+.liveCardWhy p{margin:4px 0}
+.liveCardWhy button{margin-top:4px;border:1px solid var(--border-color,#d0d7de);background:transparent;color:inherit;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
