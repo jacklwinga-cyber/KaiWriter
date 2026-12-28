@@ -1,3 +1,4 @@
+import { DEFAULT_SHORTCUTS, FIXED_SHORTCUTS } from '../../components/design/studioPrefs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -60,7 +61,11 @@ describe('KaiAcademy courses and lessons', () => {
   });
   it('lesson shortcuts are real', () => {
     const keys = SHORTCUTS.map((s) => s.keys);
-    for (const l of LESSONS) for (const s of l.shortcuts) expect(keys, `${l.id}: ${s}`).toContain(s.split(' ')[0]);
+    // KaiStudio has its own keys, listed in its Keyboard shortcuts window.
+    const studio = [...Object.values(DEFAULT_SHORTCUTS), ...FIXED_SHORTCUTS.map(([k]) => k)];
+    for (const l of LESSONS) for (const s of l.shortcuts) {
+      expect(l.courseId === 'kaistudio' ? [...keys, ...studio] : keys, `${l.id}: ${s}`).toContain(s.split(' ')[0]);
+    }
   });
 });
 

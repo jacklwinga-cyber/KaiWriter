@@ -1486,14 +1486,66 @@ test('KaiAcademy guides only name controls that exist: every button, tab and Fil
   }
   // KaiPresent controls: on the KaiPresent screen, then inside a new blank presentation.
   await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
-  const presentControl = (c) => c.tab ? page.getByRole('tab', { name: c.tab, exact: true }) : page.getByRole('button', { name: c.button, exact: true });
+  const presentControl = (c) => c.region ? page.getByRole('region', { name: c.region, exact: true }) : c.tab ? page.getByRole('tab', { name: c.tab, exact: true }) : page.getByRole('button', { name: c.button, exact: true });
   for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present-home')) {
     if (!(await found(presentControl(c)))) missing.push(`${id}: KaiPresent screen ▸ ${c.tab ?? c.button}`);
   }
   await page.getByRole('button', { name: 'Create blank presentation' }).click();
   await page.getByRole('toolbar', { name: 'Presentation' }).waitFor();
   for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'present')) {
-    if (!(await found(presentControl(c)))) missing.push(`${id}: presentation ▸ ${c.tab ?? c.button}`);
+    if (!(await found(presentControl(c)))) missing.push(`${id}: presentation ▸ ${c.region ?? c.tab ?? c.button}`);
+  }
+  // KaiStudio controls, in a new practice design with a rectangle selected.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'KaiStudio', exact: true }).click();
+  const newDesign = page.getByLabel('New design', { exact: true });
+  await newDesign.selectOption(await newDesign.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('radio', { name: 'Rectangle', exact: true }).click();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 80, art.y + art.height / 2 - 60);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 80, art.y + art.height / 2 + 60, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('group', { name: 'Fill paint' }).waitFor();
+  // Labels may continue after the guide's words: a unit ("X mm", "Stroke width pt") or the choices of a list.
+  const startsWith = (t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const studioChecks = checks.flatMap(({ id, ui }) => ui.filter((x) => x.at === 'studio').map((c) => ({ id, c })));
+  // Checks that need two shapes selected go last.
+  studioChecks.sort((a, b) => Number(a.c.selected === 'two') - Number(b.c.selected === 'two'));
+  for (const { id, c } of studioChecks) {
+    if (c.selected === 'two' && !(await page.locator('.kw-ds-status').filter({ hasText: '2 objects' }).count())) {
+      if (await page.getByRole('dialog', { name: 'Export design' }).isVisible()) { await page.getByRole('dialog', { name: 'Export design' }).getByRole('checkbox').first().focus(); await page.keyboard.press('Escape'); }
+      await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur());
+      await page.keyboard.press('Control+a'); await page.keyboard.press('Control+d'); await page.keyboard.press('Control+a');
+      await page.locator('.kw-ds-status').filter({ hasText: '2 objects' }).first().waitFor();
+    }
+    let loc;
+    if (c.tab) { loc = page.getByRole('tab', { name: c.tab, exact: true }); if (await found(loc)) await loc.first().click(); }
+    else if (c.dialogLabel) {
+      const dialog = page.getByRole('dialog', { name: 'Export design' });
+      if (!(await dialog.isVisible())) {
+        await page.getByRole('button', { name: 'Export…' }).click();
+        await dialog.getByLabel('PNG', { exact: true }).setChecked(true); // picture options show once a picture format is ticked
+      }
+      loc = dialog.getByLabel(startsWith(c.dialogLabel));
+    }
+    else if (c.radio) loc = page.getByRole('group', { name: 'Fill paint' }).getByRole('radio', { name: c.radio, exact: true });
+    else if (c.group) loc = page.getByRole('group', { name: c.group, exact: true });
+    else if (c.title) loc = page.getByTitle(c.title, { exact: true });
+    else if (c.label) loc = page.getByLabel(startsWith(c.label));
+    else loc = page.getByRole('radio', { name: c.button, exact: true }).or(page.getByRole('button', { name: c.button, exact: true }));
+    if (!(await found(loc))) missing.push(`${id}: KaiStudio ▸ ${c.tab ?? c.dialogLabel ?? c.radio ?? c.group ?? c.title ?? c.label ?? c.button}`);
+  }
+  if (await page.getByRole('dialog', { name: 'Export design' }).isVisible()) {
+    await page.getByRole('dialog', { name: 'Export design' }).getByRole('checkbox').first().focus();
+    await page.keyboard.press('Escape');
+  }
+  // Logo designer controls.
+  await page.getByRole('button', { name: 'Logo designer', exact: true }).click();
+  for (const { id, ui } of checks) for (const c of ui.filter((x) => x.at === 'logo')) {
+    const loc = c.label ? page.getByLabel(c.label, { exact: true }) : page.getByRole('button', { name: c.button, exact: true });
+    if (!(await found(loc))) missing.push(`${id}: Logo designer ▸ ${c.label ?? c.button}`);
   }
   assert.deepEqual(missing, [], 'controls named in guides but not found in the app');
   await context.close();
@@ -3229,5 +3281,82 @@ test('KaiHelp: on the dashboard, F1 over KaiPresent gives KaiPresent help, and t
   await page.getByRole('searchbox').first().fill('How do I restore my documents?');
   await page.getByRole('button', { name: /Answer.*Restore my documents/ }).click();
   await help.getByRole('heading', { name: 'Restore my documents' }).waitFor();
+  await context.close();
+});
+
+test('KaiAcademy guided tutorial: the gradient tutorial goes from the dashboard to a radial gradient fading to transparent in a new KaiStudio design, and other designs are kept', async () => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  const card = page.getByRole('group', { name: /Fill a shape with a gradient/ });
+  await card.getByText(/new KaiStudio design to practise in/).waitFor();
+  await card.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('heading', { name: 'Open Brand Studio' }).waitFor();
+  await page.locator('[data-kw-target="dashboard.brandStudio"]').click();
+  await page.getByRole('heading', { name: 'Open KaiStudio' }).waitFor();
+  await page.locator('[data-kw-target="studio.open"]').click();
+  await page.getByRole('heading', { name: 'Start a practice design' }).waitFor();
+  const nd = page.locator('[data-kw-target="studio.newDesign"]');
+  await nd.selectOption(await nd.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('heading', { name: 'Draw a rectangle' }).waitFor();
+  // The tutorial is not finished by clicking the tool: it waits for a real rectangle.
+  await page.locator('[data-kw-target="studio.tool.rect"]').click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('heading', { name: 'Draw a rectangle' }).waitFor();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 100, art.y + art.height / 2 - 70);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 100, art.y + art.height / 2 + 70, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('heading', { name: 'Choose a linear gradient' }).waitFor();
+  await page.locator('[data-kw-target="studio.fill.linear"]').click();
+  await page.getByRole('heading', { name: 'Add a colour stop' }).waitFor();
+  assert.equal(await page.locator('[data-kw-target="studio.fill.stop"]').count(), 2);
+  const bar = await page.locator('[data-kw-target="studio.fill.stops"]').boundingBox();
+  await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.getByRole('heading', { name: 'Fade one end to transparent' }).waitFor();
+  assert.equal(await page.locator('[data-kw-target="studio.fill.stop"]').count(), 3);
+  await page.locator('[data-kw-target="studio.fill.stopOpacity"]').fill('0');
+  await page.getByRole('heading', { name: 'Try a radial gradient' }).waitFor();
+  await page.locator('[data-kw-target="studio.fill.radial"]').click();
+  await page.getByRole('dialog', { name: 'Guided tutorial finished' }).getByText('8 of 8 steps carried out in KaiWriter.', { exact: false }).waitFor({ timeout: 30_000 });
+  // The rectangle really has a radial gradient with a transparent stop.
+  const fill = await page.locator('[aria-label="Design canvas"] radialGradient stop').evaluateAll((s) => s.map((x) => x.getAttribute('stop-opacity') ?? x.style.stopOpacity ?? ''));
+  assert.ok(fill.length >= 3, `three stops on the canvas (${fill})`);
+  assert.ok(fill.some((o) => Number(o) === 0), `one stop is transparent (${fill})`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('KaiAcademy creative export guide: a KaiStudio PNG with Transparent background ticked really is transparent outside the artwork, and is opaque without it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'KaiStudio', exact: true }).click();
+  const nd = page.getByLabel('New design', { exact: true });
+  await nd.selectOption(await nd.evaluate((s) => [...s.options].find((o) => o.value && !/^(demo|cal):/.test(o.value)).value));
+  await page.getByRole('radio', { name: 'Ellipse', exact: true }).click();
+  const art = await page.getByLabel('Design canvas', { exact: true }).first().boundingBox();
+  await page.mouse.move(art.x + art.width / 2 - 60, art.y + art.height / 2 - 60);
+  await page.mouse.down();
+  await page.mouse.move(art.x + art.width / 2 + 60, art.y + art.height / 2 + 60, { steps: 8 });
+  await page.mouse.up();
+  const corner = async (transparent) => {
+    await page.getByRole('button', { name: 'Export…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export design' });
+    for (const [label, on] of [['PDF (vector)', false], ['SVG (vector)', false], ['PNG', true]]) await dialog.getByLabel(label, { exact: true }).setChecked(on);
+    await dialog.getByLabel('Transparent background', { exact: true }).setChecked(transparent);
+    const [d] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export', exact: true }).click()]);
+    const to = f(`transparent-${transparent}.png`); await d.saveAs(to);
+    const { execFileSync } = require('node:child_process');
+    // The top-left pixel is outside the ellipse: its alpha is 0 only when the background was left out.
+    return Number(String(execFileSync('python3', ['-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("RGBA");print(im.getpixel((2,2))[3])', to])));
+  };
+  assert.equal(await corner(true), 0, 'transparent corner');
+  assert.equal(await corner(false), 255, 'opaque corner without Transparent background');
+  assert.deepEqual(errors, []);
   await context.close();
 });

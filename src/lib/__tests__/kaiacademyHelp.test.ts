@@ -31,8 +31,7 @@ describe('KaiHelp', () => {
       expect(t, id).toBeTruthy();
       expect(t.feature.summary.length).toBeGreaterThan(10);
       expect(t.how.length + t.when.length, id).toBeGreaterThan(0);
-      // No written guide teaches gradients yet (the KaiStudio courses come in milestone 4); its help is hand-written.
-      if (id !== 'kaistudio-style') expect(t.lessons.length, id).toBeGreaterThan(0);
+      expect(t.lessons.length, id).toBeGreaterThan(0);
     }
     // Shortcuts listed for a tool are about that tool.
     expect(helpTopic('insert-table')!.shortcuts.join(' ')).not.toMatch(/Heading/);
@@ -50,6 +49,9 @@ describe('KaiHelp', () => {
     // Every control named is in KaiStudio's real panel.
     const panel = readFileSync('src/components/design/StylePanels.tsx', 'utf8') + readFileSync('src/components/design/PathOpsPanel.tsx', 'utf8');
     for (const label of ['Linear', 'Radial', 'Conic', 'Angle', 'Scale', 'Centre X', 'Centre Y', 'Stop position', 'Stop opacity', 'Delete stop', 'Reverse', 'Blend mode']) expect(panel, label).toContain(label);
+    // Milestone 4: a written guide and a guided tutorial now teach gradients, and Help offers both.
+    expect(g.lessons.map((l) => l.id)).toContain('ks-gradients');
+    expect(g.tutorials.map((t) => t.id)).toContain('tut-gradient');
   });
 
   it('works out the help for the control that was picked', () => {

@@ -541,7 +541,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
         </label>
         <input className="kw-ds-name" aria-label="Design name" value={design.name} maxLength={120} onChange={(e) => rename(e.target.value)} />
         <label className="kw-ds-text">New
-          <select value="" onChange={(e) => e.target.value && newOne(e.target.value)} aria-label="New design">
+          <select value="" onChange={(e) => e.target.value && newOne(e.target.value)} aria-label="New design" data-kw-target="studio.newDesign">
             <option value="">New design…</option>
             <optgroup label="Examples"><option value="demo:crimson">Beyond the Crimson Horizon (illustration)</option></optgroup>
             <optgroup label="Calendars and planners">
@@ -688,7 +688,7 @@ export function DesignStudio({ request }: { request?: OpenDesignRequest | null }
           <div role="radiogroup" aria-label="Tools">
             {TOOL_LIST.filter((t) => !prefs.railCollapsed || t.id === tool).map((t) => {
               const key = prefs.shortcuts[t.id];
-              return <button key={t.id} type="button" role="radio" aria-checked={tool === t.id} title={`${t.label}${key ? ` (${key})` : ''}`} aria-label={t.label} onClick={() => setTool(t.id)}>{t.icon}</button>;
+              return <button key={t.id} type="button" role="radio" aria-checked={tool === t.id} title={`${t.label}${key ? ` (${key})` : ''}`} aria-label={t.label} data-kw-target={t.id === 'rect' ? 'studio.tool.rect' : undefined} onClick={() => setTool(t.id)}>{t.icon}</button>;
             })}
           </div>
           <button type="button" className="kw-ks-rail-toggle" onClick={() => updatePrefs((p) => ({ railCollapsed: !p.railCollapsed }))}

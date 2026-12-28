@@ -680,5 +680,257 @@
     "button": "Compare"
    }
   ]
+ },
+ {
+  "id": "ks-vector-basics",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   },
+   {
+    "at": "studio",
+    "label": "New design"
+   },
+   {
+    "at": "studio",
+    "button": "Rectangle"
+   },
+   {
+    "at": "studio",
+    "button": "Ellipse"
+   },
+   {
+    "at": "studio",
+    "button": "Polygon"
+   },
+   {
+    "at": "studio",
+    "button": "Star"
+   },
+   {
+    "at": "studio",
+    "button": "Line"
+   },
+   {
+    "at": "studio",
+    "label": "X",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "W",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "title": "Fit the artboard (Ctrl+0)"
+   }
+  ]
+ },
+ {
+  "id": "ks-fill-stroke",
+  "ui": [
+   {
+    "at": "studio",
+    "label": "Fill type",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "Stroke type",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "Stroke width",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "Corner radius",
+    "selected": true
+   }
+  ]
+ },
+ {
+  "id": "ks-arrange",
+  "ui": [
+   {
+    "at": "studio",
+    "label": "Rotation",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "Align left"
+   },
+   {
+    "at": "studio",
+    "label": "Distribute horizontally"
+   },
+   {
+    "at": "studio",
+    "title": "Group (Ctrl+G)"
+   },
+   {
+    "at": "studio",
+    "tab": "Layers"
+   }
+  ]
+ },
+ {
+  "id": "ks-pen",
+  "ui": [
+   {
+    "at": "studio",
+    "button": "Pen (Bézier path)"
+   }
+  ]
+ },
+ {
+  "id": "ks-combine-cut",
+  "ui": [
+   {
+    "at": "studio",
+    "group": "Combine shapes",
+    "selected": "two"
+   }
+  ]
+ },
+ {
+  "id": "ks-colour",
+  "ui": [
+   {
+    "at": "studio",
+    "title": "Colour picker, palettes and harmonies",
+    "selected": true
+   }
+  ]
+ },
+ {
+  "id": "ks-gradients",
+  "ui": [
+   {
+    "at": "studio",
+    "label": "Fill type",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "radio": "Linear",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "radio": "Radial",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "radio": "Conic",
+    "selected": true
+   }
+  ]
+ },
+ {
+  "id": "ks-lighting",
+  "ui": [
+   {
+    "at": "studio",
+    "label": "Add effect",
+    "selected": true
+   },
+   {
+    "at": "studio",
+    "label": "Blend mode",
+    "selected": true
+   }
+  ]
+ },
+ {
+  "id": "ks-illustration",
+  "ui": [
+   {
+    "at": "studio",
+    "tab": "Layers"
+   },
+   {
+    "at": "studio",
+    "label": "Search layers"
+   }
+  ]
+ },
+ {
+  "id": "ks-typography",
+  "ui": [
+   {
+    "at": "studio",
+    "button": "Text"
+   }
+  ]
+ },
+ {
+  "id": "ks-export-prep",
+  "ui": [
+   {
+    "at": "studio",
+    "button": "Export…"
+   },
+   {
+    "at": "studio",
+    "dialogLabel": "Size"
+   },
+   {
+    "at": "studio",
+    "dialogLabel": "Transparent background"
+   },
+   {
+    "at": "studio",
+    "dialogLabel": "PDF (vector)"
+   },
+   {
+    "at": "studio",
+    "dialogLabel": "SVG (vector)"
+   },
+   {
+    "at": "studio",
+    "button": "Print production…"
+   }
+  ]
+ },
+ {
+  "id": "logo-variants",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   },
+   {
+    "at": "logo",
+    "button": "Export SVG"
+   },
+   {
+    "at": "logo",
+    "button": "Open in KaiStudio"
+   },
+   {
+    "at": "logo",
+    "label": "Transparent background"
+   }
+  ]
+ },
+ {
+  "id": "brand-apply",
+  "ui": [
+   {
+    "at": "dashboard",
+    "button": "Brand Studio"
+   },
+   {
+    "at": "present",
+    "region": "Brand"
+   }
+  ]
  }
 ]

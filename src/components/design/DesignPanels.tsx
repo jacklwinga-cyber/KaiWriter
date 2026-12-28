@@ -106,7 +106,7 @@ export function NodeProperties({ api, n, a, editPoints }: { api: EditorApi; n: D
         <Num label="Opacity" value={Math.round(n.opacity * 100)} min={0} max={100} suffix="%" onChange={(v) => set({ opacity: v / 100 })} />
       </div>
       {(n.type === 'rect' || n.type === 'ellipse' || n.type === 'polygon' || n.type === 'star' || n.type === 'path' || n.type === 'line') && <>
-        {n.type !== 'line' && <PaintEditor label="Fill" solid={n.fill} paint={n.fillPaint} onSolid={(v) => set({ fill: v })} onPaint={(p) => set({ fillPaint: p, ...(p && !n.fill ? { fill: '#4472C4' } : {}) })} api={api} against={a.background} />}
+        {n.type !== 'line' && <PaintEditor guided label="Fill" solid={n.fill} paint={n.fillPaint} onSolid={(v) => set({ fill: v })} onPaint={(p) => set({ fillPaint: p, ...(p && !n.fill ? { fill: '#4472C4' } : {}) })} api={api} against={a.background} />}
         <PaintEditor label="Stroke" solid={n.stroke} paint={n.strokePaint} onSolid={(v) => set({ stroke: v, ...(v && !n.strokeWidth ? { strokeWidth: 1 } : {}) })} onPaint={(p) => set({ strokePaint: p, ...(p && !n.strokeWidth ? { strokeWidth: 2 } : {}) })} api={api} allowNone={n.type !== 'line'} against={a.background} />
         <div className="kw-ds-grid2">
           <Num label="Stroke width" value={Math.round(n.strokeWidth * 100) / 100} min={0} step={0.25} suffix="pt" onChange={(v) => set({ strokeWidth: v })} />
