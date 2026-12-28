@@ -3,6 +3,20 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.5.0
+- Add conservative, dictionary-confirmed, lowercase typo correction previews.
+  Real-word findings remain review-only; personal words, code, links and identifiers
+  are protected. No host text is silently changed.
+- Add curated context ranking for prefix completion and dictionary-verified next-word
+  suggestions. No neural or corpus-frequency claims; abstain for unknown contexts.
+- Add authenticated local /v1/autocorrect and /v1/next routes, optional previous words
+  on /v1/predict, and vocabulary quality reporting via capabilities.
+- Verify all catalog shards, counts and provenance; 106,468 forms appear in at least two
+  source families (corroboration, not independent validation). Catalog remains 270,529.
+- Protect unfinished code fences/backticks across chunks using the canonical literal
+  scanner; fix "should of course" false positives. Preserve the existing benchmark.
+- New API/SDK regression tests; no production deployment or native 1.5 adoption implied.
+
 ## 1.4.0
 - Add an independently licensed, source-traceable discovery catalog of 270,529 unique
   normalized forms and its deterministic builder, manifest, hashes and source notices.

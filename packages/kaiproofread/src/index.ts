@@ -144,7 +144,7 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
   let left = options.limit ?? 5000;
   for (let i = 0; i < chunks.length; i += 1) {
     const { start, text: part } = chunks[i];
-    const found = left > 0 ? proofread(part, { ...options, accepted, spellCache, limit: left, consistency: chunks.length === 1 ? options.consistency : false }).findings
+    const found = left > 0 ? proofread(masked.slice(start, start + part.length), { ...options, accepted, spellCache, limit: left, consistency: chunks.length === 1 ? options.consistency : false }).findings
       .map(f => ({ ...f, offset: f.offset + start }))
       .filter(f => isProseRange(text, masked, f.offset, f.length)) : [];
     // Report global consistency once and avoid competing with corrections.
@@ -158,3 +158,7 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
     yield { done: i + 1, total: chunks.length, findings: found };
   }
 }
+
+export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
+export { contextFollowers } from './contextPrediction.js';
+export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';

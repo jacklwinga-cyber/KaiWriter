@@ -121,6 +121,7 @@ export function vocabularyFindings(text: string, options: { repeatedWords?: bool
   for (const { right, pattern } of MISHEARD_PATTERNS) {
     for (const m of text.matchAll(pattern)) {
       const original = m[0], at = m.index!;
+      if (/^should\s+of$/i.test(original) && /^\s+course\b/i.test(text.slice(at + original.length))) continue;
       out.push({ rule: 'misheard-phrase', kind: 'grammar', message: `The usual expression is “${right}”.`, offset: at, length: original.length, original, suggestions: [keepCase(original, right)] });
     }
   }

@@ -49,12 +49,35 @@ From the KaiWriter root:
     npm pack wordlist-english@1.2.1 --pack-destination /tmp
     npm pack wordnet-db@3.1.14 --pack-destination /tmp
     node scripts/lexicon/build-catalog.mjs --scowl /tmp/wordlist-english-1.2.1.tgz --wordnet /tmp/wordnet-db-3.1.14.tgz --esdb /tmp/kai-esdb/scowl-pre.txt
-    npx vitest run packages/kaiproofread/test/catalog.test.ts
+    node scripts/lexicon/audit-catalog.mjs
+    npx vitest run packages/kaiproofread/test/catalog.test.ts packages/kaiproofread/test/phase15.test.ts
 
 The builder verifies pinned source checksums and records dictionary hashes, copying full
 licence notices for the expanded sources. Preserve these notices on redistribution. See
 the catalog manifest for the complete licence list. These assets are not bundled into the
 private SDK tarball; apps must supply their own local shard loader.
+
+## 1.5 vocabulary quality audit
+
+The reproducible `public/lexicon/catalog/quality.json` audits all 26 shards against
+their SHA-256, byte counts, syntax, ordering, uniqueness, source flags and manifest totals.
+Run `node scripts/lexicon/audit-catalog.mjs --check` to verify the committed report.
+
+| Metric | Count |
+| --- | ---: |
+| Unique source-backed forms (unchanged) | 270,529 |
+| Existing dictionary-backed forms | 80,571 |
+| Extended discovery-only forms | 189,958 |
+| Corroborated across at least two source families | 106,468 |
+| Present in three source families | 40,359 |
+| Extended forms corroborated across families | 26,104 |
+| Extended forms with a single source family | 163,854 |
+
+Modern/historical SCOWL and the SCOWL-derived rank are **one** family. UK/US dictionaries
+are one Hunspell family, with SCOWL ancestry; WordNet is a separate lexical family.
+Family overlap is not independently verified word validity. The audit neither adds
+nor promotes terms to spelling acceptance. This is a quality milestone, not an invented
+increase toward the 500,000 validated-vocabulary target.
 
 ## Original rank, thesaurus and pack sources and licences
 

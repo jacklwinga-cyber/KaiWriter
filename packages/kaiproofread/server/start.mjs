@@ -19,7 +19,10 @@ for (const line of rankFile.split('\n')) {
   if (words) for (const word of words.split(/\s+/)) if (word && !ranks.has(word)) ranks.set(word, Number(level));
 }
 const thesaurus = createThesaurus(async key => JSON.parse(await readFile(new URL('public/lexicon/thesaurus/' + key + '.json', root), 'utf8')));
-const catalogIndex = JSON.parse(await readFile(new URL('public/lexicon/catalog/index.json', root), 'utf8'));
+const manifestBytes = await readFile(new URL('public/lexicon/catalog/index.json', root));
+const catalogIndex = JSON.parse(manifestBytes);
+const quality = JSON.parse(await readFile(new URL('public/lexicon/catalog/quality.json', root), 'utf8'));
+if (quality.format !== 'kailexicon-quality-audit' || quality.catalogManifestSha256 !== createHash('sha256').update(manifestBytes).digest('hex')) throw new Error('Stale vocabulary quality audit');
 if (catalogIndex.format !== 'kailexicon-catalog' || catalogIndex.version !== 1) throw new Error('Unsupported vocabulary catalog');
 const catalog = createVocabularyCatalog(async letter => {
   if (!/^[a-z]$/.test(letter)) throw new Error('Invalid vocabulary shard');
@@ -30,7 +33,7 @@ const catalog = createVocabularyCatalog(async letter => {
 });
 const server = createKaiProofreadServer({
   apiKey: key, dictionaries: { 'en-US': nspell(american), 'en-GB': nspell(british) },
-  rank: word => ranks.get(word), thesaurus, catalog, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices }
+  rank: word => ranks.get(word), thesaurus, catalog, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices, quality:quality.counts }
 });
 server.listen(port, '127.0.0.1', () => {
   console.info('KaiProofread local API listening on http://127.0.0.1:' + port);

@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.4.0)
+# KaiProofread API: local reference implementation (1.5.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -38,7 +38,9 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/thesaurus | WordNet senses, synonyms, antonyms and broader terms |
 | POST | /v1/definitions | Same WordNet sense records with glosses |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
-| POST | /v1/predict | Ranked, locale-aware prefix completion |
+| POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
+| POST | /v1/next | Conservative curated next-word suggestions |
+| POST | /v1/autocorrect | Dictionary-confirmed typo edits and preview (no host text mutation) |
 
 All text endpoints have the same stable response contract: engine, language, findings,
 readability, tone; finding offsets and lengths are UTF-16. Input is a JSON object with
@@ -59,10 +61,31 @@ commonness rank, provenance sources and dictionary languages. For prefix complet
 {"prefix":"colo","language":"en-GB","limit":10}. Prefixes are 2–40 characters; at most
 20 suggestions, default 10. Default results are dictionary-backed for the selected locale.
 Set "includeExtended":true to explicitly include discovery-only vocabulary. This is
-prefix completion, not context-aware next-word or sentence prediction. The catalog contains
+prefix completion with optional curated context ranking, not neural sentence prediction.
+Version 1.5 accepts an optional `previous` field (one or two English words) on
+/v1/predict; it boosts compatible dictionary-backed prefix matches. /v1/next accepts
+{"previous":"send the","language":"en-GB","limit":5} and only returns dictionary-confirmed
+entries from a small authored phrase table. No context match returns an empty array;
+it does not fabricate predictions or store user text. The catalog contains
 270,529 distinct source-backed forms, including 80,571 dictionary-backed forms. An exact
 catalog match does not imply spellcheck acceptance. The capabilities endpoint exposes
 counts and licence links; see [KaiLexicon](KAILEXICON.md) for sourcing and limitations.
+
+### Autocorrect preview (1.5)
+
+    curl -s http://127.0.0.1:7172/v1/autocorrect \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"text":"I will recieve teh invoice. I could of left.","language":"en-GB"}'
+
+The response contains `previewText`, UTF-16 `edits`, and remaining
+`reviewFindings`. Only lowercase, curated misspellings whose replacement is accepted by
+the actual dictionary and whose original is rejected are eligible. Accepted personal words,
+links, code, handles, hyphenated identifiers, uppercase tokens and non-English text are not
+rewritten. Real-word grammar and semantic suggestions stay for explicit review. Host apps
+must verify the original document revision and obtain user confirmation before replacing text.
+No confidence percentage or neural model is claimed. The catalog quality audit is exposed
+in capabilities, without changing dictionary acceptance or the 270,529 count.
 
 ## Local safeguards
 
@@ -87,9 +110,9 @@ Run the actual HTTP tests using:
    Retain the existing grammar/typo benchmark gates and verify desktop/mobile latency.
 2. Expand and validate beyond the first 270,529-form discovery catalog (target 500,000+,
    not yet reached). Keep discovery, acceptance, ranked words and thesaurus senses separate.
-3. Build on implemented cross-chunk consistency and prefix completion with independently
-   measured, confidence-calibrated safe autocorrection and contextual prediction. Port
-   measured rules, not untested broad patterns.
+3. Build on the 1.5 conservative preview and authored contextual prediction with an
+   independently measured confidence calibration, fresh held-out corpus and desktop/mobile
+   latency measurements. No statistical confidence or next-sentence model is claimed.
 4. Package and synchronise a native-friendly SDK for KaiKeys, KaiNotes and KaiHub, then
    compare quality with KaiWriter's reference implementation. No native app deployment
    is implied by a KaiWriter package update.
@@ -102,3 +125,13 @@ Run the actual HTTP tests using:
 
 Current lexical manifest (unchanged): 84,210 ranked words, 74,958 WordNet lookup entries,
 five subject packs. These are overlapping datasets, not additive vocabulary counts.
+
+### KaiHub integration status
+
+KaiWriter's 1.5 source branch is stacked on the 1.4 review branch. The KaiKeys 1.4 review
+integration is a separate native Swift port plus additive backend adapter to its existing
+canonical 1.3.1 semantic grammar engine; it intentionally preserves the larger 502,125-entry
+native pack. Version 1.5 is not yet synced to that app. Future convergence must preserve the
+semantic engine's own tests rather than blindly overwriting the separate vendored engine.
+The literal scanner used in 1.5 originates from the canonical KaiWriter 1.3.1 source commit
+acdd91ea5a3fa23812ff1574ce8dc2acd1f2bf23, with additional legacy masking for handles and paths.

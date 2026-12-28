@@ -12,7 +12,7 @@ const thesaurus = createThesaurus(async () => ({
   sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
   happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
 }));
-const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : '');
+const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : '');
 let now = 0;
 let server, base;
 before(async () => {
@@ -95,6 +95,21 @@ test('invalid, oversized and unknown requests fail without reflecting supplied t
   assert.equal((await get('/v1/proofread')).status, 405);
   assert.equal((await post('/v1/unknown', {})).status, 404);
   assert.equal((await post('/v1/definitions', { word: '../bad' })).status, 400);
+});
+test('autocorrect preview and contextual next-word routes are authenticated and bounded', async () => {
+  const r = await post('/v1/autocorrect', { text:'I will recieve the invoice. I could of left.' });
+  assert.equal(r.status,200);
+  const preview=await r.json();
+  assert.equal(preview.previewText,'I will receive the invoice. I could of left.');
+  assert.equal(preview.mode,'preview-only');
+  assert.ok(preview.reviewFindings.some(f=>f.original==='of'));
+  assert.equal((await post('/v1/autocorrect',{text:'recieve'},'bad')).status,401);
+  const next=await post('/v1/next',{previous:'thank',language:'en-GB'});
+  assert.equal(next.status,200);assert.deepEqual((await next.json()).suggestions.map(w=>w.word),['you']);
+  assert.equal((await post('/v1/next',{previous:'too many words'})).status,400);
+  assert.equal((await post('/v1/next',{previous:'thank',limit:21})).status,400);
+  const prefix=await post('/v1/predict',{prefix:'colo',previous:'good',language:'en-GB'});
+  assert.equal(prefix.status,200);assert.equal((await prefix.json()).mode,'context-ranked-prefix');
 });
 test('rate limit resets and character quota is enforced', async () => {
   now += 60_001;
