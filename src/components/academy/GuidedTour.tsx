@@ -24,8 +24,34 @@ export function GuidedTour() {
   const [tour, setTour] = useState<TourState | null>(() => readTour());
   useEffect(() => { const on = () => setTour(readTour()); window.addEventListener(TOUR_EVENT, on); return () => window.removeEventListener(TOUR_EVENT, on); }, []);
   const tutorial = tour ? tutorialById(tour.tutorial) : undefined;
+  // Alt+Shift+G moves the keyboard between the guide card and KaiWriter, and back to where it was.
+  const back = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyG')) return;
+      const card = document.querySelector<HTMLElement>('.kw-tour-card, .kw-tour-pill');
+      if (!card) return;
+      e.preventDefault();
+      const active = document.activeElement as HTMLElement | null;
+      if (active && card.contains(active)) { if (back.current?.isConnected && back.current !== document.body) back.current.focus(); else active.blur(); return; }
+      back.current = active;
+      card.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   if (!tour || !tutorial) return null;
-  return <TourRunner key={`${tour.tutorial}:${tour.docId ?? ''}:${tour.step}`} tour={tour} />;
+  const step = tutorial.steps[Math.min(tour.step, tutorial.steps.length - 1)];
+  // One live region that stays mounted, so screen readers announce each new step.
+  const announce = tour.finished ? `Guided tutorial finished: ${tutorial.title}.`
+    : tour.paused ? `Tutorial paused at step ${tour.step + 1} of ${tutorial.steps.length}.`
+    : `Guided tutorial, step ${tour.step + 1} of ${tutorial.steps.length}: ${step.title}. ${step.instruction}`;
+  return (
+    <>
+      <p className="kw-tour-sr" aria-live="polite" data-testid="tour-announce">{announce}</p>
+      <TourRunner key={`${tour.tutorial}:${tour.docId ?? ''}:${tour.step}`} tour={tour} />
+    </>
+  );
 }
 
 /** Records how the tutorial went (carried-out and skipped steps kept apart) and shows the summary. */
@@ -66,11 +92,15 @@ function TourRunner({ tour }: { tour: TourState }) {
       let note = '';
       if (!el) {
         // Safe recovery: a hidden control's tab can be opened for the person; anything else is pointed at instead.
-        for (const opener of target.opens ?? []) {
+        // Openers can themselves be hidden (on a phone, a ribbon tab is inside More ▾), so look one level further.
+        const openers = (target.opens ?? []).flatMap((id) => [{ id, tab: target.tab }, ...(targetById(id)?.opens ?? []).map((sub) => ({ id: sub, tab: targetById(id)?.tab }))]);
+        for (const { id: opener, tab: forTab } of openers) {
           const o = targetById(opener);
           const oel = findTarget(opener);
+          // More ▾ only helps when the tab is really listed in it (a table tab does not exist until there is a table).
+          if (opener === 'editor.tab.more' && !(forTab && (oel?.getAttribute('title') ?? '').split(/[:,]\s*/).includes(forTab))) continue;
           if (o && oel) {
-            if (o.tab && !oel.hasAttribute('data-kw-active')) { oel.click(); note = `Opened the ${o.name} so you can see ${target.name}.`; }
+            if (o.tab && !oel.hasAttribute('data-kw-active') && oel.getAttribute('role') !== 'menuitem') { oel.click(); note = `Opened the ${o.name} so you can see ${target.name}.`; }
             else { el = oel; note = `First select ${o.name}.`; }
             break;
           }
@@ -141,11 +171,13 @@ function TourRunner({ tour }: { tour: TourState }) {
   const cardStyle: React.CSSProperties | undefined = rect && rect.width < window.innerWidth * 0.6 && rect.height < window.innerHeight * 0.5
     ? { top: below ? rect.bottom + 14 : Math.max(8, rect.top - 14 - 260), left: Math.max(8, Math.min(rect.left, window.innerWidth - 8 - 360)) }
     : undefined;
+  // On a phone the card sits across the bottom; when the control is in the lower part of the screen, it moves to the top so it never covers it.
+  const atTop = !!rect && window.innerWidth <= 600 && rect.top + rect.height / 2 > window.innerHeight * 0.45;
   const reduced = prefersReducedMotion();
   return (
     <>
       {rect && <div key={pulse} className={`kw-tour-spot${reduced ? '' : ' is-animated'}`} aria-hidden style={{ top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }} />}
-      <section className={`kw-tour-card${cardStyle ? '' : ' is-corner'}`} style={cardStyle} role="dialog" aria-modal="false" aria-labelledby="kw-tour-title">
+      <section className={`kw-tour-card${cardStyle ? '' : ' is-corner'}${atTop ? ' is-top' : ''}`} style={cardStyle} role="dialog" aria-modal="false" aria-labelledby="kw-tour-title">
         {cardStyle && <span className={`kw-tour-arrow ${below ? 'is-up' : 'is-down'}`} aria-hidden style={{ left: Math.max(12, Math.min(rect!.left + rect!.width / 2 - (cardStyle.left as number), 340)) }} />}
         <p className="kw-tour-muted">Guided tutorial · Step {tour.step + 1} of {t.steps.length}</p>
         <div className="kw-tour-progress" role="progressbar" aria-label="Tutorial progress" aria-valuemin={0} aria-valuemax={t.steps.length} aria-valuenow={Object.keys(tour.results).length}><span style={{ width: `${(Object.keys(tour.results).length / t.steps.length) * 100}%` }} /></div>
@@ -158,7 +190,7 @@ function TourRunner({ tour }: { tour: TourState }) {
         ) : (
           <>
             <p>{step.instruction}</p>
-            {step.keyboard && <p className="kw-tour-muted"><b>Keyboard:</b> {step.keyboard}</p>}
+            {step.keyboard && <p className="kw-tour-muted"><b>Keyboard:</b> {step.keyboard} Alt+Shift+G moves between this guide and KaiWriter.</p>}
             {explain && <p className="kw-tour-note"><b>{target.name}:</b> {target.purpose}</p>}
             {where.note && <p className="kw-tour-muted">{where.note}</p>}
             <p role="status" className={done ? 'kw-tour-ok' : 'kw-tour-muted'}>

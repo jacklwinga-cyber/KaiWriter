@@ -18,4 +18,5 @@
 .kw-tour-arrow.is-up{top:-16px;border-bottom-color:var(--bg-surface,#fff)}
 .kw-tour-arrow.is-down{bottom:-16px;border-top-color:var(--bg-surface,#fff)}
 .kw-tour-pill{position:fixed;z-index:20001;right:16px;bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:99px;background:var(--bg-surface,#fff);color:var(--text-primary,#111);border:1px solid var(--border-color,#ccc);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px}
-@media (max-width:600px){.kw-tour-card{left:8px!important;right:8px;width:auto;top:auto!important;bottom:8px}.kw-tour-arrow{display:none}}
+@media (max-width:600px){.kw-tour-card{left:8px!important;right:8px;width:auto;top:auto!important;bottom:8px;max-height:46vh;overflow:auto}.kw-tour-card.is-top{top:8px!important;bottom:auto}.kw-tour-arrow{display:none}.kw-tour-actions button{padding:4px 8px}}
+.kw-tour-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
