@@ -2724,46 +2724,118 @@ test('Documents made in Microsoft Word open through Open with all their words, a
   await context.close();
 });
 
-test('KaiWriter accessibility: no serious or critical axe-core problems on the main screens, in light and dark, and windows close with Escape and give focus back', async () => {
-  const axe = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
-  const found = [];
-  for (const colorScheme of ['light', 'dark']) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme });
-    const page = await context.newPage();
-    const scan = async (where) => {
-      await page.waitForTimeout(500);
-      await page.addScriptTag({ content: axe });
-      const v = await page.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => `${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));
-      for (const x of v) found.push(`${colorScheme} ${where}: ${x}`);
-    };
-    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' }); await scan('home');
-    await page.getByRole('button', { name: 'New', exact: true }).first().click(); await scan('new');
-    await page.goto(`${BASE}/doc/e2e-a11y-${colorScheme}-${Date.now()}`, { waitUntil: 'networkidle' });
-    await editor(page).waitFor(); await page.keyboard.type('Ths is a tset.'); await scan('editor');
-    for (const tab of ['Insert', 'Design', 'Review']) { await page.getByRole('button', { name: tab, exact: true }).first().click(); await scan(`${tab} ribbon`); }
-    for (const name of ['Settings', 'Account']) {
-      await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
-      const opener = page.getByTitle(name).first();
-      await opener.focus(); await page.keyboard.press('Enter');
-      const dialog = page.getByRole('dialog', { name });
-      await dialog.waitFor();
-      assert.ok(await dialog.evaluate((d) => d.contains(document.activeElement)), `${name}: focus moves into the window`);
-      await scan(name);
-      await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'detached' });
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title') ?? document.activeElement?.getAttribute('aria-label')), name, `${name}: focus returns to its button`);
-    }
-    await context.close();
-  }
-  assert.deepEqual(found, []);
+test('Untrusted content is made safe: a pasted page and an opened HTML file with scripts, event handlers, javascript: links, frames and outside pictures run nothing and contact nobody', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const outside = []; context.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !/^(data|blob):/.test(u)) outside.push(u); });
+  const dialogs = []; page.on('dialog', (d) => { dialogs.push(d.message()); void d.dismiss(); });
+  const hostile = `<h1>Quote for Alex Example</h1><p>Kitchen <b>refit</b> £4,200.</p>
+    <script>window.__pwned='script'</script><img src="https://tracker.invalid/pixel.png" onerror="window.__pwned='onerror'">
+    <p><a href="javascript:window.__pwned='link'">Click me</a> and <a href="https://example.com/terms">terms</a></p>
+    <iframe src="https://evil.invalid/"></iframe><svg onload="window.__pwned='svg'"><circle r="5"/></svg>
+    <p style="background:url(https://tracker.invalid/bg.png)" onmouseover="window.__pwned='hover'">End of quote.</p>`;
+  const checkEditor = async (label) => {
+    const ed = editor(page);
+    await ed.hover();
+    await page.waitForTimeout(800);
+    const state = await page.evaluate(() => {
+      const root = document.querySelector('[contenteditable="true"]');
+      return {
+        pwned: window.__pwned ?? null,
+        scripts: root.querySelectorAll('script, iframe, object, embed').length,
+        handlers: [...root.querySelectorAll('*')].filter((el) => [...el.attributes].some((a) => /^on/i.test(a.name))).length,
+        jsLinks: [...root.querySelectorAll('a')].filter((a) => /^\s*javascript:/i.test(a.getAttribute('href') ?? '')).length,
+        outsideImages: [...root.querySelectorAll('img')].filter((i) => /^https?:/i.test(i.getAttribute('src') ?? '') && !i.src.startsWith(location.origin)).length,
+        text: root.innerText,
+      };
+    });
+    assert.equal(state.pwned, null, `${label}: no script ran`);
+    assert.deepEqual([state.scripts, state.handlers, state.jsLinks, state.outsideImages], [0, 0, 0, 0], `${label}: nothing dangerous kept`);
+    assert.match(state.text, /Quote for Alex Example/); assert.match(state.text, /£4,200/); assert.match(state.text, /End of quote\./);
+  };
+  // 1. Pasted from a web page.
+  await page.goto(`${BASE}/doc/e2e-p11-${Date.now()}`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  await editor(page).click();
+  await page.evaluate((html) => {
+    const dt = new DataTransfer(); dt.setData('text/html', html); dt.setData('text/plain', 'Quote');
+    document.querySelector('[contenteditable="true"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, hostile);
+  await checkEditor('paste');
+  // 2. Opened as a file.
+  const file = join(mkdtempSync(join(tmpdir(), 'kw-hostile-')), 'quote.html');
+  writeFileSync(file, `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://evil.invalid/"><link rel="stylesheet" href="https://tracker.invalid/a.css"></head><body>${hostile}</body></html>`);
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(file);
+  await page.waitForURL(/\/doc\//, { timeout: 60000 });
+  await editor(page).waitFor();
+  await checkEditor('open');
+  assert.ok(page.url().startsWith(BASE), 'the page did not navigate away');
+  assert.deepEqual(dialogs, []);
+  assert.deepEqual(outside, [], 'nothing outside KaiWriter was contacted');
+  await context.close();
 });
 
-test('Reduced motion: with the device set to reduce motion, animations and transitions are off', async () => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+test('Review without a server (collaboration stages 1 and 2): comment and track changes, send as Word, and the reviewer’s copy opens with the comment and the changes', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const outside = []; context.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !/^(data|blob):/.test(u)) outside.push(u); });
+  await page.goto(`${BASE}/doc/e2e-p11-${Date.now()}`, { waitUntil: 'networkidle' });
+  await editor(page).waitFor();
+  const ed = editor(page);
+  await ed.click();
+  await page.keyboard.type('The kitchen refit starts on Monday and takes ten days.');
+  await waitSaved(page);
+  // Stage 1: a comment on "ten days" …
+  await page.evaluate(() => {
+    const root = document.querySelector('[contenteditable="true"]');
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) { const i = n.textContent.indexOf('ten days'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 8); const s = getSelection(); s.removeAllRanges(); s.addRange(r); break; } }
+  });
+  await page.getByRole('button', { name: 'Review', exact: true }).first().click();
+  await page.getByRole('button', { name: 'New Comment', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'New comment' });
+  await box.getByLabel('Comment').fill('Please confirm with Alex Example (example data).');
+  await box.getByRole('button', { name: 'Post' }).click();
+  await page.getByRole('article').filter({ hasText: 'Please confirm with Alex Example' }).first().waitFor();
+  // … and a tracked change.
+  await page.getByRole('button', { name: /^Track Changes/ }).click();
+  await ed.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Materials are included.');
+  await ed.locator('ins').filter({ hasText: 'Materials are included.' }).first().waitFor();
+  await waitSaved(page);
+  // Stage 2: send it as a Word file.
+  await page.getByRole('button', { name: 'File', exact: true }).first().click();
+  const download = page.waitForEvent('download');
+  await page.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+  const path = await (await download).path();
+  const zip = await JSZip.loadAsync(readFileSync(path));
+  const xml = await zip.file('word/document.xml').async('string');
+  const comments = await zip.file('word/comments.xml')?.async('string');
+  assert.match(xml, /<w:commentRangeStart\b/, 'the Word file marks where the comment is');
+  assert.match(comments ?? '', /Please confirm with Alex Example/, 'the comment is in the Word file');
+  assert.match(xml.replace(/<[^>]+>/g, (t) => (t.startsWith('<w:ins') || t.startsWith('</w:ins') ? t : '')), /<w:ins\b[^>]*>[^<]*Materials are included\./, 'the addition is a Word tracked change');
+  // The reviewer opens the Word file: the comment and the change are still there.
+  const copy = join(mkdtempSync(join(tmpdir(), 'kw-review-')), 'Kitchen refit - for review.docx');
+  writeFileSync(copy, readFileSync(path));
   await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
-  const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((el) => { const s = getComputedStyle(el); return Math.max(...s.transitionDuration.split(',').map(parseFloat), ...s.animationDuration.split(',').map(parseFloat)); })));
-  assert.ok(longest < 0.01, `longest transition or animation ${longest}s`);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(copy);
+  await page.waitForURL(/\/doc\//, { timeout: 60000 });
+  await editor(page).waitFor();
+  // The comment shows beside the page straight away, as in Word (it used to need an edit first).
+  await page.locator('[role="complementary"][aria-label="Comments"]').getByRole('article').filter({ hasText: 'Please confirm with Alex Example' }).first().waitFor({ timeout: 15000 });
+  // A tracked change in a Word file opens as a Word change, listed under Review ▸ Word changes.
+  await editor(page).locator('.kw-revision-insert').filter({ hasText: 'Materials are included.' }).first().waitFor();
+  await page.getByRole('button', { name: 'Review', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Word changes (1)' }).click();
+  await page.getByRole('button', { name: 'Accept all', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('[contenteditable="true"] .kw-revision-insert'));
+  assert.match(await editor(page).innerText(), /takes ten days\. Materials are included\./);
+  assert.deepEqual(outside, [], 'all of this happened without a server');
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -2825,5 +2897,48 @@ test('KaiAcademy problem report: a guide makes a report with its version, the st
   assert.equal(download.suggestedFilename(), 'KaiAcademy problem - pdf-smaller.txt');
   await form.getByRole('status').filter({ hasText: 'Saved the report' }).waitFor();
   assert.deepEqual(outside, [], 'nothing was sent anywhere');
+  await context.close();
+});
+
+test('KaiWriter accessibility: no serious or critical axe-core problems on the main screens, in light and dark, and windows close with Escape and give focus back', async () => {
+  const axe = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+  const found = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme });
+    const page = await context.newPage();
+    const scan = async (where) => {
+      await page.waitForTimeout(500);
+      await page.addScriptTag({ content: axe });
+      const v = await page.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => `${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));
+      for (const x of v) found.push(`${colorScheme} ${where}: ${x}`);
+    };
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' }); await scan('home');
+    await page.getByRole('button', { name: 'New', exact: true }).first().click(); await scan('new');
+    await page.goto(`${BASE}/doc/e2e-a11y-${colorScheme}-${Date.now()}`, { waitUntil: 'networkidle' });
+    await editor(page).waitFor(); await page.keyboard.type('Ths is a tset.'); await scan('editor');
+    for (const tab of ['Insert', 'Design', 'Review']) { await page.getByRole('button', { name: tab, exact: true }).first().click(); await scan(`${tab} ribbon`); }
+    for (const name of ['Settings', 'Account']) {
+      await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+      const opener = page.getByTitle(name).first();
+      await opener.focus(); await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name });
+      await dialog.waitFor();
+      assert.ok(await dialog.evaluate((d) => d.contains(document.activeElement)), `${name}: focus moves into the window`);
+      await scan(name);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('title') ?? document.activeElement?.getAttribute('aria-label')), name, `${name}: focus returns to its button`);
+    }
+    await context.close();
+  }
+  assert.deepEqual(found, []);
+});
+
+test('Reduced motion: with the device set to reduce motion, animations and transitions are off', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((el) => { const s = getComputedStyle(el); return Math.max(...s.transitionDuration.split(',').map(parseFloat), ...s.animationDuration.split(',').map(parseFloat)); })));
+  assert.ok(longest < 0.01, `longest transition or animation ${longest}s`);
   await context.close();
 });

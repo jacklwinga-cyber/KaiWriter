@@ -36,7 +36,7 @@ const len=(v:unknown)=>Array.isArray(v)?v.length:0;
 /** Counts what a backup holds, for the message shown after saving it. */
 export function summariseBackup(text:string):BackupSummary {
  const b=JSON.parse(text);
- return {documents:len(b.documents),presentations:len(b.brand?.presentations),designs:len(b.brand?.designs),brandProfiles:len(b.brand?.profiles),folders:len(b.stores?.folders),versions:len(b.stores?.versions),calendarEvents:len(b.calendar),signatures:len(b.settings?.signatures),personalWords:len(b.settings?.personalWords),bytes:new Blob([text]).size};
+ return {documents:len(b.documents),presentations:len(b.brand?.presentations),designs:len(b.brand?.designs),brandProfiles:len(b.brand?.profiles),folders:len(b.stores?.folders??b.folders),versions:len(b.stores?.versions),calendarEvents:len(b.calendar),signatures:len(b.settings?.signatures),personalWords:len(b.settings?.personalWords),bytes:new Blob([text]).size};
 }
 export function describeBackup(s:BackupSummary):string {
  const parts=[[s.documents,'document'],[s.presentations,'presentation'],[s.designs,'design'],[s.brandProfiles,'brand profile'],[s.calendarEvents,'calendar event'],[s.signatures,'saved signature']] as const;
@@ -93,7 +93,8 @@ async function restoreBackup(file:File,scope:string,asCopies:boolean):Promise<Re
  const calendar=backup.calendar===undefined?[]:validateCalendarEvents(backup.calendar);
  const mergedCalendar=calendar.length?validateCalendarEvents([...loadCalendar(scope),...calendar.map(e=>({...e,id:crypto.randomUUID()}))]):null;
  // Validate auxiliary stores before writing anything, including hidden history content.
- const stores=backup.stores??{};
+ // The first backup format kept folders at the top of the file; later ones keep them with the other stores.
+ const stores=backup.stores??(Array.isArray(backup.folders)?{folders:backup.folders}:{});
  for(const kind of ['versions','comments','folders']) {
   if(stores[kind]!==undefined&&(!Array.isArray(stores[kind])||stores[kind].length>50000))throw new Error('Invalid backup history or folders.');
   for(const entry of stores[kind]??[]) {

@@ -1,0 +1,38 @@
+{
+ "format": "kaiwriter-backup",
+ "version": 1,
+ "exportedAt": 1764453600000,
+ "documents": [
+  {
+   "id": "d1",
+   "name": "Boiler service letter",
+   "lastModified": 1764450000000,
+   "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Dear Chris Example,\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}, {\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Your boiler service is booked for Monday.\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+   "folderId": "f1",
+   "revision": 3
+  },
+  {
+   "id": "d2",
+   "name": "Garden wall estimate",
+   "lastModified": 1764451000000,
+   "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Rebuild 6 m of garden wall in reclaimed brick: \\u00a32,150.00\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+   "revision": 1
+  },
+  {
+   "id": "d3",
+   "name": "Old note",
+   "lastModified": 1764452000000,
+   "content": "{\"root\": {\"type\": \"root\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"paragraph\", \"version\": 1, \"direction\": null, \"format\": \"\", \"indent\": 0, \"children\": [{\"type\": \"text\", \"version\": 1, \"text\": \"Draft.\", \"format\": 0, \"detail\": 0, \"mode\": \"normal\", \"style\": \"\"}]}]}}",
+   "deletedAt": 1764452500000,
+   "revision": 1
+  }
+ ],
+ "folders": [
+  {
+   "id": "f1",
+   "name": "Customers",
+   "createdAt": 1764440000000,
+   "updatedAt": 1764440000000
+  }
+ ]
+}

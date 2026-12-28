@@ -87,7 +87,7 @@ export function LandingView() {
       <section id="pricing" className={styles.pricing}>
         <h2>Your personal document workspace</h2>
         <p>Unlimited local documents, all templates, reusable business details, version history and DOCX exports are included. No Word subscription required.</p>
-        <p>Documents stay on this device. Cloud sign-in, sync and online assistance are paused in this edition. The device PIN is an app lock, not document encryption.</p>
+        <p>Documents are stored on this device. Cloud sign-in and sync are not available in this edition. Optional online proofreading and Kai AI send text only when you add your own account or key and ask. The device PIN is an app lock, not document encryption.</p>
         <Link to="/app" className={styles.primaryBtn}>Open KaiWriter</Link>
       </section>
         </div>

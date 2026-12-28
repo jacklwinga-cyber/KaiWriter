@@ -63,7 +63,10 @@ export function CommentsPlugin({ documentId, author, userId }: { documentId: str
     setAnchors((prev) => (JSON.stringify([...prev]) === JSON.stringify([...next]) ? prev : next));
     paint();
    });
+   // Read them once now too: a document that opens with comments has had no update yet.
+   const first = window.setTimeout(() => { const next = editor.getEditorState().read($commentAnchors); if (next.size) { setAnchors(next); paint(); } }, 0);
    return mergeRegister(
+    () => window.clearTimeout(first),
     cancelAnchors,
     editor.registerUpdateListener(anchorsSoon),
     editor.registerCommand(NEW_COMMENT_COMMAND, () => {
