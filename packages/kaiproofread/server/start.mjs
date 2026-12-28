@@ -1,9 +1,10 @@
 /** npm run serve:local (inside packages/kaiproofread). No cloud deployment. */
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import nspell from 'nspell';
 import american from 'dictionary-en';
 import british from 'dictionary-en-gb';
-import { createThesaurus } from '../dist/index.js';
+import { createThesaurus, createVocabularyCatalog } from '../dist/index.js';
 import { createKaiProofreadServer } from './service.mjs';
 
 const root = new URL('../../../', import.meta.url);
@@ -18,9 +19,18 @@ for (const line of rankFile.split('\n')) {
   if (words) for (const word of words.split(/\s+/)) if (word && !ranks.has(word)) ranks.set(word, Number(level));
 }
 const thesaurus = createThesaurus(async key => JSON.parse(await readFile(new URL('public/lexicon/thesaurus/' + key + '.json', root), 'utf8')));
+const catalogIndex = JSON.parse(await readFile(new URL('public/lexicon/catalog/index.json', root), 'utf8'));
+if (catalogIndex.format !== 'kailexicon-catalog' || catalogIndex.version !== 1) throw new Error('Unsupported vocabulary catalog');
+const catalog = createVocabularyCatalog(async letter => {
+  if (!/^[a-z]$/.test(letter)) throw new Error('Invalid vocabulary shard');
+  const info = catalogIndex.shards[letter];
+  const bytes = await readFile(new URL('public/lexicon/catalog/' + letter + '.tsv', root));
+  if (!info || info.bytes !== bytes.length || info.sha256 !== createHash('sha256').update(bytes).digest('hex')) throw new Error('Vocabulary shard checksum mismatch');
+  return bytes.toString('utf8');
+});
 const server = createKaiProofreadServer({
   apiKey: key, dictionaries: { 'en-US': nspell(american), 'en-GB': nspell(british) },
-  rank: word => ranks.get(word), thesaurus
+  rank: word => ranks.get(word), thesaurus, catalog, catalogInfo: { counts: catalogIndex.counts, licences: catalogIndex.licences, notices: catalogIndex.notices }
 });
 server.listen(port, '127.0.0.1', () => {
   console.info('KaiProofread local API listening on http://127.0.0.1:' + port);

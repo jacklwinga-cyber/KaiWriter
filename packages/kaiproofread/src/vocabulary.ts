@@ -70,7 +70,7 @@ const CONTEXT_RULES: ContextRule[] = [
   // "affect" as a noun after an article ("the affect of") is almost always "effect".
   { pattern: /\b(?:an?|the|no|any|positive|negative|significant|little|big|huge|major|side)\s+(affect)\s+(?=(?:of|on)\b)/giu, group: 1, fix: 'effect', message: 'The noun is usually “effect”; “affect” is the verb.' },
   // "effect" as a verb after a subject pronoun or "will"/"can": "it will effect the results".
-  { pattern: /\b(?:will|would|could|can|may|might|does|did|doesn['’]t|didn['’]t|won['’]t)\s+(effect)\s+(?=(?:the|my|your|his|her|their|our|its|everyone|people|us|them|you|me|him|how|whether)\b)/giu, group: 1, fix: 'affect', message: 'To influence is “affect”; “effect” as a verb means to bring about.' },
+  { pattern: /\b(?:will|would|could|can|may|might|does|did|doesn['’]t|didn['’]t|won['’]t)\s+(effect)\s+(?=(?:(?:the|my|your|his|her|their|our|its)\s+(?:results?|outcomes?|performance|health|safety|decisions?|ability|reputation|income|sales|quality|costs?|prices?|weather|mood)|everyone|people|us|them|you|me|him|how|whether)\b)/giu, group: 1, fix: 'affect', message: 'To influence is “affect”; “effect” as a verb means to bring about.' },
   // "then" vs "than" after a comparative is handled by the grammar rules; "who's" before a noun.
   { pattern: /\b(who['’]s)\s+(?=(?:car|house|book|phone|idea|fault|turn|job|name|bag|coat|dog|cat|account|responsibility)\b)/giu, group: 1, fix: 'whose', message: 'For ownership use “whose”; “who’s” means “who is”.' },
   // "there" directly before a possessed noun after a verb of having: "they left there bags".
@@ -83,6 +83,18 @@ const CONTEXT_RULES: ContextRule[] = [
   { pattern: /\b(pour)\s+over\s+the\s+(?:report|reports|document|documents|records|manual|manuals|notes|figures|evidence|data|accounts)\b/giu, group: 1, fix: 'pore', message: 'To study something closely, use “pore over”.' },
   { pattern: /\b(?:customer|client|buyer|customer's representative)\s+(excepted)\s+(?:the|our|your|a)\s+(?:quotation|quote|estimate|offer|proposal)\b/giu, group: 1, fix: 'accepted', message: 'To agree to an offer, use “accepted”; “excepted” means excluded.' },
   { pattern: /\b(?:please|can you|could you|would you|will you)\s+(advice)\b(?=\s+(?:on|whether|if|how|when|what|where)\b)/giu, group: 1, fix: 'advise', message: '“Advise” is the verb; “advice” is the noun.' },
+  // Contextual pairs: each rule has explicit lexical boundaries and narrow usage,
+  // so real words are not replaced just because they resemble another word.
+  { pattern: /\b(weather)\s+or\s+not\b/giu, group: 1, fix: 'whether', message: 'Use “whether” for alternatives; “weather” describes atmospheric conditions.' },
+  { pattern: /\b(?:not sure|unsure|wonder(?:ing|ed)?|decide|decided|determine)\s+(weather)\s+(?=(?:to|I|you|we|they|he|she|it)\b)/giu, group: 1, fix: 'whether', message: 'Use “whether” when considering alternatives.' },
+  { pattern: /\b(?:in|over|during|for)\s+the\s+(passed)\s+(?=(?:few|several|couple of|week|weeks|month|months|year|years|decade|decades|hour|hours|day|days)\b)/giu, group: 1, fix: 'past', message: 'Use “past” for time already gone by; “passed” is the verb.' },
+  { pattern: /\b(?:take|took|takes|taking)\s+a\s+deep\s+(breathe)\b/giu, group: 1, fix: 'breath', message: 'A “breath” is a noun; “breathe” is the action.' },
+  { pattern: /\b(?:unable|struggling|trying|hard|difficult)\s+to\s+(breath)\b/giu, group: 1, fix: 'breathe', message: 'Use “breathe” for the action.' },
+  { pattern: /\b(?:please|kindly)\s+(except)\s+(?:our|my|their|the)\s+(?:apology|apologies|thanks|condolences)\b/giu, group: 1, fix: 'accept', message: 'To receive or agree to something, use “accept”.' },
+  { pattern: /\b(?:construction|building|work)\s+(sight)\b(?=\s*(?:[.!?,;]|$|today\b|tomorrow\b|on\b|in\b|during\b))/giu, group: 1, fix: 'site', message: 'A location where work is carried out is a “site”.' },
+  { pattern: /\b(?:buy|bought|order|ordered|purchase|purchased)\s+(?:some\s+)?office\s+(stationary)\b(?=\s*(?:[.!?,;]|$|for\b|from\b))/giu, group: 1, fix: 'stationery', message: 'Office supplies are “stationery”; “stationary” means not moving.' },
+  { pattern: /\b(?:for|provide|provides|giving|give|gives)\s+(?:your|our|my|their|you|us|me|them)?\s*(piece)\s+of\s+mind\b/giu, group: 1, fix: 'peace', message: 'Reassurance is “peace of mind”.' },
+  { pattern: /\b(?:in|from|refer to|see)\s+the\s+(pervious)\s+(?:invoice|quotation|estimate|report|email|document|message|chapter|version|page)\b/giu, group: 1, fix: 'previous', message: 'Use “previous” for something that came before; “pervious” means permeable.' },
   // "everyday" (adjective) used as an adverb: "I run everyday."
   { pattern: /\b(?:it|this|that|them|run|runs|walk|walks|work|works|train|trains|practise|practice|practices|study|studies|happens|happen|eat|eats|use|uses|do|does|call|calls)\s+(everyday)(?=\s*[.,;!?]|\s+(?:at|in|for|before|after|until|and|but)\b)/giu, group: 1, fix: 'every day', message: '“Everyday” means ordinary; for each day write “every day”.' },
 ];
@@ -114,6 +126,7 @@ export function vocabularyFindings(text: string, options: { repeatedWords?: bool
   }
   for (const rule of CONTEXT_RULES) {
     for (const m of text.matchAll(rule.pattern)) {
+      if (!isProseRange(text, masked, m.index ?? 0, m[0].length)) continue;
       const word = m[rule.group];
       const offset = (m.index ?? 0) + m[0].lastIndexOf(word);
       out.push({ rule: 'confused-word', kind: 'grammar', message: rule.message, offset, length: word.length, original: word, suggestions: [keepCase(word, rule.fix)] });

@@ -12,6 +12,7 @@ const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, finding
 const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
 const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
 const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions']);
+const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict']);
 const TONES = new Set(TONE_GOALS.map(x => x.id));
 const digest = s => createHash('sha256').update(s).digest();
 const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -29,6 +30,16 @@ function validateText(body) {
   if (owns(body, 'checks') && (!isObject(body.checks) || Object.entries(body.checks).some(([k, v]) => !GROUPS.includes(k) || typeof v !== 'boolean'))) fail(400, 'invalid_checks');
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > LIMITS.findings)) fail(400, 'invalid_limit');
   if (owns(body, 'accepted') && (!Array.isArray(body.accepted) || body.accepted.length > LIMITS.acceptedWords || !body.accepted.every(validWord))) fail(400, 'invalid_accepted');
+}
+function validateCatalog(body, isPrediction) {
+  const key = isPrediction ? 'prefix' : 'word';
+  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended'] : [key];
+  if (!isObject(body) || Object.keys(body).some(k => !fields.includes(k)) ||
+      typeof body[key] !== 'string' || !/^[A-Za-z]+(?:['’-][A-Za-z]+)*$/.test(body[key].trim()) ||
+      body[key].trim().length > 40 || (isPrediction && body[key].trim().length < 2)) fail(400, 'invalid_catalog_request');
+  if (owns(body, 'language') && !['en-GB', 'en-US'].includes(body.language)) fail(400, 'invalid_language');
+  if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400, 'invalid_limit');
+  if (owns(body, 'includeExtended') && typeof body.includeExtended !== 'boolean') fail(400, 'invalid_include_extended');
 }
 function validateWord(body) {
   if (!isObject(body) || Object.keys(body).some(k => k !== 'word') || typeof body.word !== 'string' ||
@@ -65,7 +76,7 @@ function respond(res, status, value, extra = {}) {
 }
 
 /** The server is deliberately bound by start.mjs to loopback only. */
-export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, clock = Date.now }) {
+export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, catalog, catalogInfo, clock = Date.now }) {
   if (typeof apiKey !== 'string' || apiKey.length < 32 || /\s/.test(apiKey)) throw new Error('A non-whitespace API key of at least 32 characters is required.');
   if (!dictionaries?.['en-GB'] || !dictionaries?.['en-US'] || typeof thesaurus?.lookUp !== 'function') throw new Error('Local dictionaries and thesaurus required.');
   const expected = digest(apiKey);
@@ -88,14 +99,27 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
           engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES],
+          dictionaryLanguages: ['en-GB', 'en-US'], endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
+          ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
             'Definitions and thesaurus use local WordNet data.', 'No neural rewriting or summarisation.']
         });
       }
-      if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path)) return respond(res, 404, { error: 'not_found' });
+      if (!TEXT_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
       const body = await readJson(req);
+      if (catalog && CATALOG_ROUTES.has(path)) {
+        const prediction = path === '/v1/predict';
+        validateCatalog(body, prediction);
+        meter(body[prediction ? 'prefix' : 'word'].length);
+        if (prediction) {
+          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended });
+          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'prefix', suggestions });
+        }
+        const entry = await catalog.lookup(body.word);
+        if (!entry) return respond(res, 404, { error: 'word_not_found' });
+        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...entry });
+      }
       if (LEXICAL_ROUTES.has(path)) {
         validateWord(body);
         meter(body.word.length);

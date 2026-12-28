@@ -5,6 +5,7 @@
  */
 import type { WritingIssue } from './writingAssist';
 import { maskNonProse, isProseRange } from '../../packages/kaiproofread/src/spelling';
+import { REPEAT_OK } from '../../packages/kaiproofread/src/vocabulary';
 import type { WritingIssueKind } from '../../packages/kaiproofread/src/types';
 import { advancedGrammarIssues } from './advancedGrammar';
 import { loadAdvancedPreferences, activeDictionaryAddons, type AdvancedPreferences, type DictionaryAddon } from './advancedWriting';
@@ -21,6 +22,8 @@ export interface ProofContext {
   accepted: string[];
   /** Clarity, style and tone suggestions as well as corrections. */
   includeSuggestions: boolean;
+  /** Chunked document checks handle consistency once across all chunks. */
+  consistency?: boolean;
 }
 
 /** The context from the person's saved settings (main thread only). */
@@ -98,7 +101,7 @@ export function localGrammarIssues(text: string, language = 'en-GB', acceptedWor
     const fixed = Object.hasOwn(TYPO_CORRECTIONS, word) && !accepted.has(word) ? TYPO_CORRECTIONS[word] : null;
     if (fixed) add(match.index!, match[0], /^[A-Z]/.test(match[0]) ? fixed[0].toUpperCase() + fixed.slice(1) : fixed, 'Possible spelling error.');
   }
-  for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
+  for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) if (!REPEAT_OK.has(match[1].toLowerCase())) add(match.index!, match[0], match[1], 'Repeated word.', 'grammar');
   for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation');
   const masked = maskNonProse(text);
   return issues.filter((f) => isProseRange(text, masked, f.offset, f.length));

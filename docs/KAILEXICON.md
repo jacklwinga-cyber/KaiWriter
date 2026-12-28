@@ -1,8 +1,8 @@
 # KaiLexicon
 
 KaiLexicon is the word data behind KaiWriter's offline writing help. It is built by one script
-from two permissively licensed sources and committed to the repository, so building the app
-needs neither source.
+from pinned, licensed sources and committed to the repository, so building the app
+needs no source downloads.
 
 | Output | Used for | Size | Loaded |
 | --- | --- | --- | --- |
@@ -11,7 +11,52 @@ needs neither source.
 | `public/lexicon/packs/<subject>.json` | Subject word packs | 1–12 KB each | Only when a pack is switched on; then stored as a dictionary add-on in the workspace |
 | `public/lexicon/manifest.json` | Versions, counts and SHA-256 of every output | — | Checked by the test suite |
 
-## Sources and licences
+## Expanded discovery catalog (1.4)
+
+**UK Advanced Cryptics Dictionary: Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.**
+The complete verbatim source notices are distributed in [KaiLexicon-ESDB.txt](../public/licenses/KaiLexicon-ESDB.txt).
+
+The new catalog consists of 270,529 unique normalized, lowercase, source-backed single-token
+forms: 80,571 are independently accepted by at least one existing UK/US dictionary;
+189,958 are extended discovery entries. These are not 270,529 manually verified words, and
+the 500,000+ validated-vocabulary target remains unmet. The existing 84,210 ranked words and
+74,958 thesaurus entries are separate, overlapping datasets, not additive counts.
+
+Each row in `public/lexicon/catalog/a.tsv` through `z.tsv` stores a word, a commonness
+level, and a provenance bitmask. `index.json` records source revisions, licence links,
+per-shard counts, byte lengths and SHA-256 hashes. All files together are approximately
+4.3 MiB; the SDK lazily reads only requested first-letter shards. The local HTTP service
+verifies each shard before parsing. Prefix completion defaults to dictionary-backed words
+for the selected locale. Expanded entries are opt-in for discovery, never added to the
+automatic spellchecker. The existing editor rank, dictionaries and thesaurus are unchanged.
+
+The expanded sources are the pinned full ESDB through size 85, historical SCOWL through
+size 70, WordNet 3.1 single-token lemmas, the existing rank table, and enumerated UK/US
+Hunspell forms individually checked with nspell 2.1.5. Commonness is an ordinal source
+level, not measured word frequency. Normalization excludes capitalized names, possessives,
+multiword phrases, numeric forms and generated arbitrary compounds. Overlapping sources
+are deduplicated; the manifest reports counts separately.
+
+### Reproduce the expanded catalog
+
+From the KaiWriter root:
+
+    npm ci
+    git clone https://github.com/en-wl/wordlist /tmp/kai-wordlist
+    git -C /tmp/kai-wordlist checkout 92f7c7b7943e0f51d29a267cb5f402d5ed78f28b
+    mkdir -p /tmp/kai-esdb
+    cp /tmp/kai-wordlist/data/scowl-pre.txt /tmp/kai-wordlist/Copyright /tmp/kai-esdb/
+    npm pack wordlist-english@1.2.1 --pack-destination /tmp
+    npm pack wordnet-db@3.1.14 --pack-destination /tmp
+    node scripts/lexicon/build-catalog.mjs --scowl /tmp/wordlist-english-1.2.1.tgz --wordnet /tmp/wordnet-db-3.1.14.tgz --esdb /tmp/kai-esdb/scowl-pre.txt
+    npx vitest run packages/kaiproofread/test/catalog.test.ts
+
+The builder verifies pinned source checksums and records dictionary hashes, copying full
+licence notices for the expanded sources. Preserve these notices on redistribution. See
+the catalog manifest for the complete licence list. These assets are not bundled into the
+private SDK tarball; apps must supply their own local shard loader.
+
+## Original rank, thesaurus and pack sources and licences
 
 - **SCOWL / ESDB** by Kevin Atkinson (github.com/en-wl/wordlist), MIT-like licence. Only levels
   35–60 are used (the common words), which needs only the main notice:
@@ -41,7 +86,7 @@ Sources considered and not used:
    acronyms, and they are not one letter away from a common word (so a pack never hides a
    typo such as "negociate").
 
-## Rebuilding
+## Rebuilding the original rank, thesaurus and packs
 
 ```
 git clone https://github.com/en-wl/wordlist      # wordlist/data/scowl-pre.txt

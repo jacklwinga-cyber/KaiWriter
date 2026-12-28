@@ -1,6 +1,6 @@
 # KaiProofread
 
-The offline writing engine shared by KaiWriter, KaiNotes and KaiKeys.
+The offline writing engine designed for sharing across KaiWriter, KaiNotes and KaiKeys.
 Pure TypeScript, no dependencies, and no network: text never leaves the
 device or server it runs on.
 
@@ -42,7 +42,8 @@ for (const step of proofreadDocument(longText, { dictionary, chunkSize: 8000 }))
 ```
 
 `proofreadDocument` splits at paragraph breaks (then sentence ends, then spaces), so no rule sees
-half a sentence, and shares the spelling cache between chunks. `spellingFindings`,
+half a sentence when feasible, and shares the spelling cache between chunks. Explicit style variants
+are checked across the whole document, while code and URLs remain protected. `spellingFindings`,
 `rankSuggestions`, `splitIntoChunks` and `maskNonProse` are exported for apps that want only part
 of this.
 
@@ -63,6 +64,21 @@ fails if it is out of date.
 The dependency-free SDK exposes createThesaurus(loader) and baseForms; supply a local WordNet
 shard loader for definitions, synonyms, antonyms and broader terms. KaiWriter uses this same
 lookup. Exact entries (including singular terms) are preferred to heuristic inflections.
+
+Version 1.4 also exposes `createVocabularyCatalog(loader)`, an isolated, lazy lookup and
+prefix-completion index. Supply a function that reads a letter's catalog TSV locally.
+
+```ts
+const catalog = createVocabularyCatalog(loadLocalShard);
+const entry = await catalog.lookup('sweetener');
+const suggestions = await catalog.complete('colo', { language: 'en-GB', limit: 5 });
+```
+
+The checkout catalog contains 270,529 normalized source-backed forms, 80,571 backed by
+existing dictionaries. Default completions are locale-appropriate dictionary words;
+extended forms require explicit opt-in and do not alter proofreading acceptance.
+The app must preserve the asset notices and verify shard integrity when distributing them.
+See docs/KAILEXICON.md. Native SDK integration and keyboard UI adoption are pending.
 
 A loopback-only service is available from the KaiWriter checkout:
 
@@ -86,5 +102,5 @@ From the KaiWriter root: `npx vitest run packages/kaiproofread`.
 
 See `CHANGELOG.md`. The package is marked `private` and is not on npm: apps in the KaiHub
 family vendor a copy of `src/` (see docs/KAIHUB_INTEGRATION.md in KaiWriter). `npm pack` builds a
-27-file, 42 kB tarball (`dist/`, `rules/`, README) ready to publish once a registry, a package
+compiled SDK tarball (`dist/`, `rules/`, README) ready to publish once a registry, a package
 scope and a licence are chosen.

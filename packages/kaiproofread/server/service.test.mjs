@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import nspell from 'nspell';
 import american from 'dictionary-en';
 import british from 'dictionary-en-gb';
-import { createThesaurus, proofread } from '../dist/index.js';
+import { createThesaurus, createVocabularyCatalog, proofread } from '../dist/index.js';
 import { createKaiProofreadServer } from './service.mjs';
 
 const secret = 'local-test-key-long-enough-for-authentication';
@@ -12,10 +12,11 @@ const thesaurus = createThesaurus(async () => ({
   sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
   happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
 }));
+const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : '');
 let now = 0;
 let server, base;
 before(async () => {
-  server = createKaiProofreadServer({ apiKey: secret, dictionaries, thesaurus, clock: () => now });
+  server = createKaiProofreadServer({ apiKey: secret, dictionaries, thesaurus, catalog, clock: () => now });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
@@ -65,6 +66,22 @@ test('singular lookup, inflection and not found', async () => {
   assert.equal((await r.json()).word, 'sweetener');
   assert.equal((await (await post('/v1/thesaurus', { word: 'sweeteners' })).json()).word, 'sweetener');
   assert.equal((await post('/v1/thesaurus', { word: 'qzzzx' })).status, 404);
+});
+test('vocabulary and dialect-aware prefix completion do not auto-accept extended words', async () => {
+  const response = await post('/v1/vocabulary', { word: 'Colourist' });
+  assert.equal(response.status, 200);
+  const entry = await response.json();
+  assert.equal(entry.word, 'colourist');
+  assert.deepEqual(entry.dictionaryLanguages, []);
+  const gb = await (await post('/v1/predict', { prefix: 'colo', language: 'en-GB' })).json();
+  assert.deepEqual(gb.suggestions.map(s => s.word), ['colour']);
+  const us = await (await post('/v1/predict', { prefix: 'colo', language: 'en-US' })).json();
+  assert.deepEqual(us.suggestions.map(s => s.word), ['color']);
+  const rare = await (await post('/v1/predict', { prefix: 'colo', includeExtended: true })).json();
+  assert.deepEqual(rare.suggestions.map(s => s.word), ['colour', 'colourist']);
+  assert.equal((await post('/v1/predict', { prefix: 'c' })).status, 400);
+  assert.equal((await post('/v1/predict', { prefix: 'co', includeExtended: 'yes' })).status, 400);
+  assert.equal((await post('/v1/vocabulary', { word: 'zzzzz' })).status, 404);
 });
 test('invalid, oversized and unknown requests fail without reflecting supplied text', async () => {
   for (const body of [{ text: null }, { text: 'a', limit: 0 }, { text: 'a', checks: { grammar: 'yes' } },

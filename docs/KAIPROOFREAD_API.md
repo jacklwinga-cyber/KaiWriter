@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.3.0)
+# KaiProofread API: local reference implementation (1.4.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -37,6 +37,8 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/readability | Readability, no corrections |
 | POST | /v1/thesaurus | WordNet senses, synonyms, antonyms and broader terms |
 | POST | /v1/definitions | Same WordNet sense records with glosses |
+| POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
+| POST | /v1/predict | Ranked, locale-aware prefix completion |
 
 All text endpoints have the same stable response contract: engine, language, findings,
 readability, tone; finding offsets and lengths are UTF-16. Input is a JSON object with
@@ -50,7 +52,17 @@ English (and locales mapped to them); non-English text receives readability only
 For lexical endpoints use {"word":"sweetener"}. Exact entries are tried before base
 forms; a missing entry returns 404. No online lookup or neural inference occurs.
 WordNet's permissive notice and SCOWL data notices remain in public/licenses.
-Data is loaded from the existing KaiWriter checkout, not duplicated.
+Data is loaded from the KaiWriter checkout.
+
+For vocabulary use {"word":"sweetener"}. The response includes the normalized word,
+commonness rank, provenance sources and dictionary languages. For prefix completion use
+{"prefix":"colo","language":"en-GB","limit":10}. Prefixes are 2–40 characters; at most
+20 suggestions, default 10. Default results are dictionary-backed for the selected locale.
+Set "includeExtended":true to explicitly include discovery-only vocabulary. This is
+prefix completion, not context-aware next-word or sentence prediction. The catalog contains
+270,529 distinct source-backed forms, including 80,571 dictionary-backed forms. An exact
+catalog match does not imply spellcheck acceptance. The capabilities endpoint exposes
+counts and licence links; see [KaiLexicon](KAILEXICON.md) for sourcing and limitations.
 
 ## Local safeguards
 
@@ -73,11 +85,11 @@ Run the actual HTTP tests using:
 
 1. Improve real-word contextual precision on a fresh, separately authored held-out corpus.
    Retain the existing grammar/typo benchmark gates and verify desktop/mobile latency.
-2. Expand KaiLexicon with provenance, explicit persistent licensing notices, normalisation
-   and unique validated surface-form counts (target 500,000+, not yet reached). Keep
-   frequency-ranked vocabulary, dictionary stems/inflections and thesaurus senses separate.
-3. Add document-level cross-chunk consistency, confidence-calibrated safe autocorrection
-   and a compact prefix prediction index. Port measured rules, not untested broad patterns.
+2. Expand and validate beyond the first 270,529-form discovery catalog (target 500,000+,
+   not yet reached). Keep discovery, acceptance, ranked words and thesaurus senses separate.
+3. Build on implemented cross-chunk consistency and prefix completion with independently
+   measured, confidence-calibrated safe autocorrection and contextual prediction. Port
+   measured rules, not untested broad patterns.
 4. Package and synchronise a native-friendly SDK for KaiKeys, KaiNotes and KaiHub, then
    compare quality with KaiWriter's reference implementation. No native app deployment
    is implied by a KaiWriter package update.
