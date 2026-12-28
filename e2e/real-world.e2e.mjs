@@ -1125,7 +1125,7 @@ test('Calendar: import an .ics file from another calendar, preview it, undo it, 
     'BEGIN:VEVENT', `DTSTART:${y}${m}15T090000Z`, `DTEND:${y}${m}15T100000Z`, 'UID:visit@google.com', 'SUMMARY:Site visit\\, Patel kitchen', 'END:VEVENT',
     'BEGIN:VEVENT', `DTSTART;VALUE=DATE:${y}${m}20`, `DTEND;VALUE=DATE:${y}${m}21`, 'UID:day@google.com', 'SUMMARY:Tile delivery', 'END:VEVENT',
     'END:VCALENDAR', ''].join('\r\n')) };
-  await page.getByLabel('Import a calendar file (.ics)').setInputFiles(file);
+  await page.getByLabel('Import a calendar file (.ics or Google .zip)').setInputFiles(file);
   const dialog = page.getByRole('dialog', { name: 'Import calendar' });
   await dialog.getByText('has 2 events: 2 new').waitFor();
   await dialog.getByRole('button', { name: 'Import 2 events' }).click();
@@ -1136,7 +1136,7 @@ test('Calendar: import an .ics file from another calendar, preview it, undo it, 
   assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: 'Site visit' }).count(), 0);
   // Importing the same file twice updates the events instead of adding copies.
   for (const n of [1, 2]) {
-    await page.getByLabel('Import a calendar file (.ics)').setInputFiles(file);
+    await page.getByLabel('Import a calendar file (.ics or Google .zip)').setInputFiles(file);
     await dialog.getByRole('button', { name: 'Import 2 events' }).click();
     await page.getByText(n === 1 ? 'Imported 2 new events' : 'Imported 0 new events and updated 2').waitFor();
   }
@@ -2993,6 +2993,27 @@ test('Reduced motion: with the device set to reduce motion, animations and trans
   await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
   const longest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((el) => { const s = getComputedStyle(el); return Math.max(...s.transitionDuration.split(',').map(parseFloat), ...s.animationDuration.split(',').map(parseFloat)); })));
   assert.ok(longest < 0.01, `longest transition or animation ${longest}s`);
+  await context.close();
+});
+
+test('Calendar: the import help says where the file comes from in Google, Apple and Outlook, and Google\'s .zip export imports without unzipping', async () => {
+  const JSZip = require('jszip');
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/app?view=calendar`, { waitUntil: 'networkidle' });
+  await page.getByText('Where do I get the file? (Google, Apple, Outlook)').click();
+  for (const h of ['Google Calendar (on a computer)', 'Apple Calendar (Mac)', 'Outlook', 'Sending KaiWriter events to another calendar']) await page.getByRole('heading', { name: h, exact: true }).waitFor();
+  await page.getByText('A .zip file downloads.').waitFor();
+  const y = new Date().getFullYear(), m = String(new Date().getMonth() + 1).padStart(2, '0');
+  const cal = (uid, title, d) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART;VALUE=DATE:${y}${m}${d}`, `SUMMARY:${title}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const zip = new JSZip();
+  zip.file('someone@gmail.com.ical/Work.ics', cal('w1@google.com', 'Boiler service', '11'));
+  zip.file('someone@gmail.com.ical/Family.ics', cal('f1@google.com', 'School play', '12'));
+  await page.getByLabel('Import a calendar file (.ics or Google .zip)').setInputFiles({ name: 'calendar-export.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  const dialog = page.getByRole('dialog', { name: 'Import calendar' });
+  await dialog.getByRole('button', { name: 'Import 2 events' }).click();
+  await page.getByText('Imported 2 new events from calendar-export.zip.').waitFor();
+  for (const t of ['Boiler service', 'School play']) assert.equal(await page.locator('[class*="eventChip"]').filter({ hasText: t }).count(), 1);
   await context.close();
 });
 
