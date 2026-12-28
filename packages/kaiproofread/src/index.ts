@@ -30,7 +30,7 @@ export { englishVariantFor, findVariantSpellings } from './englishVariants.js';
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
-export { spellingFindings, rankSuggestions, editDistance, maskNonProse, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { spellingFindings, rankSuggestions, editDistance, nearWords, FREQUENT_WORDS, maskNonProse, type SpellDictionary, type SpellingOptions } from './spelling.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
 import { spellingFindings, type SpellDictionary } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';

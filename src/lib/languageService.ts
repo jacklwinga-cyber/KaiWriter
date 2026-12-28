@@ -4,7 +4,7 @@
  * of the worker, so later checks skip the ~0.1 s build.
  */
 import nspell from 'nspell';
-import { spellingFindings, splitIntoChunks, type SpellDictionary } from '../../packages/kaiproofread/src/index';
+import { spellingFindings, splitIntoChunks, editDistance, nearWords, type SpellDictionary } from '../../packages/kaiproofread/src/index';
 import { offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
 import type { SpellingMatch } from './spellingEngine';
@@ -45,8 +45,45 @@ export function dictionaryFor(variant: Variant): Promise<SpellDictionary> {
 async function withRareWords(base: SpellDictionary, variant: Variant): Promise<SpellDictionary> {
   const { default: text } = await (variant === 'en-GB' ? import('../vendor/lexicon/scowl70-en-GB.txt?raw') : import('../vendor/lexicon/scowl70-en-US.txt?raw'));
   const rare = new Set(text.split('\n'));
-  return { correct: (w) => base.correct(w) || rare.has(w) || rare.has(w.toLowerCase()), suggest: (w) => base.suggest(w) };
+  const common = await commonWordsByLength();
+  const isWord = (w: string) => base.correct(w);
+  return {
+    correct: (w) => base.correct(w) || rare.has(w) || rare.has(w.toLowerCase()),
+    suggest: (w) => {
+      const found = base.suggest(w);
+      // Hunspell finds one-letter slips well but misses some two-letter ones ("matierals" →
+      // only "laterals"; "maintainance" → nothing). Then look through the common words too.
+      if (found.some((s) => editDistance(w, s) <= 1)) return found;
+      // A short capitalised word the dictionary cannot place is usually a name ("Shen", "Roma").
+      if (/^\p{Lu}/u.test(w) && w.length < 7) return found;
+      const near = nearWords(w, common, isWord);
+      return [...new Set([...found, ...near.map((n) => caseOf(w, n))])];
+    },
+  };
 }
+
+let commonWords: Promise<Map<number, string[]>> | null = null;
+/** KaiLexicon's common words (SCOWL levels up to 50), grouped by length, for nearWords. */
+function commonWordsByLength(): Promise<Map<number, string[]>> {
+  if (!commonWords) {
+    commonWords = import('../vendor/lexicon/rank-en.txt?raw').then(({ default: text }) => {
+      const byLength = new Map<number, string[]>();
+      for (const line of text.split('\n')) {
+        const tab = line.indexOf('\t');
+        if (tab < 0 || Number(line.slice(0, tab)) > 50) continue;
+        for (const word of line.slice(tab + 1).split(' ')) {
+          if (!/^[a-z]{3,}$/.test(word)) continue;
+          const list = byLength.get(word.length) ?? [];
+          list.push(word); byLength.set(word.length, list);
+        }
+      }
+      return byLength;
+    });
+    commonWords.catch(() => { commonWords = null; });
+  }
+  return commonWords;
+}
+const caseOf = (w: string, s: string) => (/^\p{Lu}/u.test(w) ? s[0].toUpperCase() + s.slice(1) : s);
 
 let ranks: Promise<(word: string) => number | undefined> | null = null;
 
