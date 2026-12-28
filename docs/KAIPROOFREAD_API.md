@@ -1,4 +1,4 @@
-# KaiProofread API: local reference implementation (1.8.0)
+# KaiProofread API: local reference implementation (1.9.0)
 
 **Status:** implemented in the KaiWriter repository as a local-only Node HTTP server.
 No hosted service, paid infrastructure or public endpoint is created by this code. The
@@ -43,6 +43,8 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/professional/search | Prefix search or explicit pack browsing |
 | POST | /v1/professional/analyse | Read-only lexical matches with original UTF-16 ranges |
 | POST | /v1/professional/context | Context-supported prefix references or explicit abstention |
+| GET | /v1/dictionary/sources | Local source inventory and manual official website links |
+| POST | /v1/dictionary/lookup | Unified local reference results, separately labelled by source |
 | POST | /v1/vocabulary | Exact catalog lookup, source flags and dictionary locales |
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
@@ -206,3 +208,32 @@ native pack. Version 1.5 is not yet synced to that app. Future convergence must 
 semantic engine's own tests rather than blindly overwriting the separate vendored engine.
 The literal scanner used in 1.5 originates from the canonical KaiWriter 1.3.1 source commit
 acdd91ea5a3fa23812ff1574ce8dc2acd1f2bf23, with additional legacy masking for handles and paths.
+
+
+## Dictionary Connect (1.9)
+
+The authenticated discovery endpoint returns available local sources, the configured
+glossary metadata and fixed official-site URLs. The lookup endpoint accepts only
+`term`, optional `language` (en-GB or en-US), and optional `limit` (1–20, default 12).
+
+    curl -s http://127.0.0.1:7172/v1/dictionary/lookup \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"term":"consumer unit","language":"en-GB"}'
+
+The response is local-reference-only: semantic senses, exact catalog presence,
+professional references and local glossary entries remain separate; each source
+reports found, not-found, unavailable or not-configured. An absent term returns
+200 with empty results. The inherited semantic lookup may recognise inflections.
+A failed local loader does not remove other sources' results. Glossary matches
+are exact, with optional locale filtering, and never imply spelling acceptance.
+
+Optionally set `KAIPROOFREAD_GLOSSARY_DIR` to an absolute directory containing up to
+three authorised JSON packs (see [KaiLexicon](KAILEXICON.md) for format). Files are
+loaded at startup; invalid JSON, symlinks, duplicate pack IDs or excessive size
+fail closed. Restart after editing files. There is no HTTP upload or path parameter.
+Browser glossaries are stored separately on the device; the server does not sync them.
+
+Merriam-Webster and Oxford Learner's Dictionaries are manual site links only.
+No term, context or key is sent to these sites by the API. No commercial API
+integration, licence, scraping, online fallback, or provider account is configured.

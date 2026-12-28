@@ -164,5 +164,8 @@ export { contextFollowers } from './contextPrediction.js';
 export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';
 export { createSemanticLexicon, createLegacySemanticLexicon, normaliseSemanticWord, PRINCETON_SEMANTIC_SOURCE,
   type SemanticSource, type SemanticSense, type SemanticRelation, type SemanticLookup, type SemanticOptions, type RankedSense } from './semanticLexicon.js';
-export { listProfessionalPacks, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, exportProfessionalPack,
+export { listProfessionalPacks, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, exportProfessionalPack, PROFESSIONAL_PACK_ENGINE_VERSION,
   type ProfessionalContextResult, type ProfessionalEntry, type ProfessionalEvidence, type ProfessionalMatch, type ProfessionalPackId, type ProfessionalOptions } from './professional.js';
+
+export { GLOSSARY_LIMITS, listDictionarySources, parseDictionaryGlossary, validateDictionaryGlossaries, glossarySummary, lookupGlossaries, createDictionaryConnect,
+  type DictionarySourceDescriptor, type DictionaryGlossary, type GlossaryEntry, type GlossarySummary, type GlossaryReference, type DictionaryLookup, type DictionaryConnectOptions } from "./dictionaryConnect.js";

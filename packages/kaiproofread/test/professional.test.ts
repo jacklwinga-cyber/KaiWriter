@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findProfessionalTerms, listProfessionalPacks, lookupProfessional, professionalInfo, searchProfessional, proofread, contextualProfessional, exportProfessionalPack, ENGINE_VERSION } from '../src/index';
+import { findProfessionalTerms, listProfessionalPacks, lookupProfessional, professionalInfo, searchProfessional, proofread, contextualProfessional, exportProfessionalPack, PROFESSIONAL_PACK_ENGINE_VERSION } from '../src/index';
 import { PROFESSIONAL_EVIDENCE } from '../src/professionalEvidence';
 import { PROFESSIONAL_SEEDS } from '../src/professionalSeeds';
 
@@ -80,6 +80,6 @@ describe('professional 1.8 context and portable data',()=>{
   });
   it('exports a reproducible versioned data-only pack',()=>{
     const portable = JSON.parse(readFileSync(resolve('packages/kaiproofread/rules/professional-lexicon.json'),'utf8'));
-    expect(portable).toEqual({...exportProfessionalPack(),engine:ENGINE_VERSION});
+    expect(portable).toEqual({...exportProfessionalPack(),engine:PROFESSIONAL_PACK_ENGINE_VERSION});
   });
 });

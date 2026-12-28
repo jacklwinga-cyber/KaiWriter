@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional } from '../dist/index.js';
+import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -114,11 +114,12 @@ function respond(res, status, value, extra = {}) {
 }
 
 /** The server is deliberately bound by start.mjs to loopback only. */
-export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, catalog, catalogInfo, semantic, semanticInfo, clock = Date.now }) {
+export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus, catalog, catalogInfo, semantic, semanticInfo, glossaries, clock = Date.now }) {
   if (typeof apiKey !== 'string' || apiKey.length < 32 || /\s/.test(apiKey)) throw new Error('A non-whitespace API key of at least 32 characters is required.');
   if (!dictionaries?.['en-GB'] || !dictionaries?.['en-US'] || typeof thesaurus?.lookUp !== 'function') throw new Error('Local dictionaries and thesaurus required.');
   if (semantic && (typeof semantic.lookup !== 'function' || !semanticInfo?.id)) throw new Error('Semantic loader and source metadata required.');
   const lexical = semantic ?? createLegacySemanticLexicon(thesaurus);
+  const dictionaryConnect = createDictionaryConnect({semantic:lexical,semanticSource:semanticInfo ?? PRINCETON_SEMANTIC_SOURCE,catalog,glossaries});
   const expected = digest(apiKey);
   let windowStart = clock(), requests = 0, chars = 0;
   function meter(length) {
@@ -139,7 +140,7 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
           engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, ...(catalog ? CATALOG_ROUTES : [])],
+          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup', ...(catalog ? CATALOG_ROUTES : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
             'Definitions and thesaurus use local WordNet data. Semantic lookup ranks senses using bounded lexical overlap; no auto-correction or external calls.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
@@ -150,9 +151,23 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         meter(0);
         return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...PROFESSIONAL_INFO});
       }
-      if (!TEXT_ROUTES.has(path) && !PROFESSIONAL_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
+      if (path === '/v1/dictionary/sources') {
+        if (req.method !== 'GET') return respond(res,405,{error:'method_not_allowed'},{allow:'GET'});
+        meter(0);
+        return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...dictionaryConnect.sources()});
+      }
+      if (path !== '/v1/dictionary/lookup' && !TEXT_ROUTES.has(path) && !PROFESSIONAL_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
       const body = await readJson(req);
+      if (path === '/v1/dictionary/lookup') {
+        if (!isObject(body) || Object.keys(body).some(k=>!['term','language','limit'].includes(k)) ||
+            typeof body.term !== 'string' || !normaliseSemanticWord(body.term)) fail(400,'invalid_dictionary_request');
+        if (owns(body,'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
+        if (owns(body,'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400,'invalid_limit');
+        meter(body.term.length);
+        const result = await dictionaryConnect.lookup(body.term,body.language,body.limit);
+        return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...result});
+      }
       if (PROFESSIONAL_ROUTES.has(path)) {
         const key = validateProfessional(body,path);
         meter(body[key].length + (body.context?.length ?? 0));

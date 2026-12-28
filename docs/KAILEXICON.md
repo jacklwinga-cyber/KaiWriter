@@ -253,3 +253,63 @@ the full WordNet pack. The existing dictionary and native language pack are not 
 or reclassified. Native integration is separately reviewable; iOS build and simulator
 verification are release gates, not implied by web SDK tests. No external provider,
 paid allowance or runtime network connection is required for these references.
+
+
+## Dictionary Connect 1.9: authorised local add-ons
+
+Open Review → Thesaurus (Shift+F7) → Dictionary Connect. This preserves offline
+WordNet and the 308 professional references while adding local custom reference
+glossaries. Manual links open the official Merriam-Webster and Oxford Learner's
+Dictionaries websites without automatically submitting any document text or term.
+The user must enter the term on the external site themselves.
+
+Import your original entries or material explicitly authorised for local storage
+and display. In Manage local glossaries, confirm rights and choose a UTF-8 JSON
+file in this format:
+
+```json
+{
+  "format": "kailexicon-glossary",
+  "schema": 1,
+  "id": "my-trade-notes",
+  "title": "My trade notes",
+  "author": "Your name",
+  "rights": "original",
+  "rightsNote": "I wrote these definitions.",
+  "entries": [
+    {
+      "term": "project handover",
+      "definition": "Our final check and document delivery before closing a job.",
+      "locale": "en-GB",
+      "synonyms": ["job closeout"]
+    }
+  ]
+}
+```
+
+Rights values are `original` or `authorised-local-display`; the declaration is
+not a licence verification service. Entries may include up to eight synonyms,
+eight antonyms, and three example sentences. Limit: three packs of 250 entries
+each, 200,000 JSON characters and 512,000 file bytes per pack. Terms support up
+to five English tokens, within 80 characters. Optional locale is en-GB or en-US;
+the editor shows matching entries from both variants with their labels.
+Duplicate normalized terms within a pack and duplicate pack IDs are invalid.
+Glossaries are reference-only and separate from personal spelling dictionaries,
+prediction and automatically applied corrections.
+
+The browser stores packs in localStorage on this origin, not an account.
+Remove packs in the same panel; clearing site data also removes them.
+No addon cloud sync, automatic merge, publisher API credentials, or provider
+content is bundled. The local Node API optionally reads separately configured
+local packs at startup; API and browser data do not automatically synchronise.
+
+Commercial publisher API access must be negotiated separately. See
+[Merriam-Webster API FAQ](https://dictionaryapi.com/info/faq),
+[Oxford API terms](https://developer.oxforddictionaries.com/terms-and-conditions)
+and [Oxford Learner's Dictionaries](https://www.oxfordlearnersdictionaries.com/).
+Do not copy website entries into an addon without appropriate permission;
+no commercial publisher API is enabled in 1.9.
+
+The portable 1.8 professional pack remains byte-for-byte unchanged. The native
+Dictionary Connect port is a separate milestone gated by KaiKeys 1.8 compilation
+and device review.

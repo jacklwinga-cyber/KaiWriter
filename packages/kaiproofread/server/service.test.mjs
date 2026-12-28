@@ -1,3 +1,7 @@
+import { mkdtemp, writeFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadLocalGlossaries } from './local-glossaries.mjs';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import nspell from 'nspell';
@@ -13,10 +17,11 @@ const thesaurus = createThesaurus(async () => ({
   happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
 }));
 const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : '');
+const glossary = {format:'kailexicon-glossary',schema:1,id:'my-notes',title:'Trade notes',author:'Example author',rights:'original',rightsNote:'I wrote these entries.',entries:[{term:'project handover',definition:'Our final document delivery.'}]};
 let now = 0;
 let server, base;
 before(async () => {
-  server = createKaiProofreadServer({ apiKey: secret, dictionaries, thesaurus, catalog, clock: () => now });
+  server = createKaiProofreadServer({ apiKey: secret, dictionaries, thesaurus, catalog, glossaries:[glossary], clock: () => now });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
@@ -170,4 +175,39 @@ test('rate limit resets and character quota is enforced', async () => {
   const text = ' '.repeat(20_000);
   for (let i = 0; i < 6; i++) assert.equal((await post('/v1/readability', { text })).status, 200);
   assert.equal((await post('/v1/proofread', { text: 'x' })).status, 429);
+});
+
+test('dictionary source discovery and unified lookup are local-only and authenticated', async()=>{
+  now += 60_001;
+  assert.equal((await get('/v1/dictionary/sources','bad')).status,401);
+  const sources=await (await get('/v1/dictionary/sources')).json();
+  assert.equal(sources.externalApiEnabled,false);
+  assert.equal(sources.localGlossaries[0].count,1);
+  const semantic=await (await post('/v1/dictionary/lookup',{term:'sweetener'})).json();
+  assert.equal(semantic.sources.semantic,'found');
+  const vocabulary=await (await post('/v1/dictionary/lookup',{term:'colour'})).json();
+  assert.equal(vocabulary.vocabulary.word,'colour');
+  const professional=await (await post('/v1/dictionary/lookup',{term:'consumer unit'})).json();
+  assert.equal(professional.professional[0].pack,'electrical');
+  const user=await (await post('/v1/dictionary/lookup',{term:'project handover'})).json();
+  assert.equal(user.glossaries[0].entry.definition,'Our final document delivery.');
+  assert.equal(user.automaticSpellingAcceptance,false);
+  for(const body of [{term:'word',context:'secret'},{term:'word',provider:'oxford'},{term:'word',url:'https://example.com'},{term:'../bad'},{term:'word',limit:21},{term:'word',language:'fr'}])
+    assert.equal((await post('/v1/dictionary/lookup',body)).status,400);
+  assert.equal((await post('/v1/dictionary/lookup',{term:'word'},'bad')).status,401);
+  const missing=await (await post('/v1/dictionary/lookup',{term:'unknownzz'})).json();
+  assert.equal(missing.sources.glossaries,'not-found');
+});
+test('startup loader accepts only bounded, explicit local JSON glossaries',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'kp-glossaries-'));
+  try {
+    await writeFile(join(dir,'notes.json'),JSON.stringify(glossary));
+    assert.equal((await loadLocalGlossaries(dir))[0].id,'my-notes');
+    await assert.rejects(loadLocalGlossaries('relative/path'));
+    await symlink(join(dir,'notes.json'),join(dir,'link.json'));
+    await assert.rejects(loadLocalGlossaries(dir));
+    await rm(join(dir,'link.json'));
+    await writeFile(join(dir,'duplicate.json'),JSON.stringify(glossary));
+    await assert.rejects(loadLocalGlossaries(dir));
+  } finally { await rm(dir,{recursive:true,force:true}); }
 });

@@ -3,6 +3,16 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 1.9.0
+- Add a dependency-free local Dictionary Connect SDK, fixed manual official dictionary links,
+  and strict validated original/authorised local glossary format.
+- Add authenticated /v1/dictionary/sources and /v1/dictionary/lookup with independent
+  source statuses, no external lookup, and no automatic spelling acceptance.
+- Add local browser glossary import, exact reference display and removal in KaiWriter.
+- Allow explicitly configured local glossary files on the Node API; no remote uploads.
+- Preserve the 308-term professional export at its 1.8 format and content; no native
+  1.9 port or commercial publisher API activation in this release.
+
 ## 1.8.0
 - Expand seven original professional reference packs to 308 terms (44 each), with regenerated
   audited evidence: 111 exact OEWN lookup keys, 91 catalog keys, 79 in both, 185 in neither.
