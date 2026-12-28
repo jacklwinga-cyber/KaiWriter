@@ -2942,3 +2942,59 @@ test('Reduced motion: with the device set to reduce motion, animations and trans
   assert.ok(longest < 0.01, `longest transition or animation ${longest}s`);
   await context.close();
 });
+
+test('KaiAcademy 2.0 foundation: bookmark a guide, see it in My learning with real history, set how you like to learn, and read course details and guide status', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  // A fresh workspace shows no made-up progress: no bookmarks, nothing completed, an empty history.
+  await page.getByRole('region', { name: 'Learning centres' }).waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Bookmarked guides' }).count(), 0);
+  await page.getByText(/^0 of \d+ guides finished on this device\.$/).waitFor();
+  for (const c of ['Start here', 'Professional productivity centre', 'Creative learning centre', 'AI and language intelligence centre']) await page.getByRole('region', { name: 'Learning centres' }).getByText(c, { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  await page.getByRole('region', { name: 'Completed courses' }).getByText('None yet.', { exact: false }).waitFor();
+  await page.getByRole('region', { name: 'Learning history' }).getByText('Nothing yet.').waitFor();
+  // Hands-on first: the exercise comes before the steps in a guide.
+  await page.getByRole('tab', { name: 'Learn', exact: true }).click();
+  await page.getByLabel('Show first').selectOption('practice');
+  await page.getByLabel('Search KaiAcademy').fill('insert table');
+  await page.getByRole('region', { name: 'Search results' }).getByRole('button').first().click();
+  await page.getByRole('heading', { name: 'Insert a table and give it a style' }).waitFor();
+  const order = await page.locator('article.kw-ac-lesson > section').evaluateAll((s) => s.map((x) => x.getAttribute('aria-label')));
+  assert.ok(order.indexOf('Try it') < order.indexOf('Steps'), order.join(','));
+  await page.locator('.kw-ac-lesson-tools .kw-ac-status').getByText('Verified').waitFor();
+  await page.getByRole('button', { name: '☆ Bookmark' }).click();
+  await page.getByRole('button', { name: '★ Bookmarked' }).waitFor();
+  await page.getByRole('button', { name: /Mark as finished/ }).click();
+  // Survives a reload: the bookmark, the history and the preference.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'KaiAcademy' }).click();
+  await page.getByRole('region', { name: 'Bookmarked guides' }).getByRole('button', { name: /Insert a table and give it a style/ }).waitFor();
+  await page.getByRole('region', { name: 'Continue learning' }).getByRole('button', { name: /^Next: / }).waitFor();
+  await page.getByRole('region', { name: 'Recommended for you' }).getByText(/Suggested after “Insert a table and give it a style”, which you finished\.|Next in Tables, charts and data, a course you started\./).first().waitFor();
+  assert.equal(await page.getByLabel('Show first').inputValue(), 'practice');
+  await page.getByRole('tab', { name: 'My learning' }).click();
+  const hist = page.getByRole('region', { name: 'Learning history' });
+  await hist.getByText('Finished', { exact: false }).first().waitFor();
+  await hist.getByText('Opened', { exact: false }).first().waitFor();
+  await page.getByRole('region', { name: 'Finished guides' }).getByRole('button', { name: 'Insert a table and give it a style' }).waitFor();
+  await page.getByRole('button', { name: 'Clear learning history' }).click();
+  await hist.getByText('Nothing yet.').waitFor();
+  await page.getByRole('region', { name: 'Finished guides' }).getByRole('button', { name: 'Insert a table and give it a style' }).waitFor();
+  // Course details are worked out from the guides.
+  await page.getByRole('tab', { name: 'All courses' }).click();
+  const tables = page.getByRole('tabpanel', { name: 'All courses' }).locator('li.kw-ac-card', { hasText: 'Tables, charts and data' });
+  await tables.getByText('About this course').click();
+  await tables.getByText(/About \d+ minutes in all/).waitFor();
+  await tables.getByText(/Finish all \d+ guides/).waitFor();
+  // Guide status in Feature health.
+  await page.getByRole('tab', { name: 'Feature health' }).click();
+  await page.getByRole('region', { name: 'Guide status' }).getByText(/^\d+$/).first().waitFor();
+  const verified = await page.getByRole('region', { name: 'Guide status' }).locator('li', { hasText: 'verified' }).innerText();
+  assert.match(verified, /^\d+\s+verified$/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

@@ -63,3 +63,15 @@ button.kw-ac-card:hover{border-color:var(--accent-primary)}
 .kw-ac-report label { display: grid; gap: 4px; margin: 10px 0; font-weight: 600; }
 .kw-ac-report select, .kw-ac-report textarea { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: 6px 8px; border-radius: 6px; }
 .kw-ac-report textarea { min-height: 4.5em; resize: vertical; }
+.kw-ac-status.is-verified{color:var(--success,#127a3d)}
+.kw-ac-status.is-review{color:#9a5b00}
+.kw-ac-status.is-unavailable{color:#b42318}
+.kw-ac-lesson-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kw-ac-lesson-tools button[aria-pressed="true"]{font-weight:600}
+.kw-ac-details{margin-top:8px}
+.kw-ac-details dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 0}
+.kw-ac-details dt{font-weight:600}
+.kw-ac-details dd{margin:0}
+.kw-ac-details ul{margin:0;padding-left:18px}
+.kw-ac-filters label{display:inline-flex;gap:6px;align-items:center}
+@media (max-width:600px){.kw-ac-details dl{grid-template-columns:1fr}}

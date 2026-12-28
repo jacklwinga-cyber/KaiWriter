@@ -324,3 +324,33 @@ export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVA
 export const lessonById = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const courseById = (id: string): Course | undefined => COURSES.find((c) => c.id === id);
 export const lessonsOfCourse = (id: string): Lesson[] => LESSONS.filter((l) => l.courseId === id);
+
+/** KaiAcademy 2.0 (Module 1.1): the dashboard's learning centres, each a group of courses. */
+export const CENTRES: { id: string; title: string; summary: string; courses: string[] }[] = [
+  { id: 'start', title: 'Start here', summary: 'The first things to learn, and working safely offline.', courses: ['getting-started', 'offline-privacy', 'backup-recovery'] },
+  { id: 'professional', title: 'Professional productivity centre', summary: 'Documents, tables, pictures, review, PDFs, files and whole business jobs.', courses: ['documents', 'tables', 'pictures', 'review', 'reading', 'productivity', 'files', 'business-workflows', 'project-planning', 'kaihub'] },
+  { id: 'creative', title: 'Creative learning centre', summary: 'Design, logos, brands and presentations.', courses: ['kaistudio', 'logo-studio', 'brand-kit', 'kaipresent', 'storytelling', 'refresh', 'present-advanced'] },
+  { id: 'language', title: 'AI and language intelligence centre', summary: 'Proofreading, the thesaurus, and using optional AI help carefully.', courses: ['proofreading', 'kai-ai'] },
+];
+
+/**
+ * KaiAcademy 2.0 (Module 1.2): what a course asks and gives, worked out from its guides,
+ * so it can never disagree with them.
+ */
+export function courseDetails(courseId: string) {
+  const ls = lessonsOfCourse(courseId);
+  const inCourse = new Set(ls.map((l) => l.id));
+  const before = [...new Set(ls.flatMap((l) => l.prerequisites).filter((p) => !inCourse.has(p) && lessonById(p)))];
+  return {
+    minutes: ls.reduce((n, l) => n + l.minutes, 0),
+    objectives: ls.map((l) => l.objective),
+    features: [...new Set(ls.flatMap((l) => l.featureIds))],
+    /** Guides from other courses to know first. */
+    before,
+    needs: [...new Set(ls.flatMap((l) => l.needs))],
+    versions: [...new Set(ls.map((l) => l.checkedOn.version))],
+    outcomes: ls.map((l) => l.expected),
+    /** How the course is finished: every guide in it marked finished. */
+    completion: ls.length ? `Finish all ${ls.length} guide${ls.length === 1 ? '' : 's'}. You can take them in any order and skip ones you know.` : '',
+  };
+}
