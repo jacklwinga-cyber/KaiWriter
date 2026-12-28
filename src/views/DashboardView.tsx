@@ -2,6 +2,7 @@ import { formatDate } from '../lib/dateFormat';
 import { BinCleanup } from '../components/ui/BinCleanup';
 import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
+import {DataFlowsPanel} from '../components/ui/DataFlowsPanel';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
 import {FileSafetyDialog} from '../components/ui/FileSafetyDialog';
@@ -444,9 +445,9 @@ export function DashboardView() {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
     academy:{title:'KaiAcademy',subtitle:'Guides, courses and keyboard shortcuts for KaiWriter, on this device.'},
     present:{title:'KaiPresent',subtitle:'Presentations and slideshows, kept privately in this workspace on this device.'},
-    logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork. Everything stays on this device.'},
+    logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork, stored on this device.'},
     calendar: {title:'Calendar',subtitle:'Appointments, meetings and events. Stored privately on this device.'},
-    home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work stays on this device.' },
+    home: { title: recentDocs.length ? 'Welcome back' : 'Welcome to KaiWriter', subtitle: 'Create, open or convert a document. Your work is stored on this device.' },
     new: {
       title: activePackId
         ? (TEMPLATE_PACKS.find((p) => p.id === activePackId)?.name ?? 'Start a new document')
@@ -1133,6 +1134,7 @@ export function DashboardView() {
             {user&&<button onClick={async()=>{try{const count=await importDeviceDocuments();setToolMessage(`Copied ${count} device documents into this workspace. Originals remain on this device.`);await reloadLibrary();}catch(error){setToolMessage(String(error));}}}>Copy guest documents into this account</button>}
           </div>
           <details className={styles.backupCoverage}><summary>What a backup includes</summary><p>Included: {BACKUP_COVERAGE.included.join(', ')}.</p><p><strong>Not included:</strong> {BACKUP_COVERAGE.excluded.join('; ')}.</p></details>
+          <div className={styles.backupCoverage}><DataFlowsPanel/></div>
           <WorkspaceHealth onRestore={file=>{setIsSettingsOpen(false);setProtectedBackup({file});}}/><FileSupport/>
 
 {toolMessage&&<p role="status">{toolMessage}</p>}
