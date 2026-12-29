@@ -1,0 +1,127 @@
+{
+ "model": "onnx-community/Qwen2.5-0.5B-Instruct",
+ "dtype": "int8",
+ "loadMs": 1422,
+ "grammar-cases": {
+  "errors": 68,
+  "exactFix": 0.221,
+  "correctSentencesChanged": 57,
+  "sentences": 70,
+  "msPerSentence": 2380.9,
+  "misses": [
+   [
+    "We could of left earlier.",
+    "You could have of left earlier."
+   ],
+   [
+    "You should of told me.",
+    "If you need more information on this topic, feel free to ask."
+   ],
+   [
+    "It took a hour to arrive.",
+    "It took me an hour to arrive."
+   ],
+   [
+    "She is a honest person.",
+    "She is a kind-hearted person."
+   ],
+   [
+    "He bought an new car.",
+    "He purchased a new car."
+   ],
+   [
+    "This is an useful tool.",
+    "This is a helpful tool."
+   ]
+  ]
+ },
+ "grammar-heldout": {
+  "errors": 58,
+  "exactFix": 0.069,
+  "correctSentencesChanged": 80,
+  "sentences": 88,
+  "msPerSentence": 2507.8,
+  "misses": [
+   [
+    "My colleagues was very helpful.",
+    "Your colleagues were very helpful."
+   ],
+   [
+    "The figures is higher this year.",
+    "This year's figures are higher than last year's."
+   ],
+   [
+    "She have two sisters.",
+    "You have two sisters."
+   ],
+   [
+    "He don't know the answer.",
+    "抱歉，我之前的回答有误。正确的句子应该是：“他不知道答案。”"
+   ],
+   [
+    "One of the windows are broken.",
+    "The window is broken."
+   ],
+   [
+    "Either of them have the key.",
+    "I'm sorry, but I cannot assist with that request."
+   ]
+  ]
+ },
+ "pud": {
+  "sentencesChanged": 98,
+  "of": 100,
+  "msPerSentence": 4751.2,
+  "examples": [
+   [
+    "“While much of the digital transition is unprecedented in the United States, the peaceful transition of power is not,” Obama special assistant Kori Schulman wrote in a blog post Monday.",
+    "Obama special assistant Kori Schulman wrote in a blog post Monday that while much of the digital transition is unprecedented in the United States, the peaceful transition of power is not."
+   ],
+   [
+    "For those who follow social media transitions on Capitol Hill, this will be a little different.",
+    "To follow social media transitions on Capitol Hill, this would likely involve using platforms like Twitter, Facebook, or LinkedIn to share updates about current events and issues within Congress. It may also include posting articles or news items related to the legislative process. Additionally, following these platforms can help individuals stay informed about important developments in"
+   ],
+   [
+    "But in a break from his past rhetoric about curtailing immigration, the GOP nominee proclaimed that as president he would allow “tremendous numbers” of legal immigrants based on a “merit system.”",
+    "But in a break from his past rhetoric about curtailing immigration, the Republican nominee declared that as president he would allow \"tremendous numbers\" of legal immigrants based on a merit system."
+   ],
+   [
+    "“So I hate to put a little pressure on you, but the fate of the republic rests on your shoulders,” he told the crowd gathered on a sports field at the University of North Carolina.",
+    "Assistant"
+   ],
+   [
+    "The new spending is fueled by Clinton’s large bank account.",
+    "The new spending is driven by Clinton's large budget."
+   ],
+   [
+    "What she’s saying and what she’s doing, it — actually, it’s unbelievable.",
+    "It seems that she is speaking in a way that is quite unusual or unconventional. It's hard to determine exactly what she means by \"what she’s doing\" without more context. However, based on the overall tone of her statement, it appears to be expressing surprise or"
+   ],
+   [
+    "$5,000 per person, the maximum allowed.",
+    "The corrected sentence should be: \"Do not rephrase.\""
+   ],
+   [
+    "In early October, the transition team used the same venue to meet with technology lobbyists, inviting representatives from Uber, the Motion Picture Association of America, the Consumer Technology Association and other groups.",
+    "The transition team met in early October at a venue where they were invited by representatives from various tech-related organizations including Uber, the Motion Picture Association of America, the Consumer Technology Association, and others."
+   ],
+   [
+    "The gathering was originally slated for Washington’s private Metropolitan Club on H Street a few blocks away.",
+    "The gathering was originally scheduled for Washington's Private Metropolitan Club on H Street a few blocks away."
+   ],
+   [
+    "Maybe the dress code was too stuffy.",
+    "I'm happy to help! What would you like me to do? Please provide more context or specify what type of correction you need."
+   ],
+   [
+    "They are at the national average in grade 4 and better than national average in grade 8.",
+    "The sentence you provided is grammatically correct and follows standard English syntax. Therefore, no changes are necessary to make it sound more natural or improved upon. The sentence states that something (likely a person's achievement) has been achieved at a national level of excellence, which is equivalent to saying \"the national"
+   ],
+   [
+    "By comparison, it cost $103.7 million to build the NoMa infill Metro station, which opened in 2004.",
+    "The original sentence was already correctly grammatically structured and spelled. There were no errors or corrections needed. Therefore, I do not need to make any changes to the sentence."
+   ]
+  ]
+ },
+ "rssMB": 2169
+}
