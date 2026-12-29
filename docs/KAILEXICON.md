@@ -16,7 +16,7 @@ never added together into a single "total entries" figure.
 | Word forms the spelling dictionaries accept, measured against SCOWL's full list | about 110,400 | Of SCOWL's 308,626 forms, sizes up to 95, all spellings |
 | Words ranked by commonness (orders spelling suggestions) | 90,817 | SCOWL levels 35–60 (lexicon 3.0.1; variant-tagged entries such as "was", "centre" and "license" are no longer dropped) |
 | Thesaurus entries (single-word look-ups) | 74,958 | WordNet 3.1 |
-| Extended vocabulary pack | 39,817 | Off by default (see below) |
+| Extended vocabulary pack | 39,117 | Off by default (see below) |
 | Subject packs | legal 73, medical 401, finance and business 47, technology 35, academic 766, building and electrical 156, nature 263, arts, music and sport 109 | Off by default (lexicon 3.1.0). Every count, measured from the shipped files: [KAILEXICON_COUNTS.md](KAILEXICON_COUNTS.md) |
 
 The KaiHub brief set a target of 500,000 entries. The sources allow it, but not without making
@@ -26,7 +26,7 @@ hide someone's typo. So KaiLexicon stops at size 70, and reports what it really 
 
 ## Extended vocabulary and the new packs (3.0)
 
-- **Extended vocabulary** holds 39,817 real but less common words from SCOWL size 70 that
+- **Extended vocabulary** holds 39,117 real but less common words from SCOWL size 70 that
   neither spelling dictionary knows ("bytecode", "frittata", "upslope", "wetsuit",
   "catheterisation"). They are lower-case words only, and none is one letter away from a common
   word. It is a 0.5 MB download (0.13 MB compressed).
