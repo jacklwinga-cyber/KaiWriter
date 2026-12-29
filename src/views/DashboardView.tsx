@@ -4,6 +4,7 @@ import {NativeUpdateSettings} from '../components/ui/NativeUpdates';
 import {AdvancedWritingSettings} from '../components/ui/AdvancedWritingSettings';
 import {DataFlowsPanel} from '../components/ui/DataFlowsPanel';
 import {EditOcrModal} from '../components/ui/EditOcrModal';
+import {ScanCentre} from '../components/ui/ScanCentre';
 import {ConvertDocumentModal} from '../components/ui/ConvertDocumentModal';
 import {FileSafetyDialog} from '../components/ui/FileSafetyDialog';
 import {FileSupport} from '../components/ui/FileSupport';
@@ -25,7 +26,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Plus, Search, Settings, User, Sparkles, Trash2, Pin, Lock, Pencil, LayoutGrid, FolderPlus, Folder, FolderOpen, Check,
   Briefcase, GraduationCap, Building2, Home, Clock, FilePlus,
-  CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, X, Presentation,
+  CalendarDays, Calculator, Shield, Usb, Megaphone, Palette, ClipboardList, ScanText, ScanLine, X, Presentation,
   PanelLeft,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -69,7 +70,7 @@ const PANEL_SIDES: Array<[PanelSide, string]> = [['left', 'Left'], ['right', 'Ri
 function readPanelSide(): PanelSide {
   try { const v = localStorage.getItem(PANEL_SIDE_KEY); return v === 'right' || v === 'top' || v === 'bottom' ? v : 'left'; } catch { return 'left'; }
 }
-type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present' | 'academy';
+type DashboardView = 'home' | 'new' | 'recents' | 'trash' | 'folder' | 'open' | 'calendar' | 'logo' | 'present' | 'academy' | 'scans';
 
 function getInitials(name?: string | null): string {
   if (!name?.trim()) return 'KW';
@@ -108,7 +109,7 @@ export function DashboardView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activePackId, setActivePackId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo','present','academy'].includes(v??'')?v as DashboardView:'home';});
+  const [activeView, setActiveView] = useState<DashboardView>(()=>{const v=new URLSearchParams(window.location.search).get('view');return ['open','calendar','new','recents','logo','present','academy','scans'].includes(v??'')?v as DashboardView:'home';});
   // ── Folder state ──
   const [folders, setFolders] = useState<StoredFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -444,6 +445,7 @@ export function DashboardView() {
   });
   const viewTitles: Record<DashboardView, { title: string; subtitle: string }> = {
     open: { title: 'Open a document', subtitle: 'Browse your Mac, removable drives or downloaded cloud files. Imported files open as a new KaiWriter document.' },
+    scans:{title:'Scans',subtitle:'Scan receipts, delivery notes, certificates and drawings with any camera, including your phone. Saved on this device and included in backups; nothing is uploaded.'},
     academy:{title:'KaiAcademy',subtitle:'Guides, courses and keyboard shortcuts for KaiWriter, on this device.'},
     present:{title:'KaiPresent',subtitle:'Presentations and slideshows, kept privately in this workspace on this device.'},
     logo:{title:'Brand Studio',subtitle:'Brand profiles, logos, designs and print-ready artwork, stored on this device.'},
@@ -503,6 +505,7 @@ export function DashboardView() {
             Recents
           </button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='present'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('present')} data-kw-help="kaipresent" title="KaiPresent: presentations and slideshows" aria-label="KaiPresent presentations"><Presentation size={22}/>KaiPresent</button>
+          <button type="button" className={`${styles.sidebarBtn} ${activeView==='scans'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('scans')} data-kw-help="scans" title="Scans: scan paperwork, keep scans and read them as text"><ScanLine size={22}/>Scans</button>
           <button type="button" className={`${styles.sidebarBtn} ${activeView==='academy'?styles.sidebarBtnActive:''}`} onClick={()=>setActiveView('academy')} data-kw-help="kaiacademy" title="KaiAcademy: learn KaiWriter step by step"><GraduationCap size={22}/>KaiAcademy</button>
           <button
             type="button"
@@ -715,6 +718,7 @@ export function DashboardView() {
           </p>
 
           {activeView==='calendar'&&<CalendarPanel key={getStorageOwner()}/>}
+          {activeView==='scans'&&<ScanCentre key={getStorageOwner()} startScanning={new URLSearchParams(window.location.search).get('scan')==='1'}/>}
           {activeView==='academy'&&<Suspense fallback={<p className="kw-muted" role="status">Opening KaiAcademy…</p>}><AcademyCentre key={getStorageOwner()}/></Suspense>}
           {activeView==='present'&&<Suspense fallback={<p className="kw-muted" role="status">Opening presentations…</p>}><PresentationsHome key={getStorageOwner()}/></Suspense>}
           {activeView==='logo'&&<Suspense fallback={<p className="kw-muted" role="status">Opening Brand Studio…</p>}><LogoStudio/></Suspense>}
