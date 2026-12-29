@@ -3901,3 +3901,41 @@ test('Thesaurus: the meaning that fits the sentence comes first ("We will bill y
   assert.match(await pane.innerText(), /noun/i, 'the noun meanings are still listed');
   await context.close();
 });
+
+test('Brand profile: people and social links point out a mistyped e-mail, phone or link instead of saving it mangled', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page.getByRole('tab', { name: 'Contacts & social', exact: true }).or(page.getByRole('button', { name: 'Contacts & social', exact: true })).first().click();
+  await page.getByRole('button', { name: 'Add person' }).click();
+  const notes = page.locator('.kw-brand-check');
+  const email = page.getByLabel('E-mail', { exact: true });
+  await email.fill('jo@hotmial.co.uk');
+  await page.getByLabel('Phone', { exact: true }).fill('07700 90012');
+  await notes.nth(1).waitFor();
+  await notes.filter({ hasText: 'e-mail' }).getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await email.inputValue(), 'jo@hotmail.co.uk');
+  await page.getByLabel('Phone', { exact: true }).fill('07700 900123');
+  assert.equal(await notes.count(), 0);
+
+  await page.getByRole('button', { name: 'Add link' }).click();
+  const link = page.getByLabel('Link', { exact: true });
+  await link.fill('http//:www.facebook.com/jlinteriors');
+  await link.blur();
+  const linkNote = notes.filter({ hasText: 'link' });
+  await linkNote.waitFor();
+  assert.match(await linkNote.innerText(), /http:\/\/www\.facebook\.com\/jlinteriors/);
+  await linkNote.getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await link.inputValue(), 'http://www.facebook.com/jlinteriors');
+  assert.equal(await notes.count(), 0);
+  // Something that is not a link says it won't be saved, rather than vanishing quietly.
+  await link.fill('my facebook page');
+  await link.blur();
+  await notes.filter({ hasText: 'won’t be saved' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
