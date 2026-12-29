@@ -8,6 +8,7 @@ import { toggleRibbon } from '../../layout/ribbonCollapse';
 import { $splitTable, $convertTableToText } from '../table/tableActions';
 import { currentTrackingInfo } from '../trackChanges';
 import { showEditorNotice } from '../editorNotice';
+import { FIX_ALL_COMMAND } from '../editorCommands';
 
 const TABLE_TRACKING = 'Tables can’t be split or converted while Track Changes is on. Turn it off on the Review tab first.';
 import { openHeaderFooter } from '../headerFooter/headerFooterEvents';
@@ -49,6 +50,9 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
   const cmd = <T,>(command: Parameters<LexicalEditor['dispatchCommand']>[0], payload?: T) => () => { editor.dispatchCommand(command, payload as never); };
   const upd = (fn: () => void) => () => editor.update(fn);
   return [
+    { label: 'Fix All', keywords: 'correct mistakes grammar spelling automatically one tap fix everything', run: cmd(FIX_ALL_COMMAND, 'all') },
+    { label: 'Fix Grammar', keywords: 'correct grammar mistakes automatically', run: cmd(FIX_ALL_COMMAND, 'grammar') },
+    { label: 'Fix Spelling', keywords: 'correct misspellings automatically', run: cmd(FIX_ALL_COMMAND, 'spelling') },
     { label: 'Bold', keywords: 'strong heavy', run: cmd(FORMAT_TEXT_COMMAND, 'bold') },
     { label: 'Italic', keywords: 'slanted emphasis', run: cmd(FORMAT_TEXT_COMMAND, 'italic') },
     { label: 'Underline', run: cmd(FORMAT_TEXT_COMMAND, 'underline') },

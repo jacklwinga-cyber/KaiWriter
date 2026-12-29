@@ -42,6 +42,7 @@ import {useEditorChrome} from '../contexts/useEditorChrome';
 import { CommentsSidebarPlugin } from '../components/editor/plugins/CommentsSidebarPlugin';
 import { WritingAssistSidebarPlugin } from '../components/editor/plugins/WritingAssistSidebarPlugin';
 import { OPEN_REWRITE_EVENT } from '../components/editor/plugins/rewriteEvents';
+import { OPEN_PROOFREAD_EVENT } from '../components/editor/editorCommands';
 import { BrandHeader } from '../components/editor/BrandHeader';
 import type { DocumentBranding } from '../lib/branding';
 import { getTemplateById, getTemplateContent } from '../data/templates';
@@ -369,6 +370,10 @@ function EditorLayout({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'F7' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       e.preventDefault();
+      open();
+    };
+    // Fix All's Review button opens the same pane on what it left.
+    const open = () => {
       setIsFocusMode(false);
       setWritingAssistTab('grammar');
       setWritingAssistAutoRun(true);
@@ -378,7 +383,8 @@ function EditorLayout({
       onTabChange('Review');
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(OPEN_PROOFREAD_EVENT, open);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(OPEN_PROOFREAD_EVENT, open); };
   }, [onTabChange, setIsFocusMode, setIsLeftSidebarOpen]);
   // Review ▸ Rewrite with AI (and Tell Me) open the side pane on its Rewrite tab.
   useEffect(() => {
@@ -393,6 +399,7 @@ function EditorLayout({
     window.addEventListener(OPEN_REWRITE_EVENT, open);
     return () => window.removeEventListener(OPEN_REWRITE_EVENT, open);
   }, [setIsFocusMode, setIsLeftSidebarOpen]);
+
 
   useEffect(() => {
     const updatePlaceholders = () => {
