@@ -51,6 +51,8 @@ generated key in the local process environment—not in a mobile app, browser bu
 | POST | /v1/predict | Ranked, locale-aware prefix completion; optional preceding words |
 | POST | /v1/next | Conservative curated next-word suggestions |
 | POST | /v1/autocorrect | Dictionary-confirmed typo edits and preview (no host text mutation) |
+| POST | /v1/correct | Sure fixes only, the same plan as KaiWriter's Fix All; returns corrected text, the fixes and what was held for review |
+| POST | /v1/language | Language of the text (en, fr, de, es, it, pt, nl) or "unclear" |
 
 All text endpoints have the same stable response contract: engine, language, findings,
 readability, tone; finding offsets and lengths are UTF-16. Input is a JSON object with
@@ -162,12 +164,66 @@ must verify the original document revision and obtain user confirmation before r
 No confidence percentage or neural model is claimed. The catalog quality audit is exposed
 in capabilities, without changing dictionary acceptance or the 270,529 count.
 
+### Text correction and language detection (Phase 11)
+
+    curl -s http://127.0.0.1:7172/v1/correct \
+      -H "Authorization: Bearer $KAIPROOFREAD_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"text":"We could of left earlier. The quote is £1,250.","fix":"all"}'
+
+`fix` is `all` (default), `grammar` or `spelling`. The response has `correctedText`, the
+`fixes` applied (offset, length, original, replacement, rule), `held` (findings left for
+review) and `heldReasons`. It uses the shared plan in `src/fixPlan.ts`, so the API and the
+Fix All button apply exactly the same rules: only rules measured with no false alarms on
+1,000 correct sentences and exact fixes on the practice set, and never a change touching
+numbers, amounts, dates, addresses, quotations or mid-sentence names
+(see [Fix All](KAIPROOFREAD_FIX_ALL.md)). The host app should still let the person undo.
+
+`/v1/language` takes `{"text": "..."}` and returns `language` (or null), `certainty`
+(`clear` or `unclear`), the word count and per-language scores. It counts very common
+words; under six words, or when two languages score close together, it abstains. It does
+not decide UK versus US English.
+
+### Execution modes
+
+Every response carries the header `x-kai-execution-mode`, and `/v1/capabilities` has
+`executionMode`. The modes in the brief and where each stands:
+
+| Mode | Status |
+|---|---|
+| `local-embedded`: the engine inside the app (KaiWriter's background worker) | **In use.** KaiWriter's checks never call this server |
+| `local-service`: this server on the same computer, loopback only, bearer key | **Implemented** (this document) |
+| `first-party-hosted`: Prowire.io's own servers | **Not built.** Needs owner approval and a budget; see below |
+| `external-provider`: Claude or OpenAI with the person's own key | **In use** only for Rewrite with AI and the AI tutor, each with consent and a preview; never as a silent fallback |
+
+### Measured workload (for hosting decisions)
+
+Measured on 2026-12-29 on a 4-core Linux cloud machine with `node server/start.mjs`,
+sequential requests, both dictionaries loaded:
+
+| Request | Time per request |
+|---|---|
+| /v1/proofread, one news sentence | 22 ms |
+| /v1/proofread, 352-word passage | 186 ms |
+| /v1/correct, 352-word passage | 172 ms |
+| CPU used | about 0.14 CPU-seconds per request on average |
+| Memory | about 190 MB resident |
+
+What that means for 11.4: 1,000 passage-sized checks use about 3 CPU-minutes. On the
+owner's Mac or inside the app that costs nothing extra. For a hosted service, multiply the
+measured CPU-seconds by the provider's own published price per vCPU-second, and add any
+minimum instance charge: an always-on instance can cost far more than the work itself at
+low volumes. No hosted service, region or budget has been chosen, and no prices are quoted
+here. The local server must not be exposed to a network; a hosted version needs the items
+in "Next milestones" item 6 first.
+
 ## Local safeguards
 
 - 20,000 UTF-16 text units; 128 KiB request body; at most 200 findings and 128 accepted words.
 - One local bearer key, compared by SHA-256 digests with constant-time comparison.
 - Per-process fixed-window allowance: 60 requests and 120,000 text units/minute.
   Only validated text/lexical requests count; health/capabilities do not.
+- Every response has `x-kai-execution-mode: local-service`.
 - 400 for malformed/invalid JSON, 401 for missing/invalid auth, 404 for unknown route or
   term, 405 for wrong method, 413 for size limits, 415 for non-JSON and 429 for quotas.
 - No document storage, analytics, provider calls or request text logging; no-store responses.

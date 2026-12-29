@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 362335,
-      "sha256": "0f103142d5ed787ef61b1351366321859d83c19e49c5ae3f381a11a1209f8e6a",
+      "bytes": 372515,
+      "sha256": "390cbd22cc40d68d0b16760188ca2591d0568cfe636173c524a1025071f5cb25",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -46,8 +46,10 @@
         "correctionGuard.ts": "b3eb6cf21310770efda1753df54424c4be49bf5335711ff1882a23c6f769d4f8",
         "dictionaryConnect.ts": "164715e74e00700e6635403aedf6354d34f5c8f5d9338c675924521042f2ad44",
         "englishVariants.ts": "f865e59dfef95eb83308be889c96fa94cd6a890ecb35d30d4ee3659634ea8afd",
+        "fixPlan.ts": "3f1c648e07cea6d6f62fa5b455aea4b2a3eaa43831efc8ddbf94204ed15d05fd",
         "grammar.ts": "99cac170e90db457cd6004bdb7042f9a22f4b5dcd944f7dac1c9c737c76b9a9e",
-        "index.ts": "258226eb7d1f955efccb8daf8223da7aac32b81a335fbf7d35052926b5cc9255",
+        "index.ts": "c67dfab0cf983d465f108bca6c97a8016704bbd18e5368bc9e986f95172b5920",
+        "languageDetect.ts": "5fdca6951d9a60ebfa083a8d759178976368a8cdeb42ca3e0775e5bc533d45f1",
         "lexicon.ts": "686c5f084613e32fe7afad4a49b867cb17be791dbdef6effe9fb2bb1025e6eef",
         "literalSpans.ts": "e5bed2cea5287c1fe66ac2fff7796c7c7c69654b6e4057741218f9cb5e2888ba",
         "professional.ts": "f2a27a8e2a51b3afd3ab12f54265c23025985ad88182cc3403e78b5aad7d8283",

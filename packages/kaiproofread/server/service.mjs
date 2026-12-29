@@ -5,12 +5,15 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
+import { previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
+/** Every response says where the work happened (Phase 11): this reference server is always local. */
+const EXECUTION_MODE = 'local-service';
+const FIX_MODES = new Set(['all', 'grammar', 'spelling']);
 const GROUPS = ['grammar', 'spelling', 'punctuation', 'clarity', 'tone'];
-const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
+const TEXT_ROUTES = new Set(['/v1/proofread', '/v1/autocorrect', '/v1/correct', '/v1/language', '/v1/readability', ...GROUPS.map(x => '/v1/' + x)]);
 const LEXICAL_ROUTES = new Set(['/v1/thesaurus', '/v1/definitions', '/v1/lexicon']);
 const CATALOG_ROUTES = new Set(['/v1/vocabulary', '/v1/predict', '/v1/next']);
 const PROFESSIONAL_ROUTES = new Set(['/v1/professional/lookup','/v1/professional/search','/v1/professional/analyse','/v1/professional/context']);
@@ -24,7 +27,7 @@ const validWord = w => typeof w === 'string' && /^[\p{L}][\p{L}'’-]{0,39}$/u.t
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 
 function validateText(body) {
-  if (!isObject(body) || Object.keys(body).some(k => !['text', 'language', 'tone', 'style', 'checks', 'limit', 'accepted'].includes(k))) fail(400, 'invalid_request');
+  if (!isObject(body) || Object.keys(body).some(k => !['text', 'language', 'tone', 'style', 'checks', 'limit', 'accepted', 'fix'].includes(k))) fail(400, 'invalid_request');
   if (typeof body.text !== 'string') fail(400, 'invalid_text');
   if (body.text.length > LIMITS.textUtf16) fail(413, 'text_too_large');
   if (owns(body, 'language') && (typeof body.language !== 'string' || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(body.language))) fail(400, 'invalid_language');
@@ -109,7 +112,7 @@ async function readJson(req) {
 
 function respond(res, status, value, extra = {}) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra });
+    'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-kai-execution-mode': EXECUTION_MODE, ...extra });
   res.end(JSON.stringify(value));
 }
 
@@ -139,7 +142,7 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       if (path === '/v1/capabilities') {
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
-          engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', externalProviders: false,
+          engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', executionMode: EXECUTION_MODE, externalProviders: false,
           dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, contextualIntelligence:{mode:'review-only-rules',maxPhraseWords:4,neural:false,completionConfigured:!!catalog}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup','/v1/context/analyse', ...(catalog ? [...CATALOG_ROUTES,'/v1/context/complete'] : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
@@ -237,6 +240,15 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       const variant = englishVariantFor(language);
       const dictionary = variant ? dictionaries[variant] : (/^en$/i.test(language) ? dictionaries['en-GB'] : undefined);
       const group = path.slice('/v1/'.length);
+      if (group === 'language') return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'common-word-statistics', ...detectLanguage(body.text) });
+      if (group === 'correct') {
+        const fix = body.fix ?? 'all';
+        if (!FIX_MODES.has(fix)) return respond(res, 400, { error: 'invalid_fix' });
+        const found = proofread(body.text, { language, dictionary, rank, limit: LIMITS.findings, accepted: body.accepted });
+        const plan = planFixes(body.text, found.findings, fix);
+        return respond(res, 200, { engine: found.engine, language: found.language, mode: 'sure-fixes-only', fix,
+          correctedText: applyPlan(body.text, plan.fixes), fixes: plan.fixes, held: plan.held, heldReasons: plan.reasons });
+      }
       if (group === 'autocorrect') {
         return respond(res,200,previewSafeCorrections(body.text,{language,dictionary,rank,
           checks:body.checks, tone:body.tone, style:body.style, limit:body.limit, accepted:body.accepted}));

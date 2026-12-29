@@ -27,6 +27,8 @@ export { clarityFindings, toneFindings, toneProfile, TONE_GOALS, matchCase } fro
 export { analyzeReadability, countSyllables } from './readability.js';
 export { englishVariantFor, findVariantSpellings } from './englishVariants.js';
 export { guardCorrection, factChanges, type GuardResult } from './correctionGuard.js';
+export { detectLanguage, type DetectedLanguage, type LanguageGuess } from './languageDetect.js';
+export { planFixes, applyPlan, isEligibleRule, type Fix, type FixPlan, type FixMode, type FixableFinding } from './fixPlan.js';
 
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
