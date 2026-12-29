@@ -2,11 +2,11 @@
   "clean": {
     "sentences": 1000,
     "words": 18576,
-    "correctionsPer1k": 8.34,
-    "falseAlarmsPer1k": 5.98,
-    "dialectPer1k": 2.37,
+    "correctionsPer1k": 5.92,
+    "falseAlarmsPer1k": 3.61,
+    "dialectPer1k": 2.31,
     "suggestionsPer1k": 7.81,
-    "sentencesWithCorrection": 0.137
+    "sentencesWithCorrection": 0.099
   },
   "typos": {
     "errors": 1248,
