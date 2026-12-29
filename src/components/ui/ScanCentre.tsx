@@ -149,7 +149,7 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
         </div>
       </div>
 
-      {camera && <CameraDialog mode="scan" replacing={false} onCancel={() => setCamera(null)} onInsert={(pictures) => { const kind = camera; setCamera(null); const p = pictures.map(({ src, width, height }) => ({ src, width, height })); void (kind === 'text' ? keepAsText(p) : keep(p)); }} />}
+      {camera && <CameraDialog mode="scan" replacing={false} showSize={false} saveLabel={camera === 'text' ? 'Read the text' : 'Save scan'} onCancel={() => setCamera(null)} onInsert={(pictures) => { const kind = camera; setCamera(null); const p = pictures.map(({ src, width, height }) => ({ src, width, height })); void (kind === 'text' ? keepAsText(p) : keep(p)); }} />}
       {ocrFile !== undefined && <EditOcrModal initialFile={ocrFile ?? undefined} autoStart={Boolean(ocrFile)} onClose={() => { setOcrFile(undefined); void refresh(); }} />}
     </section>
   );
