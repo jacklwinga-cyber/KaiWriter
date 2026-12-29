@@ -28,6 +28,7 @@ export function ThesaurusPlugin() {
   const [status, setStatus] = useState('');
   const [contextMatch, setContextMatch] = useState(false);
   const [senseEvidence, setSenseEvidence] = useState<string[]>([]);
+  const [usedAs, setUsedAs] = useState<{ pos: 'n' | 'v'; cue: string } | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const lookups = useRef(0);
   // The word at the caret, remembered as the person edits: by the time the pane opens, focus may
@@ -45,12 +46,13 @@ export function ThesaurusPlugin() {
     return true;
   }, COMMAND_PRIORITY_LOW), [editor]);
 
-  const search = useCallback((word: string, context = '', selectedPack: ProfessionalPackId | '' = '') => {
+  const search = useCallback((word: string, context = '', selectedPack: ProfessionalPackId | '' = '', at?: number) => {
     const id = ++lookups.current;
     setQuery(word);
     setSearchedTerm(word);
     setContextMatch(false);
     setSenseEvidence([]);
+    setUsedAs(null);
     setEntry(null);
     const options = {pack:selectedPack || undefined};
     const exact = lookupProfessional(word, options);
@@ -65,11 +67,12 @@ export function ThesaurusPlugin() {
     }
     if (!word.trim()) { setStatus('Type a word or professional phrase, or choose a pack to browse.'); return; }
     setStatus('Looking up…');
-    lookUpWithContext(word, context).then(({entry:found, contextMatch:matched, contextEvidence}) => {
+    lookUpWithContext(word, context, at).then(({entry:found, contextMatch:matched, contextEvidence, usedAs:as}) => {
       if (id !== lookups.current) return;
       setEntry(found);
       setContextMatch(matched);
       setSenseEvidence(contextEvidence ?? []);
+      setUsedAs(as ?? null);
       setStatus(found || terms.length ? '' : `No general or professional entries for “${word.trim()}”. Check local glossaries below.`);
     }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded with no connection. Save it for offline use below when you are next connected.'); });
   }, []);
@@ -83,7 +86,8 @@ export function ThesaurusPlugin() {
     });
     setTarget(picked);
     setPack('');
-    search(picked?.text ?? '', context);
+    // Where the word starts in the context text, so the word before it can say noun or verb.
+    search(picked?.text ?? '', context, '', picked && context ? Math.min(160, picked.start) : undefined);
   }, [open, request, editor, search]);
 
   if (!open) return null;
@@ -145,6 +149,7 @@ export function ThesaurusPlugin() {
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>
+            {i === 0 && usedAs && sense.pos === usedAs.pos && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Used here as a {usedAs.pos === 'v' ? 'verb' : 'noun'} (after “{usedAs.cue}”)</div>}
             {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match{senseEvidence.length > 0 ? ": " + senseEvidence.slice(0,4).join(', ') : ""}</div>}
             {list('Similar', sense.synonyms)}
             {list('Opposite', sense.antonyms)}

@@ -3883,3 +3883,21 @@ test('Postcode: a business card and a brand profile tidy a postcode typed in low
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Thesaurus: the meaning that fits the sentence comes first ("We will bill you" opens on the verb)', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const { page } = await openNewDocument(context, 'thesaurus-verb');
+  await editor(page).focus();
+  await page.keyboard.type('We will bill you next week.');
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 9; i += 1) await page.keyboard.press('ArrowRight'); // the caret inside "bill"
+  await page.waitForTimeout(300); // the editor picks up the caret a moment after the browser moves it
+  await page.keyboard.press('Shift+F7');
+  const pane = page.getByRole('complementary', { name: 'Thesaurus' });
+  await pane.getByText(/Used here as a verb/).waitFor({ timeout: 15_000 });
+  const first = await pane.locator('section').filter({ hasText: /Similar|Opposite|·/ }).first().innerText();
+  assert.match(first, /verb/i, 'the first meaning is a verb');
+  assert.match(first, /after “will”/, 'the pane says why');
+  assert.match(await pane.innerText(), /noun/i, 'the noun meanings are still listed');
+  await context.close();
+});

@@ -10,7 +10,7 @@
       "rulesFormat": 1
     },
     "kailexicon": {
-      "version": "3.1.0",
+      "version": "3.2.0",
       "source": "jacklwinga-cyber/KaiWriter scripts/lexicon",
       "rankedWords": 90817,
       "thesaurusEntries": 74958
@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 347872,
-      "sha256": "8dde1d5cb0a3fcd7cee82c42ba295734dfc1e4a77bd034e84b55c72d445aa9ed",
+      "bytes": 349587,
+      "sha256": "9eb4c70fcd993513a2ac0e63b6a63f8259dece1cef338b3f07bcfc46794f6639",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -54,7 +54,7 @@
         "professionalSeeds.ts": "fd7fe0d875ed3a895ab10689df79c87eee575cffa457993f10c0ac6849fe6cb5",
         "readability.ts": "b3213005a8652efcd1b34e4d03ce3c8668324d26ae71f3d7c8f9a3fecb635164",
         "rulesData.ts": "e3dad51cb058e4b4cf06b16f0c9847b0aec7f1d1603cb32c6d035b6ab7078e4b",
-        "semanticLexicon.ts": "4833a13dd7ced4720acd93d11d9fe19a693a5649a5d52aced6e1398017caae29",
+        "semanticLexicon.ts": "9464135e89a7c5a7612055759c7094affd09985315a830fbe3319ffc7d7d79b9",
         "sentence.ts": "24218bf4aeaba3f45f7cffbe388c06aaf6c30f70aea3e314b04cfc22a3787987",
         "spelling.ts": "3b33754296c1364ee1b787bf2226c85b73ab4d1638af91ab334748036b50b15b",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
@@ -81,63 +81,63 @@
       "kind": "subject-pack",
       "path": "/lexicon/packs/academic.json",
       "bytes": 10660,
-      "sha256": "ddc793225e7bb7673573efd9799a7413c418452ab002997d2f9dcb2afa7becc7"
+      "sha256": "806e1b5cd9f8bee4f8acc77be112061f7c446abe44590cfcbff97b5dd41f830b"
     },
     {
       "id": "subject-pack-arts",
       "kind": "subject-pack",
       "path": "/lexicon/packs/arts.json",
       "bytes": 1563,
-      "sha256": "1b9a91e1a3cad04ee416fcb8a59982f70b610cfde78e20a61138cbef75ca528f"
+      "sha256": "525d5d7cb43b35ffa0888ace47d3a7a5ffb8fee56fe8abc0c26be6be483afa5c"
     },
     {
       "id": "subject-pack-building",
       "kind": "subject-pack",
       "path": "/lexicon/packs/building.json",
       "bytes": 2145,
-      "sha256": "eee74462391b3730d5a88ef183244d56e25866f09e29c5ee7227427458041054"
+      "sha256": "58ac7b9beb532264e0da0f25926b9d8ac2b3093c072b4d3a73aa35555b40f42c"
     },
     {
       "id": "subject-pack-extended",
       "kind": "subject-pack",
       "path": "/lexicon/packs/extended.json",
       "bytes": 517566,
-      "sha256": "7e695900fec5083ea2502a365ce35a6ccb907633f2eb331cab55cff2efbc27ee"
+      "sha256": "3e25352122d889f1d96e77d7bfa761a7413c99ec72b3247f971436389c6b0e90"
     },
     {
       "id": "subject-pack-finance",
       "kind": "subject-pack",
       "path": "/lexicon/packs/finance.json",
       "bytes": 840,
-      "sha256": "1fc6f60345fff05f290976dc7cdc19774de4be282289f69874b0a7f5442b76df"
+      "sha256": "2fa1efa71421dfdeab5dce881030b97549541b390334604add5407b0b163a22d"
     },
     {
       "id": "subject-pack-legal",
       "kind": "subject-pack",
       "path": "/lexicon/packs/legal.json",
       "bytes": 1149,
-      "sha256": "96b98c531665d32a13331d360308fd0b3f89590e88aa43dc1c1f559eaed6bb29"
+      "sha256": "92b177f7c86e73ad80030c331e5eaae88a1d370d9746c54c01d2257f5b586660"
     },
     {
       "id": "subject-pack-medical",
       "kind": "subject-pack",
       "path": "/lexicon/packs/medical.json",
       "bytes": 5641,
-      "sha256": "9ffd0f25259a7316b57db4b573f12bf6f0a4dd58a2d044cdb002f4d9b0abdde1"
+      "sha256": "b9012476f1fbe2e7327b6c8c7f23c70cea10d634a8152fb233eaeb019252defd"
     },
     {
       "id": "subject-pack-nature",
       "kind": "subject-pack",
       "path": "/lexicon/packs/nature.json",
       "bytes": 3562,
-      "sha256": "2db17f456c6310a3d709006c1ed1281f4e69619a7fd620ea87b52e1728135d60"
+      "sha256": "f12a725d670c488ec078360c25b668eabc47be29a08b797943c01d2990546022"
     },
     {
       "id": "subject-pack-technology",
       "kind": "subject-pack",
       "path": "/lexicon/packs/technology.json",
       "bytes": 653,
-      "sha256": "7336859dc113fc2dd30bde86d43fca800132075307e6682f6d27b39f4981fbe3"
+      "sha256": "d9b7060017b951cb1ecfacb52a99350360cbff9412a2bde517cbaa24776030b0"
     },
     {
       "id": "kailexicon-catalog-index",
@@ -358,184 +358,184 @@
       "id": "thesaurus-a",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/a.json",
-      "bytes": 849266,
-      "sha256": "aa5f11a3a6a2af2ccab4aa11f17f6f115e39bcaa2eb625ecf0c38ece300349df",
+      "bytes": 857469,
+      "sha256": "16b5c38d82a275ad81c2e1fec521ace78d351da9f32a3286bb878263b86f77a5",
       "onDemand": true
     },
     {
       "id": "thesaurus-b",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/b.json",
-      "bytes": 677812,
-      "sha256": "bb88b309312a48c4703baf62fc2fbe531209453641855b03e8637a9b4e2180e7",
+      "bytes": 702367,
+      "sha256": "3bcfa72b033fff49f751cc315753135581ff222b0e9accd2dc29ed4e016ea5c4",
       "onDemand": true
     },
     {
       "id": "thesaurus-c",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/c.json",
-      "bytes": 1217427,
-      "sha256": "e9f7f5715b4b3047074e9fc17d68bb6e004012d31607eff9911108352743f84b",
+      "bytes": 1252849,
+      "sha256": "678108b3402a8b1aa5fa93fcb7bd051f7ac9f4f780e48c3d329b023044f12d44",
       "onDemand": true
     },
     {
       "id": "thesaurus-d",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/d.json",
-      "bytes": 694547,
-      "sha256": "401840ef32b946f1ab815ffda360d4ea5e7b5d0b31685022bd1cb3e5431b4de0",
+      "bytes": 712081,
+      "sha256": "9492b78ba3e7ed94ce8fcfa56f722781f416925575d785f669a447eb8a70a006",
       "onDemand": true
     },
     {
       "id": "thesaurus-e",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/e.json",
-      "bytes": 480382,
-      "sha256": "a11282822442fceaadf3a05bd600121b103d989283bbbfc5d88996abfabc4f70",
+      "bytes": 485593,
+      "sha256": "6cf85690917add9fa9c4cf487936b22ecbaea8b407a0112782fe61b71e301815",
       "onDemand": true
     },
     {
       "id": "thesaurus-f",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/f.json",
-      "bytes": 479723,
-      "sha256": "53f9b8b77cc72f4c2c6a4079ba55b9042b346f048f94298c88a6da6448d985d2",
+      "bytes": 503649,
+      "sha256": "ed89a2b2ded35f01b6fd7a6e63ced52280f05343206aabbff076dfc8d86884f1",
       "onDemand": true
     },
     {
       "id": "thesaurus-g",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/g.json",
-      "bytes": 389902,
-      "sha256": "7234b6c6827af9099e06386c74bb90f6196925097dc039a2b5b3ba7a00fd829d",
+      "bytes": 401034,
+      "sha256": "df415b02cdbb727780c7d4f9ff78878bfc3e88d91aa8b4d8c6050fb430bd7113",
       "onDemand": true
     },
     {
       "id": "thesaurus-h",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/h.json",
-      "bytes": 481901,
-      "sha256": "96b7954c63808b7784f3d794032bfcbc88d66660995b78e2a01d5e326df2a3e8",
+      "bytes": 491055,
+      "sha256": "1bf208fe6c927c400c1e1c118688b7a0b2c07837629bce0e86790850816eb41a",
       "onDemand": true
     },
     {
       "id": "thesaurus-i",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/i.json",
-      "bytes": 466462,
-      "sha256": "64fdd8fc5e702d4481106d41936ad787fc8138e054c69996901b3a38eaec7107",
+      "bytes": 470514,
+      "sha256": "8c5ef18f79e16e91ead4d1a37fda1779d503ba07270176ca04e33826facc2296",
       "onDemand": true
     },
     {
       "id": "thesaurus-j",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/j.json",
-      "bytes": 109022,
-      "sha256": "c1e4bb8d00a26e1628630e555e7eb3b5bea64ce5486f1b01acfc408d9cda709b",
+      "bytes": 112184,
+      "sha256": "29f034dbacec63866540b93745836829bd05f6bdba59bd5bcef93b509dc1f457",
       "onDemand": true
     },
     {
       "id": "thesaurus-k",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/k.json",
-      "bytes": 139052,
-      "sha256": "50947cff6bc923467c2787aa62f98b6c7c246d1a72bcfe93b21d89f5b5047511",
+      "bytes": 141324,
+      "sha256": "2075ddb44901c838033a9172d4952ad3ae960c4b653a6df14547b3a08514f4af",
       "onDemand": true
     },
     {
       "id": "thesaurus-l",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/l.json",
-      "bytes": 417155,
-      "sha256": "074301eb40406fc4b4cc2c7108830af63e749baad9e2d2895e1e7655839cdfe4",
+      "bytes": 431329,
+      "sha256": "a2914065f01f1274c520c02aa057f471ab3f77df1815b69932e59c4a878809ac",
       "onDemand": true
     },
     {
       "id": "thesaurus-m",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/m.json",
-      "bytes": 686375,
-      "sha256": "70e7acc6a8044d8548084d9cfb8999f3d3f4e0d977dc50972466924d353b1912",
+      "bytes": 699449,
+      "sha256": "f60256a6b2b99f1d7a0a8d56fcfff50b50aeb3f8c24ad1af5d64755e138b58de",
       "onDemand": true
     },
     {
       "id": "thesaurus-n",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/n.json",
-      "bytes": 285064,
-      "sha256": "bb8467856a3a4f58b15c45d153f0786ab4c2cd66d661495b1a6ba2194577133b",
+      "bytes": 290233,
+      "sha256": "a1ee05616e223c7a1b55475694978923cce4e6ddf44209e71cd9fa3c07a464b4",
       "onDemand": true
     },
     {
       "id": "thesaurus-o",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/o.json",
-      "bytes": 285309,
-      "sha256": "3bc07e4b8ce61345be66f7176e9ffe99c681e9f5c767dca895267d71b8b4fc90",
+      "bytes": 290205,
+      "sha256": "efc96f9bc18dde384d5f7addfcc3b50bf180299631429c635de5a9cc4eaaa367",
       "onDemand": true
     },
     {
       "id": "thesaurus-p",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/p.json",
-      "bytes": 998905,
-      "sha256": "34c5279ea8bdf48f920989ac9c1b54517c70bf69c5a315d9baf3408f42e67ee4",
+      "bytes": 1023697,
+      "sha256": "90e85d3b6a6a1cf134c3488798b6a55a1f5e61febacc0be04a8d55ca5869ce2e",
       "onDemand": true
     },
     {
       "id": "thesaurus-q",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/q.json",
-      "bytes": 58701,
-      "sha256": "b69ee0c606b224d474c1e3c9406631ebd7ddf7a181b2536e12e62a9d13a42e76",
+      "bytes": 60542,
+      "sha256": "f98505ed0662eb9cf7a3374f0f95eb60bffd8d8dc5145b190b5f86d4aed429e0",
       "onDemand": true
     },
     {
       "id": "thesaurus-r",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/r.json",
-      "bytes": 580510,
-      "sha256": "03eeb091218d062b8f3792fb1bbb1acca542266195fa5385d980c6f4aacef3ed",
+      "bytes": 604384,
+      "sha256": "5d7669892141e791976484243c5df382d3fe214401f8684cd67546739b353b94",
       "onDemand": true
     },
     {
       "id": "thesaurus-s",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/s.json",
-      "bytes": 1351513,
-      "sha256": "361bb49acd4fb496e7cd974046a41120980338bd76350914b4b847ccd7914904",
+      "bytes": 1410192,
+      "sha256": "79ede38d21eddb63be9e139cf1a8957e4b7632757a67226ec0421287e1bc994b",
       "onDemand": true
     },
     {
       "id": "thesaurus-t",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/t.json",
-      "bytes": 632008,
-      "sha256": "a78889c421ba54a023f05e01b3b3a3655cea0a81b37837f5ed9adbd8db86032f",
+      "bytes": 654548,
+      "sha256": "23b9fc26531bbb85bfeb637a6f28287cb831b7dac1b79a49e06d91bfa8fe1795",
       "onDemand": true
     },
     {
       "id": "thesaurus-u",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/u.json",
-      "bytes": 347854,
-      "sha256": "2133e2b760147127f8d8d37867d94fa4010841d7d7f8f3bcff035d56f3302f49",
+      "bytes": 350826,
+      "sha256": "4c5afc83c44345f9f5ea296ae001c75e5ccb2bb233446b4b16655096344b9ec2",
       "onDemand": true
     },
     {
       "id": "thesaurus-v",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/v.json",
-      "bytes": 197732,
-      "sha256": "e14537d56d35f1b6ee0b9b4d2f0e3c133e440ec7d8ae746e37df4421c202cf1b",
+      "bytes": 199650,
+      "sha256": "cdd04eaea314c014e2c339a8a2eb9a8db1cc68c27b0e2c982db3d40dc0d8905d",
       "onDemand": true
     },
     {
       "id": "thesaurus-w",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/w.json",
-      "bytes": 269011,
-      "sha256": "244f5abff8c21b999fa399f936f94ddbdd8db62e4e4a804c9acdb15aff4867fc",
+      "bytes": 278772,
+      "sha256": "538e41cb6b1f1e51c90acaaaf114548cbd61d92bec6b7ea762bdb186e3a191da",
       "onDemand": true
     },
     {
@@ -550,16 +550,16 @@
       "id": "thesaurus-y",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/y.json",
-      "bytes": 37080,
-      "sha256": "1e70138c3e698fab9b5e011212a0051e143d79402f2947641956462f3e183761",
+      "bytes": 38268,
+      "sha256": "33686cfb018032e953a7b27f47745a824ccd77f10ddcd1b07bfc41450866e64d",
       "onDemand": true
     },
     {
       "id": "thesaurus-z",
       "kind": "thesaurus",
       "path": "/lexicon/thesaurus/z.json",
-      "bytes": 36966,
-      "sha256": "8f143db5058db7f77df668720902a20d848b9019a76f999f9fe50383e0fc484f",
+      "bytes": 37180,
+      "sha256": "ac881322d704103ec16f58185243be03469447f9ecb917dc38f0f126d3c5d8f5",
       "onDemand": true
     },
     {

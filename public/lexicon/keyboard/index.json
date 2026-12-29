@@ -1,6 +1,6 @@
 {
   "format": "kailexicon-keyboard",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "words": {
     "path": "/lexicon/keyboard/words-en.txt",
     "layout": "one line per commonness level: \"<level>\\t<word> <word> …\"; lower levels are more common (SCOWL size levels, up to 60)"
@@ -55,39 +55,39 @@
   "files": {
     "/lexicon/packs/legal.json": {
       "bytes": 1149,
-      "sha256": "96b98c531665d32a13331d360308fd0b3f89590e88aa43dc1c1f559eaed6bb29"
+      "sha256": "92b177f7c86e73ad80030c331e5eaae88a1d370d9746c54c01d2257f5b586660"
     },
     "/lexicon/packs/medical.json": {
       "bytes": 5641,
-      "sha256": "9ffd0f25259a7316b57db4b573f12bf6f0a4dd58a2d044cdb002f4d9b0abdde1"
+      "sha256": "b9012476f1fbe2e7327b6c8c7f23c70cea10d634a8152fb233eaeb019252defd"
     },
     "/lexicon/packs/finance.json": {
       "bytes": 840,
-      "sha256": "1fc6f60345fff05f290976dc7cdc19774de4be282289f69874b0a7f5442b76df"
+      "sha256": "2fa1efa71421dfdeab5dce881030b97549541b390334604add5407b0b163a22d"
     },
     "/lexicon/packs/technology.json": {
       "bytes": 653,
-      "sha256": "7336859dc113fc2dd30bde86d43fca800132075307e6682f6d27b39f4981fbe3"
+      "sha256": "d9b7060017b951cb1ecfacb52a99350360cbff9412a2bde517cbaa24776030b0"
     },
     "/lexicon/packs/academic.json": {
       "bytes": 10660,
-      "sha256": "ddc793225e7bb7673573efd9799a7413c418452ab002997d2f9dcb2afa7becc7"
+      "sha256": "806e1b5cd9f8bee4f8acc77be112061f7c446abe44590cfcbff97b5dd41f830b"
     },
     "/lexicon/packs/building.json": {
       "bytes": 2145,
-      "sha256": "eee74462391b3730d5a88ef183244d56e25866f09e29c5ee7227427458041054"
+      "sha256": "58ac7b9beb532264e0da0f25926b9d8ac2b3093c072b4d3a73aa35555b40f42c"
     },
     "/lexicon/packs/nature.json": {
       "bytes": 3562,
-      "sha256": "2db17f456c6310a3d709006c1ed1281f4e69619a7fd620ea87b52e1728135d60"
+      "sha256": "f12a725d670c488ec078360c25b668eabc47be29a08b797943c01d2990546022"
     },
     "/lexicon/packs/arts.json": {
       "bytes": 1563,
-      "sha256": "1b9a91e1a3cad04ee416fcb8a59982f70b610cfde78e20a61138cbef75ca528f"
+      "sha256": "525d5d7cb43b35ffa0888ace47d3a7a5ffb8fee56fe8abc0c26be6be483afa5c"
     },
     "/lexicon/packs/extended.json": {
       "bytes": 517566,
-      "sha256": "7e695900fec5083ea2502a365ce35a6ccb907633f2eb331cab55cff2efbc27ee"
+      "sha256": "3e25352122d889f1d96e77d7bfa761a7413c99ec72b3247f971436389c6b0e90"
     },
     "/lexicon/keyboard/words-en.txt": {
       "bytes": 856733,
