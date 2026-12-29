@@ -2402,6 +2402,40 @@ test('KaiPresent arranging: distribute three shapes evenly, align them, group th
   await context.close();
 });
 
+test('A WebP logo in document branding reaches Word as a picture Word can show, with the name beside it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const errors = [];
+  const { page: doc } = await openNewDocument(context, 'WebP logo letter');
+  doc.on('pageerror', (e) => errors.push(e.message));
+  await toEnd(doc); await doc.keyboard.type('Dear Ms Okafor, please find our quote attached.');
+  // A real WebP made by the browser itself.
+  const webp = await doc.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, 240, 60); g.fillStyle = '#fff'; g.fillRect(10, 10, 40, 40); return c.toDataURL('image/webp'); });
+  assert.match(webp, /^data:image\/webp;base64,/, 'this browser can make WebP');
+  await doc.getByRole('button', { name: 'Layout', exact: true }).first().click();
+  await doc.getByRole('button', { name: 'Document branding' }).click();
+  const dialog = doc.getByRole('dialog', { name: 'Document branding' });
+  await dialog.getByPlaceholder('Acme Corp').fill('Okafor Electrical');
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'logo.webp', mimeType: 'image/webp', buffer: Buffer.from(webp.split(',')[1], 'base64') });
+  await dialog.getByAltText('Logo preview').waitFor();
+  assert.equal(await dialog.getByRole('checkbox', { name: /logo already shows the company name/ }).isChecked(), false);
+  await dialog.getByRole('button', { name: 'Save branding' }).click();
+  await doc.getByText('Okafor Electrical').first().waitFor();
+  await waitSaved(doc);
+  await doc.getByRole('button', { name: 'File', exact: true }).first().click();
+  const download = doc.waitForEvent('download');
+  await doc.locator('[aria-label="File actions"]').getByRole('button', { name: 'Export Word (.docx)…', exact: true }).click();
+  const zip = await JSZip.loadAsync(readFileSync(await (await download).path()));
+  const media = Object.keys(zip.files).filter((n) => n.startsWith('word/media/') && !zip.files[n].dir);
+  assert.equal(media.length, 1, `one logo picture: ${media}`);
+  assert.match(media[0], /\.png$/, 'the WebP logo was converted to PNG for Word');
+  const head = await zip.file(media[0]).async('uint8array');
+  assert.deepEqual(Array.from(head.slice(0, 4)), [0x89, 0x50, 0x4e, 0x47], 'the picture really is a PNG');
+  const headers = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
+  assert.ok(headers.some((h) => /<w:t[^>]*>[^<]*Okafor Electrical/.test(h)), 'the name is printed beside the logo');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Brand Studio to a letter: a logo and brand profile fill in a document’s branding, Word keeps the logo’s shape, and the backup brings the brand, logo and designs back on an empty device', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
@@ -2443,8 +2477,11 @@ test('Brand Studio to a letter: a logo and brand profile fill in a document’s 
   await preview.waitFor();
   const shape = await preview.evaluate((i) => i.naturalWidth / i.naturalHeight);
   assert.ok(shape > 3, `the wide logo, not a square: ${shape}`);
+  // The wide logo spells the name, so it is not printed again beside it (the owner's duplicate-name report).
+  assert.equal(await dialog.getByRole('checkbox', { name: /logo already shows the company name/ }).isChecked(), true);
   await dialog.getByRole('button', { name: 'Save branding' }).click();
-  await doc.getByText('Harbour Joinery Ltd').first().waitFor();
+  await doc.getByAltText('Harbour Joinery Ltd').first().waitFor();
+  assert.equal(await doc.locator('[class*="brandCompany"]').count(), 0, 'the name is not printed beside a logo that shows it');
   await waitSaved(doc);
 
   // Word keeps the logo's own proportions in the header.
@@ -2456,7 +2493,8 @@ test('Brand Studio to a letter: a logo and brand profile fill in a document’s 
   const zip = await JSZip.loadAsync(wordFile);
   const headers = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
   const header = headers.find((h) => h.includes('Harbour Joinery Ltd'));
-  assert.ok(header, 'the company name is in the Word header');
+  assert.ok(header, 'the company name is in the Word header (as the logo’s description)');
+  assert.ok(!/<w:t[^>]*>[^<]*Harbour Joinery Ltd/.test(header), 'the name is not printed again beside the logo in Word');
   const ext = header.match(/<wp:extent cx="(\d+)" cy="(\d+)"/);
   assert.ok(ext, 'the logo is in the Word header');
   const ratio = Number(ext[1]) / Number(ext[2]);

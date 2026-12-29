@@ -752,6 +752,7 @@ export function BrandSettingsModal({
   const [headerText, setHeaderText] = useState(branding.headerText ?? '');
   const [primaryColor, setPrimaryColor] = useState(branding.primaryColor ?? DEFAULT_BRAND_COLOR);
   const [logoDataUrl, setLogoDataUrl] = useState(branding.logoDataUrl ?? '');
+  const [logoIncludesName, setLogoIncludesName] = useState(Boolean(branding.logoIncludesName));
   const [profiles, setProfiles] = useState<BrandProfile[] | null>(null);
   const [profileNote, setProfileNote] = useState('');
   useEffect(() => {
@@ -764,8 +765,10 @@ export function BrandSettingsModal({
     const p = profiles?.find((x) => x.id === id);
     if (!p) return;
     setProfileNote(`Reading ${p.name}…`);
-    const logo = await import('../../lib/brand/documentLogo').then((m) => m.profileLogoPng(p)).catch(() => null);
-    const b = documentBrandingFromProfile(p, logo ?? undefined);
+    const found = await import('../../lib/brand/documentLogo').then((m) => m.profileDocumentLogo(p)).catch(() => null);
+    const logo = found?.url ?? null;
+    const b = documentBrandingFromProfile(p, logo ?? undefined, found?.includesName);
+    setLogoIncludesName(Boolean(b.logoIncludesName));
     setCompanyName(b.companyName ?? ''); setHeaderText(b.headerText ?? '');
     if (b.primaryColor) setPrimaryColor(b.primaryColor);
     setLogoDataUrl(b.logoDataUrl ?? '');
@@ -790,7 +793,7 @@ export function BrandSettingsModal({
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setLogoDataUrl(String(reader.result));
+    reader.onload = () => { setLogoDataUrl(String(reader.result)); setLogoIncludesName(false); };
     reader.readAsDataURL(file);
   };
 
@@ -800,6 +803,7 @@ export function BrandSettingsModal({
       headerText: headerText.trim() || undefined,
       primaryColor: primaryColor || DEFAULT_BRAND_COLOR,
       logoDataUrl: logoDataUrl || undefined,
+      ...(logoDataUrl && logoIncludesName ? { logoIncludesName: true } : {}),
     });
     onClose();
   };
@@ -849,7 +853,11 @@ export function BrandSettingsModal({
               {logoDataUrl && (
                 <div style={{ marginBottom: '12px' }}>
                   <img src={logoDataUrl} alt="Logo preview" style={{ maxHeight: '48px', maxWidth: '160px' }} />
-                  <button type="button" onClick={() => setLogoDataUrl('')} style={{ display: 'block', marginTop: '6px', fontSize: '0.8rem', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>Remove logo</button>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', marginTop: '6px' }}>
+                    <input type="checkbox" checked={logoIncludesName} onChange={(e) => setLogoIncludesName(e.target.checked)} />
+                    The logo already shows the company name (don't print it twice)
+                  </label>
+                  <button type="button" onClick={() => { setLogoDataUrl(''); setLogoIncludesName(false); }} style={{ display: 'block', marginTop: '6px', fontSize: '0.8rem', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>Remove logo</button>
                 </div>
               )}
 

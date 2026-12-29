@@ -14,7 +14,7 @@ import { buildThreads } from './commentThreads';
 import { parseTabs } from './paragraphFormat';
 import { mathmlToOmml } from './equations';
 import type { DocumentBranding } from './branding';
-import { hasBranding } from './branding';
+import { brandNameToShow, hasBranding } from './branding';
 import { captionWrapped, finishReferences, headingWrapped, referenceRuns, wordBookmarkName, startReferenceExport, tocParagraphs, type RefNode, type ReferenceExport } from './docxReferences';
 import { listLevels, type SavedList } from '../components/editor/lists/listStyles';
 import { docxStyles, parseSavedStyles } from './documentStyles';
@@ -456,28 +456,57 @@ function hexColor(color?: string): string | undefined {
   return color.replace('#', '').toUpperCase();
 }
 
-function buildBrandingHeader(branding: DocumentBranding): Header {
+/**
+ * The picture type Word should be told for a header logo, from the data itself. Word cannot show
+ * WebP or SVG, so those are converted to PNG before export (see `wordReadyLogo`); anything else
+ * that is not PNG, JPEG or GIF is left out rather than written as a broken picture.
+ */
+export function logoPictureType(dataUrl: string): 'png' | 'jpg' | 'gif' | null {
+  const m = /^data:image\/(png|jpe?g|gif);base64,/i.exec(dataUrl);
+  if (!m) return null;
+  const t = m[1].toLowerCase();
+  return t === 'png' ? 'png' : t === 'gif' ? 'gif' : 'jpg';
+}
+
+/** A WebP or SVG logo redrawn as PNG in the browser, so Word shows it; other logos unchanged. */
+async function wordReadyLogo(branding: DocumentBranding): Promise<DocumentBranding> {
+  const src = branding.logoDataUrl;
+  if (!src || logoPictureType(src) || !/^data:image\/(webp|svg\+xml)[;,]/i.test(src) || typeof Image === 'undefined' || typeof document === 'undefined') return branding;
+  try {
+    const image = new Image(); image.src = src; await image.decode();
+    const w = image.naturalWidth || 600, h = image.naturalHeight || 200;
+    const scale = Math.min(1, 900 / w);
+    const canvas = document.createElement('canvas'); canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+    const context = canvas.getContext('2d'); if (!context) return branding;
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return { ...branding, logoDataUrl: canvas.toDataURL('image/png') };
+  } catch { return branding; }
+}
+
+export function buildBrandingHeader(branding: DocumentBranding): Header {
   const runs: (TextRun | ImageRun)[] = [];
-  if (branding.logoDataUrl) {
+  const logoType = branding.logoDataUrl ? logoPictureType(branding.logoDataUrl) : null;
+  if (branding.logoDataUrl && logoType) {
     try {
-      const isPng = branding.logoDataUrl.includes('image/png');
       const data = dataUrlToUint8Array(branding.logoDataUrl);
       runs.push(
         new ImageRun({
-          type: isPng ? 'png' : 'jpg',
+          type: logoType,
           data,
           // Keeps the logo's own shape: a wide logo stays wide, a square one square.
           transformation: fitLogo(imageSize(data)),
+          ...(branding.logoIncludesName && branding.companyName ? { altText: { title: branding.companyName, description: branding.companyName, name: 'Logo' } } : {}),
         }),
       );
     } catch {
       // skip invalid logo data
     }
   }
-  if (branding.companyName) {
+  const name = logoType ? brandNameToShow(branding) : branding.companyName?.trim() ?? '';
+  if (name) {
     runs.push(
       new TextRun({
-        text: branding.logoDataUrl ? `  ${branding.companyName}` : branding.companyName,
+        text: runs.length ? `  ${name}` : name,
         bold: true,
         size: 28,
         color: hexColor(branding.primaryColor),
@@ -585,6 +614,7 @@ function sectionOptions(l:SectionLayout,start:'nextPage'|'continuous'|undefined,
    children:children.length?children:[new Paragraph('')]};
 }
 export async function lexicalToDocxBlob(editorStateJson: unknown, title='Document', branding?:DocumentBranding|null, layout:PageLayout=DEFAULT_PAGE_LAYOUT, extras:{comments?:DocumentComment[]}={}):Promise<Blob> {
+ if(branding)branding=await wordReadyLogo(branding);
  const root=(editorStateJson as {root?:SerializedNode}).root;
  exportComments=prepareComments(root,extras.comments??[]);
  const refs=new Set<string>();const collect=(n:SerializedNode)=>{if(n.$?.generatedReference?.endsWith('-ref'))refs.add(n.$.generatedReference.replace(/-ref$/,''));for(const c of n.children??[])collect(c);};if(root)collect(root);
