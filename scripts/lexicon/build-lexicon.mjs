@@ -32,7 +32,7 @@ import { parseScowlLine } from './scowl.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 if (!args.scowl || !args.wordnet || !args.extended) { console.error('Usage: build-lexicon.mjs --scowl <scowl-pre.txt> --wordnet <dict dir> --extended <wl70.txt>'); process.exit(1); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const LEXICON_VERSION = '3.0.1';
+const LEXICON_VERSION = '3.1.0';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const outputs = {};
 const write = (rel, text) => { const file = path.join(ROOT, rel); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); outputs[rel] = { bytes: Buffer.byteLength(text), sha256: sha(text) }; };
@@ -161,10 +161,10 @@ const nearCommon = (w) => {
 };
 void oneEditAway;
 const PACKS = {
-  legal: { name: 'Legal', topics: ['law', 'jurisprudence', 'criminal law', 'civil law', 'legal profession'] },
+  legal: { name: 'Legal', topics: ['law', 'jurisprudence', 'criminal law', 'civil law', 'legal profession'], extra: 'scripts/lexicon/legal-words.txt' },
   medical: { name: 'Medical', topics: ['medicine', 'medical specialty', 'surgery', 'pathology', 'pharmacology', 'anatomy', 'physiology', 'immunology', 'psychiatry', 'dentistry'] },
-  finance: { name: 'Finance and business', topics: ['finance', 'banking', 'accounting', 'economics', 'commerce', 'business', 'securities industry', 'insurance'] },
-  technology: { name: 'Technology', topics: ['computer science', 'computing', 'computer', 'electronics', 'telecommunication', 'engineering'] },
+  finance: { name: 'Finance and business', topics: ['finance', 'banking', 'accounting', 'economics', 'commerce', 'business', 'securities industry', 'insurance'], extra: 'scripts/lexicon/business-words.txt' },
+  technology: { name: 'Technology', topics: ['computer science', 'computing', 'computer', 'electronics', 'telecommunication', 'engineering'], extra: 'scripts/lexicon/technology-words.txt' },
   academic: { name: 'Academic and science', topics: ['science', 'statistics', 'mathematics', 'linguistics', 'biology', 'chemistry', 'physics', 'philosophy', 'genetics', 'psychology'] },
   building: { name: 'Building and electrical', topics: ['architecture', 'construction', 'electricity', 'masonry', 'carpentry', 'furniture', 'engineering'], extra: 'scripts/lexicon/trade-words.txt' },
   nature: { name: 'Nature and earth sciences', topics: ['botany', 'zoology', 'geology', 'astronomy', 'meteorology', 'ecology', 'farming'] },
@@ -250,7 +250,7 @@ const manifest = {
     scowl: { what: 'SCOWL / ESDB (en-wl/wordlist)', licence: 'MIT-like, notice in public/licenses/SCOWL.txt', inputSha256: sha(readFileSync(args.scowl)), maxLevel: MAX_LEVEL },
     wordnet: { what: 'Princeton WordNet 3.1 (npm wordnet-db 3.1.14)', licence: 'WordNet licence, notice in public/licenses/WordNet.txt' },
     extended: { what: 'SCOWL / ESDB word-list, size 70, spellings A,B,Z, variant level 2', licence: 'MIT-like, notice in public/licenses/SCOWL.txt', inputSha256: sha(readFileSync(args.extended)), lowerCaseWordsConsidered: extendedConsidered },
-    trade: { what: 'scripts/lexicon/trade-words.txt, written for KaiWriter', licence: 'CC0' },
+    trade: { what: 'scripts/lexicon/trade-words.txt, business-words.txt, legal-words.txt and technology-words.txt, written for KaiWriter', licence: 'CC0' },
   },
   // Counted separately and never added together: one word can be in several of these.
   counts: { rankedWords: level.size, thesaurusEntries: entries, packs: packCounts, spellingDictionaryStems: { 'en-GB': dicStems('en-GB'), 'en-US': dicStems('en-US') } },

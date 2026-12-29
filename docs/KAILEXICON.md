@@ -1,4 +1,4 @@
-# KaiLexicon (version 3.0.0)
+# KaiLexicon (version 3.1.0)
 
 KaiLexicon is the word data behind KaiWriter's offline writing help. It is built by one script
 from permissively licensed sources and committed to the repository, so building the app needs
@@ -17,7 +17,7 @@ never added together into a single "total entries" figure.
 | Words ranked by commonness (orders spelling suggestions) | 90,817 | SCOWL levels 35–60 (lexicon 3.0.1; variant-tagged entries such as "was", "centre" and "license" are no longer dropped) |
 | Thesaurus entries (single-word look-ups) | 74,958 | WordNet 3.1 |
 | Extended vocabulary pack | 39,817 | Off by default (see below) |
-| Subject packs | legal 74, medical 406, finance 24, technology 30, academic 781, building and electrical 107, nature 264, arts, music and sport 115 | Off by default |
+| Subject packs | legal 73, medical 401, finance and business 47, technology 35, academic 766, building and electrical 156, nature 263, arts, music and sport 109 | Off by default (lexicon 3.1.0). Every count, measured from the shipped files: [KAILEXICON_COUNTS.md](KAILEXICON_COUNTS.md) |
 
 The KaiHub brief set a target of 500,000 entries. The sources allow it, but not without making
 checking worse. SCOWL's largest lists hold about 309,000 forms. Above size 70 they are mostly
@@ -373,3 +373,65 @@ no commercial publisher API is enabled in 1.9.
 The portable 1.8 professional pack remains byte-for-byte unchanged. The native
 Dictionary Connect port is a separate milestone gated by KaiKeys 1.8 compilation
 and device review.
+
+## Phase 6 (lexicon 3.1.0): honest counts, more trade and business words, British usage
+
+**Counts.** `node scripts/lexicon/count-vocabulary.mjs` measures every kind of vocabulary from
+the files the app loads and writes [KAILEXICON_COUNTS.md](KAILEXICON_COUNTS.md); a test fails if
+that page goes out of date. Headwords, accepted forms, inflections, discovery-only words,
+definitions, senses, synonyms, antonyms, pack words, reference terms and phrase patterns are
+each on their own line and are never added together. The honest headline: the British checker
+accepts about 107,000 of the 270,529 forms KaiLexicon knows; the rest are discovery-only.
+
+**The 500,000 ambition.** Reaching it with *accepted* words would mean accepting rare and
+archaic forms that hide real typos (the 3.0 measurements show each larger list lets more typos
+through). It is more honest to grow the parts that help writers (meanings, trade terms,
+phrases) and report each count separately, as above.
+
+**Trade and business words.** New word lists written for KaiWriter (CC0):
+`scripts/lexicon/trade-words.txt` grew from 156 to 233 candidate words (plumbing, heating,
+electrical, roofing, joinery, plastering, groundworks), and `business-words.txt`,
+`legal-words.txt` and `technology-words.txt` are new. The build keeps a word only if neither
+spelling dictionary knows it and it is not one letter from a common word, which would hide a
+typo. So "unvented" (one letter from "unvested") and "screeding" ("screening") stay out on
+purpose. Acronyms (RCD, EICR, HMRC) are not listed: the checker already skips capitals. Brand
+names (Megaflo, Velux) are not listed either. Packs stay off by default, so other writers'
+checking is unchanged; the spelling card still offers the right pack when it sees one of its
+words. Result: Building and electrical 106 → 156 words, Finance and business 24 → 47,
+Technology 30 → 35. Rebuilding from the sources reproduces every other file exactly (only the
+build date and version change).
+
+**British usage that depends on meaning.** In UK English the noun is "licence" and "practice",
+the verb "license" and "practise"; a length is a "metre" (a "meter" measures something); a plan
+or broadcast is a "programme" (software is a "program"). These are now checked, in UK English
+only, and only where the sentence settles the meaning ("your driving license", "we will licence
+the software", "good practise", "4 meters wide", "the maintenance program"). They are left alone
+where it could go either way ("the gas meter", "a computer program", "I went to practice").
+In US English the UK forms become the US ones. -ize and -ise are never changed: both are correct
+in UK spelling. Each correction is a suggestion with its reason; nothing changes by itself, and
+the document's chosen language decides which way the check goes.
+Tests: `packages/kaiproofread/test/britishUsage.test.ts` (12 mistakes, 9 correct sentences,
+10 that must be left alone, plus capitals, US English and -ize).
+
+### Resources evaluated (6.2)
+
+| Resource | Licence | Status |
+| --- | --- | --- |
+| SCOWL / English Speller Database | MIT-like, notice kept | In use: commonness, the rarer-words list, the extended pack |
+| Hunspell en-GB and en-US dictionaries | Their own notices in `src/vendor/dictionaries/*/license` | In use: the spelling checker |
+| Princeton WordNet 3.1 | WordNet licence, notice kept | In use: thesaurus, definitions, subject packs |
+| Open English WordNet | CC BY 4.0 | Allowed with attribution and newer than WordNet 3.1; not yet integrated. Belongs with the thesaurus work (Phase 7) |
+| Word frequency | — | KaiLexicon ranks by SCOWL size level. No corpus frequency list with clear redistribution rights has been added |
+| codespell misspelling list | GPL-2 | Used only to measure suggestions (Phase 5); nothing from it is shipped |
+| Commercial dictionaries (Oxford, Merriam-Webster and so on) | Proprietary | Not used. They need a written licence; the app only links to their sites |
+| Public-domain dictionaries (for example Webster's 1913) | Public domain | Not used: their definitions and spellings are too dated for everyday writing |
+
+### Not done in this phase
+
+- No new definitions, usage examples or antonyms were written: they come from WordNet, and
+  inventing them would not be verifiable. A newer source (Open English WordNet) is the honest
+  route.
+- The trade lists are a curated start, not a complete trade vocabulary. Words one letter from a
+  common word can only be accepted by a person's own dictionary.
+- Healthcare and education packs were not added: most of their everyday terms are acronyms
+  (GP, SENCO, GCSE) the checker already skips, or are already in the dictionaries.

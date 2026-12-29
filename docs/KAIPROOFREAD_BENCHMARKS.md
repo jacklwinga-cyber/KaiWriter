@@ -22,8 +22,8 @@ Everything reported in this set is a false alarm or optional advice. By kind: cl
 
 Most frequent false corrections:
 
-- 134 × spelling: Possible spelling error. Choose a replacement or add this wo
-- 21 × spelling: UK spelling. In US English this is spelled differently.
+- 132 × spelling: Possible spelling error. Choose a replacement or add this wo
+- 23 × spelling: UK spelling. In US English this is spelled differently.
 
 Words the dictionary does not know (mostly names and foreign words): tumour (5), defence (3), colours (2), civilisations (2), programme (2), litre (2), Saqib (1), Fallon (1), Knightley's (1), Siri (1), travellers (1), Reddit (1), Cuaron (1), analysing (1), behaviour (1).
 
@@ -137,9 +137,9 @@ Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 75 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 336 ms (74,147 words a second) |
-| Checking one 360-word passage | 11.7 ms |
+| Building the dictionary (once per worker) | 80 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 337 ms (73,887 words a second) |
+| Checking one 360-word passage | 12.7 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

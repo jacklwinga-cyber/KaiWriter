@@ -106,7 +106,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     if (variant && on('spelling')) {
       for (const m of findVariantSpellings(text, variant)) {
         take({ rule: 'variant-spelling', kind: 'spelling', offset: m.offset, length: m.original.length, original: m.original, suggestions: [m.replacement],
-          message: variant === 'en-GB' ? 'US spelling. In UK English this is spelled differently.' : 'UK spelling. In US English this is spelled differently.' });
+          message: m.message ?? (variant === 'en-GB' ? 'US spelling. In UK English this is spelled differently.' : 'UK spelling. In US English this is spelled differently.') });
       }
     }
     if (on('clarity')) for (const f of clarityFindings(text, { style: options.style, language })) take({ ...f, rule: f.kind });

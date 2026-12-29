@@ -1,0 +1,9 @@
+# Information technology and engineering words for the KaiLexicon Technology pack.
+# Written for KaiWriter (CC0). One word a line; the build keeps only words neither spelling
+# dictionary knows and that are not one letter away from a common word.
+cybersecurity
+decrypted
+deployable
+failover
+tolerancing
+uptime
