@@ -4203,3 +4203,41 @@ test('Ask Kai word help: spelling, British spelling and meanings are answered on
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiHub flagship workflow with KaiInvoice’s own file: the same quotation opens as a proposal and as slides, both with exactly KaiInvoice’s figures', async () => {
+  // Made by KaiInvoice's "Send to KaiPresent" code (KaiInvoice#34). Invented demonstration data only.
+  const file = 'src/lib/__tests__/fixtures/Estimate-DEMO-Q-117.kaiquote.json';
+  const FIGURES = ['£400.00', '£245.10', '£200.00', '£845.10', '£169.02', '£80.00', '£934.12', '£280.24'];
+  const money = (t) => [...t.matchAll(/£[\d,]+\.\d\d/g)].map((m) => m[0]);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const sent = []; page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(BASE).origin) sent.push(r.url()); });
+  // A proposal in KaiWriter.
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+  await chooser.setFiles(file);
+  await page.waitForURL(/\/doc\//, { timeout: 30000 });
+  await editor(page).getByText('Proposal: Consumer unit replacement and EICR (demo)').waitFor();
+  const proposal = await editor(page).innerText();
+  for (const fig of FIGURES) assert.ok(proposal.includes(fig), `proposal shows ${fig}`);
+  for (const m of money(proposal)) assert.ok(FIGURES.includes(m), `no amount of KaiWriter’s own: ${m}`);
+  assert.match(proposal, /CIS deduction at 20%/);
+  assert.match(proposal, /These figures come exactly from estimate DEMO-Q-117 in KaiInvoice/);
+  // Slides in KaiPresent, from the same file.
+  await page.goto(`${BASE}/app?view=present`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'From KaiHub apps' }).click();
+  await page.getByLabel('Open a KaiInvoice quotation file').setInputFiles(file);
+  await page.getByLabel('Review the plan').getByText('Planned from KaiInvoice estimate DEMO-Q-117', { exact: false }).waitFor();
+  await page.getByRole('button', { name: /^Make \d+ slides$/ }).click();
+  await page.waitForURL(/\/present\//);
+  await page.locator('.kw-kp-item').first().waitFor();
+  const n = await page.locator('.kw-kp-item').count();
+  let all = '';
+  for (let i = 0; i < n; i++) { await page.locator('.kw-kp-pick').nth(i).click(); all += (await page.locator('.kw-ds-canvas-wrap svg').first().textContent()) ?? ''; }
+  for (const fig of ['£845.10', '£169.02', '£934.12']) assert.ok(all.includes(fig), `slides show ${fig}`);
+  for (const m of money(all)) assert.ok(FIGURES.includes(m), `no slide amount of KaiPresent’s own: ${m}`);
+  assert.deepEqual(sent, [], 'nothing left the device');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
