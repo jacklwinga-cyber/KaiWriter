@@ -33,7 +33,7 @@
     },
     {
       "id": "building",
-      "count": 156,
+      "count": 234,
       "path": "/lexicon/packs/building.json"
     },
     {
@@ -74,8 +74,8 @@
       "sha256": "806e1b5cd9f8bee4f8acc77be112061f7c446abe44590cfcbff97b5dd41f830b"
     },
     "/lexicon/packs/building.json": {
-      "bytes": 2145,
-      "sha256": "58ac7b9beb532264e0da0f25926b9d8ac2b3093c072b4d3a73aa35555b40f42c"
+      "bytes": 3024,
+      "sha256": "16c8b4cf07bca269114074c5bf2fdd23a75b158a5458bfeee7cb9caabffb468b"
     },
     "/lexicon/packs/nature.json": {
       "bytes": 3562,

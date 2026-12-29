@@ -17,7 +17,7 @@ never added together into a single "total entries" figure.
 | Words ranked by commonness (orders spelling suggestions) | 90,817 | SCOWL levels 35–60 (lexicon 3.0.1; variant-tagged entries such as "was", "centre" and "license" are no longer dropped) |
 | Thesaurus entries (single-word look-ups) | 74,958 | WordNet 3.1 |
 | Extended vocabulary pack | 39,117 | Off by default (see below) |
-| Subject packs | legal 73, medical 401, finance and business 47, technology 35, academic 766, building and electrical 156, nature 263, arts, music and sport 109 | Off by default (lexicon 3.1.0). Every count, measured from the shipped files: [KAILEXICON_COUNTS.md](KAILEXICON_COUNTS.md) |
+| Subject packs | legal 73, medical 401, finance and business 47, technology 35, academic 766, building and electrical 234, nature 263, arts, music and sport 109 | Off by default (lexicon 3.1.0). Every count, measured from the shipped files: [KAILEXICON_COUNTS.md](KAILEXICON_COUNTS.md) |
 
 The KaiHub brief set a target of 500,000 entries. The sources allow it, but not without making
 checking worse. SCOWL's largest lists hold about 309,000 forms. Above size 70 they are mostly
@@ -400,6 +400,16 @@ checking is unchanged; the spelling card still offers the right pack when it see
 words. Result: Building and electrical 106 → 156 words, Finance and business 24 → 47,
 Technology 30 → 35. Rebuilding from the sources reproduces every other file exactly (only the
 build date and version change).
+
+**Trade words checked by hand (December 2026).** Many everyday UK site words were still marked
+as mistakes with the pack on, because each is one letter from a common word: "dwang" and
+"twang", "coving" and "coming", "screeding" and "screening", "unvented" and "unvested". Words
+in `trade-words.txt` that start with `!` have been checked by hand: the common word they are
+near is not a likely slip for them, so the build keeps them. Left out on purpose: "contactor"
+(it would hide a mistyped "contractor"), "unfused" ("unused") and brand names. Result: Building
+and electrical 156 → 234 words. Of 396 site words tested, 125 were marked without the pack, and
+7 with it, all of them left out on purpose. The 1,248 real typos in web writing are caught
+exactly as before with the pack on (815 either way). Tests: `src/lib/__tests__/buildingPack.test.ts`.
 
 **British usage that depends on meaning.** In UK English the noun is "licence" and "practice",
 the verb "license" and "practise"; a length is a "metre" (a "meter" measures something); a plan
