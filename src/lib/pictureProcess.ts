@@ -3,7 +3,7 @@
  * and turning a camera shot into a photo or a scanned page ready to insert.
  */
 import { cleanScan, trimBorders, type Pixels } from './documentScan';
-import { blackAndWhite, findPageCorners, flattenPage, pageSize, rotatePixels, type PageFound, type Quad } from './pageCorners';
+import { blackAndWhite, findPageCorners, sharpenCorners, flattenPage, pageSize, rotatePixels, type PageFound, type Quad } from './pageCorners';
 import { framePixels, isFullFrame, type CropFrame } from '../components/editor/nodes/imageCrop';
 import { MAX_PHOTO_EDGE } from './imageImport';
 
@@ -93,7 +93,10 @@ export function smallCopy(source: Source, edge = 480): Pixels {
 
 /** Finds the page's four corners in a camera shot (null = none found; place them by hand). */
 export function detectCorners(source: Source): PageFound | null {
-  return findPageCorners(sample(source, undefined, 480));
+  const found = findPageCorners(sample(source, undefined, 480));
+  if (!found) return null;
+  // Then snap the edges exactly in a bigger copy, so no desk shows along them.
+  return { ...found, quad: sharpenCorners(sample(source, undefined, 1400), found.quad) };
 }
 
 /** How a scanned page is finished, like a phone scanner app's filters. */
