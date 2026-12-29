@@ -1,0 +1,31 @@
+# Business, accounting, project and marketing words for the KaiLexicon Finance and business pack.
+# Written for KaiWriter (CC0). One word a line; the build keeps only words neither spelling
+# dictionary knows and that are not one letter away from a common word.
+capex
+cashflow
+cashflows
+copywriting
+descoped
+helpdesk
+helpdesks
+offboarding
+onboarding
+opex
+payables
+rebrand
+rebranded
+rebranding
+rebrands
+rescoped
+retentions
+roadmap
+roadmaps
+subledger
+timeboxed
+upsell
+upselling
+upsold
+workstream
+workstreams
+writedown
+writedowns

@@ -16,8 +16,11 @@ describe('englishVariants', () => {
   it('flags UK spellings in US English', () => {
     expect(findVariantSpellings('The theatre programme was colourful.', 'en-US').map((m) => m.replacement)).toEqual([
       'theater',
-      'colorful', // "programme" is left alone: it depends on meaning
+      'program', // in US English "programme" is only ever the UK spelling (Phase 6.5)
+      'colorful',
     ]);
+    // ...but a name keeps its own spelling.
+    expect(findVariantSpellings('She works for the World Food Programme.', 'en-US')).toEqual([]);
   });
 
   it('gives positions that match the text', () => {

@@ -2,7 +2,7 @@
   "format": "kaihub-language-manifest",
   "version": 1,
   "release": "1.0.0",
-  "built": "2026-12-24",
+  "built": "2026-12-29",
   "components": {
     "kaiproofread": {
       "version": "2.1.0",
@@ -10,7 +10,7 @@
       "rulesFormat": 1
     },
     "kailexicon": {
-      "version": "3.0.1",
+      "version": "3.1.0",
       "source": "jacklwinga-cyber/KaiWriter scripts/lexicon",
       "rankedWords": 90817,
       "thesaurusEntries": 74958
@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 342991,
-      "sha256": "28b4fa57d56936b8ba4961922108d948aa25ffc5d0979e03ccf401da3438ab2e",
+      "bytes": 347872,
+      "sha256": "8dde1d5cb0a3fcd7cee82c42ba295734dfc1e4a77bd034e84b55c72d445aa9ed",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -44,9 +44,9 @@
         "contextPrediction.ts": "e944340bf4fe491f8ea4ba1515e467d64ab6135c688b2c4baab0d850d7c404a5",
         "contextualGrammar.ts": "3942519c66bfffd0e340d865e5349acf3d2015aec9817153cb941e5fcb39c0a4",
         "dictionaryConnect.ts": "164715e74e00700e6635403aedf6354d34f5c8f5d9338c675924521042f2ad44",
-        "englishVariants.ts": "8b9f2a949dc4c5b7dc75e4a53470d33daa20a9c5b2a1356130c6eef85ce7e453",
+        "englishVariants.ts": "f865e59dfef95eb83308be889c96fa94cd6a890ecb35d30d4ee3659634ea8afd",
         "grammar.ts": "99cac170e90db457cd6004bdb7042f9a22f4b5dcd944f7dac1c9c737c76b9a9e",
-        "index.ts": "52fb37469cf67d5f86f0697a6d23bb1360d6b5ff88ddbac3ad9e09e896650ca4",
+        "index.ts": "e517bb990bf7a3880cfdca04b7cab10d5d68bf32fa8d24795a50823080291b39",
         "lexicon.ts": "686c5f084613e32fe7afad4a49b867cb17be791dbdef6effe9fb2bb1025e6eef",
         "literalSpans.ts": "e5bed2cea5287c1fe66ac2fff7796c7c7c69654b6e4057741218f9cb5e2888ba",
         "professional.ts": "f2a27a8e2a51b3afd3ab12f54265c23025985ad88182cc3403e78b5aad7d8283",
@@ -81,63 +81,63 @@
       "kind": "subject-pack",
       "path": "/lexicon/packs/academic.json",
       "bytes": 10660,
-      "sha256": "0dfe1b2010b0b3d8dee8e6392816e7dd4bb514b5da0f4e2ae48ff2471b0860cc"
+      "sha256": "ddc793225e7bb7673573efd9799a7413c418452ab002997d2f9dcb2afa7becc7"
     },
     {
       "id": "subject-pack-arts",
       "kind": "subject-pack",
       "path": "/lexicon/packs/arts.json",
       "bytes": 1563,
-      "sha256": "ff8b757f0fcab13ca8aaacfee9e5e3e3b837d0ad2a92ce171dc73f0f695c078c"
+      "sha256": "1b9a91e1a3cad04ee416fcb8a59982f70b610cfde78e20a61138cbef75ca528f"
     },
     {
       "id": "subject-pack-building",
       "kind": "subject-pack",
       "path": "/lexicon/packs/building.json",
-      "bytes": 1529,
-      "sha256": "d4ca39c1ff1065c734f85c9b8631caf01312fbc83c6f334cbae8418dbe74cde8"
+      "bytes": 2145,
+      "sha256": "eee74462391b3730d5a88ef183244d56e25866f09e29c5ee7227427458041054"
     },
     {
       "id": "subject-pack-extended",
       "kind": "subject-pack",
       "path": "/lexicon/packs/extended.json",
       "bytes": 517566,
-      "sha256": "f12775699750dacdd1c493331e6500bbb9133e3bb03181d6f25c5a1e28c55a62"
+      "sha256": "7e695900fec5083ea2502a365ce35a6ccb907633f2eb331cab55cff2efbc27ee"
     },
     {
       "id": "subject-pack-finance",
       "kind": "subject-pack",
       "path": "/lexicon/packs/finance.json",
-      "bytes": 550,
-      "sha256": "de2cfe42658a19d3f80a6f696a2105de183f683966f37feec371386047f547e8"
+      "bytes": 840,
+      "sha256": "1fc6f60345fff05f290976dc7cdc19774de4be282289f69874b0a7f5442b76df"
     },
     {
       "id": "subject-pack-legal",
       "kind": "subject-pack",
       "path": "/lexicon/packs/legal.json",
-      "bytes": 1132,
-      "sha256": "b3f756752f428f2af9f85f24097d78773cb9b0b2bee042f36c207b555c229012"
+      "bytes": 1149,
+      "sha256": "96b98c531665d32a13331d360308fd0b3f89590e88aa43dc1c1f559eaed6bb29"
     },
     {
       "id": "subject-pack-medical",
       "kind": "subject-pack",
       "path": "/lexicon/packs/medical.json",
       "bytes": 5641,
-      "sha256": "a9b92ac828ba1bfafbd28480f9e79e1f27575bc28cd9d9404c7bdb8645bed5eb"
+      "sha256": "9ffd0f25259a7316b57db4b573f12bf6f0a4dd58a2d044cdb002f4d9b0abdde1"
     },
     {
       "id": "subject-pack-nature",
       "kind": "subject-pack",
       "path": "/lexicon/packs/nature.json",
       "bytes": 3562,
-      "sha256": "0d74f60902e3a410ff87102797461713eaa0d132196a573e6d5ef1e1bd49e7a9"
+      "sha256": "2db17f456c6310a3d709006c1ed1281f4e69619a7fd620ea87b52e1728135d60"
     },
     {
       "id": "subject-pack-technology",
       "kind": "subject-pack",
       "path": "/lexicon/packs/technology.json",
-      "bytes": 574,
-      "sha256": "4d6b30f3ba26a2e810942ada2f74c45ff313b6e06836f3f1e5e550a9c6b9d527"
+      "bytes": 653,
+      "sha256": "7336859dc113fc2dd30bde86d43fca800132075307e6682f6d27b39f4981fbe3"
     },
     {
       "id": "kailexicon-catalog-index",

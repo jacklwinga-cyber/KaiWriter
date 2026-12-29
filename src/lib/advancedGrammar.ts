@@ -27,7 +27,7 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
  for(const pack of ctx?.addons??activeDictionaryAddons(language))for(const preferred of pack.replacements){const escaped=preferred.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const pattern=new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`,'giu');for(const m of text.matchAll(pattern))add(m.index!+m[1].length,m[2],[preferred.to],`${pack.name}: ${preferred.message}`,'style');}
  // UK or US spelling, to match the proofing language ("color" in a UK document).
  const variant=englishVariantFor(language);
- if(variant&&p.grammar)for(const m of findVariantSpellings(text,variant))add(m.offset,m.original,[m.replacement],variant==='en-GB'?'US spelling. In UK English this is spelled differently.':'UK spelling. In US English this is spelled differently.','spelling','variant-spelling');
+ if(variant&&p.grammar)for(const m of findVariantSpellings(text,variant))add(m.offset,m.original,[m.replacement],m.message??(variant==='en-GB'?'US spelling. In UK English this is spelled differently.':'UK spelling. In US English this is spelled differently.'),'spelling','variant-spelling');
  // The fuller offline English rules (precise: they rarely flag correct writing).
  if(language.startsWith('en')){
   const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;
