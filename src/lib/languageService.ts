@@ -4,7 +4,7 @@
  * of the worker, so later checks skip the ~0.1 s build.
  */
 import nspell from 'nspell';
-import { spellingFindings, splitIntoChunks, editDistance, nearWords, documentConsistencyFindings, maskNonProse, isProseRange, type SpellDictionary } from '../../packages/kaiproofread/src/index';
+import { spellingFindings, splitIntoChunks, editDistance, missingSpace, nearWords, documentConsistencyFindings, maskNonProse, isProseRange, type SpellDictionary } from '../../packages/kaiproofread/src/index';
 import { ADDRESS_RULES, offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
 import type { SpellingMatch } from './spellingEngine';
@@ -53,11 +53,20 @@ async function withRareWords(base: SpellDictionary, variant: Variant): Promise<S
       const found = base.suggest(w);
       // Hunspell finds one-letter slips well but misses some two-letter ones ("matierals" →
       // only "laterals"; "maintainance" → nothing). Then look through the common words too.
-      if (found.some((s) => editDistance(w, s) <= 1)) return found;
-      // A short capitalised word the dictionary cannot place is usually a name ("Shen", "Roma").
-      if (/^\p{Lu}/u.test(w) && w.length < 7) return found;
-      const near = nearWords(w, common, isWord);
-      return [...new Set([...found, ...near.map((n) => caseOf(w, n))])];
+      if (/^\p{Lu}/u.test(w)) {
+        // Capitalised words are often names: their candidates stay exactly as the name checks
+        // were tuned with. A short one the dictionary cannot place is usually a name ("Shen").
+        if (found.some((s) => editDistance(w, s) <= 1) || w.length < 7) return found;
+        return [...new Set([...found, ...nearWords(w, common, isWord).map((n) => caseOf(w, n))])];
+      }
+      // An ordinary word: a one-letter match need not be the word meant ("rewieved" has
+      // "relieved" one letter away, but "reviewed" was meant), so the common words are searched
+      // too, three letters deep for long words ("accidenlty" → "accidentally"). Ranking then
+      // puts the likeliest first.
+      const joined = missingSpace(w);
+      if (w.length < 5 && found.some((s) => editDistance(w, s) <= 1)) return [...new Set([...found, ...joined])];
+      const near = nearWords(w, common, isWord, 6, w.length >= 8 ? 3 : 2);
+      return [...new Set([...found, ...near, ...joined])];
     },
   };
 }
