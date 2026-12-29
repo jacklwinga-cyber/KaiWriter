@@ -3,6 +3,17 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.2 (29 December 2026): offline spelling ranking follow-up
+- Reorder close, already-generated spelling alternatives when a unique candidate fits an
+  authored phrase context. Names, contractions, punctuation boundaries and automatic fixes
+  retain their previous safeguards.
+- Review & Proofread now learns from successful explicit spelling choices and shares the
+  same local correction memory used by live spelling cards. Learning remains optional.
+- Add regression gates for non-word first-choice accuracy, detection and top-four coverage.
+
+## 2.1.1
+- Reduce false alarms on capitalised names. See docs/KAIPROOFREAD_SCORECARD.md.
+
 ## 2.1.0 (29 December 2026): one engine
 - Brings the separate 1.3–2.0 releases (local API, KaiLexicon catalogue, semantic and
   professional lexicons, Dictionary Connect, autocorrect previews, contextual prediction and

@@ -6,6 +6,7 @@
  */
 import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
+import { phraseContextFollowers } from './contextPrediction.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -200,6 +201,25 @@ export function rankSuggestions(word: string, suggestions: string[], rank?: (w: 
   keyed.sort(byLetterCount || !everyday ? (a, b) => a.d - b.d || a.a - b.a || a.m - b.m || a.f - b.f || a.r - b.r || a.i - b.i
     : (a, b) => a.w - b.w || a.d - b.d || a.a - b.a || a.m - b.m || a.f - b.f || a.r - b.r || a.i - b.i);
   return keyed.map((k) => k.s);
+}
+
+/**
+ * Break a close spelling tie with an explicit, locally authored phrase continuation.
+ * Never invent a candidate, cross a punctuation/newline boundary, or alter the name checks.
+ * This runs per occurrence, after the context-independent candidate cache is consulted.
+ */
+export function rankInPhrase(word: string, suggestions: string[], before: string): string[] {
+  if (!/^[a-z]{3,40}$/.test(word) || suggestions.length < 2) return suggestions;
+  if (!/^[a-z]+$/.test(suggestions[0])) return suggestions; // preserve contractions, splits and names
+  const prefix = /(?:^|[^\p{L}\p{N}'’-])([a-z]+(?:['-][a-z]+)*(?:[ \t]+[a-z]+(?:['-][a-z]+)*){1,3})[ \t]+$/iu.exec(before)?.[1];
+  if (!prefix) return suggestions;
+  const { candidates } = phraseContextFollowers(prefix.replace(/[ \t]+/g, ' '));
+  const matches = suggestions.filter(s => /^[a-z]+$/.test(s) && candidates.includes(s));
+  // An ambiguous phrase is not evidence for one correction over another.
+  if (matches.length !== 1 || matches[0] === suggestions[0]) return suggestions;
+  const preferred = matches[0];
+  if (editDistance(word, preferred) > 2 || typingDistance(word, preferred) > typingDistance(word, suggestions[0]) + 0.25) return suggestions;
+  return [preferred, ...suggestions.filter(s => s !== preferred)];
 }
 
 /**
@@ -438,7 +458,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
       if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank, (w) => dictionary.correct(w))) continue;
     }
-    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: raw.slice(0, per).map((s) => caseLike(plain, s)),
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: rankInPhrase(plain, raw, prose.slice(Math.max(0, at - 120), at)).slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }

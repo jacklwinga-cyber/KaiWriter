@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { typingDistance, rankSuggestions, missingSpace } from '../src/spelling.js';
+import { typingDistance, rankSuggestions, missingSpace, rankInPhrase, spellingFindings } from '../src/spelling.js';
+import { planFixes } from '../src/fixPlan.js';
 
 describe('typingDistance: how people really mistype', () => {
   it('counts a missed or doubled letter, a swapped pair and a neighbouring key as small slips', () => {
@@ -39,5 +40,29 @@ describe('missingSpace', () => {
     expect(missingSpace('eachother')).toEqual(['each other']);
     expect(missingSpace('delayis')).toEqual([]);
     expect(missingSpace('welcome')).toEqual([]);
+  });
+});
+
+// Authored examples, separate from the frozen benchmark data.
+
+describe('close spelling ties with local phrase context', () => {
+  const options = ['data', 'date'];
+  it('uses a clear professional phrase, without crossing punctuation or guessing new words', () => {
+    expect(rankInPhrase('dat', options, 'Please confirm the ')).toEqual(['date', 'data']);
+    expect(rankInPhrase('dat', options, 'Please confirm the. ')).toEqual(options);
+    expect(rankInPhrase('dat', options, 'Please confirm the\n')).toEqual(options);
+    expect(rankInPhrase('dat', ['data', 'day'], 'Please confirm the ')).toEqual(['data', 'day']);
+    expect(rankInPhrase('Dat', options, 'Please confirm the ')).toEqual(options);
+    expect(rankInPhrase('dat', ['data', 'details'], 'Please confirm the ')).toEqual(['data', 'details']);
+    expect(rankInPhrase('dat', ['data', 'date', 'details'], 'Please confirm the ')).toEqual(['data', 'date', 'details']);
+  });
+  it('ranks each occurrence independently and does not promote a guess to Fix All', () => {
+    const text = 'The dat is missing. Please confirm the dat tomorrow.';
+    const dictionary = { correct: (w: string) => w !== 'dat', suggest: () => [...options] };
+    const issues = spellingFindings(text, dictionary, { rank: () => 35 });
+    expect(issues.map(i => i.original)).toEqual(['dat', 'dat']);
+    expect(issues[1].suggestions[0]).toBe('date');
+    expect(issues[0].suggestions).toEqual(rankSuggestions('dat', options, () => 35));
+    expect(planFixes(text, issues, 'all').fixes).toEqual([]);
   });
 });

@@ -133,13 +133,13 @@ optional clarity suggestions, not corrections, because they are often deliberate
 
 ## Speed
 
-Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
+INTEL(R) XEON(R) PLATINUM 8573C (9 cores), Node v24.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 73 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 334 ms (74,532 words a second) |
-| Checking one 360-word passage | 11.9 ms |
+| Building the dictionary (once per worker) | 146 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 464 ms (53,705 words a second) |
+| Checking one 360-word passage | 16 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

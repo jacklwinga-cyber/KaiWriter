@@ -155,6 +155,10 @@ describe('KaiProofread benchmarks', () => {
       if (baseFalse !== undefined) expect(clean.falseAlarmsPer1k).toBeLessThanOrEqual(baseFalse + 0.5);
       expect(typos.recall).toBeGreaterThanOrEqual(base.typos.recall - 0.02);
       expect(typos.top1).toBeGreaterThanOrEqual(base.typos.top1 - 0.02);
+      // Spelling ranking is a separate release gate: overall typo averages must not hide regressions.
+      expect(typos.nonwordTop1).toBeGreaterThanOrEqual(base.typos.nonwordTop1);
+      expect(typos.nonwordRecall).toBeGreaterThanOrEqual(base.typos.nonwordRecall);
+      expect(typos.top4).toBeGreaterThanOrEqual(base.typos.top4);
       expect(grammar.recall).toBeGreaterThanOrEqual(base.grammar.recall - 0.02);
       expect(grammar.correctedTwinsFlagged).toBeLessThanOrEqual(base.grammar.correctedTwinsFlagged);
       const baseMeaning = (base as unknown as { meaning?: Meaning }).meaning;

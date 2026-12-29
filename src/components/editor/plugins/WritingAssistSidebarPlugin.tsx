@@ -1,3 +1,4 @@
+import { loadCorrectionMemory, rememberChoice, withRememberedFirst, forgetKept } from '../../../lib/correctionMemory';
 import {rebaseWritingIssues} from '../../../lib/rebaseWritingIssues';
 import {premiumConnected} from '../../../lib/languageToolPremium';
 import {WritingTools} from './WritingTools';
@@ -50,6 +51,12 @@ export function WritingAssistSidebarPlugin({
   const [tab, setTab] = useState<AssistTab>(initialTab);
   const [scope, setScope] = useState<CheckScope>('document');
   const [issues, setIssues] = useState<WritingIssue[]>([]);
+  const [memory, setMemory] = useState(loadCorrectionMemory);
+  useEffect(() => {
+    const refresh = () => setMemory(loadCorrectionMemory());
+    window.addEventListener('kaiwriter-correction-memory-changed', refresh);
+    return () => window.removeEventListener('kaiwriter-correction-memory-changed', refresh);
+  }, []);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +152,7 @@ export function WritingAssistSidebarPlugin({
     if (!applyPlainTextEditInEditor(editor, issue.offset, issue.length, replacement)) {
       setError('Could not safely apply this change. Edit it manually.'); return;
     }
+    if (issue.kind === 'spelling') rememberChoice(issue.original, replacement);
     const latest=getPlainTextFromEditor(editor);checkedText.current=latest;
     setIssues(current=>rebaseWritingIssues(current,issue,replacement,latest));
     setError(null);setNotice('Change applied. Remaining suggestions are ready; Undo restores the change.');
@@ -282,11 +290,11 @@ export function WritingAssistSidebarPlugin({
         {visibleIssues.map((issue) => (
           <IssueCard
             key={issue.id}
-            issue={issue}
+            issue={issue.kind === 'spelling' ? { ...issue, suggestions: withRememberedFirst(issue.original, issue.suggestions, memory) } : issue}
             onFocus={() => handleFocus(issue)}
             onApply={(suggestion) => handleApply(issue, suggestion)}
             onDismiss={() => handleDismiss(issue.id)}
-            onAddWord={issue.kind==='spelling'?()=>{try{const prefs=loadWritingPreferences();saveWritingPreferences({...prefs,words:[...prefs.words,issue.original]});handleDismiss(issue.id);setError('Word added to your personal dictionary.');}catch{setError('Could not save your dictionary.');}}:undefined}
+            onAddWord={issue.kind==='spelling'?()=>{try{const prefs=loadWritingPreferences();saveWritingPreferences({...prefs,words:[...prefs.words,issue.original]});forgetKept(issue.original);handleDismiss(issue.id);setError('Word added to your personal dictionary.');}catch{setError('Could not save your dictionary.');}}:undefined}
           />
         ))}
       </div>

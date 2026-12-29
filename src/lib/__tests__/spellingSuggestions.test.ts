@@ -29,6 +29,17 @@ describe('spelling suggestions', () => {
     expect(rankSuggestions('Shen', ['Shed', 'Sheen'])).toEqual(['Shed', 'Sheen']); // names keep the dictionary order
   });
 
+  it('uses local phrase evidence for real ambiguous dictionary suggestions', async () => {
+    const plain = await spell('daty. heerng.');
+    const contextual = await spell('Please confirm the daty. I look forward to heerng from you.');
+    expect(plain.daty[0]).not.toBe('date');
+    expect(contextual.daty[0]).toBe('date');
+    expect(plain.heerng[0]).not.toBe('hearing');
+    expect(contextual.heerng[0]).toBe('hearing');
+    // No context from the preceding sentence may influence the ranking.
+    expect((await spell('Please confirm the. daty.')).daty).toEqual(plain.daty);
+  }, 60000);
+
   it('nearWords finds common words within two edits and checks each one', () => {
     const byLength = new Map([[9, ['materials', 'maternity']], [8, ['material']]]);
     expect(nearWords('matierals', byLength, () => true)).toEqual(['materials']);
