@@ -1,72 +1,34 @@
-/**
- * The offline thesaurus (KaiLexicon, built from WordNet 3.1). Entries are split by first letter
- * into small files under /lexicon/thesaurus/, fetched only when a word is looked up and kept for
- * the session; the app's service worker keeps them for offline use after the first look-up.
- */
-export type PartOfSpeech = 'n' | 'v' | 'a' | 'r';
-export interface ThesaurusSense {
-  pos: PartOfSpeech;
-  /** WordNet's short definition of this meaning. */
-  gloss: string;
-  synonyms: string[];
-  antonyms: string[];
-  /** More general words ("vehicle" for "car"). */
-  broader: string[];
-}
-export interface ThesaurusEntry { word: string; senses: ThesaurusSense[] }
+/** KaiWriter's offline thesaurus uses the shared KaiProofread lookup. */
+import { createThesaurus, type ThesaurusShard, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
+import { createLegacySemanticLexicon } from '../../packages/kaiproofread/src/semanticLexicon';
+export { baseForms, POS_LABELS, type PartOfSpeech, type ThesaurusSense, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
 
-export const POS_LABELS: Record<PartOfSpeech, string> = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
-
-type RawSense = [PartOfSpeech, string, string[], string[]?, string[]?];
-type Shard = Record<string, RawSense[]>;
-const shards = new Map<string, Promise<Shard>>();
-let loader: (key: string) => Promise<Shard> = async (key) => {
-  const response = await fetch(`/lexicon/thesaurus/${key}.json`);
+let thesaurus = createThesaurus(async (key) => {
+  const response = await fetch('/lexicon/thesaurus/' + key + '.json');
   if (!response.ok) throw new Error('The thesaurus could not be loaded.');
-  return response.json() as Promise<Shard>;
-};
-/** Tests replace the network loader. */
-export function setThesaurusLoader(load: (key: string) => Promise<Shard>): void { loader = load; shards.clear(); }
+  return response.json() as Promise<ThesaurusShard>;
+});
 
-const shardKey = (word: string) => (/^[a-z]/.test(word) ? word[0] : '0');
-function shard(word: string): Promise<Shard> {
-  const key = shardKey(word);
-  let found = shards.get(key);
-  if (!found) {
-    found = loader(key);
-    found.catch(() => shards.delete(key));
-    shards.set(key, found);
-  }
-  return found;
+/** Tests replace the network loader and its cache. */
+export function setThesaurusLoader(load: (key: string) => Promise<ThesaurusShard>): void {
+  thesaurus = createThesaurus(load);
 }
 
-/** Likely dictionary forms of an inflected word ("running" → "run", "studies" → "study"). */
-export function baseForms(word: string): string[] {
-  const w = word.toLowerCase();
-  const out = [w];
-  const add = (x: string) => { if (x.length > 1 && !out.includes(x)) out.push(x); };
-  if (w.endsWith('ies')) add(`${w.slice(0, -3)}y`);
-  if (w.endsWith('es')) add(w.slice(0, -2));
-  if (w.endsWith('s') && !w.endsWith('ss')) add(w.slice(0, -1));
-  if (w.endsWith('ied')) add(`${w.slice(0, -3)}y`);
-  if (w.endsWith('ed')) { add(w.slice(0, -2)); add(w.slice(0, -1)); if (/(.)\1ed$/.test(w)) add(w.slice(0, -3)); }
-  if (w.endsWith('ing')) { add(w.slice(0, -3)); add(`${w.slice(0, -3)}e`); if (/(.)\1ing$/.test(w)) add(w.slice(0, -4)); }
-  if (w.endsWith('er')) { add(w.slice(0, -2)); add(w.slice(0, -1)); }
-  if (w.endsWith('est')) { add(w.slice(0, -3)); add(w.slice(0, -2)); }
-  if (w.endsWith('ly')) add(w.slice(0, -2));
-  return out;
-}
+export const lookUp = (word: string) => thesaurus.lookUp(word);
 
-/** Look a word up; tries its dictionary forms too. `null` when the thesaurus has no entry. */
-export async function lookUp(word: string): Promise<ThesaurusEntry | null> {
-  const clean = word.trim().replace(/[’]/g, "'").replace(/^[^A-Za-z]+|[^A-Za-z']+$/g, '');
-  if (!/^[A-Za-z][A-Za-z']{0,39}$/.test(clean)) return null;
-  for (const form of baseForms(clean)) {
-    const data = await shard(form);
-    const raw = Object.hasOwn(data, form) ? data[form] : undefined;
-    if (raw) return { word: form, senses: raw.map(([pos, gloss, synonyms, antonyms = [], broader = []]) => ({ pos, gloss, synonyms, antonyms, broader })) };
-  }
-  return null;
+/** Rank existing local meanings only when nearby text gives sufficient evidence.
+ * No document context is sent to the shard loader or any provider.
+ */
+export async function lookUpWithContext(word: string, context = ''): Promise<{ entry: ThesaurusEntry | null; contextMatch: boolean; contextEvidence?: string[] }> {
+  const entry = await lookUp(word);
+  if (!entry || !context) return { entry, contextMatch: false };
+  const semantic = createLegacySemanticLexicon({lookUp: async form => form === entry.word ? entry : null});
+  const ranked = await semantic.lookup(entry.word, {context, limit:30});
+  if (ranked?.selection !== 'context-supported') return { entry, contextMatch: false };
+  return { entry: { word: entry.word, senses: ranked.senses.map(s => ({
+    pos:s.pos, gloss:s.definitions[0], synonyms:s.synonyms, antonyms:s.antonyms,
+    broader:s.related.hypernym?.items.flatMap(x=>x.words) ?? [],
+  })) }, contextMatch: true, contextEvidence: [...ranked.senses[0].relevance.evidence] };
 }
 
 /** Match a replacement's capitals to the word it replaces ("Happy" → "Glad", "HAPPY" → "GLAD"). */

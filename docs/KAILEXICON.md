@@ -61,7 +61,75 @@ Most of the remaining news flags are names and foreign words, not missing dictio
 | `public/lexicon/packs/<subject>.json` | Subject word packs | 1–12 KB each | Only when a pack is switched on; then stored as a dictionary add-on in the workspace |
 | `public/lexicon/manifest.json` | Versions, counts and SHA-256 of every output | — | Checked by the test suite |
 
-## Sources and licences
+## Expanded discovery catalog (1.4)
+
+**UK Advanced Cryptics Dictionary: Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.**
+The complete verbatim source notices are distributed in [KaiLexicon-ESDB.txt](../public/licenses/KaiLexicon-ESDB.txt).
+
+The new catalog consists of 270,529 unique normalized, lowercase, source-backed single-token
+forms: 80,571 are independently accepted by at least one existing UK/US dictionary;
+189,958 are extended discovery entries. These are not 270,529 manually verified words, and
+the 500,000+ validated-vocabulary target remains unmet. The existing 84,210 ranked words and
+74,958 thesaurus entries are separate, overlapping datasets, not additive counts.
+
+Each row in `public/lexicon/catalog/a.tsv` through `z.tsv` stores a word, a commonness
+level, and a provenance bitmask. `index.json` records source revisions, licence links,
+per-shard counts, byte lengths and SHA-256 hashes. All files together are approximately
+4.3 MiB; the SDK lazily reads only requested first-letter shards. The local HTTP service
+verifies each shard before parsing. Prefix completion defaults to dictionary-backed words
+for the selected locale. Expanded entries are opt-in for discovery, never added to the
+automatic spellchecker. The existing editor rank, dictionaries and thesaurus are unchanged.
+
+The expanded sources are the pinned full ESDB through size 85, historical SCOWL through
+size 70, WordNet 3.1 single-token lemmas, the existing rank table, and enumerated UK/US
+Hunspell forms individually checked with nspell 2.1.5. Commonness is an ordinal source
+level, not measured word frequency. Normalization excludes capitalized names, possessives,
+multiword phrases, numeric forms and generated arbitrary compounds. Overlapping sources
+are deduplicated; the manifest reports counts separately.
+
+### Reproduce the expanded catalog
+
+From the KaiWriter root:
+
+    npm ci
+    git clone https://github.com/en-wl/wordlist /tmp/kai-wordlist
+    git -C /tmp/kai-wordlist checkout 92f7c7b7943e0f51d29a267cb5f402d5ed78f28b
+    mkdir -p /tmp/kai-esdb
+    cp /tmp/kai-wordlist/data/scowl-pre.txt /tmp/kai-wordlist/Copyright /tmp/kai-esdb/
+    npm pack wordlist-english@1.2.1 --pack-destination /tmp
+    npm pack wordnet-db@3.1.14 --pack-destination /tmp
+    node scripts/lexicon/build-catalog.mjs --scowl /tmp/wordlist-english-1.2.1.tgz --wordnet /tmp/wordnet-db-3.1.14.tgz --esdb /tmp/kai-esdb/scowl-pre.txt
+    node scripts/lexicon/audit-catalog.mjs
+    npx vitest run packages/kaiproofread/test/catalog.test.ts packages/kaiproofread/test/phase15.test.ts
+
+The builder verifies pinned source checksums and records dictionary hashes, copying full
+licence notices for the expanded sources. Preserve these notices on redistribution. See
+the catalog manifest for the complete licence list. These assets are not bundled into the
+private SDK tarball; apps must supply their own local shard loader.
+
+## 1.5 vocabulary quality audit
+
+The reproducible `public/lexicon/catalog/quality.json` audits all 26 shards against
+their SHA-256, byte counts, syntax, ordering, uniqueness, source flags and manifest totals.
+Run `node scripts/lexicon/audit-catalog.mjs --check` to verify the committed report.
+
+| Metric | Count |
+| --- | ---: |
+| Unique source-backed forms (unchanged) | 270,529 |
+| Existing dictionary-backed forms | 80,571 |
+| Extended discovery-only forms | 189,958 |
+| Corroborated across at least two source families | 106,468 |
+| Present in three source families | 40,359 |
+| Extended forms corroborated across families | 26,104 |
+| Extended forms with a single source family | 163,854 |
+
+Modern/historical SCOWL and the SCOWL-derived rank are **one** family. UK/US dictionaries
+are one Hunspell family, with SCOWL ancestry; WordNet is a separate lexical family.
+Family overlap is not independently verified word validity. The audit neither adds
+nor promotes terms to spelling acceptance. This is a quality milestone, not an invented
+increase toward the 500,000 validated-vocabulary target.
+
+## Original rank, thesaurus and pack sources and licences
 
 All of these allow commercial use and redistribution. Each needs its notice to ship with the data.
 
@@ -100,7 +168,7 @@ Sources considered and not used:
    acronyms, and they are not one letter away from a common word (so a pack never hides a
    typo such as "negociate").
 
-## Rebuilding
+## Rebuilding the original rank, thesaurus and packs
 
 ```
 git clone https://github.com/en-wl/wordlist      # wordlist/data/scowl-pre.txt
@@ -117,3 +185,191 @@ npm run bench:proofread   # re-measure, then commit the data and the benchmark t
 - WordNet's topic labels are uneven, so the packs are small (26–781 words) and include some
   older or rare words. They only stop words being flagged; they never add suggestions.
 - WordNet glosses are American in spelling.
+
+
+## KaiLexicon Intelligence (1.6) — semantic layer
+
+Existing discovery (270,529 forms) and spellcheck datasets remain unchanged. The 1.6
+layer adds meaning, not a new spelling acceptance threshold. KaiWriter's embedded
+Thesaurus uses its existing WordNet 3.1 shards to rank clearly supported senses from
+a bounded text-node-local context. The editor never sends the text to an external
+dictionary. If evidence is ambiguous it preserves the existing meaning order.
+
+The optional full local reference pack is **Open English WordNet 2025**, as independently
+indexed and redistributed by TreeHouse Creations in the data-only npm package
+`@treehousecreations/oewn-data@2025.0.0`. It is not the official 2026 release, nor an
+official endorsement. We verified the package's SHA-256, its full index, every
+compressed bucket and distinct data counts. Its upstream identity is attributed by
+the redistributor; no claim of byte identity with the canonical upstream release is made.
+
+| Measured data | Count |
+| --- | ---: |
+| Distinct lookup keys (including phrases/inflection aliases) | 131,094 |
+| Distinct lexical sense IDs | 185,129 |
+| Distinct synset IDs (concepts) | 107,519 |
+| Lookup-to-sense records (includes aliases) | 196,425 |
+| Compressed data bytes | 20,946,681 |
+| Verified compressed buckets | 256 |
+
+These are overlapping word/sense datasets, not additive vocabulary totals. The source
+is separately attributable to [Open English WordNet 2025](https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition)
+(CC BY 4.0) and Princeton WordNet. Full verbatim notices:
+[OEWN licence](../public/licenses/KaiLexicon-OEWN-2025.txt) and
+[Princeton notice](../public/licenses/KaiLexicon-OEWN-2025-Princeton.txt). The installer
+preserves both notices next to the downloaded data. Related-concept lists in this
+redistribution are bounded to eight per relation. The source's English glosses and
+examples are preserved, not rewritten to imply UK-specific authority.
+
+### One-time local installation and verification
+
+    npm --prefix packages/kaiproofread run semantic:install -- --download
+    KAILEXICON_PACK_DIR="$HOME/.config/kai-ai/lexicon/oewn-2025" npm --prefix packages/kaiproofread run test:semantic
+
+Or independently download the pinned package using `npm pack --ignore-scripts
+@treehousecreations/oewn-data@2025.0.0` and pass the resulting archive file path to the
+installer. The installer never executes package scripts. The 20.9 MB pack is not checked
+into the repository or bundled into the iOS keyboard; install once on the host where
+semantic lookup is run. The service verifies the complete pack once at startup; each
+lookup reads and validates only its required compressed bucket with an eight-bucket
+LRU cache. The loader never calls a provider. No API token, subscription or ongoing
+lookup bill from the dataset is required. If the optional pack is absent, the existing
+compact Princeton WordNet thesaurus remains the local fallback.
+
+The SDK is platform-neutral; adding full data to the web browser or native mobile
+keyboard needs separate memory, latency, attribution and packaging work. The checked-in
+web editor enhancement deliberately uses the existing thesaurus shards. Tests demonstrate
+financial vs riverside bank meanings, sweeteners → sweetener, business/contextual
+lookup and phrases like heat pump. Real-world context ranking is lexical overlap, not
+a learned language model or validated word-sense-disambiguation benchmark; it abstains
+when evidence is insufficient. It never changes spelling approval or silently rewrites
+the document.
+
+Future sources: evaluate verified official OEWN 2026, open domain terminology, and optional
+commercial dictionary **display-only** integrations after written licensing approval.
+Oxford standard terms prohibit use with AI tools and storage outside permitted terms;
+do not scrape, bulk import, train on, or route user documents to proprietary providers.
+No paid sources or external provider adapters are activated in 1.6.
+
+
+## KaiLexicon Professional (1.7) — reference packs
+
+Professional vocabulary was prioritised ahead of optional commercial Dictionary Connect.
+The new layer preserves the five pre-existing opt-in spellchecker subject packs and the
+270,529-form catalog without modification. All new glosses are original writing references.
+
+| Pack | Curated term/phrase entries |
+| --- | ---: |
+| Construction and building | 34 |
+| Plumbing and heating | 34 |
+| Electrical services | 34 |
+| Engineering and manufacturing | 34 |
+| Business and finance | 34 |
+| Software and technology | 34 |
+| Academic and scientific writing | 34 |
+| **Total unique keys** | **238** |
+
+The reproducible audit reports 107 exact Open English WordNet 2025 lookup keys, 91 existing
+KaiLexicon catalog keys, 79 present in both and 119 present in neither. Key presence includes
+aliases; it does not demonstrate that the source shares the curated domain-specific meaning.
+Use the `evidence` field to distinguish lexical attestation from original curation.
+The original source notices linked above remain applicable; the output includes only counts
+and source flags, not upstream definitions. Evidence includes the verified semantic pack SHA-256
+and catalog manifest SHA-256. The full pack is needed to regenerate the audit, not at runtime.
+
+The SDK supports exact case-insensitive phrase lookup, regional filtering, prefix matching and
+pack browsing. Its explicit document scan returns occurrences (UTF-16 offsets, longest matching
+phrase first) with code, URLs and email excluded; it is not word-sense classification or
+automatic correction. KaiWriter's Thesaurus can also open on a selected exact phrase within
+one text node, and browse professional packs without fetching a thesaurus shard. Professional
+glosses are never presented as replacement synonyms. The 238 references are **not additive**
+to the 270,529 catalog or KaiKeys' existing native language pack. No new words are added to the
+spelling acceptance list; the native keyboard port and measured mobile size/latency are future
+work. These are writing aids, not technical, safety, financial, legal or compliance advice.
+
+Next: expand tested domain coverage based on real user documents (with consent); introduce a
+native reference lookup UI with parity tests; assess licensed display-only dictionary connectors
+only where offline coverage is insufficient. No commercial source is enabled by default.
+
+
+## KaiLexicon Professional Intelligence (1.8)
+
+All seven packs increase from 34 to 44 references, totalling 308 unique terms and phrases.
+Reproducible audit: 111 exact OEWN 2025 keys, 91 existing catalog keys, 79 in both,
+185 in neither. Original glosses and exact source-key evidence remain separate.
+New topics include method statements, hot water cylinders, fault current, dimensional
+accuracy, progress payments, release candidates and research design.
+
+Context-supported prefix suggestions use distinct matched lexical entries. Each distinct
+term contributes one point, plus one for a multiword term. The leading pack must have
+at least two multiword signals and a lead of two points; terms beginning with the input
+prefix are excluded. Protected data is excluded. If evidence is insufficient, abstain.
+An explicit selected pack takes precedence. This is conservative heuristic evidence,
+not learned intent detection or a verified professional writing standard.
+
+The deterministic portable JSON pack (`packages/kaiproofread/rules/professional-lexicon.json`)
+contains original glosses and source flags. The adjacent fixture file supplies cross-platform
+context examples and abstention cases. Neither contains upstream dictionary definitions or
+the full WordNet pack. The existing dictionary and native language pack are not enlarged
+or reclassified. Native integration is separately reviewable; iOS build and simulator
+verification are release gates, not implied by web SDK tests. No external provider,
+paid allowance or runtime network connection is required for these references.
+
+
+## Dictionary Connect 1.9: authorised local add-ons
+
+Open Review → Thesaurus (Shift+F7) → Dictionary Connect. This preserves offline
+WordNet and the 308 professional references while adding local custom reference
+glossaries. Manual links open the official Merriam-Webster and Oxford Learner's
+Dictionaries websites without automatically submitting any document text or term.
+The user must enter the term on the external site themselves.
+
+Import your original entries or material explicitly authorised for local storage
+and display. In Manage local glossaries, confirm rights and choose a UTF-8 JSON
+file in this format:
+
+```json
+{
+  "format": "kailexicon-glossary",
+  "schema": 1,
+  "id": "my-trade-notes",
+  "title": "My trade notes",
+  "author": "Your name",
+  "rights": "original",
+  "rightsNote": "I wrote these definitions.",
+  "entries": [
+    {
+      "term": "project handover",
+      "definition": "Our final check and document delivery before closing a job.",
+      "locale": "en-GB",
+      "synonyms": ["job closeout"]
+    }
+  ]
+}
+```
+
+Rights values are `original` or `authorised-local-display`; the declaration is
+not a licence verification service. Entries may include up to eight synonyms,
+eight antonyms, and three example sentences. Limit: three packs of 250 entries
+each, 200,000 JSON characters and 512,000 file bytes per pack. Terms support up
+to five English tokens, within 80 characters. Optional locale is en-GB or en-US;
+the editor shows matching entries from both variants with their labels.
+Duplicate normalized terms within a pack and duplicate pack IDs are invalid.
+Glossaries are reference-only and separate from personal spelling dictionaries,
+prediction and automatically applied corrections.
+
+The browser stores packs in localStorage on this origin, not an account.
+Remove packs in the same panel; clearing site data also removes them.
+No addon cloud sync, automatic merge, publisher API credentials, or provider
+content is bundled. The local Node API optionally reads separately configured
+local packs at startup; API and browser data do not automatically synchronise.
+
+Commercial publisher API access must be negotiated separately. See
+[Merriam-Webster API FAQ](https://dictionaryapi.com/info/faq),
+[Oxford API terms](https://developer.oxforddictionaries.com/terms-and-conditions)
+and [Oxford Learner's Dictionaries](https://www.oxfordlearnersdictionaries.com/).
+Do not copy website entries into an addon without appropriate permission;
+no commercial publisher API is enabled in 1.9.
+
+The portable 1.8 professional pack remains byte-for-byte unchanged. The native
+Dictionary Connect port is a separate milestone gated by KaiKeys 1.8 compilation
+and device review.

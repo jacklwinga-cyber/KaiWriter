@@ -4,6 +4,10 @@
  * background language worker (which cannot read browser storage).
  */
 import type { WritingIssue } from './writingAssist';
+import { maskNonProse, isProseRange } from '../../packages/kaiproofread/src/spelling';
+import { REPEAT_OK } from '../../packages/kaiproofread/src/vocabulary';
+import { ADDRESS_RULES } from '../../packages/kaiproofread/src/grammar';
+export { ADDRESS_RULES };
 import type { WritingIssueKind } from '../../packages/kaiproofread/src/types';
 import { advancedGrammarIssues } from './advancedGrammar';
 import { loadAdvancedPreferences, activeDictionaryAddons, type AdvancedPreferences, type DictionaryAddon } from './advancedWriting';
@@ -20,6 +24,8 @@ export interface ProofContext {
   accepted: string[];
   /** Clarity, style and tone suggestions as well as corrections. */
   includeSuggestions: boolean;
+  /** Chunked document checks handle consistency once across all chunks. */
+  consistency?: boolean;
 }
 
 /** The context from the person's saved settings (main thread only). */
@@ -72,7 +78,8 @@ export function styleIssues(text: string, language = 'en-GB', prefs: AdvancedPre
     ...(prefs.clarity ? clarityFindings(text, { style: prefs.style, strict: prefs.strict, language }) : []),
     ...toneFindings(text, prefs.tone),
   ];
-  return found.map((f, i) => ({
+  const masked = maskNonProse(text);
+  return found.filter((f) => isProseRange(text, masked, f.offset, f.length)).map((f, i) => ({
     id: `local-${f.kind}-${f.offset}-${i}`,
     kind: f.kind,
     message: f.message,
@@ -100,11 +107,12 @@ export function localGrammarIssues(text: string, language = 'en-GB', acceptedWor
   for (const match of text.matchAll(/\b([A-Za-z]{2,})([ \t]+)\1\b/gi)) {
     const second = match[0].slice(match[1].length + match[2].length);
     if (/^[A-Z]/.test(second)) continue; // a title or name: "Really Really Love You", "Duran Duran"
-    if (/^(?:had|that)$/i.test(match[1])) continue; // "We had had the keys", "He said that that was all": good English
+    if (/^(?:had|that)$/i.test(match[1]) || REPEAT_OK.has(match[1].toLowerCase())) continue; // "We had had the keys": good English
     add(match.index!, match[0], match[1], 'Repeated word.', 'grammar', 'repeated-word');
   }
   for (const match of text.matchAll(/([,;:!?])\1+/g)) add(match.index!, match[0], match[1], 'Repeated punctuation.', 'punctuation', 'doubled-punctuation');
-  return issues;
+  const masked = maskNonProse(text);
+  return issues.filter((f) => ADDRESS_RULES.has(f.rule ?? '') || isProseRange(text, masked, f.offset, f.length));
 }
 
 /** Every offline check on one passage, given its dictionary spelling results. */

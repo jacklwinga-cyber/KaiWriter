@@ -10,7 +10,8 @@ import type { WritingIssueKind } from './types.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { sentenceGrammarFindings } from './sentence.js';
 import { contextGrammarFindings } from './context.js';
-import { editDistance } from './spelling.js';
+import { contextualGrammarFindings } from './contextualGrammar.js';
+import { editDistance, maskNonProse, isProseRange } from './spelling.js';
 
 export interface GrammarFinding {
   rule: string;
@@ -415,6 +416,7 @@ const VARIANT_GROUPS: string[][] = [
   ['setup', 'set-up'],
   ['healthcare', 'health care'],
   ['ecommerce', 'e-commerce'],
+  ['followup', 'follow-up'],
 ];
 const MAX_CONSISTENCY_FINDINGS = 10;
 
@@ -423,11 +425,11 @@ function wordRegex(word: string, flags: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}-])${escaped}(?![\\p{L}\\p{N}-])`, flags);
 }
 
-function consistencyRules(text: string, out: GrammarFinding[]) {
+function consistencyRules(text: string, out: GrammarFinding[], masked = maskNonProse(text), inferHyphens = true) {
   const groups: string[][] = [...VARIANT_GROUPS];
   // Any hyphenated word that also appears closed up ("follow-up" and "followup").
   const seen = new Set<string>();
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}-])(\p{L}{2,})-(\p{L}{2,})(?![\p{L}\p{N}-])/gu)) {
+  if (inferHyphens) for (const m of masked.matchAll(/(?<![\p{L}\p{N}-])(\p{L}{2,})-(\p{L}{2,})(?![\p{L}\p{N}-])/gu)) {
     const hyphenated = m[0].toLowerCase();
     // "re-sign"/"resign", "co-op"/"coop" are different words.
     if (seen.has(hyphenated) || seen.size >= 100 || /^(?:re|co)$/i.test(m[1])) continue;
@@ -441,7 +443,7 @@ function consistencyRules(text: string, out: GrammarFinding[]) {
     const uses = group.map((form) => {
       // "OK" is matched case-sensitively so "ok" in other senses isn't counted.
       const flags = form === 'OK' ? 'gu' : 'giu';
-      return [...text.matchAll(wordRegex(form, flags))];
+      return [...masked.matchAll(wordRegex(form, flags))].filter(m => isProseRange(text, masked, m.index ?? 0, m[0].length) && (inferHyphens || m[0] === m[0].toLowerCase()));
     });
     const used = uses.filter((u) => u.length > 0);
     if (used.length < 2) continue;
@@ -552,6 +554,9 @@ function emailRules(text: string, out: GrammarFinding[] = []): GrammarFinding[] 
   return out;
 }
 
+/** Rules whose job is to look inside web and e-mail addresses, so callers that drop non-prose findings keep these. */
+export const ADDRESS_RULES: ReadonlySet<string> = new Set(['web-address', 'email-address']);
+
 /** Mistyped e-mail addresses in `text` ("jo@gmial.com"), for fields such as a business card. */
 export function emailAddressFindings(text: string): GrammarFinding[] {
   return emailRules(text).sort((a, b) => a.offset - b.offset);
@@ -580,25 +585,41 @@ export function fixWebAddresses(text: string): string | null {
   return out;
 }
 
+/** Evaluate consistency across the whole document, without counting non-prose uses. */
+export function documentConsistencyFindings(text: string): GrammarFinding[] {
+  const out: GrammarFinding[] = [];
+  // A broad, inferred closed-up pair can alter a proper name in another chapter.
+  // Across chunks use the explicit equivalent-form list and lowercase prose only.
+  consistencyRules(text, out, maskNonProse(text), false);
+  return out.sort((a, b) => a.offset - b.offset);
+}
+
 // ---------------------------------------------------------------- entry point
 
 /** All offline English grammar findings for `text`, in document order. */
-export function englishGrammarFindings(text: string): GrammarFinding[] {
-  const out: GrammarFinding[] = [];
+export function englishGrammarFindings(text: string, options: { consistency?: boolean } = {}): GrammarFinding[] {
+  let out: GrammarFinding[] = [];
+  const masked = maskNonProse(text);
+  const inProse = (f: GrammarFinding) => isProseRange(text, masked, f.offset, f.length);
   articleRule(text, out);
   patternRules(text, out);
   punctuationRules(text, out);
   capitalisationRules(text, out);
   sentenceRules(text, out);
-  consistencyRules(text, out);
-  webAddressRules(text, out);
-  emailRules(text, out);
+  if (options.consistency !== false) consistencyRules(text, out, masked);
   // Misheard phrases and confused words; repeated words are checked by the caller's own rule.
+  out = out.filter(inProse);
   const taken = out.map((f) => [f.offset, f.offset + f.length] as const);
-  for (const f of vocabularyFindings(text, { repeatedWords: false })) if (!taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
+  for (const f of vocabularyFindings(text, { repeatedWords: false })) if (inProse(f) && !taken.some(([a, b]) => f.offset < b && f.offset + f.length > a)) out.push(f);
   // Sentence-level rules (word classes and context) fill in what the narrower rules above miss.
-  for (const f of sentenceGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
-  // Contextual rules (3.0) last: they only add where nothing earlier has spoken.
-  for (const f of contextGrammarFindings(text)) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  for (const f of sentenceGrammarFindings(text)) if (inProse(f) && !out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  // Contextual rules (3.0) next: they only add where nothing earlier has spoken.
+  for (const f of contextGrammarFindings(text)) if (inProse(f) && !out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
+  // The 2.0 contextual rules last, in the plain Finding shape (their explanations stay in the standalone context API).
+  for (const f of contextualGrammarFindings(text)) if (!out.some(g => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) {
+    out.push({rule:f.rule,kind:f.kind,offset:f.offset,length:f.length,original:f.original,suggestions:f.suggestions,message:f.message});
+  }
+  // Mistyped web and e-mail addresses are masked as non-prose above, so they are checked on their own.
+  for (const f of [...webAddressRules(text), ...emailRules(text)]) if (!out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   return out.sort((a, b) => a.offset - b.offset || a.length - b.length);
 }

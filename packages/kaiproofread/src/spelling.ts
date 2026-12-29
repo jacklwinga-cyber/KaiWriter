@@ -5,6 +5,7 @@
  * repeated words and ranks suggestions.
  */
 import type { Finding } from './index.js';
+import { protectedSpans, maskLiterals } from './literalSpans.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -39,7 +40,20 @@ const WORD = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
 
 /** Blank out spans that are not prose, keeping every offset where it was. */
 export function maskNonProse(text: string): string {
-  return text.replace(NOT_PROSE, (m) => m.replace(/\S/g, ' '));
+  // Find links, addresses and paths in the original text: once code is blanked out, a mistyped
+  // link ("http//:www.…") would no longer look like one.
+  const literal = maskLiterals(text, protectedSpans(text));
+  let out = '', at = 0;
+  for (const m of text.matchAll(NOT_PROSE)) {
+    out += literal.slice(at, m.index) + m[0].replace(/\S/g, '\uFFFC');
+    at = m.index! + m[0].length;
+  }
+  return out + literal.slice(at);
+}
+
+/** True when a finding touches only prose, keeping the original UTF-16 offsets. */
+export function isProseRange(text: string, masked: string, offset: number, length: number): boolean {
+  return text.slice(offset, offset + length) === masked.slice(offset, offset + length);
 }
 
 /** Whether a word should be left alone: acronyms, names with inner capitals, and words beside digits. */
@@ -247,6 +261,7 @@ const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc',
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
   const limit = options.limit ?? 1000, per = options.suggestions ?? 4;
+  if (limit <= 0) return [];
   const cache = options.cache ?? new Map<string, string[] | null>();
   const prose = maskNonProse(text);
   const out: Finding[] = [];

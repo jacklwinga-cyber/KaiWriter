@@ -1,0 +1,4271 @@
+{
+  "format": "kaiproofread-professional",
+  "schema": 1,
+  "info": {
+    "mode": "curated-reference-only",
+    "uniqueTerms": 308,
+    "entries": 308,
+    "exactOpenWordNet": 111,
+    "catalogBacked": 91,
+    "audit": {
+      "oewnEdition": "2025",
+      "oewnPackSha256": "bbc1e7da131a6b8a7fa173b9dd430cf4c6e59b6e73ba345e1b703a646b6981ab",
+      "catalogManifestSha256": "11ce6cb7edde255228b2aa32f1138fc67beb08aa36801ea0de5666687b3ad18e",
+      "meaningSource": "KaiProofread original curated glosses",
+      "evidenceScope": "Exact key presence only; no professional sense or regulatory validation"
+    },
+    "packs": [
+      {
+        "id": "construction",
+        "name": "Construction and building",
+        "terms": 44,
+        "exactOpenWordNet": 15,
+        "catalogBacked": 18
+      },
+      {
+        "id": "plumbing",
+        "name": "Plumbing and heating",
+        "terms": 44,
+        "exactOpenWordNet": 12,
+        "catalogBacked": 6
+      },
+      {
+        "id": "electrical",
+        "name": "Electrical services",
+        "terms": 44,
+        "exactOpenWordNet": 10,
+        "catalogBacked": 9
+      },
+      {
+        "id": "engineering",
+        "name": "Engineering and manufacturing",
+        "terms": 44,
+        "exactOpenWordNet": 21,
+        "catalogBacked": 19
+      },
+      {
+        "id": "business",
+        "name": "Business and finance",
+        "terms": 44,
+        "exactOpenWordNet": 22,
+        "catalogBacked": 12
+      },
+      {
+        "id": "technology",
+        "name": "Software and technology",
+        "terms": 44,
+        "exactOpenWordNet": 14,
+        "catalogBacked": 16
+      },
+      {
+        "id": "academic",
+        "name": "Academic and scientific writing",
+        "terms": 44,
+        "exactOpenWordNet": 17,
+        "catalogBacked": 11
+      }
+    ],
+    "autoAcceptsSpelling": false
+  },
+  "entries": [
+    {
+      "term": "access token",
+      "pack": "technology",
+      "definition": "A credential presented to access a resource or service.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "accounts payable",
+      "pack": "business",
+      "definition": "Amounts a business owes to suppliers or other creditors.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "accounts receivable",
+      "pack": "business",
+      "definition": "Amounts owed to a business by customers or other debtors.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "accrual",
+      "pack": "business",
+      "definition": "Recognition of amounts in the period to which they relate.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "actuator",
+      "pack": "engineering",
+      "definition": "A device converting supplied energy into controlled motion or force.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "airlock",
+      "pack": "plumbing",
+      "definition": "Trapped air that impedes liquid flow through a system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "alternative hypothesis",
+      "pack": "academic",
+      "definition": "A statistical hypothesis considered in contrast to the null hypothesis.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "amortisation",
+      "pack": "business",
+      "definition": "Systematic allocation of an amount over a defined period.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "british",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB"
+        ]
+      }
+    },
+    {
+      "term": "amortization",
+      "pack": "business",
+      "definition": "Systematic allocation of an amount over a defined period.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "annealing",
+      "pack": "engineering",
+      "definition": "A heat treatment used to alter material properties.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "application programming interface",
+      "pack": "technology",
+      "definition": "A defined interface through which software components interact.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "architrave",
+      "pack": "construction",
+      "definition": "Decorative trim surrounding an opening, such as a door.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "as-built drawing",
+      "pack": "construction",
+      "definition": "A drawing recording the construction as actually completed.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "authentication",
+      "pack": "technology",
+      "definition": "Verifying a claimed identity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "authorisation",
+      "pack": "technology",
+      "definition": "Determining which actions or resources an identity may access.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 4,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "british",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB"
+        ]
+      }
+    },
+    {
+      "term": "authorization",
+      "pack": "technology",
+      "definition": "Determining which actions or resources an identity may access.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 4,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "back box",
+      "pack": "electrical",
+      "definition": "A mounting enclosure behind an electrical accessory.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "backflow preventer",
+      "pack": "plumbing",
+      "definition": "A device intended to prevent unwanted reverse flow in a water system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "balancing valve",
+      "pack": "plumbing",
+      "definition": "A valve used to regulate distribution of flow in a fluid system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "baseboard",
+      "pack": "construction",
+      "definition": "Trim along the bottom of an interior wall.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "bearing",
+      "pack": "engineering",
+      "definition": "A component supporting or guiding relative motion between parts.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 7,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "bill of quantities",
+      "pack": "construction",
+      "definition": "An itemised schedule of measured construction work.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "blending valve",
+      "pack": "plumbing",
+      "definition": "A valve that mixes flows to achieve a desired output condition.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "bottle trap",
+      "pack": "plumbing",
+      "definition": "A compact drainage trap with a vessel-shaped body.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "break-even point",
+      "pack": "business",
+      "definition": "The output or sales level at which revenue equals costs.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "budget variance",
+      "pack": "business",
+      "definition": "The difference between a budgeted and actual amount.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "build pipeline",
+      "pack": "technology",
+      "definition": "An automated sequence of operations used to prepare software artefacts.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "busbar",
+      "pack": "electrical",
+      "definition": "A conductive bar or strip used to distribute electrical current.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "wordnet",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cable gland",
+      "pack": "electrical",
+      "definition": "A fitting securing and often sealing a cable where it enters equipment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cable rating",
+      "pack": "electrical",
+      "definition": "A specified capability or limit associated with a cable.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cable tray",
+      "pack": "electrical",
+      "definition": "A support system for routing electrical cables.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cache invalidation",
+      "pack": "technology",
+      "definition": "Removing or marking cached information as no longer current.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "calibration",
+      "pack": "engineering",
+      "definition": "Establishing the relationship between an instrument indication and a reference.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "capital expenditure",
+      "pack": "business",
+      "definition": "Spending on acquiring or improving long-term assets.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cash flow",
+      "pack": "business",
+      "definition": "Movement of cash into and out of an organisation or activity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "causation",
+      "pack": "academic",
+      "definition": "A relationship in which one factor contributes to producing an outcome.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "check valve",
+      "pack": "plumbing",
+      "definition": "A valve intended to allow flow in one direction.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "checksum",
+      "pack": "technology",
+      "definition": "A computed value used to help detect changes in data.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "circuit breaker",
+      "pack": "electrical",
+      "definition": "A switching device that can interrupt a circuit under specified fault conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "circuit schedule",
+      "pack": "electrical",
+      "definition": "A record identifying the circuits associated with distribution equipment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "circulation pump",
+      "pack": "plumbing",
+      "definition": "A pump that keeps fluid moving around a circuit.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "citation",
+      "pack": "academic",
+      "definition": "A reference identifying a source of information or evidence.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 5,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "cladding",
+      "pack": "construction",
+      "definition": "An outer covering attached to a building or structural element.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "clearance fit",
+      "pack": "engineering",
+      "definition": "An assembly fit in which mating parts have clearance.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "cold water supply",
+      "pack": "plumbing",
+      "definition": "A system or connection providing water that has not been heated for use.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "combi boiler",
+      "pack": "plumbing",
+      "definition": "A boiler providing central heating and domestic hot water from one appliance.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "combination boiler",
+      "pack": "plumbing",
+      "definition": "A single appliance combining space heating and domestic hot water.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "compression fitting",
+      "pack": "plumbing",
+      "definition": "A pipe connector using a compressed sealing element.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "compressive strength",
+      "pack": "engineering",
+      "definition": "A measure of resistance to failure under compression.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "condensate drain",
+      "pack": "plumbing",
+      "definition": "A route for liquid collected from condensation to leave equipment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "conduit",
+      "pack": "electrical",
+      "definition": "A tube or channel housing electrical conductors or cables.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "confidence interval",
+      "pack": "academic",
+      "definition": "An interval estimated by a method with a defined long-run coverage property.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "confounding variable",
+      "pack": "academic",
+      "definition": "A variable that can distort an observed relationship between other variables.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "consumer unit",
+      "pack": "electrical",
+      "definition": "An enclosure distributing electrical circuits in a premises.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "contactor",
+      "pack": "electrical",
+      "definition": "An electrically controlled switching device for a power circuit.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "scowl2016",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "continuity test",
+      "pack": "electrical",
+      "definition": "A test assessing whether an electrical path is continuous.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "continuous integration",
+      "pack": "technology",
+      "definition": "Frequent integration of changes supported by automated checks.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "control group",
+      "pack": "academic",
+      "definition": "A comparison group used to help interpret an intervention or exposure.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "copper pipe",
+      "pack": "plumbing",
+      "definition": "Pipe made from copper for conveying fluids.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "correlation",
+      "pack": "academic",
+      "definition": "A measure or description of association between variables.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "corrosion",
+      "pack": "engineering",
+      "definition": "Deterioration of a material through interaction with its environment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "cost estimate",
+      "pack": "business",
+      "definition": "An anticipated amount required to deliver goods, services or works.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "coupling",
+      "pack": "engineering",
+      "definition": "A component or arrangement joining parts for transmission or connection.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "credit note",
+      "pack": "business",
+      "definition": "A document recording a reduction of an amount previously invoiced.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "creep",
+      "pack": "engineering",
+      "definition": "Time-dependent deformation of a material under sustained loading.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 8,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "damp proof course",
+      "pack": "construction",
+      "definition": "A barrier intended to limit moisture movement through a wall.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "data collection",
+      "pack": "academic",
+      "definition": "The process of gathering observations or other study evidence.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "data validation",
+      "pack": "technology",
+      "definition": "Checking data against defined conditions or constraints.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "database migration",
+      "pack": "technology",
+      "definition": "A managed change to database data, structure or location.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "deadlock",
+      "pack": "technology",
+      "definition": "A state in which participants cannot proceed because each awaits another.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "debit note",
+      "pack": "business",
+      "definition": "A document recording or requesting a debit adjustment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "defects liability period",
+      "pack": "construction",
+      "definition": "A contractual period relating to the identification and remedy of defects.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "delivery note",
+      "pack": "business",
+      "definition": "A document accompanying or recording a delivery.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "dependency injection",
+      "pack": "technology",
+      "definition": "Providing a component’s dependencies from outside that component.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "dependent variable",
+      "pack": "academic",
+      "definition": "An outcome variable whose variation is being studied.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "deployment",
+      "pack": "technology",
+      "definition": "Making a software version or configuration available in an environment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "depreciation",
+      "pack": "business",
+      "definition": "Systematic allocation of an asset’s depreciable amount over its useful life.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "descriptive statistics",
+      "pack": "academic",
+      "definition": "Methods for summarising observed data.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "design load",
+      "pack": "engineering",
+      "definition": "A load value used for a design assessment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "dimensional accuracy",
+      "pack": "engineering",
+      "definition": "The closeness of measured dimensions to specified dimensions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "distribution board",
+      "pack": "electrical",
+      "definition": "Equipment that distributes a power supply to multiple circuits.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "distribution circuit",
+      "pack": "electrical",
+      "definition": "An electrical circuit supplying downstream distribution equipment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "drain cock",
+      "pack": "plumbing",
+      "definition": "A valve provided for draining liquid from equipment or pipework.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "drywall",
+      "pack": "construction",
+      "definition": "Gypsum wallboard or a wall system using it.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "ductility",
+      "pack": "engineering",
+      "definition": "The ability of a material to deform plastically without fracturing.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "due diligence",
+      "pack": "business",
+      "definition": "An investigation of relevant facts before a decision or transaction.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "earth bonding",
+      "pack": "electrical",
+      "definition": "Electrical connections associated with bonding and the earthing arrangement.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "earth continuity",
+      "pack": "electrical",
+      "definition": "Continuity of an electrical path associated with protective earthing.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "earth fault",
+      "pack": "electrical",
+      "definition": "A fault involving an unintended connection to earth.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "earthing",
+      "pack": "electrical",
+      "definition": "Connecting an electrical system or equipment to an earth reference.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "effect size",
+      "pack": "academic",
+      "definition": "A quantitative measure of the magnitude of a relationship or difference.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "elastic modulus",
+      "pack": "engineering",
+      "definition": "A measure relating elastic stress to strain.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "electrical enclosure",
+      "pack": "electrical",
+      "definition": "A housing for electrical equipment or connections.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "electrical installation",
+      "pack": "electrical",
+      "definition": "An arrangement of electrical equipment and associated circuits.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "encryption",
+      "pack": "technology",
+      "definition": "Transforming data using a cryptographic method to protect confidentiality.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "equipotential bonding",
+      "pack": "electrical",
+      "definition": "Connecting conductive parts to reduce differences in electric potential.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "error handling",
+      "pack": "technology",
+      "definition": "The management of exceptional or unsuccessful operations.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "exclusion criteria",
+      "pack": "academic",
+      "definition": "Conditions defining which units or studies are excluded.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "expansion joint",
+      "pack": "construction",
+      "definition": "A joint designed to accommodate changes in dimensions or movement.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "expansion vessel",
+      "pack": "plumbing",
+      "definition": "A vessel that accommodates changes in water volume in a closed system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "factor of safety",
+      "pack": "engineering",
+      "definition": "A ratio used to express a margin between capacity and a reference demand.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "failure mode",
+      "pack": "engineering",
+      "definition": "The manner in which an item or system fails to perform its function.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "fascia",
+      "pack": "construction",
+      "definition": "A board or facing along the edge of a roof or other element.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "fatigue",
+      "pack": "engineering",
+      "definition": "Progressive material damage associated with repeated loading.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 6,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "fault current",
+      "pack": "electrical",
+      "definition": "Current flowing as a result of an electrical fault.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "feature flag",
+      "pack": "technology",
+      "definition": "A configuration-controlled switch for software behaviour.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "final account",
+      "pack": "business",
+      "definition": "A statement of the final financial position of a contract.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "finite element analysis",
+      "pack": "engineering",
+      "definition": "Numerical analysis using a model divided into smaller elements.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "fire stopping",
+      "pack": "construction",
+      "definition": "Materials or arrangements intended to limit fire spread through openings.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "first fix",
+      "pack": "construction",
+      "definition": "Early installation work that will generally be concealed by later finishes.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "flashing",
+      "pack": "construction",
+      "definition": "Material fitted at building junctions to divert water away.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "floor level",
+      "pack": "construction",
+      "definition": "The elevation of a floor relative to a reference.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "flow rate",
+      "pack": "plumbing",
+      "definition": "The amount of material or fluid passing a point per unit time.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "flow temperature",
+      "pack": "plumbing",
+      "definition": "The temperature of fluid leaving or flowing through a specified part of a system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "flue",
+      "pack": "plumbing",
+      "definition": "A passage for combustion products to leave an appliance or fireplace.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "formwork",
+      "pack": "construction",
+      "definition": "A mould or supporting arrangement for freshly placed concrete.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "scowl2016",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "fracture toughness",
+      "pack": "engineering",
+      "definition": "A measure of resistance to crack propagation under defined conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "galvanising",
+      "pack": "engineering",
+      "definition": "Applying a protective zinc coating to metal.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "british",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB"
+        ]
+      }
+    },
+    {
+      "term": "galvanizing",
+      "pack": "engineering",
+      "definition": "Applying a protective zinc coating to metal.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "general ledger",
+      "pack": "business",
+      "definition": "The principal record of a business’s accounting transactions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "gross profit",
+      "pack": "business",
+      "definition": "Revenue less the costs directly attributed to goods or services sold.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "grounding",
+      "pack": "electrical",
+      "definition": "Connecting an electrical system or equipment to a ground reference.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "handover certificate",
+      "pack": "construction",
+      "definition": "A document recording a handover milestone or transfer of responsibility.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "hardness",
+      "pack": "engineering",
+      "definition": "Resistance of a material to localised deformation or indentation.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 5,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "hash function",
+      "pack": "technology",
+      "definition": "A function mapping input data to a fixed-size or bounded representation.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "header tank",
+      "pack": "plumbing",
+      "definition": "A tank placed to supply or replenish liquid in a system.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "heat exchanger",
+      "pack": "plumbing",
+      "definition": "Equipment that transfers heat between fluids or other media.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "hot water cylinder",
+      "pack": "plumbing",
+      "definition": "A vessel for storing heated water.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "hypothesis",
+      "pack": "academic",
+      "definition": "A proposed explanation or expectation that can be investigated.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "idempotency",
+      "pack": "technology",
+      "definition": "A property in which repeating an operation has the same intended effect.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "immersion heater",
+      "pack": "plumbing",
+      "definition": "An electrically heated element immersed in a liquid.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "inclusion criteria",
+      "pack": "academic",
+      "definition": "Conditions defining which units or studies qualify for inclusion.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "independent variable",
+      "pack": "academic",
+      "definition": "A variable used as a predictor or deliberately varied in a study.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "indexing",
+      "pack": "technology",
+      "definition": "Creating or maintaining structures to support information retrieval.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "inferential statistics",
+      "pack": "academic",
+      "definition": "Methods for drawing statistical conclusions beyond observed data.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "informed consent",
+      "pack": "academic",
+      "definition": "Agreement based on relevant information about a proposed activity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "inspection report",
+      "pack": "engineering",
+      "definition": "A record of observations and results from an inspection.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "insulation resistance",
+      "pack": "electrical",
+      "definition": "The resistance associated with leakage through insulating material.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "integration test",
+      "pack": "technology",
+      "definition": "A test of interactions between components.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "interference fit",
+      "pack": "engineering",
+      "definition": "An assembly fit in which mating dimensions overlap before assembly.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "invoice",
+      "pack": "business",
+      "definition": "A document requesting payment for supplied goods or services.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "isolation valve",
+      "pack": "plumbing",
+      "definition": "A valve used to separate part of a fluid system from the rest.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "isolator",
+      "pack": "electrical",
+      "definition": "A device intended to provide electrical isolation.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "scowl2016",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "joist",
+      "pack": "construction",
+      "definition": "A repeated horizontal structural member supporting a floor or ceiling.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "junction box",
+      "pack": "electrical",
+      "definition": "An enclosure containing electrical connections.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "labour cost",
+      "pack": "business",
+      "definition": "The cost attributed to labour in a business activity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "late payment",
+      "pack": "business",
+      "definition": "Payment received after its specified due date.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "latency",
+      "pack": "technology",
+      "definition": "The delay between an event or request and its response.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "leak detection",
+      "pack": "plumbing",
+      "definition": "Identification of unintended escape of fluid from a system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "liability",
+      "pack": "business",
+      "definition": "An obligation that may require settlement or transfer of resources.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "lintel",
+      "pack": "construction",
+      "definition": "A structural member spanning an opening in a wall.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "literature review",
+      "pack": "academic",
+      "definition": "An examination and synthesis of relevant existing research.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "load balancing",
+      "pack": "technology",
+      "definition": "Distributing work across available computing resources.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "load-bearing wall",
+      "pack": "construction",
+      "definition": "A wall that carries structural loads in addition to its own weight.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "machining",
+      "pack": "engineering",
+      "definition": "Manufacturing processes that remove material to shape a workpiece.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "manometer",
+      "pack": "plumbing",
+      "definition": "An instrument for measuring pressure.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "material cost",
+      "pack": "business",
+      "definition": "The cost attributed to materials used in a business activity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "material specification",
+      "pack": "engineering",
+      "definition": "A document or stated set of requirements for a material.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "material takeoff",
+      "pack": "construction",
+      "definition": "A calculation or listing of material quantities required for a project.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "measurement bias",
+      "pack": "academic",
+      "definition": "Systematic distortion associated with a measurement process.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "measurement uncertainty",
+      "pack": "engineering",
+      "definition": "A description of the dispersion associated with a measured value.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "memory footprint",
+      "pack": "technology",
+      "definition": "The amount of memory used by a program or component.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "meta-analysis",
+      "pack": "academic",
+      "definition": "Quantitative synthesis of results from multiple studies.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "meter tails",
+      "pack": "electrical",
+      "definition": "Conductors associated with a connection to an electricity meter.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "method statement",
+      "pack": "construction",
+      "definition": "A document describing the planned approach to a work activity.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "methodology",
+      "pack": "academic",
+      "definition": "The reasoning and approach underlying a study’s methods.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "milling",
+      "pack": "engineering",
+      "definition": "Machining with a rotating cutting tool.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "moisture content",
+      "pack": "construction",
+      "definition": "The proportion or amount of moisture contained in a material.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "net profit",
+      "pack": "business",
+      "definition": "Profit remaining after relevant expenses and other deductions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "neutral conductor",
+      "pack": "electrical",
+      "definition": "A conductor connected to the neutral point of a system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "non-destructive testing",
+      "pack": "engineering",
+      "definition": "Evaluation of material or components without intended damage to their usefulness.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "null hypothesis",
+      "pack": "academic",
+      "definition": "A statistical hypothesis used as a reference in a test.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "observability",
+      "pack": "technology",
+      "definition": "The ability to understand system behaviour from its outputs and telemetry.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "scowl2016",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "offline mode",
+      "pack": "technology",
+      "definition": "A mode intended to operate without a network connection.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "offline-first",
+      "pack": "technology",
+      "definition": "An approach that prioritises functionality without a network connection.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "operating expenditure",
+      "pack": "business",
+      "definition": "Spending associated with the ordinary operation of a business.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "operational definition",
+      "pack": "academic",
+      "definition": "A definition specifying how a concept is measured or identified.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "outstanding balance",
+      "pack": "business",
+      "definition": "An amount remaining unpaid or unsettled.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "overcurrent",
+      "pack": "electrical",
+      "definition": "Current exceeding a specified or rated value.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "overheads",
+      "pack": "business",
+      "definition": "Operating costs not directly attributed to a particular unit of output.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "P-trap",
+      "pack": "plumbing",
+      "definition": "A curved drainage fitting retaining a water seal.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "partition wall",
+      "pack": "construction",
+      "definition": "An internal wall used to divide spaces.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "payment schedule",
+      "pack": "business",
+      "definition": "A document or arrangement specifying expected payments and their timing.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "payment terms",
+      "pack": "business",
+      "definition": "Conditions governing when and how payment is due.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "peer review",
+      "pack": "academic",
+      "definition": "Evaluation of scholarly work by people with relevant expertise.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "phase conductor",
+      "pack": "electrical",
+      "definition": "A conductor associated with a phase of an electrical supply.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "pipe insulation",
+      "pack": "plumbing",
+      "definition": "Material surrounding pipework to limit heat transfer or other effects.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "pipework",
+      "pack": "plumbing",
+      "definition": "A connected system of pipes and fittings.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "plasterboard",
+      "pack": "construction",
+      "definition": "Sheet material with a gypsum core used for interior walls and ceilings.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "pointing",
+      "pack": "construction",
+      "definition": "Finishing or renewing the exposed mortar joints of masonry.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "potential difference",
+      "pack": "electrical",
+      "definition": "The difference in electric potential between two points.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "power factor",
+      "pack": "electrical",
+      "definition": "The ratio of real power to apparent power in an alternating-current system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "practical completion",
+      "pack": "construction",
+      "definition": "A contract milestone relating to substantial completion of works.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "pressure gauge",
+      "pack": "plumbing",
+      "definition": "An instrument displaying fluid or gas pressure.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "pressure relief valve",
+      "pack": "plumbing",
+      "definition": "A valve intended to release pressure when a specified condition is reached.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "preventive maintenance",
+      "pack": "engineering",
+      "definition": "Planned maintenance intended to reduce the likelihood of failure.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "primary circuit",
+      "pack": "plumbing",
+      "definition": "A main fluid circuit in a system with multiple circuits.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "pro forma invoice",
+      "pack": "business",
+      "definition": "A preliminary invoice showing expected charges before the final transaction.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "process control",
+      "pack": "engineering",
+      "definition": "Managing process variables to achieve desired operating conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "procurement",
+      "pack": "business",
+      "definition": "The process of obtaining goods, services or works.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "profit margin",
+      "pack": "business",
+      "definition": "Profit expressed as a proportion of revenue.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "progress payment",
+      "pack": "business",
+      "definition": "A payment linked to progress made on contracted work.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "protective conductor",
+      "pack": "electrical",
+      "definition": "A conductor provided for an electrical protective function.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "protective device",
+      "pack": "electrical",
+      "definition": "A device intended to respond to specified electrical fault conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "prototyping",
+      "pack": "engineering",
+      "definition": "Creating an early representation or sample to explore a design.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "purchase order",
+      "pack": "business",
+      "definition": "A buyer-issued document specifying requested goods or services.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "push-fit fitting",
+      "pack": "plumbing",
+      "definition": "A connector designed to accept a pipe by insertion into the fitting.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "qualitative research",
+      "pack": "academic",
+      "definition": "Research focused on interpreting non-numerical evidence and experiences.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "quality assurance",
+      "pack": "engineering",
+      "definition": "Activities intended to provide confidence that quality requirements will be met.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "quantitative research",
+      "pack": "academic",
+      "definition": "Research involving numerical measurement and analysis.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "quotation",
+      "pack": "business",
+      "definition": "A proposed price and scope for goods or services.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 4,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "race condition",
+      "pack": "technology",
+      "definition": "Behaviour that depends on the timing or ordering of concurrent operations.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "radial circuit",
+      "pack": "electrical",
+      "definition": "A circuit that branches out from its supply without forming a ring.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "radiator valve",
+      "pack": "plumbing",
+      "definition": "A valve controlling water flow at a radiator.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "rafter",
+      "pack": "construction",
+      "definition": "An inclined structural member supporting a roof.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "randomisation",
+      "pack": "academic",
+      "definition": "Allocation or selection using a chance-based procedure.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "british",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB"
+        ]
+      }
+    },
+    {
+      "term": "randomization",
+      "pack": "academic",
+      "definition": "Allocation or selection using a chance-based procedure.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "rate limit",
+      "pack": "technology",
+      "definition": "A restriction on the frequency or volume of requests.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "rebar",
+      "pack": "construction",
+      "definition": "Steel reinforcement used within concrete.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "receptacle",
+      "pack": "electrical",
+      "definition": "In electrical usage, a device designed to receive a plug.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "reconciliation",
+      "pack": "business",
+      "definition": "Comparing related records and identifying or resolving differences.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "refresh token",
+      "pack": "technology",
+      "definition": "A credential used to request renewed access credentials.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "regression analysis",
+      "pack": "academic",
+      "definition": "Statistical modelling of relationships between an outcome and predictors.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "regression test",
+      "pack": "technology",
+      "definition": "A test checking that previously working behaviour remains intact.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "release candidate",
+      "pack": "technology",
+      "definition": "A software version proposed for release subject to verification.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "reliability",
+      "pack": "academic",
+      "definition": "The consistency of a measurement or procedure under specified conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "rendering",
+      "pack": "construction",
+      "definition": "In building work, a coating applied to a wall surface.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 7,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "replication",
+      "pack": "academic",
+      "definition": "Repeating a study or analysis to examine the consistency of findings.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 7,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "reproducibility",
+      "pack": "academic",
+      "definition": "The ability to obtain consistent results using specified data and procedures.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "request payload",
+      "pack": "technology",
+      "definition": "The data carried within a request.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "research design",
+      "pack": "academic",
+      "definition": "The overall plan for conducting a study.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "research ethics",
+      "pack": "academic",
+      "definition": "Principles and considerations governing responsible research conduct.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "research question",
+      "pack": "academic",
+      "definition": "A focused question that a study seeks to answer.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "residual current device",
+      "pack": "electrical",
+      "definition": "A protective device that responds to an imbalance in circuit currents.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "response payload",
+      "pack": "technology",
+      "definition": "The data carried within a response.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "retention",
+      "pack": "business",
+      "definition": "In construction contracts, money withheld under agreed payment conditions.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "return temperature",
+      "pack": "plumbing",
+      "definition": "The temperature of fluid returning from part of a circulation system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "ring final circuit",
+      "pack": "electrical",
+      "definition": "A final circuit arranged as a ring connected to a supply point.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "risk assessment",
+      "pack": "construction",
+      "definition": "A structured consideration of hazards and associated risks.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "rollback",
+      "pack": "technology",
+      "definition": "Reverting an operation or system state to an earlier point.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "root cause analysis",
+      "pack": "engineering",
+      "definition": "A structured investigation into underlying causes of a problem.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "sales ledger",
+      "pack": "business",
+      "definition": "A record of customer sales and the related account balances.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "sample size",
+      "pack": "academic",
+      "definition": "The number of observations or units included in a sample.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "sampling bias",
+      "pack": "academic",
+      "definition": "Distortion arising from the way observations are selected.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "schema",
+      "pack": "technology",
+      "definition": "A description of the structure and constraints of data.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "scope of works",
+      "pack": "construction",
+      "definition": "A description of the work included in a construction project.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "screed",
+      "pack": "construction",
+      "definition": "A layer placed to form a suitable floor surface or base for a finish.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "second fix",
+      "pack": "construction",
+      "definition": "Installation of visible fittings and finishing components after earlier building work.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "secondary circuit",
+      "pack": "plumbing",
+      "definition": "A fluid circuit served by or separate from a primary circuit.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "sensitivity analysis",
+      "pack": "academic",
+      "definition": "Examining how results change under alternative assumptions or inputs.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "service endpoint",
+      "pack": "technology",
+      "definition": "An address or interface through which a service can be accessed.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "shear stress",
+      "pack": "engineering",
+      "definition": "Stress acting parallel to a material surface.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "short circuit",
+      "pack": "electrical",
+      "definition": "An unintended low-impedance connection between electrical points.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "single phase",
+      "pack": "electrical",
+      "definition": "An alternating-current supply arrangement using one phase.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "site inspection",
+      "pack": "construction",
+      "definition": "An examination of conditions or progress at a work location.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "site survey",
+      "pack": "construction",
+      "definition": "An assessment of the existing conditions at a proposed work location.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "skirting board",
+      "pack": "construction",
+      "definition": "Trim along the junction of a wall and floor.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "snagging",
+      "pack": "construction",
+      "definition": "Identifying outstanding defects or incomplete work before handover.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 3,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "socket outlet",
+      "pack": "electrical",
+      "definition": "A fixed electrical connection point designed to receive a plug.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "soffit",
+      "pack": "construction",
+      "definition": "The underside surface of a building element.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "scowl2016",
+          "wordnet",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "soil stack",
+      "pack": "plumbing",
+      "definition": "A vertical drainage pipe that carries discharge from sanitary fixtures.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "solder joint",
+      "pack": "plumbing",
+      "definition": "A joint formed using a melted filler metal that bonds to the parts.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "standard deviation",
+      "pack": "academic",
+      "definition": "A measure of the dispersion of values around their mean.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "standard error",
+      "pack": "academic",
+      "definition": "An estimate of the variability of a statistic across repeated samples.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "statement of account",
+      "pack": "business",
+      "definition": "A summary of transactions and amounts relating to an account.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "statistical significance",
+      "pack": "academic",
+      "definition": "A test outcome meeting a specified statistical decision criterion.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "stop valve",
+      "pack": "plumbing",
+      "definition": "A valve used to isolate or stop fluid flow.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "stopcock",
+      "pack": "plumbing",
+      "definition": "A valve used to shut off or control a water supply.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "strain gauge",
+      "pack": "engineering",
+      "definition": "A sensor used to measure deformation or strain.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "stress concentration",
+      "pack": "engineering",
+      "definition": "A local increase in stress compared with surrounding material.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "structural opening",
+      "pack": "construction",
+      "definition": "An opening formed within part of a building structure.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "stud wall",
+      "pack": "construction",
+      "definition": "A wall assembled around a frame of upright members.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "subfloor",
+      "pack": "construction",
+      "definition": "The supporting floor layer beneath the visible finish.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "scowl2016",
+          "esdb"
+        ],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "surface finish",
+      "pack": "engineering",
+      "definition": "The texture and condition of a manufactured surface.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "systematic review",
+      "pack": "academic",
+      "definition": "A structured review using explicit methods to identify and assess studies.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "telemetry",
+      "pack": "technology",
+      "definition": "Measured operational information collected from a system.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "tempering",
+      "pack": "engineering",
+      "definition": "A heat treatment used to adjust properties of a previously hardened material.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "tensile strength",
+      "pack": "engineering",
+      "definition": "A measure of the stress a material withstands in tension.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "theoretical framework",
+      "pack": "academic",
+      "definition": "An organised set of concepts guiding a study or explanation.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "thermal bridge",
+      "pack": "construction",
+      "definition": "A region that permits greater heat transfer than adjacent insulated areas.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "thermal expansion",
+      "pack": "engineering",
+      "definition": "A change of dimensions associated with temperature change.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "thermostat",
+      "pack": "plumbing",
+      "definition": "A device that responds to temperature to control equipment.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "thermostatic radiator valve",
+      "pack": "plumbing",
+      "definition": "A radiator valve that responds to the surrounding temperature.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "three phase",
+      "pack": "electrical",
+      "definition": "An alternating-current arrangement using three phase-displaced quantities.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "throughput",
+      "pack": "technology",
+      "definition": "The amount of work or data processed per unit time.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "tokenisation",
+      "pack": "technology",
+      "definition": "Dividing input into tokens or replacing values with representative tokens.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "tokenization",
+      "pack": "technology",
+      "definition": "Dividing input into tokens or replacing values with representative tokens.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "tolerance",
+      "pack": "engineering",
+      "definition": "An allowed variation from a specified dimension or value.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 5,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "torque",
+      "pack": "engineering",
+      "definition": "The turning effect of a force about an axis.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "transaction",
+      "pack": "technology",
+      "definition": "A unit of work treated as a related operation or group of operations.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "transformer",
+      "pack": "electrical",
+      "definition": "Equipment transferring electrical energy between circuits through electromagnetic induction.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "trial balance",
+      "pack": "business",
+      "definition": "A list of ledger account balances used in accounting checks.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "trunking",
+      "pack": "electrical",
+      "definition": "A housing used to route and contain electrical cables.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "turning",
+      "pack": "engineering",
+      "definition": "Machining typically involving rotation of the workpiece.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 6,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "turnover",
+      "pack": "business",
+      "definition": "In business accounting, revenue from ordinary sales or trading.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 4,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "unit price",
+      "pack": "business",
+      "definition": "A price attributed to one specified unit of goods or work.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "unit test",
+      "pack": "technology",
+      "definition": "A test of an individual software unit or component.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "unvented cylinder",
+      "pack": "plumbing",
+      "definition": "A hot-water storage cylinder operating without an open vent.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "validity",
+      "pack": "academic",
+      "definition": "The extent to which evidence supports an intended interpretation or inference.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 2,
+        "catalogSources": [
+          "currentRank",
+          "scowl2016",
+          "wordnet",
+          "british",
+          "american",
+          "esdb"
+        ],
+        "dictionaryLanguages": [
+          "en-GB",
+          "en-US"
+        ]
+      }
+    },
+    {
+      "term": "vapor barrier",
+      "pack": "construction",
+      "definition": "A layer intended to resist water vapor movement.",
+      "locale": "en-US",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "vapour barrier",
+      "pack": "construction",
+      "definition": "A layer intended to resist water vapour movement.",
+      "locale": "en-GB",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "variation order",
+      "pack": "business",
+      "definition": "A document recording an authorised change to contracted work.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "version control",
+      "pack": "technology",
+      "definition": "Management of revisions to files and other project artefacts.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "voltage drop",
+      "pack": "electrical",
+      "definition": "A reduction in electrical potential difference along a circuit path.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "waste pipe",
+      "pack": "plumbing",
+      "definition": "A pipe carrying wastewater from a sanitary fixture or appliance.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "water hammer",
+      "pack": "plumbing",
+      "definition": "A pressure transient associated with a rapid change in liquid flow.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "working capital",
+      "pack": "business",
+      "definition": "A measure commonly calculated as current assets less current liabilities.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 1,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    },
+    {
+      "term": "yield strength",
+      "pack": "engineering",
+      "definition": "Stress at which a material begins to undergo specified permanent deformation.",
+      "locale": "shared",
+      "evidence": {
+        "oewnExactSenses": 0,
+        "catalogSources": [],
+        "dictionaryLanguages": []
+      }
+    }
+  ],
+  "engine": "1.8.0"
+}
