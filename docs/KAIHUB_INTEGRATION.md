@@ -61,7 +61,7 @@ tone and readability.
 | --- | --- |
 | Source of truth | `packages/kaiproofread` |
 | API | `proofread(text, options) → { engine, language, findings, readability, tone }` (README) |
-| Used by | KaiWriter (live checking, Spelling & Grammar, Writing Suggestions, Word Count). Vendored 1.2.0 copies, each in a pull request: KaiNotes (`src/lib/kaiproofread`, Proofread panel, jacklwinga-cyber/KaiNotes#41), KaiNotes-web (legacy, jacklwinga-cyber/KaiNotes-web#2) and KaiInvoice (`lib/kaiproofread`, Check writing, jacklwinga-cyber/KaiInvoice#26). Copies for Next.js apps drop the `.js` ending from relative imports. |
+| Used by | KaiWriter (live checking, Spelling & Grammar, Writing Suggestions, Word Count). Vendored 1.2.0 copies (the source is now 1.2.1; check with `npm run language:check-copies`, see `docs/KAIHUB_LANGUAGE_PLATFORM.md`): KaiNotes (`src/lib/kaiproofread`, Proofread panel, jacklwinga-cyber/KaiNotes#41), KaiNotes-web (legacy, jacklwinga-cyber/KaiNotes-web#2) and KaiInvoice (`lib/kaiproofread`, Check writing, jacklwinga-cyber/KaiInvoice#26). Copies for Next.js apps drop the `.js` ending from relative imports. |
 | Native apps | `rules/kaiproofread-rules.json`: the word lists as data for apps that cannot run TypeScript, such as the KaiKeys iOS keyboard. |
 | Network | None. Tested: the engine's source contains no network calls. |
 
@@ -87,13 +87,15 @@ tone and readability.
 
 ## 3. KaiLexicon keyboard bundle (KaiKeys and other native apps)
 
+The KaiHub language platform manifest (`/language/manifest.json`, `docs/KAIHUB_LANGUAGE_PLATFORM.md`) now lists these files with every other shared language resource, per platform, with a verified update client.
+
 Word data built by `npm run lexicon:build` and served as static files by KaiWriter's site
 (kaiwriter.kainoter.com), so it costs nothing extra to host.
 
 | | |
 | --- | --- |
 | Start here | `/lexicon/keyboard/index.json` (`format: "kailexicon-keyboard"`, `version`) |
-| Word list | `/lexicon/keyboard/words-en.txt`: one line per commonness level, `<level>\t<word> <word> …`; lower levels are more common. 84,210 words, 786 KB. For prediction ranking and suggestion order. |
+| Word list | `/lexicon/keyboard/words-en.txt`: one line per commonness level, `<level>\t<word> <word> …`; lower levels are more common. 90,817 words, 857 KB. For prediction ranking and suggestion order. |
 | Subject packs | `/lexicon/packs/<id>.json` (legal, medical, finance, technology, academic): `{ format: "kaiwriter-subject-pack", version: 1, words }` |
 | Integrity | `files` in the index gives each file's size and SHA-256. Apps download, check the hash, then cache; they fetch again only when the index's hash changes. |
 | Licences | `/licenses/SCOWL.txt`, `/licenses/WordNet.txt` (both permit redistribution with the notice). |

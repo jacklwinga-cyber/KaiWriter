@@ -14,7 +14,7 @@ never added together into a single "total entries" figure.
 | Spelling dictionary stems, British | 49,601 | Hunspell entries. Each stem also covers its plurals, tenses and so on through the affix rules |
 | Spelling dictionary stems, American | 49,568 | As above |
 | Word forms the spelling dictionaries accept, measured against SCOWL's full list | about 110,400 | Of SCOWL's 308,626 forms, sizes up to 95, all spellings |
-| Words ranked by commonness (orders spelling suggestions) | 84,210 | SCOWL levels 35–60 |
+| Words ranked by commonness (orders spelling suggestions) | 90,817 | SCOWL levels 35–60 (lexicon 3.0.1; variant-tagged entries such as "was", "centre" and "license" are no longer dropped) |
 | Thesaurus entries (single-word look-ups) | 74,958 | WordNet 3.1 |
 | Extended vocabulary pack | 39,817 | Off by default (see below) |
 | Subject packs | legal 74, medical 406, finance 24, technology 30, academic 781, building and electrical 107, nature 264, arts, music and sport 115 | Off by default |
@@ -56,7 +56,7 @@ Most of the remaining news flags are names and foreign words, not missing dictio
 
 | Output | Used for | Size | Loaded |
 | --- | --- | --- | --- |
-| `src/vendor/lexicon/rank-en.txt` | Ordering spelling suggestions (common words first) | 0.8 MB (0.25 MB compressed), 84,210 words | Inside the language worker, with the spelling dictionaries |
+| `src/vendor/lexicon/rank-en.txt` | Ordering spelling suggestions (common words first) | 0.8 MB (0.25 MB compressed), 90,817 words | Inside the language worker, with the spelling dictionaries |
 | `public/lexicon/thesaurus/<a–z>.json` | Review ▸ Thesaurus | 12 MB in 27 files (largest 1.35 MB, about 0.4 MB compressed), 74,958 entries | One file per first letter, only when a word is looked up; kept offline after that by the service worker |
 | `public/lexicon/packs/<subject>.json` | Subject word packs | 1–12 KB each | Only when a pack is switched on; then stored as a dictionary add-on in the workspace |
 | `public/lexicon/manifest.json` | Versions, counts and SHA-256 of every output | — | Checked by the test suite |
