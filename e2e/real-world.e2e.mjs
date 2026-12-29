@@ -4128,3 +4128,78 @@ test('AI rewrite check: the preview warns when a rewrite changes an amount or dr
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('KaiAcademy language tutorials: choosing British English through the status bar, and Fix All undone with one Undo', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(() => { if (!sessionStorage.getItem('kw-us')) { sessionStorage.setItem('kw-us', '1'); localStorage.setItem('kaiwriter-editor-preferences', JSON.stringify({ localeId: 'en-US', localeChosen: true, zoom: 100, viewMode: 'print', detectLanguageAutomatically: true, disableSpellCheck: false })); } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  // British English, starting from American English.
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: /Choose British English/ }).getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/doc\/practice-tut-language-/);
+  await page.getByRole('heading', { name: 'Open the language choice' }).waitFor();
+  const status = page.locator('[data-kw-target="editor.language"]');
+  assert.equal((await status.innerText()).trim(), 'English (United States)');
+  await status.click();
+  await page.getByRole('heading', { name: 'Choose English (United Kingdom)' }).waitFor();
+  const dialog = page.getByRole('dialog', { name: 'Language' });
+  await dialog.getByText('Check spelling and grammar in:').waitFor();
+  await dialog.getByRole('option', { name: 'English (United Kingdom)' }).click();
+  await page.getByRole('heading', { name: 'Save it with OK' }).waitFor();
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('heading', { name: 'Fix the American spelling' }).waitFor();
+  assert.equal((await status.innerText()).trim(), 'English (United Kingdom)');
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0, null, { timeout: 15_000 });
+  const at = await page.evaluate(() => { const w = document.createTreeWalker(document.querySelector('[data-lexical-editor]'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.textContent.indexOf('color'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 2); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } return null; });
+  await page.mouse.click(at.x, at.y);
+  await page.getByRole('dialog', { name: 'Spelling and grammar suggestion' }).getByRole('button', { name: 'colour', exact: true }).click();
+  const done = page.getByRole('dialog', { name: 'Guided tutorial finished' });
+  await done.getByText('4 of 4 steps carried out in KaiWriter.', { exact: false }).waitFor();
+  assert.match(await editor(page).innerText(), /a light colour before/);
+  await done.getByRole('button', { name: 'Close' }).click();
+  // Fix All, then one Undo.
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('region', { name: 'Guided tutorials' }).getByRole('group', { name: /Fix the certain mistakes/ }).getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/doc\/practice-tut-fix-all-/);
+  await page.getByRole('heading', { name: 'Open the Review tab' }).waitFor();
+  await editor(page).locator('p').first().click();
+  await page.locator('[data-kw-tab="Review"]').first().click();
+  await page.getByRole('heading', { name: 'Select Fix All' }).waitFor();
+  await page.locator('[data-kw-target="proofread.fixAll"]').click();
+  await page.getByRole('heading', { name: 'Put them all back with one Undo' }).waitFor();
+  assert.equal((await editor(page).innerText()).replace(/\s+/g, ' ').trim(), 'We could have left earlier. Please send the report. The delay will affect the price.');
+  await page.getByRole('status', { name: 'Fix All result' }).waitFor();
+  await page.keyboard.press('Control+z');
+  await page.getByRole('dialog', { name: 'Guided tutorial finished' }).getByText('3 of 3 steps carried out in KaiWriter.', { exact: false }).waitFor();
+  assert.equal((await editor(page).innerText()).replace(/\s+/g, ' ').trim(), 'We could of left earlier. Please send the the report. The delay will effect the price.');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Ask Kai word help: spelling, British spelling and meanings are answered on this device with nothing sent', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const sent = [];
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin) sent.push(r.url()); });
+  await page.goto(`${BASE}/app?view=academy`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Ask Kai' }).click();
+  const box = page.getByRole('textbox', { name: 'Your question' });
+  const word = page.getByRole('region', { name: 'Word help' });
+  await box.fill('Is recieve spelt right?'); await box.press('Enter');
+  await word.getByText('“recieve” is not in KaiWriter’s British English dictionary.').waitFor({ timeout: 20_000 });
+  await word.getByText(/Did you mean: receive/).waitFor();
+  await box.fill('What is the British spelling of color?'); await box.press('Enter');
+  await word.getByText('British English: “colour”.').waitFor();
+  await box.fill('What does estimate mean?'); await box.press('Enter');
+  await word.getByText(/^(noun|verb): /).first().waitFor({ timeout: 20_000 });
+  await word.getByText(/Nothing was sent anywhere/).waitFor();
+  // A question about the app still gets the KaiAcademy answer, with no word help.
+  await box.fill('How do I insert a table?'); await box.press('Enter');
+  await page.getByText('From KaiAcademy').first().waitFor();
+  assert.equal(await word.count(), 0);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

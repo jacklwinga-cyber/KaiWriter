@@ -93,7 +93,7 @@ export function StatusBarPlugin({ isFocusMode = false, onToggleFocus }: StatusBa
         <div className={styles.statusLeft}>
           {pageInfo ? <span aria-live="polite">Page {pageInfo.current} of {pageInfo.total}</span> : <span>Approx. {pageCount} {pageCount===1?'page':'pages'}</span>}
           <button type="button" className={styles.statusBtn} title="Word count and readability (Ctrl+Shift+G)" onClick={openWordCount}>{wordCount} words</button>
-          <button type="button" className={styles.statusBtn} onClick={() => setLanguageOpen(true)}>
+          <button type="button" className={styles.statusBtn} title="Proofing language" data-kw-target="editor.language" onClick={() => setLanguageOpen(true)}>
             {localeLabel}
           </button>
           <div className={styles.statusMeta}>

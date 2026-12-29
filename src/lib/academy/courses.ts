@@ -12,6 +12,7 @@ import type { PracticeSpec } from './practice';
 import { ESSENTIAL_LESSONS } from './lessonsEssential';
 import { ADVANCED_LESSONS } from './lessonsAdvanced';
 import { CREATIVE_LESSONS } from './lessonsCreative';
+import { LANGUAGE_LESSONS } from './lessonsLanguage';
 
 export type Level = 1 | 2 | 3 | 4;
 export const LEVELS: Record<Level, { name: string; aim: string }> = {
@@ -328,7 +329,7 @@ const BASE_LESSONS: Lesson[] = [
   },
 ];
 
-export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVANCED_LESSONS, ...CREATIVE_LESSONS];
+export const LESSONS: Lesson[] = [...BASE_LESSONS, ...ESSENTIAL_LESSONS, ...ADVANCED_LESSONS, ...CREATIVE_LESSONS, ...LANGUAGE_LESSONS];
 
 export const lessonById = (id: string): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const courseById = (id: string): Course | undefined => COURSES.find((c) => c.id === id);

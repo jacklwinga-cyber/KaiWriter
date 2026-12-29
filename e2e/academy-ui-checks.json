@@ -932,5 +932,54 @@
     "region": "Brand"
    }
   ]
+ },
+ {
+  "id": "pr-grammar",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "title": "Spelling & Grammar (F7)"
+   }
+  ]
+ },
+ {
+  "id": "pr-british",
+  "ui": [
+   {
+    "at": "document",
+    "title": "Proofing language"
+   }
+  ]
+ },
+ {
+  "id": "pr-dictionary",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Writing Suggestions"
+   }
+  ]
+ },
+ {
+  "id": "pr-packs",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Writing Suggestions"
+   }
+  ]
+ },
+ {
+  "id": "pr-fix-all",
+  "ui": [
+   {
+    "at": "document",
+    "tab": "Review",
+    "button": "Fix All"
+   }
+  ]
  }
 ]

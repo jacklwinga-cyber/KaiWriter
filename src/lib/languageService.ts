@@ -7,6 +7,7 @@ import nspell from 'nspell';
 import { spellingFindings, splitIntoChunks, editDistance, missingSpace, nearWords, documentConsistencyFindings, maskNonProse, isProseRange, type SpellDictionary } from '../../packages/kaiproofread/src/index';
 import { ADDRESS_RULES, offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
+import { oxfordIseForm } from '../../packages/kaiproofread/src/englishVariants';
 import type { SpellingMatch } from './spellingEngine';
 
 export type Variant = 'en-GB' | 'en-US';
@@ -48,7 +49,12 @@ async function withRareWords(base: SpellDictionary, variant: Variant): Promise<S
   const common = await commonWordsByLength();
   const isWord = (w: string) => base.correct(w);
   return {
-    correct: (w) => base.correct(w) || rare.has(w) || rare.has(w.toLowerCase()),
+    correct: (w) => {
+      if (base.correct(w) || rare.has(w) || rare.has(w.toLowerCase())) return true;
+      // British English accepts Oxford -ize spellings ("organize"); the UK dictionary lists only -ise.
+      const ise = variant === 'en-GB' ? oxfordIseForm(w) : null;
+      return ise !== null && (base.correct(ise) || rare.has(ise));
+    },
     suggest: (w) => {
       const found = base.suggest(w);
       // Hunspell finds one-letter slips well but misses some two-letter ones ("matierals" →
