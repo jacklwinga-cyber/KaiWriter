@@ -29,6 +29,13 @@ New feature work was paused for this phase. It fixed two defects the brief names
   - A new browser test makes a real WebP in Chromium, uses it as the logo, exports Word and checks that the picture inside is a real PNG.
   - Unit tests check GIF, WebP and SVG.
 
+### Word changes panel hidden behind a notice (found by this phase's full test run)
+
+- **What happened.** After opening a Word file that has tracked changes, the "Opened a copy of this file" notice could cover the Review ▸ Word changes panel, so Accept all and Reject all could not be clicked. Phase 9's Fix All buttons made the ribbon a row taller, and that brought the two into the same place.
+- **Now.** The panel opens above everything on the page.
+- **Where.** The fix is on Phase 9's own pull request (#145), so that pull request is correct on its own.
+- **Test.** The existing review browser test, which failed before the fix, passes again.
+
 ## Opened by another program (13.2)
 
 | Program | Result | How |
