@@ -4,7 +4,6 @@ import qrcode from 'qrcode-generator';
 import { FileText, ImagePlus, ScanLine, ScanText, Smartphone } from 'lucide-react';
 import { CameraDialog } from '../editor/insert/CameraDialog';
 import { EditOcrModal } from './EditOcrModal';
-import { prepareImageFile } from '../../lib/imageImport';
 import { extractDocumentText } from '../../lib/documentOcr';
 import { listScans, phoneScanLink, pictureFile, saveScan, saveScanText, scanPictures, scanTextPreview, type ScanPicture } from '../../lib/scanLibrary';
 import type { StoredDocument } from '../../lib/documentStore';
@@ -32,6 +31,7 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
   const [texts, setTexts] = useState<StoredDocument[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [camera, setCamera] = useState<Camera>(startScanning ? 'scan' : null);
+  const [photos, setPhotos] = useState<File[] | null>(null);
   const [ocrFile, setOcrFile] = useState<File | null | undefined>(undefined);
   const [status, setStatus] = useState('');
   const [problem, setProblem] = useState('');
@@ -86,14 +86,9 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
     if (!list.length) return;
     const pdf = list.find((f) => /\.pdf$/i.test(f.name));
     if (pdf) { setOcrFile(pdf); return; }
-    setProblem(''); setBusy(true); setStatus('Adding…');
-    try {
-      const pictures: ScanPicture[] = [];
-      for (const f of list) { const p = await prepareImageFile(f); pictures.push({ src: p.src, width: p.width, height: p.height }); }
-      await saveScan(pictures);
-      setStatus(`Added ${pages(pictures.length)} to Saved scans.`); await refresh();
-    } catch (e) { setStatus(''); setProblem(e instanceof Error ? e.message : 'That file could not be added.'); }
-    finally { setBusy(false); }
+    // Photos go through the same corners and filter steps as a camera scan.
+    setProblem('');
+    setPhotos(list);
   };
 
   return (
@@ -150,6 +145,7 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
       </div>
 
       {camera && <CameraDialog mode="scan" replacing={false} showSize={false} saveLabel={camera === 'text' ? 'Read the text' : 'Save scan'} onCancel={() => setCamera(null)} onInsert={(pictures) => { const kind = camera; setCamera(null); const p = pictures.map(({ src, width, height }) => ({ src, width, height })); void (kind === 'text' ? keepAsText(p) : keep(p)); }} />}
+      {photos && <CameraDialog mode="scan" replacing={false} showSize={false} saveLabel="Save scan" files={photos} onCancel={() => setPhotos(null)} onInsert={(pictures) => { setPhotos(null); void keep(pictures.map(({ src, width, height }) => ({ src, width, height }))); }} />}
       {ocrFile !== undefined && <EditOcrModal initialFile={ocrFile ?? undefined} autoStart={Boolean(ocrFile)} onClose={() => { setOcrFile(undefined); void refresh(); }} />}
     </section>
   );
