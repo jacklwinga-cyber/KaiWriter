@@ -31,6 +31,15 @@ merged engine is **2.1.0**: one version for the package, the shared rules file a
   really do bring about ("will effect the changes", "effect the repairs", "effect their release")
   are left alone. There are tests for both.
 
+- `main`'s rules for "you have another thing coming" and "of" for "off" ("turn of the lights",
+  "he took of his coat") are kept. The "off" rule no longer flags nouns ("Back of the house",
+  "the first drop of the season"), a false alarm it had on `main`. The older branch's narrower
+  "pour over the report" rule stays, so "pour over the ice" is not flagged.
+
+**Correction (same day):** the first push of this PR lost those two `main` rules while it
+resolved a conflict, and its benchmark had been measured just before that. They are restored
+and everything was measured again; the table below is from the corrected code.
+
 ## Measured against `main` (same benchmark, same data)
 
 | Measure | `main` | 2.1.0 |
