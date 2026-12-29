@@ -32,7 +32,7 @@ import { parseScowlLine } from './scowl.mjs';
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 if (!args.scowl || !args.wordnet || !args.extended) { console.error('Usage: build-lexicon.mjs --scowl <scowl-pre.txt> --wordnet <dict dir> --extended <wl70.txt>'); process.exit(1); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const LEXICON_VERSION = '3.1.0';
+const LEXICON_VERSION = '3.2.0';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const outputs = {};
 const write = (rel, text) => { const file = path.join(ROOT, rel); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); outputs[rel] = { bytes: Buffer.byteLength(text), sha256: sha(text) }; };
@@ -96,13 +96,17 @@ for (const [file, pos] of Object.entries(POS)) {
 // ---------- 2a. Thesaurus shards ----------
 const shardOf = (lemma) => (/^[a-z]/.test(lemma) ? lemma[0] : '0');
 const shards = new Map();
-const MAX_SENSES = 6;
+// Up to six senses of each part of speech, in WordNet's frequency order. (A flat cap of six
+// dropped every verb sense of words with six noun senses: "report", "book", "bill", "test".)
+const MAX_PER_POS = 6;
 let entries = 0;
 for (const [lemma, keys] of lemmaSenses) {
   // Look-ups are by single word (phrases still appear as synonyms), which halves the download.
   if (!/^[a-z][a-z']*$/.test(lemma)) continue;
   const senses = [];
-  for (const key of keys.slice(0, MAX_SENSES)) {
+  const perPos = {};
+  const picked = keys.filter((key) => (perPos[key[0]] = (perPos[key[0]] ?? 0) + 1) <= MAX_PER_POS);
+  for (const key of picked) {
     const s = synsets.get(key);
     if (!s) continue;
     const at = s.words.findIndex((w) => w.toLowerCase() === lemma);

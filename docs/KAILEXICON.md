@@ -1,4 +1,4 @@
-# KaiLexicon (version 3.1.0)
+# KaiLexicon (version 3.2.0)
 
 KaiLexicon is the word data behind KaiWriter's offline writing help. It is built by one script
 from permissively licensed sources and committed to the repository, so building the app needs
@@ -57,7 +57,7 @@ Most of the remaining news flags are names and foreign words, not missing dictio
 | Output | Used for | Size | Loaded |
 | --- | --- | --- | --- |
 | `src/vendor/lexicon/rank-en.txt` | Ordering spelling suggestions (common words first) | 0.8 MB (0.25 MB compressed), 90,817 words | Inside the language worker, with the spelling dictionaries |
-| `public/lexicon/thesaurus/<a–z>.json` | Review ▸ Thesaurus | 12 MB in 27 files (largest 1.35 MB, about 0.4 MB compressed), 74,958 entries | One file per first letter, only when a word is looked up; kept offline after that by the service worker |
+| `public/lexicon/thesaurus/<a–z>.json` | Review ▸ Thesaurus | 12.5 MB in 27 files (largest 1.41 MB, about 0.43 MB compressed), 74,958 entries, up to six senses of each part of speech (lexicon 3.2.0) | One file per first letter, only when a word is looked up; kept offline after that by the service worker |
 | `public/lexicon/packs/<subject>.json` | Subject word packs | 1–12 KB each | Only when a pack is switched on; then stored as a dictionary add-on in the workspace |
 | `public/lexicon/manifest.json` | Versions, counts and SHA-256 of every output | — | Checked by the test suite |
 
@@ -435,3 +435,38 @@ Tests: `packages/kaiproofread/test/britishUsage.test.ts` (12 mistakes, 9 correct
   common word can only be accepted by a person's own dictionary.
 - Healthcare and education packs were not added: most of their everyday terms are acronyms
   (GP, SENCO, GCSE) the checker already skips, or are already in the dictionaries.
+
+## Phase 7 (lexicon 3.2.0): the meaning that fits comes first
+
+**Verb meanings were missing.** The thesaurus build kept each word's first six senses, and
+WordNet lists every noun sense before any verb sense. So for 1,468 words, including "report",
+"book", "bill", "test", "order" and "charge", no verb meaning was shipped at all. The build now
+keeps up to six senses of *each* part of speech: 4,431 more senses, nothing lost, and 2.7% more
+data (the largest file is 1.41 MB, 0.43 MB compressed).
+
+**Noun or verb, from the word before.** When the Thesaurus opens on a word in the document, the
+word just before it decides which kind of meaning comes first: "an estimate", "the report",
+"a quick check" → noun; "we estimate", "will report", "to book", "please quote" → verb. The
+pane says so ("Used here as a verb (after “will”)"), and the other meanings are still listed
+below. When the words before do not settle it ("copper pipes contract as they cool", the start
+of a sentence, after a comma) the usual order is kept. Nothing is sent anywhere; it is a rule
+over the few words before the caret (`partOfSpeechFromContext` in
+`packages/kaiproofread/src/semanticLexicon.ts`).
+
+| Measured: first meaning shown is the right part of speech | Before | After |
+| --- | --- | --- |
+| Practice set, 40 sentences (20 words used both ways) | 20 / 40 | 39 / 40 |
+| Held back, measured once, 20 sentences (10 other words) | 10 / 20 | 20 / 20 |
+
+**Meanings of the same kind (7.2) are still the weak part.** Within the nouns, the existing
+context check (word overlap with each definition) commits only on strong evidence, and it
+committed on none of these 60 sentences. So "the bank approved the loan" still shows the river
+bank first, and "a quick check" shows the bank-cheque sense. Choosing between noun senses
+reliably needs better meaning data (Open English WordNet's examples) or a small local model;
+both are measured options for a later phase, not done here. Guessing would be worse than the
+honest dictionary order.
+
+**Not done in this phase:** formal and informal alternatives, idioms and usage examples (7.1)
+need a licensed source with that information; WordNet has few examples and no register labels.
+Professional vocabulary suggestions (7.3) remain the existing clarity checks, which never
+replace trade terms. Links from the Thesaurus into KaiAcademy lessons (7.4) are not added.

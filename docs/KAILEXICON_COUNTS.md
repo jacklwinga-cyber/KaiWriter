@@ -29,10 +29,10 @@ accepts.
 | What | Count | Notes |
 | --- | --- | --- |
 | Thesaurus headwords | 74,958 | Words and phrases that can be looked up |
-| Senses | 119,177 | Each meaning of each headword, with its part of speech |
-| Definitions | 79,925 | Distinct definitions; senses of related words share one |
-| Synonym links / distinct synonyms | 212,579 / 78,311 | A link is one synonym offered for one sense |
-| Antonym links / distinct antonyms | 6,935 / 5,907 | As above |
+| Senses | 123,608 | Each meaning of each headword, with its part of speech |
+| Definitions | 82,117 | Distinct definitions; senses of related words share one |
+| Synonym links / distinct synonyms | 221,278 / 78,843 | A link is one synonym offered for one sense |
+| Antonym links / distinct antonyms | 7,284 / 6,068 | As above |
 
 ## Professional vocabulary
 

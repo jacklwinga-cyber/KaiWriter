@@ -146,3 +146,28 @@ export function createLegacySemanticLexicon(thesaurus: { lookUp(word: string): P
     }));
   });
 }
+
+const NOUN_CUE = new Set(['a', 'an', 'the', 'this', 'that', 'these', 'those', 'my', 'your', 'his', 'her', 'its', 'our', 'their',
+  'every', 'each', 'no', 'any', 'some', 'another', 'per', 'of', 'whose', 'first', 'last', 'next']);
+const VERB_CUE = new Set(['to', 'will', 'would', 'can', 'could', 'should', 'must', 'may', 'might', 'shall', 'please', 'we', 'they',
+  'i', 'you', 'he', 'she', "don't", "didn't", "doesn't", "won't", "can't", "couldn't", "wouldn't", "shouldn't", "let's", 'not']);
+
+/**
+ * Whether the word at `at` in `text` is used as a noun or a verb, from the word before it:
+ * "an estimate", "the report" → noun; "we estimate", "will report", "to contract" → verb.
+ * A determiner two words back counts too ("a quick check"). Returns null when the words around
+ * it do not settle it ("pipes contract as they cool"), so the thesaurus keeps its usual order.
+ */
+export function partOfSpeechFromContext(text: string, at: number): { pos: 'n' | 'v'; cue: string } | null {
+  if (!(at >= 0 && at <= text.length)) return null;
+  const before = text.slice(Math.max(0, at - 60), at).replace(/[’]/g, "'");
+  if (/[.!?;:()"“”]\s*$/.test(before) || !before.trim()) return null; // sentence start: no cue
+  const prior = before.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? [];
+  const prev = prior.at(-1), prev2 = prior.at(-2);
+  if (!prev || /[,]\s*$/.test(before)) return null;
+  if (/'s$/.test(prev)) return { pos: 'n', cue: prev };
+  if (VERB_CUE.has(prev)) return { pos: 'v', cue: prev };
+  if (NOUN_CUE.has(prev)) return { pos: 'n', cue: prev };
+  if (prev2 && NOUN_CUE.has(prev2) && prev2 !== 'of' && !/(?:ly|ing|ed)$/.test(prev)) return { pos: 'n', cue: `${prev2} ${prev}` };
+  return null;
+}
