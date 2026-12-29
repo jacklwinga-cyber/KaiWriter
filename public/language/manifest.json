@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 349587,
-      "sha256": "9eb4c70fcd993513a2ac0e63b6a63f8259dece1cef338b3f07bcfc46794f6639",
+      "bytes": 350092,
+      "sha256": "7e38501f97f1ca40a82a28407f8e8a0270e148395853d2e2f61dba1d9af4aff3",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -56,7 +56,7 @@
         "rulesData.ts": "e3dad51cb058e4b4cf06b16f0c9847b0aec7f1d1603cb32c6d035b6ab7078e4b",
         "semanticLexicon.ts": "9464135e89a7c5a7612055759c7094affd09985315a830fbe3319ffc7d7d79b9",
         "sentence.ts": "24218bf4aeaba3f45f7cffbe388c06aaf6c30f70aea3e314b04cfc22a3787987",
-        "spelling.ts": "3b33754296c1364ee1b787bf2226c85b73ab4d1638af91ab334748036b50b15b",
+        "spelling.ts": "2d98b3c5df9816915f69d9b4332645448ceb6bf83b69be387c028736f6da354d",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
         "version.ts": "4169fd26376098e7cd802ddd788bd28ca06ee71a581212a268c2081026ed61d8",
         "vocabulary.ts": "c7a8920735123eb8f9b80c66280c41450bc472c4079b6f6d41b04bb6b4309191"
