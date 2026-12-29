@@ -5,7 +5,7 @@ import {DEFAULT_PAGE_LAYOUT,pageDimensions} from './pageLayout';
 import {addHeadingBookmarks,addScriptFontIfNeeded,addUnicodeFontIfNeeded,collectTextLayer,drawTextLayerPage,type TextLayer} from './pdfTextLayer';
 import {fillFields,formatPageNumber,pageHeaderFooter,splitParts,todayText} from './headerFooter';
 import {normalizeSectionSettings,normalizeSectionStart,pageNumbers,sectionLayouts,type SectionBreakInfo} from './sections';
-import {DEFAULT_BRAND_COLOR,hasBranding,type DocumentBranding} from './branding';
+import {DEFAULT_BRAND_COLOR,brandNameToShow,hasBranding,type DocumentBranding} from './branding';
 /** Render a separate, inert document, leaving the live editor and its selection untouched. */
 export async function htmlToPdfBlob(html:string,title:string,layout:PageLayout=DEFAULT_PAGE_LAYOUT,signal?:AbortSignal):Promise<Blob>{
  const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
@@ -59,8 +59,8 @@ const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 export function brandHeaderHtml(branding?:DocumentBranding|null):string{
  if(!hasBranding(branding))return '';
  const colour=/^#[0-9a-f]{6}$/i.test(branding!.primaryColor??'')?branding!.primaryColor!:DEFAULT_BRAND_COLOR;
- const logo=branding!.logoDataUrl&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(branding!.logoDataUrl)?`<img src="${branding!.logoDataUrl}" alt="" style="max-height:48px;max-width:180px;object-fit:contain">`:'';
- const name=branding!.companyName?.trim()?`<div style="font-weight:700;font-size:18px;color:${colour}">${escapeHtml(branding!.companyName.trim())}</div>`:'';
+ const logo=branding!.logoDataUrl&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(branding!.logoDataUrl)?`<img src="${branding!.logoDataUrl}" alt="${branding!.logoIncludesName?escapeHtml(branding!.companyName?.trim()??''):''}" style="max-height:48px;max-width:180px;object-fit:contain">`:'';
+ const shown=brandNameToShow(branding);const name=shown?`<div style="font-weight:700;font-size:18px;color:${colour}">${escapeHtml(shown)}</div>`:'';
  const line=branding!.headerText?.trim()?`<div style="font-size:12px;color:#43586c">${escapeHtml(branding!.headerText.trim())}</div>`:'';
  return `<div data-kw-brand="true" style="display:flex;align-items:center;gap:14px;padding:0 0 10px;margin:0 0 18px;border-bottom:2px solid ${colour}">${logo}<div>${name}${line}</div></div>`;
 }

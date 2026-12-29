@@ -9,7 +9,7 @@ import type { BrandProfile } from './brandProfile';
 export const MAX_DOCUMENT_LOGO_BYTES = 512_000;
 
 /** Name, contact line and colour from the profile. Nothing is made up: empty fields are left out. */
-export function documentBrandingFromProfile(p: BrandProfile, logoDataUrl?: string): DocumentBranding {
+export function documentBrandingFromProfile(p: BrandProfile, logoDataUrl?: string, logoIncludesName = false): DocumentBranding {
   const c = p.company;
   const name = c.tradingName.trim() || c.legalName.trim() || p.name.trim();
   const address = c.address.split(/\s*\n\s*/).map((s) => s.trim()).filter(Boolean).join(', ');
@@ -20,6 +20,7 @@ export function documentBrandingFromProfile(p: BrandProfile, logoDataUrl?: strin
     headerText: line || undefined,
     primaryColor: colour && /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : undefined,
     logoDataUrl: logoDataUrl || undefined,
+    ...(logoDataUrl && logoIncludesName ? { logoIncludesName: true } : {}),
   };
 }
 

@@ -15,15 +15,24 @@ export function isStarterLogo(set: LogoSet): boolean {
 }
 
 export async function profileLogoPng(p: BrandProfile): Promise<string | null> {
+  return (await profileDocumentLogo(p))?.url ?? null;
+}
+
+/**
+ * The same logo, and whether it spells out the name: the horizontal logo is the symbol with the
+ * name beside it; the symbol on its own does not.
+ */
+export async function profileDocumentLogo(p: BrandProfile): Promise<{ url: string; includesName: boolean } | null> {
   const palette = variantPalette(p);
   const set = p.logos.primary;
   if (isStarterLogo(set)) return null;
-  const src = resolveLogo(set, 'horizontal', 'colour', palette) ?? resolveLogo(set, 'symbol', 'colour', palette);
+  const wide = resolveLogo(set, 'horizontal', 'colour', palette);
+  const src = wide ?? resolveLogo(set, 'symbol', 'colour', palette);
   if (!src) return null;
   for (const width of [900, 600, 400, 260]) {
     const url = canvasPng(cropCanvas(await logoToCanvas(src, width, palette)));
     // Base64 is about 4/3 of the file size.
-    if (url.length * 0.75 <= MAX_DOCUMENT_LOGO_BYTES) return url;
+    if (url.length * 0.75 <= MAX_DOCUMENT_LOGO_BYTES) return { url, includesName: Boolean(wide) };
   }
   return null;
 }
