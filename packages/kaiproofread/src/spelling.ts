@@ -379,12 +379,19 @@ function hyphenatedWordKnown(text: string, at: number, length: number, dictionar
 
 const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc', 'gmbh', 'pty', 'cic', 'vat', 'ein', 'ebitda', 'kpi', 'kpis', 'roi', 'faq', 'faqs', 'eta', 'asap', 'hr', 'ceo', 'cfo', 'coo', 'cto']);
 
+// The dictionary's own suggestion list for each word, kept beside the caller's cache: a search
+// takes tens of milliseconds, and the name checks need the same list in a different order.
+const UNRANKED = new WeakMap<Map<string, string[] | null>, Map<string, string[]>>();
+
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
   const limit = options.limit ?? 1000, per = options.suggestions ?? 4;
   if (limit <= 0) return [];
   const cache = options.cache ?? new Map<string, string[] | null>();
+  if (!UNRANKED.has(cache)) UNRANKED.set(cache, new Map());
+  const unranked = UNRANKED.get(cache)!;
+  const suggest = (w: string) => { let found = unranked.get(w); if (!found) { found = dictionary.suggest(w); unranked.set(w, found); } return found; };
   const prose = maskNonProse(text);
   const out: Finding[] = [];
   const names = nameEvidence(options.document === undefined ? prose : maskNonProse(options.document));
@@ -399,7 +406,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     if (raw === undefined) {
       const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)))
         || hyphenatedWordKnown(prose, at, word.length, dictionary);
-      raw = ok ? null : rankSuggestions(plain, dictionary.suggest(plain), options.rank);
+      raw = ok ? null : rankSuggestions(plain, suggest(plain), options.rank);
       cache.set(plain, raw);
     }
     if (!raw) continue;
@@ -412,7 +419,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       // word that has them is a name written correctly ("González", "Rhône").
       if (/[^\p{ASCII}]/u.test(stem)) continue;
       // The name checks see the dictionary's own list in the order they were tuned with.
-      const suggestions = rankSuggestions(stem, dictionary.suggest(stem), options.rank, true);
+      const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
       if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank)) continue;
     }
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: raw.slice(0, per).map((s) => caseLike(plain, s)),
