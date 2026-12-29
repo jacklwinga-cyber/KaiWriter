@@ -246,6 +246,101 @@ function refine(q: Point[], on: Uint8Array, w: number, h: number): Point[] {
   return out.every((p, i) => Math.hypot(p.x - q[i].x, p.y - q[i].y) < Math.max(6, Math.min(w, h) * 0.03)) ? out : q;
 }
 
+/**
+ * Snaps the corners exactly onto the page's edges in a bigger copy of the
+ * photo (the first search runs on a small copy, so it can be a few pixels
+ * off, which leaves a sliver of desk along the scan's edge). For each side,
+ * looks across the edge at many points for the step from page to desk,
+ * fits a straight line through the strongest steps (dropping stray ones,
+ * such as a shadow or a finger) and meets the lines again. Sides it can't
+ * follow keep their place. Corners are fractions of the picture.
+ */
+export function sharpenCorners(px: Pixels, quad: Quad): Quad {
+  const { data, width: w, height: h } = px;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) lum[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  const at = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x > w - 1 || y > h - 1) return NaN;
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = x - x0, fy = y - y0;
+    return (lum[y0 * w + x0] * (1 - fx) + lum[y0 * w + x1] * fx) * (1 - fy) + (lum[y1 * w + x0] * (1 - fx) + lum[y1 * w + x1] * fx) * fy;
+  };
+  const q = quad.map((p) => ({ x: p.x * (w - 1), y: p.y * (h - 1) }));
+  const cx = q.reduce((s, p) => s + p.x, 0) / 4, cy = q.reduce((s, p) => s + p.y, 0) / 4;
+  const reach = Math.max(4, Math.hypot(w, h) * 0.012);
+  const inset = Math.max(1, Math.hypot(w, h) * 0.0012);
+  const lines: (Line | null)[] = [];
+  for (let k = 0; k < 4; k++) {
+    const a = q[k], b = q[(k + 1) % 4];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 20) { lines.push(null); continue; }
+    let nx = (b.y - a.y) / len, ny = -(b.x - a.x) / len; // normal
+    const mxs = (a.x + b.x) / 2, mys = (a.y + b.y) / 2;
+    if ((mxs - cx) * nx + (mys - cy) * ny < 0) { nx = -nx; ny = -ny; } // point outward
+    const n = Math.max(12, Math.min(80, Math.round(len / 6)));
+    const step = 0.5, span = Math.ceil(reach / step);
+    // For each point along the side: the strongest step from lighter to darker
+    // (and darker to lighter) going outward, averaged over a few pixels each
+    // side and a few pixels along the edge, so desk texture doesn't win.
+    const light: { x: number; y: number; v: number }[] = [], dark: { x: number; y: number; v: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const f = 0.1 + 0.8 * (i / (n - 1));
+      const x0 = a.x + (b.x - a.x) * f, y0 = a.y + (b.y - a.y) * f;
+      const prof: number[] = [];
+      for (let j = -span - 4; j <= span + 4; j++) {
+        const d = j * step;
+        let v = 0, c = 0;
+        for (const t of [-3, -1.5, 0, 1.5, 3]) { const s2 = at(x0 + nx * d - ny * t, y0 + ny * d + nx * t); if (!Number.isNaN(s2)) { v += s2; c++; } }
+        prof.push(c ? v / c : NaN);
+      }
+      let hi = 0, hiD = 0, lo = 0, loD = 0;
+      for (let j = 4; j < prof.length - 4; j++) {
+        const inner = (prof[j - 1] + prof[j - 2] + prof[j - 3] + prof[j - 4]) / 4, outer = (prof[j + 1] + prof[j + 2] + prof[j + 3] + prof[j + 4]) / 4;
+        const v = inner - outer;
+        if (Number.isNaN(v)) continue;
+        const d = (j - span - 4) * step;
+        if (v > hi) { hi = v; hiD = d; }
+        if (-v > lo) { lo = -v; loD = d; }
+      }
+      // A pixel inside the step, so the soft edge itself (half page, half desk) stays out of the scan.
+      if (hi > 6) light.push({ x: x0 + nx * (hiD - inset), y: y0 + ny * (hiD - inset), v: hi });
+      if (lo > 6) dark.push({ x: x0 + nx * (loD - inset), y: y0 + ny * (loD - inset), v: lo });
+    }
+    // The page is lighter than the desk on this side, or darker: go with whichever is stronger.
+    const sum = (arr: { v: number }[]) => arr.reduce((t, p) => t + p.v, 0);
+    const found = sum(light) >= sum(dark) ? light : dark;
+    if (found.length < Math.max(6, n * 0.4)) { lines.push(null); continue; }
+    // Fit, drop the worst quarter, fit again.
+    const fit = (pts: { x: number; y: number }[]): Line => {
+      const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length, my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+      let sxx = 0, syy = 0, sxy = 0;
+      for (const p of pts) { sxx += (p.x - mx) ** 2; syy += (p.y - my) ** 2; sxy += (p.x - mx) * (p.y - my); }
+      const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy) + Math.PI / 2;
+      return { theta, rho: mx * Math.cos(theta) + my * Math.sin(theta), votes: pts.length };
+    };
+    let line = fit(found);
+    const off = (l: Line, p: Point) => Math.abs(p.x * Math.cos(l.theta) + p.y * Math.sin(l.theta) - l.rho);
+    const kept = [...found].sort((p1, p2) => off(line, p1) - off(line, p2)).slice(0, Math.ceil(found.length * 0.75));
+    line = fit(kept);
+    // Only trust it if most points sit on it.
+    const close = found.filter((p) => off(line, p) < 1.5).length;
+    lines.push(close >= found.length * 0.5 ? line : null);
+  }
+  if (lines.every((l) => !l)) return quad;
+  const orig: Line[] = q.map((a, k) => {
+    const b = q[(k + 1) % 4];
+    const theta = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+    return { theta, rho: a.x * Math.cos(theta) + a.y * Math.sin(theta), votes: 0 };
+  });
+  const use = lines.map((l, k) => l ?? orig[k]);
+  const out: Point[] = [];
+  for (let k = 0; k < 4; k++) {
+    const p = meet(use[(k + 3) % 4], use[k]);
+    if (!p || Math.hypot(p.x - q[k].x, p.y - q[k].y) > reach * 2) out.push(q[k]); else out.push(p);
+  }
+  const result = out.map((p) => ({ x: Math.min(1, Math.max(0, p.x / (w - 1))), y: Math.min(1, Math.max(0, p.y / (h - 1))) })) as Quad;
+  return isConvex(result) ? result : quad;
+}
+
 export interface PageFound { quad: Quad; confidence: number }
 
 /**

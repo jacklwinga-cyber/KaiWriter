@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blackAndWhite, findPageCorners, flattenPage, isConvex, orderCorners, pageAspect, pageSize, rotatePixels, type Point, type Quad } from '../pageCorners';
+import { blackAndWhite, findPageCorners, flattenPage, sharpenCorners, isConvex, orderCorners, pageAspect, pageSize, rotatePixels, type Point, type Quad } from '../pageCorners';
 import type { Pixels } from '../documentScan';
 
 /** A repeatable pseudo-random number in 0..1 for a pixel (texture and noise). */
@@ -168,5 +168,39 @@ describe('page helpers', () => {
     const px = photo(4, 1, (x) => [x * 80, x * 80, x * 80], []);
     blackAndWhite(px);
     expect([0, 1, 2, 3].map((x) => px.data[x * 4])).toEqual([0, 0, 0, 255]);
+  });
+});
+
+describe('snapping the corners exactly onto the page', () => {
+  const w = 800, h = 600, truth = rotated(400, 310, 460, 330, 5);
+  const px = photo(w, h, marble, [{ corners: truth, colour: card }]);
+  const exact = orderCorners(truth.map((p) => ({ x: p.x / (w - 1), y: p.y / (h - 1) })));
+  // The first search runs on a small copy, so it can be off by about 1%.
+  const rough = exact.map((p, i) => ({ x: p.x + [0.011, -0.008, 0.009, -0.012][i], y: p.y + [-0.009, 0.012, -0.007, 0.01][i] })) as Quad;
+
+  it('moves rough corners onto the real corners', () => {
+    expect(cornerError(rough, truth, w, h)).toBeGreaterThan(0.008);
+    expect(cornerError(sharpenCorners(px, rough), truth, w, h)).toBeLessThan(0.003);
+  });
+
+  it('leaves no desk along the edges of the flattened page', () => {
+    const q = sharpenCorners(px, rough);
+    const page = flattenPage(px, q, pageSize(q, w, h));
+    const edgeLum = (x0: number, y0: number, dx: number, dy: number, n: number) => {
+      let min = 255;
+      for (let i = 0; i < n; i++) {
+        const j = ((y0 + dy * i) * page.width + (x0 + dx * i)) * 4;
+        min = Math.min(min, 0.299 * page.data[j] + 0.587 * page.data[j + 1] + 0.114 * page.data[j + 2]);
+      }
+      return min;
+    };
+    // Every pixel of the outermost rows and columns is card, not the marble's veins or grey.
+    for (const v of [edgeLum(0, 1, 1, 0, page.width), edgeLum(0, page.height - 2, 1, 0, page.width), edgeLum(1, 0, 0, 1, page.height), edgeLum(page.width - 2, 0, 0, 1, page.height)]) expect(v).toBeGreaterThan(215);
+  });
+
+  it('keeps corners as they are when there is no edge to follow', () => {
+    const plain = photo(400, 300, () => [240, 240, 240], []);
+    const q: Quad = [{ x: 0.2, y: 0.2 }, { x: 0.8, y: 0.2 }, { x: 0.8, y: 0.8 }, { x: 0.2, y: 0.8 }];
+    expect(sharpenCorners(plain, q)).toEqual(q);
   });
 });
