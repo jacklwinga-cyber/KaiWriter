@@ -222,16 +222,25 @@ function Field({ label, value, onChange, max = 200, area = false, type = 'text',
   );
 }
 
+function emailCheck(v: string): FieldCheck | null {
+  const fix = fixEmailAddresses(v);
+  return fix === null ? null : { text: `This e-mail address looks mistyped. Did you mean ${fix}?`, fix };
+}
+function phoneCheck(v: string): FieldCheck | null {
+  const problem = ukPhoneProblem(v);
+  return problem === null ? null : { text: problem };
+}
+
 /** The contact and business-number checks for the company details (they print on letterheads and invoices). */
 function companyChecks(c: BrandProfile['company']) {
-  const web = fixWebAddresses(c.website), mail = fixEmailAddresses(c.email);
+  const web = fixWebAddresses(c.website);
   const postcode = fixUkPostcode(c.address);
-  const phone = ukPhoneProblem(c.phone), vat = ukVatProblem(c.vat), reg = companyNumberProblem(c.registration);
+  const vat = ukVatProblem(c.vat), reg = companyNumberProblem(c.registration);
   return {
     website: web === null ? null : { text: `This web address is written incorrectly. It should read ${web}.`, fix: web },
-    email: mail === null ? null : { text: `This e-mail address looks mistyped. Did you mean ${mail}?`, fix: mail },
+    email: emailCheck(c.email),
     address: postcode === null ? null : { text: `Postcodes are written in capitals with a space before the last three characters. This one should read ${postcode.postcode}.`, fix: postcode.address },
-    phone: phone === null ? null : { text: phone },
+    phone: phoneCheck(c.phone),
     vat: vat === null ? null : { text: vat },
     registration: reg === null ? null : { text: reg, fix: /^\d{1,7}$/.test(c.registration.trim()) ? c.registration.trim().padStart(8, '0') : undefined },
   };
@@ -420,8 +429,8 @@ function ContactsSection({ p, update }: SP) {
           return <li key={c.id} className="kw-brand-grid4">
             <Field label="Name" value={c.name} onChange={set('name')} max={100} />
             <Field label="Job title" value={c.role} onChange={set('role')} max={100} />
-            <Field label="E-mail" type="email" value={c.email} onChange={set('email')} max={160} />
-            <Field label="Phone" type="tel" value={c.phone} onChange={set('phone')} max={60} />
+            <Field label="E-mail" type="email" value={c.email} onChange={set('email')} max={160} check={emailCheck(c.email)} />
+            <Field label="Phone" type="tel" value={c.phone} onChange={set('phone')} max={60} check={phoneCheck(c.phone)} />
             <button type="button" aria-label={`Remove ${c.name || 'contact'}`} onClick={() => update((x) => ({ ...x, contacts: x.contacts.filter((y) => y.id !== c.id) }))}>✕</button>
           </li>;
         })}
@@ -434,13 +443,40 @@ function ContactsSection({ p, update }: SP) {
           return <li key={s.id} className="kw-brand-grid4">
             <label>Platform<select value={s.platform} onChange={(e) => set({ platform: e.target.value })}>{SOCIAL_PLATFORMS.map((n) => <option key={n}>{n}</option>)}</select></label>
             <Field label="Handle or name" value={s.handle} onChange={(v) => set({ handle: v })} max={100} />
-            <label>Link<input type="url" defaultValue={s.url} placeholder="https://…" onBlur={(e) => set({ url: safeUrl(e.target.value) })} /></label>
+            <LinkField saved={s.url} onSave={(url) => set({ url })} />
             <span />
             <button type="button" aria-label={`Remove ${s.platform}`} onClick={() => update((x) => ({ ...x, social: x.social.filter((y) => y.id !== s.id) }))}>✕</button>
           </li>;
         })}
       </ul>
       <button type="button" disabled={p.social.length >= LIMITS.social} onClick={() => update((x) => ({ ...x, social: [...x.social, { id: newId(), platform: 'LinkedIn', handle: '', url: '' }] }))}>Add link</button>
+    </div>
+  );
+}
+
+/** The link as it will be saved, or '' when it has no real web address (a name with a dot, such as facebook.com). */
+function usableLink(v: string): string {
+  const url = safeUrl(v);
+  if (!url || url.startsWith('mailto:')) return url;
+  try { return /^[a-z\d-]+(\.[a-z\d-]+)+$/i.test(new URL(url).hostname) ? url : ''; } catch { return ''; }
+}
+
+/**
+ * A social media link. It is saved when the box loses focus, as before, but a mistyped address now
+ * gets a note and "Fix it" instead of being saved mangled, and a link that can't be used says so
+ * instead of quietly disappearing.
+ */
+function LinkField({ saved, onSave }: { saved: string; onSave: (url: string) => void }) {
+  const [draft, setDraft] = useState(saved);
+  const noteId = useId();
+  const fix = fixWebAddresses(draft);
+  const unusable = fix === null && draft.trim() !== '' && usableLink(draft) === '';
+  const note = fix !== null ? `This link is written incorrectly. It should read ${fix}.` : unusable ? 'This isn’t a web link KaiWriter can use, so it won’t be saved. Links start with https:// or www.' : null;
+  const save = (v: string) => { const url = usableLink(v); onSave(url); if (url) setDraft(url); };
+  return (
+    <div className="kw-brand-field">
+      <label>Link<input type="url" value={draft} placeholder="https://…" aria-describedby={note ? noteId : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (fix === null) save(draft); }} /></label>
+      {note && <p id={noteId} className="kw-brand-check" role="status">{note}{fix !== null && <> <button type="button" onClick={() => save(fix)}>Fix it</button></>}</p>}
     </div>
   );
 }
