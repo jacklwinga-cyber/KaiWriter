@@ -185,11 +185,13 @@ for (const [id, pack] of Object.entries(PACKS)) {
   // Only words neither spelling dictionary knows (so British and American spellings stay
   // checked), not acronyms (the checker skips those anyway), and never a word one letter away
   // from a common word, which would hide a typo ("negociate" for "negotiate").
-  const take = (s) => {
+  // `checked`: words from our own list marked "!", checked by hand to be real trade words that
+  // are not a likely slip of the common word they are near ("dwang" and "twang").
+  const take = (s, checked = false) => {
     for (const w of s.words) {
       if (!/^[A-Za-z][a-z]+(?:-[a-z]+)*$/.test(w) || w.length < 4 || w.length > 40) continue;
       if (gb.correct(w) || us.correct(w) || gb.correct(w.toLowerCase()) || us.correct(w.toLowerCase())) continue;
-      if (nearCommon(w)) continue;
+      if (!checked && nearCommon(w)) continue;
       words.add(w);
     }
   };
@@ -202,6 +204,7 @@ for (const [id, pack] of Object.entries(PACKS)) {
   if (pack.extra) {
     const extra = readFileSync(path.join(ROOT, pack.extra), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
     take({ words: extra.filter((w) => /^[a-z]/.test(w)) });
+    take({ words: extra.filter((w) => w.startsWith('!')).map((w) => w.slice(1)) }, true);
     sources.push(PACK_LICENCE.own);
   }
   const list = [...words].sort((a, b) => a.localeCompare(b));

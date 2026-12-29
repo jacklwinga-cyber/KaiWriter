@@ -40,14 +40,14 @@ accepts.
 | --- | --- | --- |
 | Pack: Academic and science | 766 | Off by default; words the spelling dictionaries lack |
 | Pack: Arts, music and sport | 109 | Off by default; words the spelling dictionaries lack |
-| Pack: Building and electrical | 156 | Off by default; words the spelling dictionaries lack |
+| Pack: Building and electrical | 234 | Off by default; words the spelling dictionaries lack |
 | Pack: Extended vocabulary | 39,117 | Off by default; less common general words |
 | Pack: Finance and business | 47 | Off by default; words the spelling dictionaries lack |
 | Pack: Legal | 73 | Off by default; words the spelling dictionaries lack |
 | Pack: Medical | 401 | Off by default; words the spelling dictionaries lack |
 | Pack: Nature and earth sciences | 263 | Off by default; words the spelling dictionaries lack |
 | Pack: Technology | 35 | Off by default; words the spelling dictionaries lack |
-| Distinct professional pack words | 1,828 | All subject packs except the extended vocabulary, without repeats |
+| Distinct professional pack words | 1,906 | All subject packs except the extended vocabulary, without repeats |
 | Professional reference terms | 238 | Curated terms with explanations (KaiLexicon Professional) |
 
 ## Phrases and patterns the checker recognises
