@@ -20,6 +20,7 @@ export const WORKSPACE_LOCAL_KEYS = [
   'kaiwriter-autocorrect',
   'kaiwriter-brand-publisher',
   'kaiwriter-business',
+  'kaiwriter-device-checks',
   'kaiwriter-business-card-v1',
   'kaiwriter-calendar',
   'kaiwriter-design-default',
