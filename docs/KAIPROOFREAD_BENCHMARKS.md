@@ -137,9 +137,9 @@ Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 73 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 314 ms (79,375 words a second) |
-| Checking one 360-word passage | 8.7 ms |
+| Building the dictionary (once per worker) | 71 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 306 ms (81,476 words a second) |
+| Checking one 360-word passage | 8.5 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.
