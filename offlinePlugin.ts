@@ -1,9 +1,14 @@
-import {readdirSync,writeFileSync} from 'node:fs';
+import {readdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 import type {Plugin} from 'vite';
 
-export function serviceWorkerSource(cache:string,files:string[],activateAfterInstall=false):string{
- return `const CACHE=${JSON.stringify(cache)};const FILES=${JSON.stringify(files)};
+/**
+ * `lexicon` names a separate store for KaiLexicon word data, named after its content: an app
+ * update that leaves the word data alone keeps what the person saved for offline use.
+ */
+export function serviceWorkerSource(cache:string,files:string[],activateAfterInstall=false,lexicon='kaiwriter-lexicon-1'):string{
+ return `const CACHE=${JSON.stringify(cache)};const LEXICON=${JSON.stringify(lexicon)};const FILES=${JSON.stringify(files)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>${activateAfterInstall?'self.skipWaiting()':'undefined'})));
 let safeActivation=false;let checking=null;const replies=new Map();
 async function safeUpdate(manual,requester){
@@ -30,7 +35,7 @@ self.addEventListener('message',e=>{
  // Compatibility with an already installed older release's explicit update button.
  if(e.data?.type==='SKIP_WAITING')self.skipWaiting();
 });
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all((safeActivation?keys:[]).filter(k=>k.startsWith('kaiwriter-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all((safeActivation?keys:[]).filter(k=>(k.startsWith('kaiwriter-app-')&&k!==CACHE)||(k.startsWith('kaiwriter-lexicon-')&&k!==LEXICON)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
  // Share sheet (Android): keep the shared file or text for the app to open, then show the app.
@@ -56,8 +61,11 @@ self.addEventListener('fetch',e=>{
   // for page loads ("net::ERR_FAILED" on reload). Serve its body as a plain response instead.
   e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html',{ignoreVary:true})).then(r=>r?(r.redirected?r.blob().then(body=>new Response(body,{status:200,headers:{'content-type':r.headers.get('content-type')||'text/html; charset=utf-8'}})):r):fetch(e.request)).catch(()=>fetch(e.request)));return;
  }
- // OCR models and KaiLexicon data (thesaurus, subject packs) are cached the first time they are used.
- if(u.pathname.startsWith('/ocr/')||u.pathname.startsWith('/lexicon/')){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request,{ignoreVary:true});if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
+ // The language manifest: fresh when online, the last copy when offline (it lists the word data saved above).
+ if(u.pathname.startsWith('/language/')){e.respondWith(caches.open(LEXICON).then(c=>fetch(e.request).then(async response=>{if(response.ok)await c.put(u.pathname,response.clone());return response;}).catch(async()=>(await c.match(u.pathname,{ignoreVary:true}))||Response.error())));return;}
+ // OCR models and KaiLexicon data (thesaurus, catalogue, subject packs) are cached the first time they are
+ // used, or all at once when the person saves them for offline use.
+ if(u.pathname.startsWith('/ocr/')||u.pathname.startsWith('/lexicon/')){e.respondWith(caches.open(u.pathname.startsWith('/lexicon/')?LEXICON:CACHE).then(async c=>{const saved=await c.match(e.request,{ignoreVary:true});if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
  // Fonts are cached the first time they are used, so a font shown once is there offline too.
  if(u.pathname.startsWith('/assets/')&&/\\.(woff2?|ttf|otf)$/.test(u.pathname)&&!FILES.includes(u.pathname)){e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request,{ignoreVary:true});if(saved)return saved;const response=await fetch(e.request);if(response.ok)await c.put(e.request,response.clone());return response;}));return;}
  // Only public app files are cached; account and document API responses bypass this worker.
@@ -77,12 +85,19 @@ export function offlineFiles(directory:string,prefix=''):string[]{
   return name!=='sw.js'&&(/\.(mjs|js|css|html|svg|png|jpg|ico|wasm|gz|webmanifest)$/.test(name)||ESSENTIAL_FONT.test(name))?['/'+name]:[];
  });
 }
+/** A name for the word-data store that changes only when a file under lexicon/ changes. */
+export function lexiconCacheName(directory:string):string{
+ const hash=createHash('sha256');
+ const walk=(prefix:string)=>{for(const entry of readdirSync(join(directory,prefix),{withFileTypes:true}).sort((x,y)=>x.name.localeCompare(y.name))){const name=`${prefix}/${entry.name}`;if(entry.isDirectory())walk(name);else hash.update(name).update(readFileSync(join(directory,name)));}};
+ try{walk('lexicon');}catch{return 'kaiwriter-lexicon-1';}
+ return `kaiwriter-lexicon-${hash.digest('hex').slice(0,12)}`;
+}
 export function offlinePlugin(buildId=new Date().toISOString()):Plugin{
  let outputDirectory='';
  return {name:'kaiwriter-offline',apply:'build',
   configResolved(config){outputDirectory=resolve(config.root,config.build.outDir);},
   // CSS-only JS chunks can disappear after generateBundle. Build the cache list
   // from final files so one missing optional chunk cannot prevent every update.
-  closeBundle(){writeFileSync(join(outputDirectory,'build.json'),JSON.stringify({buildId}));writeFileSync(join(outputDirectory,'sw.js'),serviceWorkerSource(`kaiwriter-app-${Date.now()}`,offlineFiles(outputDirectory),buildId.startsWith('0.2.36-')));},
+  closeBundle(){writeFileSync(join(outputDirectory,'build.json'),JSON.stringify({buildId}));writeFileSync(join(outputDirectory,'sw.js'),serviceWorkerSource(`kaiwriter-app-${Date.now()}`,offlineFiles(outputDirectory),buildId.startsWith('0.2.36-'),lexiconCacheName(outputDirectory)));},
  };
 }

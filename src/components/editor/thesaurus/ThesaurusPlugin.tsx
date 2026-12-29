@@ -11,6 +11,7 @@ import { lookUpWithContext, POS_LABELS, type ThesaurusEntry } from '../../../lib
 import { listProfessionalPacks, lookupProfessional, searchProfessional, contextualProfessional, type ProfessionalEntry, type ProfessionalPackId } from '../../../../packages/kaiproofread/src/professional';
 import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
 import { DictionaryConnectPanel } from './DictionaryConnectPanel';
+import { OfflineLexiconPanel } from '../../ui/OfflineLexiconPanel';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
 
 const professionalPacks = listProfessionalPacks();
@@ -70,7 +71,7 @@ export function ThesaurusPlugin() {
       setContextMatch(matched);
       setSenseEvidence(contextEvidence ?? []);
       setStatus(found || terms.length ? '' : `No general or professional entries for “${word.trim()}”. Check local glossaries below.`);
-    }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded. Check your connection; once loaded it also works offline.'); });
+    }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded with no connection. Save it for offline use below when you are next connected.'); });
   }, []);
 
   useEffect(() => {
@@ -151,6 +152,7 @@ export function ThesaurusPlugin() {
           </section>
         ))}
         {entry && <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0' }}>From WordNet 3.1 (Princeton University). Works offline once loaded.</p>}
+        <OfflineLexiconPanel compact />
         <DictionaryConnectPanel query={searchedTerm} />
       </div>
     </aside>
