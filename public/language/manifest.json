@@ -20,7 +20,7 @@
       "source": "jacklwinga-cyber/KaiKeys scripts/lexicon/build_language_pack.py"
     },
     "benchmarks": {
-      "version": "b7f299e8631c",
+      "version": "8ff7d3cac6f4",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread/bench"
     }
   },
@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 330225,
-      "sha256": "c43da46aa8ccc7900536ece2c63bf207d2a67a2e16b29ea323011902567d0ca6",
+      "bytes": 335576,
+      "sha256": "90a5c5dc69aa389211e4c6b4ef48d61b845ff794af987cde18e39c4f9c60da03",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -59,7 +59,7 @@
         "spelling.ts": "333007c3c73366817beb630a7d0390f61f53abd6706553a3cbea6b6552b85026",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
         "version.ts": "4169fd26376098e7cd802ddd788bd28ca06ee71a581212a268c2081026ed61d8",
-        "vocabulary.ts": "8bf50696081e6ecdb72dd1dc0fc7b8df41c92ee8c20a093054e6f0056d3d6ed3"
+        "vocabulary.ts": "c7a8920735123eb8f9b80c66280c41450bc472c4079b6f6d41b04bb6b4309191"
       }
     },
     {
