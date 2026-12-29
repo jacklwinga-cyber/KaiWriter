@@ -3995,3 +3995,27 @@ test('Correction memory: a chosen correction comes first next time; a word kept 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Fix All: one tap fixes the sure mistakes, leaves prices and quotes alone, and one Undo puts everything back', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const { page } = await openNewDocument(context, 'fix-all');
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const original = 'We could of left earlier. She dont know the answer. Please send the the report. The quote is £1,250 and he said “we could of won”.';
+  await editor(page).focus();
+  await page.keyboard.type(original);
+  await page.getByRole('button', { name: 'Review', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Fix All', exact: true }).click();
+  const bar = page.getByRole('status', { name: 'Fix All result' });
+  await bar.getByText(/^Fixed 3 mistakes\./).waitFor({ timeout: 20_000 });
+  assert.equal(await editor(page).innerText(), "We could have left earlier. She doesn't know the answer. Please send the report. The quote is £1,250 and he said “we could of won”.");
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  assert.equal(await editor(page).innerText(), original, 'one Undo restores every change');
+  await page.getByRole('button', { name: 'Fix Spelling', exact: true }).click();
+  await bar.getByText(/^No spelling mistakes KaiWriter is sure about\./).waitFor({ timeout: 20_000 });
+  assert.equal(await editor(page).innerText(), original);
+  await bar.getByRole('button', { name: 'Review' }).click();
+  await page.getByText(/^Personal dictionary · \d+ words$/).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});

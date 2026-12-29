@@ -22,6 +22,7 @@ import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
 import {LiveProofreadPlugin} from './plugins/LiveProofreadPlugin';
+import {FixAllPlugin} from './plugins/FixAllPlugin';
 import {AutoFormatPlugin} from './plugins/AutoFormatPlugin';
 import {PastePlugin} from './plugins/PastePlugin';
 import {useTrackChangesOn} from './review/trackingState';
@@ -83,7 +84,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        <HistoryPlugin /><AutoFormatPlugin trackChanges={tracking} /><PastePlugin /><LiveCorrectionPlugin /><LiveProofreadPlugin language={proofingLang} />
+        <HistoryPlugin /><AutoFormatPlugin trackChanges={tracking} /><PastePlugin /><LiveCorrectionPlugin /><LiveProofreadPlugin language={proofingLang} /><FixAllPlugin language={proofingLang} />
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />

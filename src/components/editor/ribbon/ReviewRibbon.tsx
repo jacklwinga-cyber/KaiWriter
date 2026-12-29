@@ -17,6 +17,7 @@ import { MARKUP_VIEWS, setMarkupView, useMarkupView } from '../review/markupView
 import { setTrackChanges, useTrackChangesOn } from '../review/trackingState';
 import { openAutoCorrectOptions } from '../autoformat/autoCorrectEvent';
 import { openThesaurus } from '../thesaurus/thesaurusPane';
+import { FIX_ALL_COMMAND } from '../editorCommands';
 
 interface ReviewRibbonProps {
   onProofread?: () => void;
@@ -61,6 +62,11 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
         <button type="button" className={styles.largeToolBtn} style={large} onClick={onProofread} title="Spelling & Grammar (F7)" data-kw-target="proofread.check">
           <SpellCheck {...icon} /><span>Spelling &amp; Grammar</span>
         </button>
+        <div className={styles.ribbonColumn} style={column}>
+          <Small icon={<CheckCheck {...smallIcon} />} label="Fix All" title="Fix the mistakes KaiWriter is sure about, in one go. One Undo puts them all back." onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'all')} />
+          <Small icon={<Check {...smallIcon} />} label="Fix Grammar" title="Fix only the grammar mistakes KaiWriter is sure about" onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'grammar')} />
+          <Small icon={<SpellCheck {...smallIcon} />} label="Fix Spelling" title="Fix only well-known misspellings such as “alot”. Other spelling is left for you to choose." onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'spelling')} />
+        </div>
         <div className={styles.ribbonColumn} style={column}>
           <Small icon={<Lightbulb {...smallIcon} />} label="Writing Suggestions" onClick={onWritingSuggestions} />
           <Small icon={<BookOpenCheck {...smallIcon} />} label="Dictionary & alternatives" onClick={onProofread} />
