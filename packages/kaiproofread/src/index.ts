@@ -7,7 +7,7 @@
  *   import { proofread } from '@kainoter/kaiproofread';
  *   const { findings, readability, tone } = proofread(text, { language: 'en-GB', tone: 'formal' });
  */
-import { englishGrammarFindings, type GrammarFinding } from './grammar.js';
+import { englishGrammarFindings, documentConsistencyFindings, type GrammarFinding } from './grammar.js';
 import { vocabularyFindings } from './vocabulary.js';
 import { clarityFindings, toneFindings, toneProfile, type ToneGoal, type ToneProfile } from './clarityTone.js';
 import { analyzeReadability, type ReadabilityStats } from './readability.js';
@@ -19,7 +19,7 @@ export type { GrammarFinding } from './grammar.js';
 export type { ToneGoal, ToneProfile, StyleFinding, StyleKind } from './clarityTone.js';
 export type { ReadabilityStats } from './readability.js';
 export type { EnglishVariant, VariantMatch } from './englishVariants.js';
-export { englishGrammarFindings, webAddressFindings, fixWebAddresses, emailAddressFindings, fixEmailAddresses } from './grammar.js';
+export { englishGrammarFindings, documentConsistencyFindings, ADDRESS_RULES, webAddressFindings, fixWebAddresses, emailAddressFindings, fixEmailAddresses } from './grammar.js';
 export { sentenceGrammarFindings, tokenize, sentences, type Token, type Tag } from './sentence.js';
 export { contextGrammarFindings } from './context.js';
 export { vocabularyFindings } from './vocabulary.js';
@@ -30,9 +30,11 @@ export { englishVariantFor, findVariantSpellings } from './englishVariants.js';
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
-export { spellingFindings, rankSuggestions, editDistance, nearWords, FREQUENT_WORDS, maskNonProse, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { spellingFindings, rankSuggestions, editDistance, nearWords, FREQUENT_WORDS, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { baseForms, createThesaurus, POS_LABELS, type ThesaurusEntry, type ThesaurusSense, type ThesaurusShard, type PartOfSpeech } from './lexicon.js';
+export { createVocabularyCatalog, CATALOG_SOURCES, type CatalogEntry, type CatalogLanguage, type CatalogSource, type CompletionOptions } from './catalog.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
-import { spellingFindings, type SpellDictionary } from './spelling.js';
+import { spellingFindings, maskNonProse, isProseRange, type SpellDictionary } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';
 
 export interface ProofreadOptions {
@@ -40,6 +42,8 @@ export interface ProofreadOptions {
   language?: string;
   /** Which groups of checks to run. All on by default. */
   checks?: Partial<Record<'grammar' | 'spelling' | 'punctuation' | 'clarity' | 'tone', boolean>>;
+  /** Include consistency suggestions (when clarity checks are enabled). Default true. */
+  consistency?: boolean;
   /** Tone goal for tone suggestions. Default neutral (tone checks only flag shouting). */
   tone?: ToneGoal;
   /** Writing style for clarity suggestions, e.g. 'academic' or 'business'. */
@@ -83,18 +87,20 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
   const language = options.language ?? 'en-GB';
   const on = (k: keyof NonNullable<ProofreadOptions['checks']>) => options.checks?.[k] !== false;
   const limit = options.limit ?? 200;
-  const english = language.toLowerCase().startsWith('en');
+  const english = /^en(?:-|$)/i.test(language);
+  const masked = maskNonProse(text);
+  const accepted = new Set(Array.from(options.accepted ?? [], (w) => w.toLowerCase()));
   const found: Finding[] = [];
-  const take = (f: Finding) => { if (found.length < limit && !found.some((g) => overlaps(f, g))) found.push(f); };
+  const take = (f: Finding) => { if (found.length < limit && isProseRange(text, masked, f.offset, f.length) && !(f.kind === 'spelling' && accepted.has(f.original.toLowerCase())) && !found.some((g) => overlaps(f, g))) found.push(f); };
   const wanted = (kind: WritingIssueKind) =>
     kind === 'grammar' ? on('grammar') : kind === 'spelling' ? on('spelling') : kind === 'punctuation' ? on('punctuation') : kind === 'tone' ? on('tone') : on('clarity');
 
   if (english) {
-    const grammar: GrammarFinding[] = englishGrammarFindings(text);
+    const grammar: GrammarFinding[] = englishGrammarFindings(text, { consistency: options.consistency });
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
-      for (const f of spellingFindings(text, options.dictionary, { accepted: options.accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
+      for (const f of spellingFindings(text, options.dictionary, { accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
     }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {
@@ -132,11 +138,37 @@ export interface DocumentProgress {
 export function* proofreadDocument(text: string, options: ProofreadOptions & { chunkSize?: number } = {}): Generator<DocumentProgress, void, void> {
   const chunks = splitIntoChunks(text, options.chunkSize);
   const spellCache = options.spellCache ?? new Map<string, string[] | null>();
+  const accepted = [...(options.accepted ?? [])];
+  const masked = maskNonProse(text);
+  const global = chunks.length > 1 && options.consistency !== false && options.checks?.clarity !== false && /^en(?:-|$)/i.test(options.language ?? 'en-GB')
+    ? documentConsistencyFindings(text) : [];
   let left = options.limit ?? 5000;
   for (let i = 0; i < chunks.length; i += 1) {
     const { start, text: part } = chunks[i];
-    const found = left > 0 ? proofread(part, { ...options, spellCache, limit: left }).findings : [];
+    const found = left > 0 ? proofread(masked.slice(start, start + part.length), { ...options, accepted, spellCache, limit: left, consistency: chunks.length === 1 ? options.consistency : false }).findings
+      .map(f => ({ ...f, offset: f.offset + start }))
+      .filter(f => isProseRange(text, masked, f.offset, f.length)) : [];
+    // Report global consistency once and avoid competing with corrections.
+    // A cross-boundary phrase is emitted only if contained in this chunk.
+    for (const f of global) {
+      if (found.length >= left) break;
+      if (f.offset >= start && f.offset + f.length <= start + part.length && !found.some(g => overlaps(f, g))) found.push(f);
+    }
+    found.sort((a, b) => a.offset - b.offset);
     left -= found.length;
-    yield { done: i + 1, total: chunks.length, findings: found.map((f) => ({ ...f, offset: f.offset + start })) };
+    yield { done: i + 1, total: chunks.length, findings: found };
   }
 }
+
+export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
+export { contextFollowers, phraseContextFollowers, type PhraseContext } from './contextPrediction.js';
+export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';
+export { createSemanticLexicon, createLegacySemanticLexicon, normaliseSemanticWord, PRINCETON_SEMANTIC_SOURCE,
+  type SemanticSource, type SemanticSense, type SemanticRelation, type SemanticLookup, type SemanticOptions, type RankedSense } from './semanticLexicon.js';
+export { listProfessionalPacks, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, exportProfessionalPack, PROFESSIONAL_PACK_ENGINE_VERSION,
+  type ProfessionalContextResult, type ProfessionalEntry, type ProfessionalEvidence, type ProfessionalMatch, type ProfessionalPackId, type ProfessionalOptions } from './professional.js';
+
+export { GLOSSARY_LIMITS, listDictionarySources, parseDictionaryGlossary, validateDictionaryGlossaries, glossarySummary, lookupGlossaries, createDictionaryConnect,
+  type DictionarySourceDescriptor, type DictionaryGlossary, type GlossaryEntry, type GlossarySummary, type GlossaryReference, type DictionaryLookup, type DictionaryConnectOptions } from "./dictionaryConnect.js";
+
+export { contextualGrammarFindings, type ContextFinding, type ContextCategory } from './contextualGrammar.js';

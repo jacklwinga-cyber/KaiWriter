@@ -27,3 +27,5 @@ jobs:
       # No API keys, private keys or privileged tokens in what ships to users.
       - run: node scripts/check-bundle-secrets.mjs dist
       - run: npm run lint
+      # Build the shared SDK and exercise the loopback HTTP adapter.
+      - run: npm --prefix packages/kaiproofread run test:api

@@ -1,0 +1,145 @@
+/**
+ * Source-backed vocabulary discovery and prefix completion, not an automatic
+ * spell-acceptance list. Callers supply an offline/local letter-shard loader.
+ */
+import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
+
+export const CATALOG_SOURCES = {
+  currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
+} as const;
+export type CatalogSource = keyof typeof CATALOG_SOURCES;
+export type CatalogLanguage = 'en-GB' | 'en-US';
+export interface CatalogEntry {
+  word: string;
+  /** Relative commonness tier (lower is more common), 99 means unranked. */
+  rank: number;
+  sources: CatalogSource[];
+  /** Individually accepted by the expanded vendored Hunspell dictionary. */
+  dictionaryLanguages: CatalogLanguage[];
+}
+export interface CompletionOptions {
+  language?: CatalogLanguage;
+  limit?: number;
+  /** Explicitly include additional source-backed terms not in either dictionary. */
+  includeExtended?: boolean;
+  /** Optional preceding one or two words: use conservative curated context ranking. */
+  previous?: string;
+}
+type Row = { word: string; rank: number; flags: number };
+const valid = /^[a-z]+(?:['-][a-z]+)*$/;
+const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase().replaceAll('’', "'");
+const allowedWord = (w: string) => w.length <= 40 && valid.test(w);
+const bits = Object.values(CATALOG_SOURCES).reduce((mask, value) => mask | value, 0);
+
+function parse(key: string, text: string): Row[] {
+  const rows: Row[] = [];
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    const match = /^([^\t]+)\t(\d{1,2})\t(\d{1,3})$/.exec(line);
+    if (!match) throw new Error('Invalid vocabulary catalog row');
+    const [, word, r, f] = match, rank = Number(r), flags = Number(f);
+    if (!allowedWord(word) || !word.startsWith(key) || rank < 1 || rank > 99 ||
+        flags < 1 || (flags & ~bits) !== 0 || (rows.length && rows[rows.length - 1].word >= word)) {
+      throw new Error('Invalid vocabulary catalog ordering or metadata');
+    }
+    rows.push({ word, rank, flags });
+  }
+  return rows;
+}
+
+function lowerBound(rows: Row[], word: string): number {
+  let lo = 0, hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rows[mid].word < word) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function entry(row: Row): CatalogEntry {
+  const sources = (Object.keys(CATALOG_SOURCES) as CatalogSource[]).filter(s => (row.flags & CATALOG_SOURCES[s]) !== 0);
+  const dictionaryLanguages: CatalogLanguage[] = [];
+  if (row.flags & CATALOG_SOURCES.british) dictionaryLanguages.push('en-GB');
+  if (row.flags & CATALOG_SOURCES.american) dictionaryLanguages.push('en-US');
+  return { word: row.word, rank: row.rank, sources, dictionaryLanguages };
+}
+
+/** Each instance owns its cache, shares in-flight loads and retries failures. */
+export function createVocabularyCatalog(load: (letter: string) => Promise<string>) {
+  const cache = new Map<string, Promise<Row[]>>();
+  function shard(key: string): Promise<Row[]> {
+    let pending = cache.get(key);
+    if (!pending) {
+      pending = Promise.resolve().then(() => load(key)).then(text => parse(key, text));
+      const saved = pending;
+      pending.catch(() => { if (cache.get(key) === saved) cache.delete(key); });
+      cache.set(key, pending);
+    }
+    return pending;
+  }
+  async function lookup(word: string): Promise<CatalogEntry | null> {
+    const w = normalize(word);
+    if (!allowedWord(w)) return null;
+    const rows = await shard(w[0]);
+    const row = rows[lowerBound(rows, w)];
+    return row?.word === w ? entry(row) : null;
+  }
+  async function complete(prefix: string, options: CompletionOptions = {}): Promise<CatalogEntry[]> {
+    const w = normalize(prefix);
+    if (!allowedWord(w) || w.length < 2) return [];
+    const language = options.language ?? 'en-GB';
+    if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
+    const limit = options.limit ?? 10;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
+    const own = language === 'en-GB' ? CATALOG_SOURCES.british : CATALOG_SOURCES.american;
+    const dialectBits = CATALOG_SOURCES.british | CATALOG_SOURCES.american;
+    const rows = await shard(w[0]);
+    const results: Row[] = [];
+    // Binary search to the prefix range, then rank only that range.
+    for (let i = lowerBound(rows, w); i < rows.length && rows[i].word.startsWith(w); i++) {
+      const row = rows[i];
+      if (row.word === w) continue;
+      if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
+    }
+    const context = new Map(contextFollowers(options.previous ?? '').map((word, i) => [word, i]));
+    // Only dictionary-backed candidates can receive the curated context boost.
+    const ordinal = (r: Row) => (r.flags & own) ? (context.get(r.word) ?? 1_000) : 1_000;
+    results.sort((a, b) => ordinal(a) - ordinal(b) || a.rank - b.rank || a.word.length - b.word.length || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
+    return results.slice(0, limit).map(entry);
+  }
+  /** Small, curated next-word suggestions; no evidence means an empty result. */
+  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit'> = {}): Promise<CatalogEntry[]> {
+    const language = options.language ?? 'en-GB';
+    if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
+    const limit = options.limit ?? 5;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
+    const found: CatalogEntry[] = [];
+    for (const word of contextFollowers(previous)) {
+      if (found.length >= limit) break;
+      const candidate = await lookup(word);
+      if (candidate?.dictionaryLanguages.includes(language)) found.push(candidate);
+    }
+    return found;
+  }
+  /** Longer, explicit context: known phrase suffix, optional prefix and
+   * independent locale acceptance. Never fall back to arbitrary vocabulary. */
+  async function contextualNext(previous:string, options:Pick<CompletionOptions,'language'|'limit'>&{prefix?:string}={}) {
+    const language=options.language??'en-GB';
+    if(language!=='en-GB'&&language!=='en-US')throw new Error('Unsupported vocabulary language');
+    const limit=options.limit??5;
+    if(!Number.isInteger(limit)||limit<1||limit>20)throw new Error('Completion limit must be 1–20');
+    const prefix=options.prefix===undefined?'':normalize(options.prefix);
+    if(options.prefix!==undefined&&!allowedWord(prefix))throw new Error('Invalid completion prefix');
+    const {matchedContext,candidates}=phraseContextFollowers(previous);
+    const suggestions:CatalogEntry[]=[];
+    for(const word of candidates){
+      if(suggestions.length>=limit)break;
+      if(!word.startsWith(prefix)||word===prefix)continue;
+      const candidate=await lookup(word);
+      if(candidate?.dictionaryLanguages.includes(language))suggestions.push(candidate);
+    }
+    return {matchedContext,suggestions,mode:'curated-phrase-completion' as const};
+  }
+  return { lookup, complete, next, contextualNext };
+}

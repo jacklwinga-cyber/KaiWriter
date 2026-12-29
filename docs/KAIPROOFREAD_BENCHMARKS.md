@@ -1,6 +1,6 @@
 # KaiProofread benchmarks
 
-Measured with `npm run bench:proofread` on 2026-12-28, using KaiWriter's offline
+Measured with `npm run bench:proofread` on 2026-12-29, using KaiWriter's offline
 pipeline exactly as the Spelling & Grammar pane runs it (background worker, American English
 dictionary, all checks on, default settings). The data is described in
 `packages/kaiproofread/bench/data/README.md`. The normal test run fails if accuracy drops below
@@ -16,9 +16,9 @@ these numbers (`packages/kaiproofread/bench/baseline.json`).
 | … of which British spellings flagged in American English (correct for the chosen dialect) | 2.37 |
 | **False alarms per 1,000 words** (everything else) | **5.98** |
 | Sentences with at least one correction | 13.7% |
-| Optional suggestions (clarity, style, tone) per 1,000 words | 7.7 |
+| Optional suggestions (clarity, style, tone) per 1,000 words | 7.81 |
 
-Everything reported in this set is a false alarm or optional advice. By kind: clarity 140, spelling 155, style 3.
+Everything reported in this set is a false alarm or optional advice. By kind: clarity 140, spelling 155, style 5.
 
 Most frequent false corrections:
 
@@ -29,7 +29,7 @@ Words the dictionary does not know (mostly names and foreign words): tumour (5),
 
 ### Meaning check for optional suggestions
 
-Of the 25 optional suggestions (clarity, style, tone) with a replacement in this set,
+Of the 27 optional suggestions (clarity, style, tone) with a replacement in this set,
 0 would drop or add a name, a number or a negation (“not”, “no”, “never”) if applied.
 This is an automatic proxy: it cannot tell whether other rewordings keep the meaning, which is
 why rewrites are only ever suggested, never applied automatically.
@@ -41,7 +41,7 @@ why rewrites are only ever suggested, never applied automatically.
 | Measure | All typos | Misspellings (not dictionary words) |
 | --- | --- | --- |
 | Errors | 1248 | 556 |
-| Found (recall) | 58.9% | 94.2% |
+| Found (recall) | 58.8% | 94.2% |
 | First suggestion is the correction | 22.4% | 47.3% |
 | Correction among the first four suggestions | 25.6% | |
 
@@ -137,9 +137,9 @@ Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 83 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 232 ms (107,284 words a second) |
-| Checking one 360-word passage | 7 ms |
+| Building the dictionary (once per worker) | 73 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 314 ms (79,375 words a second) |
+| Checking one 360-word passage | 8.7 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

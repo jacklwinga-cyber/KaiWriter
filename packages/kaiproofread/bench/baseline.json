@@ -5,12 +5,12 @@
     "correctionsPer1k": 8.34,
     "falseAlarmsPer1k": 5.98,
     "dialectPer1k": 2.37,
-    "suggestionsPer1k": 7.7,
+    "suggestionsPer1k": 7.81,
     "sentencesWithCorrection": 0.137
   },
   "typos": {
     "errors": 1248,
-    "recall": 0.589,
+    "recall": 0.588,
     "top1": 0.224,
     "top4": 0.256,
     "nonwordErrors": 556,
@@ -42,7 +42,7 @@
     "optionalOnly": 6
   },
   "meaning": {
-    "rewrites": 25,
+    "rewrites": 27,
     "changeNameNumberOrNegation": 0
   }
 }
