@@ -3764,3 +3764,37 @@ test('Business card: a UK phone number with a digit missing is pointed out', asy
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Brand profile: company details point out a mistyped web address, e-mail, phone, VAT and company number', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  const notes = page.locator('.kw-brand-check');
+  await page.getByLabel('Website', { exact: true }).fill('http//:www.jlinteriorsandelectrical.co.uk');
+  await page.getByLabel('E-mail', { exact: true }).fill('info@gmial.com');
+  await page.getByLabel('Phone', { exact: true }).fill('07700 90012');
+  await page.getByLabel('VAT / tax number', { exact: true }).fill('GB 123 4567 8');
+  await page.getByLabel('Company registration number', { exact: true }).fill('1234567');
+  await notes.nth(4).waitFor();
+  assert.equal(await notes.count(), 5);
+  // The field's name stays just its label; the note is linked as its description.
+  const website = page.getByLabel('Website', { exact: true });
+  assert.ok(await website.getAttribute('aria-describedby'));
+  for (const name of ['Website', 'E-mail', 'Company registration number']) {
+    const box = page.getByLabel(name, { exact: true });
+    await page.locator(`#${(await box.getAttribute('aria-describedby')).replace(/:/g, '\\:')}`).getByRole('button', { name: 'Fix it' }).click();
+  }
+  assert.equal(await website.inputValue(), 'http://www.jlinteriorsandelectrical.co.uk');
+  assert.equal(await page.getByLabel('E-mail', { exact: true }).inputValue(), 'info@gmail.com');
+  assert.equal(await page.getByLabel('Company registration number', { exact: true }).inputValue(), '01234567');
+  assert.equal(await notes.count(), 2); // phone and VAT: only the owner knows the right digits
+  await page.getByLabel('Phone', { exact: true }).fill('07700 900123');
+  await page.getByLabel('VAT / tax number', { exact: true }).fill('GB 123 4567 89');
+  assert.equal(await notes.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

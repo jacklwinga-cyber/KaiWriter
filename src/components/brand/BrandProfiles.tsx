@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BRAND_FONTS, LIMITS, LOGO_LAYOUTS, LOGO_VARIANTS, SOCIAL_PLATFORMS, colourCmyk, contrastRatio, newBrandProfile, newId, normalizeBrandProfile, safeUrl,
   type BrandColour, type BrandProfile, type ColourRole, type FontSpec, type LogoLayout, type LogoRole, type LogoVariant,
@@ -15,6 +15,9 @@ import { ShareForm, UpdateReview } from './TeamShare';
 import { MAX_PACK_BYTES, packProfile, placeDesigns, readPack, updatedCopy, type BrandPack } from '../../lib/brand/brandShare';
 import './brand.css';
 import { readScoped } from '../../lib/scopedLocal';
+import { fixEmailAddresses, fixWebAddresses } from '../../../packages/kaiproofread/src/index';
+import { ukPhoneProblem } from '../../lib/ukPhone';
+import { companyNumberProblem, ukVatProblem } from '../../lib/ukBusinessNumbers';
 
 type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets' | 'ideas';
 const SECTIONS: Array<[Section, string]> = [
@@ -201,13 +204,40 @@ export function BrandProfiles({ onOpenDesign }: BrandProfilesProps) {
 type Upd = (fn: (p: BrandProfile) => BrandProfile) => void;
 interface SP { p: BrandProfile; update: Upd }
 
-function Field({ label, value, onChange, max = 200, area = false, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; max?: number; area?: boolean; type?: string }) {
-  return <label>{label}{area ? <textarea value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} /> : <input type={type} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />}</label>;
+/** A note under a field: what looks wrong, and a one-click fix when KaiWriter can be sure of it. */
+interface FieldCheck { text: string; fix?: string }
+
+function Field({ label, value, onChange, max = 200, area = false, type = 'text', check }: { label: string; value: string; onChange: (v: string) => void; max?: number; area?: boolean; type?: string; check?: FieldCheck | null }) {
+  const noteId = useId();
+  const described = check ? noteId : undefined;
+  const field = <label>{label}{area ? <textarea value={value} maxLength={max} rows={3} aria-describedby={described} onChange={(e) => onChange(e.target.value)} /> : <input type={type} value={value} maxLength={max} aria-describedby={described} onChange={(e) => onChange(e.target.value)} />}</label>;
+  if (check === undefined) return field;
+  // The note sits outside the label, so the field's name stays just its label.
+  return (
+    <div className="kw-brand-field">
+      {field}
+      {check && <p id={noteId} className="kw-brand-check" role="status">{check.text}{check.fix !== undefined && <> <button type="button" onClick={() => onChange(check.fix!)}>Fix it</button></>}</p>}
+    </div>
+  );
+}
+
+/** The contact and business-number checks for the company details (they print on letterheads and invoices). */
+function companyChecks(c: BrandProfile['company']) {
+  const web = fixWebAddresses(c.website), mail = fixEmailAddresses(c.email);
+  const phone = ukPhoneProblem(c.phone), vat = ukVatProblem(c.vat), reg = companyNumberProblem(c.registration);
+  return {
+    website: web === null ? null : { text: `This web address is written incorrectly. It should read ${web}.`, fix: web },
+    email: mail === null ? null : { text: `This e-mail address looks mistyped. Did you mean ${mail}?`, fix: mail },
+    phone: phone === null ? null : { text: phone },
+    vat: vat === null ? null : { text: vat },
+    registration: reg === null ? null : { text: reg, fix: /^\d{1,7}$/.test(c.registration.trim()) ? c.registration.trim().padStart(8, '0') : undefined },
+  };
 }
 
 function CompanySection({ p, update }: SP) {
   const set = (k: keyof BrandProfile['company']) => (v: string) => update((x) => ({ ...x, company: { ...x.company, [k]: v } }));
   const c = p.company;
+  const checks = companyChecks(c);
   return (
     <div className="kw-brand-grid">
       <Field label="Trading name" value={c.tradingName} onChange={set('tradingName')} />
@@ -215,12 +245,12 @@ function CompanySection({ p, update }: SP) {
       <Field label="Tagline" value={c.tagline} onChange={set('tagline')} />
       <Field label="Industry" value={c.industry} onChange={set('industry')} />
       <div className="kw-brand-wide"><Field label="What the company does" value={c.description} onChange={set('description')} max={1000} area /></div>
-      <Field label="Company registration number" value={c.registration} onChange={set('registration')} />
-      <Field label="VAT / tax number" value={c.vat} onChange={set('vat')} />
+      <Field label="Company registration number" value={c.registration} onChange={set('registration')} check={checks.registration} />
+      <Field label="VAT / tax number" value={c.vat} onChange={set('vat')} check={checks.vat} />
       <div className="kw-brand-wide"><Field label="Address" value={c.address} onChange={set('address')} max={1000} area /></div>
-      <Field label="Phone" type="tel" value={c.phone} onChange={set('phone')} />
-      <Field label="E-mail" type="email" value={c.email} onChange={set('email')} />
-      <Field label="Website" type="url" value={c.website} onChange={set('website')} />
+      <Field label="Phone" type="tel" value={c.phone} onChange={set('phone')} check={checks.phone} />
+      <Field label="E-mail" type="email" value={c.email} onChange={set('email')} check={checks.email} />
+      <Field label="Website" type="url" value={c.website} onChange={set('website')} check={checks.website} />
     </div>
   );
 }
