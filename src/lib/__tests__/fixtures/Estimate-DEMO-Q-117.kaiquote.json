@@ -1,0 +1,65 @@
+{
+  "format": "kaihub-quote",
+  "version": 1,
+  "createdAt": 1799625600000,
+  "createdBy": "KaiInvoice",
+  "kind": "estimate",
+  "reference": "DEMO-Q-117",
+  "date": "2027-01-11",
+  "validUntil": "2027-02-10",
+  "currency": "GBP",
+  "title": "Consumer unit replacement and EICR (demo)",
+  "description": "Consumer unit replacement and EICR (demo)\nReplace the old fuse board with a new 10-way RCBO consumer unit.\nTest every circuit and issue an Electrical Installation Condition Report.",
+  "notes": "Price assumes clear access to the meter cupboard.",
+  "company": {
+    "name": "Demo Sparks Ltd",
+    "address": "9 Example Way\nBath\nBA2 2ZZ",
+    "phone": "01225 000000",
+    "email": "office@example.com",
+    "website": "",
+    "vatNumber": "GB999999973"
+  },
+  "customer": {
+    "name": "Mr B. Sample (demo)",
+    "address": "3 Placeholder Lane\nBath\nBA1 1ZZ",
+    "phone": "",
+    "email": "",
+    "website": "",
+    "vatNumber": ""
+  },
+  "lines": [
+    {
+      "description": "Labour: replace consumer unit",
+      "detail": "1 electrician, 1 day",
+      "category": "labour",
+      "quantity": 1,
+      "unitPence": 40000,
+      "amountPence": 40000
+    },
+    {
+      "description": "10-way RCBO consumer unit",
+      "detail": "",
+      "category": "parts",
+      "quantity": 1,
+      "unitPence": 24510,
+      "amountPence": 24510
+    },
+    {
+      "description": "EICR testing and certificate",
+      "detail": "Up to 10 circuits",
+      "category": "labour",
+      "quantity": 1,
+      "unitPence": 20000,
+      "amountPence": 20000
+    }
+  ],
+  "totals": {
+    "subtotalPence": 84510,
+    "vatRate": 20,
+    "vatPence": 16902,
+    "cisRate": 20,
+    "cisPence": 8000,
+    "totalPence": 93412,
+    "depositPence": 28024
+  }
+}

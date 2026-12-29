@@ -19,6 +19,7 @@
     "test": "vitest run",
     "language:manifest": "node scripts/language/build-manifest.mjs",
     "language:check-copies": "node scripts/language/check-copies.mjs",
+    "kaihub:check-quote-kit": "node scripts/kaihub/check-quote-kit.mjs",
     "test:watch": "vitest",
     "gate:language": "vitest run packages/kaiproofread/test packages/kaihub-language/test src/lib/__tests__/proofreadBenchmark.test.ts src/lib/__tests__/proofreadPrecision.test.ts src/lib/__tests__/languageScorecard.test.ts src/lib/__tests__/fixAll.test.ts src/lib/__tests__/personalVocabulary.test.ts src/lib/__tests__/offlineLexicon.test.ts src/lib/__tests__/languageWorker.test.ts src/lib/__tests__/spellingRanking.test.ts src/lib/__tests__/grammarRules.test.ts src/lib/__tests__/contextGrammar.test.ts src/lib/__tests__/advancedProofreading.test.ts src/lib/__tests__/kaiLexicon.test.ts && node scripts/language/build-manifest.mjs --check && npm --prefix packages/kaiproofread run test:api",
     "bench:proofread": "KAI_BENCH_WRITE=1 vitest run src/lib/__tests__/proofreadBenchmark.test.ts",
