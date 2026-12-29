@@ -10,9 +10,9 @@
   },
   "typos": {
     "errors": 1248,
-    "recall": 0.588,
+    "recall": 0.593,
     "top1": 0.224,
-    "top4": 0.256,
+    "top4": 0.258,
     "nonwordErrors": 556,
     "nonwordRecall": 0.942,
     "nonwordTop1": 0.473

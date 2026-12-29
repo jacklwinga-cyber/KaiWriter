@@ -76,7 +76,7 @@ const CONTEXT_RULES: ContextRule[] = [
   // "then" vs "than" after a comparative is handled by the grammar rules; "who's" before a noun.
   { pattern: /\b(who['’]s)\s+(?=(?:car|house|book|phone|idea|fault|turn|job|name|bag|coat|dog|cat|account|responsibility)\b)/giu, group: 1, fix: 'whose', message: 'For ownership use “whose”; “who’s” means “who is”.' },
   // "there" directly before a possessed noun after a verb of having: "they left there bags".
-  { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made|received|sent|checked|reviewed)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own|payment|payments|invoice|invoices|quotation|quotations|order|orders|report|reports|application)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
+  { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made|received|sent|checked|reviewed)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own|payment|payments|invoice|invoices|quotation|quotations|order|orders|report|reports|application|tools|equipment|van|vans|kit|materials|belongings|things|ladders)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
   // "of" for "off" in phrasal verbs. Clear verbs count anywhere except after "the", "a" and so on
   // ("Turn of the lights", "he took of his coat"). Words that are also nouns ("the fall of",
   // "back of the house", "sign of the times", "the first drop of the season") count only after a
@@ -102,6 +102,36 @@ const CONTEXT_RULES: ContextRule[] = [
   { pattern: /\b(?:in|from|refer to|see)\s+the\s+(pervious)\s+(?:invoice|quotation|estimate|report|email|document|message|chapter|version|page)\b/giu, group: 1, fix: 'previous', message: 'Use “previous” for something that came before; “pervious” means permeable.' },
   // "everyday" (adjective) used as an adverb: "I run everyday."
   { pattern: /\b(?:it|this|that|them|run|runs|walk|walks|work|works|train|trains|practise|practice|practices|study|studies|happens|happen|eat|eats|use|uses|do|does|call|calls)\s+(everyday)(?=\s*[.,;!?]|\s+(?:at|in|for|before|after|until|and|but)\b)/giu, group: 1, fix: 'every day', message: '“Everyday” means ordinary; for each day write “every day”.' },
+  // Phase 4 confused words. Each fires only where the words around it settle the meaning;
+  // test/confusedWords.test.ts holds the mistakes, the correct uses and where each stays quiet.
+  // "I think there going to be late", "said their happy": "they're" before "going to" or a state
+  // that ends the phrase ("their happy hour", "their late father" are left alone).
+  { pattern: /\b(?:think|hope|sure|said|says|know|knew|guess|believe|because|if|when|unless)[ \t]+(there|their)[ \t]+(?=(?:going[ \t]+to|gonna|not(?![-\p{L}]))\b|(?:happy|sure|ready|late|coming|leaving)(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:about|with|now|today|again|for|to[ \t]+(?:go|start|help|come|see|do))\b))/giu, group: 1, fix: "they're", message: '“They’re” means “they are”.' },
+  // "if your available on Monday": "you're" before a state ("if your free trial ends" is left alone).
+  { pattern: /\b(?:if|when|whether|because|hope|think|know|sure|unless|once)[ \t]+(your)[ \t]+(?=(?:available|free|happy|interested|ready|able|unable|welcome|aware)(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:to|on|for|in|at|with|this|next|tomorrow|today|now)\b)|(?:right|correct)(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+about\b)|(?:going[ \t]+to|coming|not(?![-\p{L}]))\b|still[ \t]+(?:available|interested|happy)\b)/giu, group: 1, fix: "you're", message: '“You’re” means “you are”.' },
+  // "Thank you for you're payment": "your" before a thing that belongs to you.
+  { pattern: /\b(you['’]re)[ \t]+(?=(?:payment|payments|invoice|invoices|order|orders|account|email|e-mail|message|letter|quote|quotation|booking|enquiry|inquiry|feedback|details|address|reply|patience|understanding|cooperation|co-operation|property|kitchen|bathroom|deposit|receipt|appointment)\b)/giu, group: 1, fix: 'your', message: 'For belonging use “your”; “you’re” means “you are”.' },
+  // "I think its going to rain": "it's" before "going to", "not" or a state that ends the phrase
+  // ("its important features", "its true value" are left alone).
+  { pattern: /\b(its)[ \t]+(?=(?:going[ \t]+to|not(?![-\p{L}]))\b|(?:ok|okay|fine|true|important|possible|likely|unlikely|clear|hard|easy|worth[ \t]+it)(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:to|that)\b))/giu, group: 1, fix: "it's", message: '“It’s” means “it is” or “it has”.' },
+  // "our advise is to wait", "thank you for your advise.": the noun is "advice"
+  // ("let her advise on", "staff that advise on pensions" are verbs and left alone).
+  { pattern: /\b(?:my|your|our|their|the|some|good|expert|professional|legal|any|free)[ \t]+(advise)\b(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:is|was|on|about|from|and|would)\b)/giu, group: 1, fix: 'advice', message: '“Advice” is the noun; “advise” is the verb.' },
+  // "one of the wires was lose": not fastened is "loose" ("nothing to lose", "win or lose" are left alone).
+  { pattern: /\b(?:is|was|were|are|came|come|comes|got|gets|getting|been|feels?|felt|too|very|bit|slightly)[ \t]+(lose)\b(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:and|again)\b)/giu, group: 1, fix: 'loose', message: 'Not fastened is “loose”; “lose” means to misplace or fail to keep.' },
+  // "the principle contractor": the main one is "principal" ("the principle of" is left alone).
+  { pattern: /\b(principle)[ \t]+(?=(?:contractor|contractors|designer|reason|reasons|cause|source|investor|owner|role|aim|objective|concern|focus|sum|amount|residence|office|partner)\b)/giu, group: 1, fix: 'principal', message: 'The main one is “principal”; a “principle” is a rule or belief.' },
+  // "a matter of principal", "agreed in principal": a rule or belief is "principle"
+  // ("paid in principal and interest" is left alone).
+  { pattern: /\b(?:(?:matter|question|point|man|woman|person|people)[ \t]+of|in)[ \t]+(principal)\b(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+but\b)/giu, group: 1, fix: 'principle', message: 'A rule or belief is a “principle”; “principal” means main.' },
+  // "thank you for the kind complement": praise is a "compliment"
+  // ("a full complement of staff", "a complement to the dish", "find the complement" are left alone).
+  { pattern: /\b(?:a|kind|nice|lovely|great|big|huge|real|backhanded|for[ \t]+the|for[ \t]+your|for[ \t]+that)[ \t]+(complements?)\b(?=[ \t]*(?:[.,!?;:]|$)|[ \t]+(?:on|from|about)\b)/giu, group: 1, fix: 'compliment', message: 'Praise is a “compliment”; to “complement” is to complete or go well with.' },
+  // "we except card payments": to take or agree to is "accept".
+  { pattern: /\b(?:we|I|they|you|do|does|don['’]t|doesn['’]t|will|can|cannot|can['’]t|not)[ \t]+(except)[ \t]+(?=(?:card|cards|cash|cheques?|payments?|bookings?|orders?|returns?|deliveries|responsibility|liability|all[ \t]+major)\b)/giu, group: 1, fix: 'accept', message: 'To take or agree to something is “accept”; “except” means apart from.' },
+  // "all rooms are finished accept the kitchen": apart from is "except"
+  // ("Once finished, accept the changes" is an instruction and left alone).
+  { pattern: /\b(?:(?:is|are|was|were)[ \t]+(?:all[ \t]+)?(?:finished|done|complete|completed|ready|fine|good|correct|ok|okay)|everything)[ \t]+(accept)[ \t]+(?=(?:the|for|one|my|your|our|that|this|when|on)\b)/giu, group: 1, fix: 'except', message: '“Except” means apart from; “accept” means to take or agree to.' },
 ];
 
 const REPEATED_WORD = /(?<![\p{L}\p{N}'’-])(\p{L}{1,})([ \t]+)(\1)(?![\p{L}\p{N}'’-])/giu;
