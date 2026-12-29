@@ -126,3 +126,29 @@ export function findVariantSpellings(text: string, variant: EnglishVariant): Var
   }
   return matches.sort((a, b) => a.offset - b.offset);
 }
+
+/**
+ * Words spelt -ise in every variety of English: their -ize form is a misspelling, not Oxford
+ * spelling ("advize", "surprize", "exercize").
+ */
+const ALWAYS_ISE = new Set(['advise', 'arise', 'chastise', 'circumcise', 'comprise', 'compromise', 'concise', 'demise', 'despise', 'devise', 'disguise', 'enterprise', 'excise', 'exercise', 'expertise', 'franchise', 'improvise', 'incise', 'merchandise', 'premise', 'precise', 'promise', 'raise', 'praise', 'revise', 'rise', 'supervise', 'surmise', 'surprise', 'televise', 'treatise', 'wise', 'likewise', 'otherwise', 'clockwise', 'noise', 'poise', 'cruise', 'bruise', 'guise', 'paradise', 'reprise', 'braise', 'mortise', 'anise', 'valise', 'apprise', 'prise', 'size', 'seize', 'baize', 'maize']);
+/** Prefixes that keep an always -ise word always -ise ("re-advise", "unwise", "oversupervise"). */
+const ISE_PREFIXES = ['re', 'un', 'mis', 'pre', 'dis', 'over', 'under', 'self-', 'counter', 'co'];
+const IZE_ENDINGS = /^(.{3,})iz(e|es|ed|ing|er|ers|ation|ations|ational|able)$/;
+
+/**
+ * The -ise form of an Oxford -ize word ("organize" → "organise", "realizations" →
+ * "realisations"), or null. British English accepts both spellings, so a UK dictionary that only
+ * lists -ise must not mark the -ize form as a mistake. The caller checks that the -ise form is
+ * a real word; words that are always -ise are excluded here.
+ */
+export function oxfordIseForm(word: string): string | null {
+  const lower = word.toLowerCase();
+  const m = IZE_ENDINGS.exec(lower);
+  if (!m) return null;
+  const stem = m[1];
+  const base = `${stem}ise`;
+  if (ALWAYS_ISE.has(base) || ISE_PREFIXES.some((p) => base.startsWith(p) && ALWAYS_ISE.has(base.slice(p.length)))) return null;
+  const ise = `${stem}is${m[2]}`;
+  return word === lower ? ise : word[0] + ise.slice(1);
+}

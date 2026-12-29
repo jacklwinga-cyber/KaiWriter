@@ -26,42 +26,48 @@ import {EditorPreferencesContext} from './EditorPreferencesContextState';
 export function EditorPreferencesProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<EditorPreferences>(() => loadEditorPreferences());
 
-  const persist = useCallback((next: EditorPreferences) => {
-    setPrefs(next);
-    saveEditorPreferences(next);
+  // Each change starts from the latest preferences, so several changes made together (the
+  // Language window's OK sets the language and two options) all stick. Building each one from
+  // the preferences of the last render made the last change undo the earlier ones.
+  const update = useCallback((change: (current: EditorPreferences) => EditorPreferences) => {
+    setPrefs((current) => {
+      const next = change(current);
+      saveEditorPreferences(next);
+      return next;
+    });
   }, []);
 
   const setLocaleId = useCallback((localeId: string) => {
-    persist({ ...prefs, localeId, localeChosen: true });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, localeId, localeChosen: true }));
+  }, [update]);
 
   const setZoom = useCallback((zoom: number) => {
-    persist({ ...prefs, zoom: clampZoom(zoom) });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, zoom: clampZoom(zoom) }));
+  }, [update]);
 
   const zoomIn = useCallback(() => {
-    persist({ ...prefs, zoom: clampZoom(prefs.zoom + 5) });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, zoom: clampZoom(p.zoom + 5) }));
+  }, [update]);
 
   const zoomOut = useCallback(() => {
-    persist({ ...prefs, zoom: clampZoom(prefs.zoom - 5) });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, zoom: clampZoom(p.zoom - 5) }));
+  }, [update]);
 
   const resetZoom = useCallback(() => {
-    persist({ ...prefs, zoom: 100 });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, zoom: 100 }));
+  }, [update]);
 
   const setViewMode = useCallback((viewMode: EditorViewMode) => {
-    persist({ ...prefs, viewMode });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, viewMode }));
+  }, [update]);
 
   const setDetectLanguageAutomatically = useCallback((detectLanguageAutomatically: boolean) => {
-    persist({ ...prefs, detectLanguageAutomatically });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, detectLanguageAutomatically }));
+  }, [update]);
 
   const setDisableSpellCheck = useCallback((disableSpellCheck: boolean) => {
-    persist({ ...prefs, disableSpellCheck });
-  }, [persist, prefs]);
+    update((p) => ({ ...p, disableSpellCheck }));
+  }, [update]);
 
   const locale = getLocaleById(prefs.localeId);
 

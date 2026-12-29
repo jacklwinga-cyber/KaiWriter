@@ -20,6 +20,18 @@ import {
 import { listSavedDesigns } from '../../lib/design/designStore';
 import { AiAssist } from '../brand/AiAssist';
 import { AiUsageBox } from '../present/AiUsageBox';
+import { answerWord, parseWordQuestion, type WordHelp } from '../../lib/academy/wordHelp';
+import { offlineDocumentIssues } from '../../lib/offlineDocument';
+import { lookUp } from '../../lib/thesaurus';
+import { loadEditorPreferences } from '../../lib/editorPreferences';
+
+/** Spelling, meanings and other words for one word, on this device. */
+async function wordHelpFor(q: string): Promise<WordHelp | null> {
+  const parsed = parseWordQuestion(q);
+  if (!parsed) return null;
+  const language = loadEditorPreferences().localeId.startsWith('en-US') ? 'en-US' : 'en-GB';
+  return answerWord(parsed, { language, lookUp, check: (text, lang) => offlineDocumentIssues(text, lang, { includeSuggestions: true }) });
+}
 
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const flatten = (a: TutorAnswer) => [...a.answer, ...a.steps.map((s, i) => `${i + 1}. ${s}`)].join('\n');
@@ -38,11 +50,14 @@ export function TutorPanel({ progress, learner, initialQuestion, onOpen, onPath 
   const [designId, setDesignId] = useState('');
   const [design, setDesign] = useState<DesignSummary | null>(null);
   const [tick, setTick] = useState(0);
+  const [word, setWord] = useState<WordHelp | null>(null);
+  const [wordError, setWordError] = useState('');
 
   const ask = (q = question) => {
     if (!q.trim()) return;
     const a = localAnswer(q, mode, settings.level);
-    setLocal(a); setAi(null);
+    setLocal(a); setAi(null); setWord(null); setWordError('');
+    void wordHelpFor(q).then(setWord).catch(() => setWordError('The dictionary on this device could not be opened just now. Try again in a moment.'));
     setSettings(recordTurn({ mode, question: q, answer: flatten(a), source: 'kaiacademy' }));
   };
   // A question passed in from Help is answered straight away, on this device, and kept in the history once.
@@ -94,6 +109,14 @@ export function TutorPanel({ progress, learner, initialQuestion, onOpen, onPath 
         <button type="submit" className="kw-ac-primary" disabled={!question.trim()}>Ask Kai</button>
       </form>
 
+      {word && (
+        <section aria-label="Word help" className="kw-ac-card" aria-live="polite">
+          <h4 style={{ margin: '0 0 4px' }}>“{word.question.word}”</h4>
+          {word.lines.map((l, i) => <p key={i} style={{ margin: '2px 0' }}>{l}</p>)}
+          <p className="kw-ac-muted" style={{ margin: '4px 0 0' }}>From {word.source}. Nothing was sent anywhere.</p>
+        </section>
+      )}
+      {wordError && <p className="kw-ac-note" role="alert">{wordError}</p>}
       {local && <AnswerView a={local} heading="From KaiAcademy" onOpen={onOpen} onTutorial={(id) => void startTutorial(id, navigate)} />}
 
       {mode === 'writing' && (

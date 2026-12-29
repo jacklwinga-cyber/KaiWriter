@@ -34,9 +34,9 @@ const large: React.CSSProperties = { border: 'none', background: 'transparent', 
 const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 };
 const menuItem: React.CSSProperties = { display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 0, background: 'none', color: 'inherit', cursor: 'pointer', borderRadius: 6, fontSize: 13 };
 
-function Small({ icon: glyph, label, title, onClick, disabled }: { icon: React.ReactNode; label: string; title?: string; onClick?: () => void; disabled?: boolean }) {
+function Small({ icon: glyph, label, title, onClick, disabled, target }: { icon: React.ReactNode; label: string; title?: string; onClick?: () => void; disabled?: boolean; target?: string }) {
   return (
-    <button type="button" title={title ?? label} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}
+    <button type="button" title={title ?? label} disabled={disabled} data-kw-target={target} onMouseDown={(e) => e.preventDefault()} onClick={onClick}
       style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', border: 'none', borderRadius: 4, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: disabled ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: disabled ? 0.45 : 1 }}>
       {glyph}<span>{label}</span>
     </button>
@@ -63,7 +63,7 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
           <SpellCheck {...icon} /><span>Spelling &amp; Grammar</span>
         </button>
         <div className={styles.ribbonColumn} style={column}>
-          <Small icon={<CheckCheck {...smallIcon} />} label="Fix All" title="Fix the mistakes KaiWriter is sure about, in one go. One Undo puts them all back." onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'all')} />
+          <Small icon={<CheckCheck {...smallIcon} />} label="Fix All" target="proofread.fixAll" title="Fix the mistakes KaiWriter is sure about, in one go. One Undo puts them all back." onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'all')} />
           <Small icon={<Check {...smallIcon} />} label="Fix Grammar" title="Fix only the grammar mistakes KaiWriter is sure about" onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'grammar')} />
           <Small icon={<SpellCheck {...smallIcon} />} label="Fix Spelling" title="Fix only well-known misspellings such as “alot”. Other spelling is left for you to choose." onClick={() => editor.dispatchCommand(FIX_ALL_COMMAND, 'spelling')} />
         </div>

@@ -40,7 +40,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div className={styles.modal} role="dialog" aria-label="Language" data-kw-target="language.dialog" onClick={(e) => e.stopPropagation()}>
         <header className={styles.header}>
           <h2>Language</h2>
           <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
@@ -49,7 +49,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
         </header>
 
         <div className={styles.body}>
-          <p className={styles.label}>Mark selected text as:</p>
+          <p className={styles.label}>Check spelling and grammar in:</p>
           <input
             type="search"
             className={styles.search}
@@ -64,6 +64,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                 type="button"
                 role="option"
                 aria-selected={draftLocale === locale.id}
+                data-kw-target={locale.id === 'en-GB' ? 'language.option.en-GB' : undefined}
                 className={`${styles.localeRow} ${draftLocale === locale.id ? styles.localeRowActive : ''}`}
                 onClick={() => setDraftLocale(locale.id)}
               >
@@ -73,7 +74,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
           </div>
 
           <p className={styles.hint}>
-            Spelling and grammar tools use dictionaries for the selected language when available.
+            This applies to all your documents. Spelling and grammar use the dictionaries for this language when KaiWriter has them.
           </p>
 
           <label className={styles.checkRow}>
@@ -96,7 +97,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
 
         <footer className={styles.footer}>
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>Cancel</button>
-          <button type="button" className={styles.primaryBtn} onClick={handleOk}>OK</button>
+          <button type="button" className={styles.primaryBtn} data-kw-target="language.ok" onClick={handleOk}>OK</button>
         </footer>
       </div>
     </div>

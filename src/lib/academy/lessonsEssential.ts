@@ -435,7 +435,7 @@ export const ESSENTIAL_LESSONS: Lesson[] = [
     exercise: 'Fix every mistake in the practice document.',
     expected: 'No underlined words remain.',
     mistakes: ['Accepting every suggestion without reading it: names and technical words can be flagged wrongly.'],
-    troubleshooting: ['If UK words are marked as wrong, check the language is set to UK English in Settings.'],
+    troubleshooting: ['If UK words are marked as wrong, click the language name in the status bar at the bottom of the document and choose English (United Kingdom).'],
     shortcuts: [],
     check: [{ question: 'Does KaiProofread send your text to the internet?', options: ['No, it checks on this device', 'Yes, every word'], answer: 0, why: 'Spelling and grammar checking runs on this device.' }],
     next: ['pr-suggestions'],

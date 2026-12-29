@@ -23,7 +23,11 @@ export type Expect =
   /** A choice is on (a radio or toggle with aria-checked or aria-pressed). */
   | { kind: 'checked'; target: string }
   /** A field holds this value (a number typed or chosen). */
-  | { kind: 'value'; target: string; value: string };
+  | { kind: 'value'; target: string; value: string }
+  /** A control now shows this text, and (optionally) a window has closed. */
+  | { kind: 'shows'; target: string; text: string; closed?: string }
+  /** Words that were gone when the step began are all back (one Undo). */
+  | { kind: 'textBack'; texts: string[] };
 
 export interface TutorialStep {
   id: string;
@@ -103,13 +107,33 @@ export const TUTORIALS: Tutorial[] = [
       { id: 'radial', target: 'studio.fill.radial', title: 'Try a radial gradient', instruction: 'Select Radial. The same stops now spread out from the centre, as for a sun or a glow.', expect: { kind: 'checked', target: 'studio.fill.radial' }, recovery: 'Radial is next to Linear under Fill paint.' },
     ],
   },
+  {
+    id: 'tut-language', title: 'Choose British English for spelling and grammar', lessonId: 'pr-british', featureIds: ['english-variants'], workspace: 'document', checkedOn: { version: '1.0.0', date: '2026-12-29' },
+    note: 'The language you choose applies to all your documents. You can change it back the same way.',
+    practice: { lines: ['We will paint the walls a light color before the handover.'] },
+    steps: [
+      { id: 'open', target: 'editor.language', title: 'Open the language choice', instruction: 'In the status bar below the page, select the language name, for example English (United Kingdom).', expect: { kind: 'visible', target: 'language.dialog' }, recovery: 'The status bar is the thin strip under the page, with the word count. If the window is small, scroll down to it.' },
+      { id: 'choose', target: 'language.option.en-GB', title: 'Choose English (United Kingdom)', instruction: 'Select English (United Kingdom) in the list. You can type “United” in the search box to find it.', expect: { kind: 'checked', target: 'language.option.en-GB' }, recovery: 'If it is not listed, clear the search box.' },
+      { id: 'ok', target: 'language.ok', title: 'Save it with OK', instruction: 'Select OK. The status bar now shows English (United Kingdom).', expect: { kind: 'shows', target: 'editor.language', text: 'English (United Kingdom)', closed: 'language.dialog' }, recovery: 'Cancel closes the window without saving. Open it again and choose OK.' },
+      { id: 'fix', target: 'editor.page', title: 'Fix the American spelling', instruction: '“color” is underlined: British English spells it “colour”. Click the word and choose colour.', expect: { kind: 'textGone', text: 'color' }, recovery: 'Wait a moment for the underline, then click on the word itself. You can also type the correction.' },
+    ],
+  },
+  {
+    id: 'tut-fix-all', title: 'Fix the certain mistakes in one click, then undo them in one go', lessonId: 'pr-fix-all', featureIds: ['fix-all'], workspace: 'document', checkedOn: { version: '1.0.0', date: '2026-12-29' },
+    practice: { lines: ['We could of left earlier.', 'Please send the the report.', 'The delay will effect the price.'] },
+    steps: [
+      { id: 'review-tab', target: 'editor.tab.Review', title: 'Open the Review tab', instruction: 'Select Review in the row of tabs.', expect: { kind: 'tab', tab: 'Review' }, recovery: 'On a narrow screen, Review may be under More ▾.' },
+      { id: 'fix-all', target: 'proofread.fixAll', title: 'Select Fix All', instruction: 'Select Fix All. It changes only the mistakes KaiWriter is sure about and tells you how many it fixed.', expect: { kind: 'textGone', text: 'could of' }, recovery: 'Fix All is in the Proofing group, beside Spelling & Grammar. If nothing changes, click in the document first.' },
+      { id: 'undo', target: 'editor.undo', title: 'Put them all back with one Undo', instruction: 'Select Undo once. All three changes come back together, so you can review them one by one instead.', keyboard: 'Ctrl+Z (Cmd+Z on a Mac).', expect: { kind: 'textBack', texts: ['could of', 'the the', 'will effect'] }, recovery: 'Undo is at the top left, above the ribbon. Press it only once.' },
+    ],
+  },
 ];
 
 export const tutorialById = (id: string) => TUTORIALS.find((t) => t.id === id);
 export const tutorialsForLesson = (lessonId: string) => TUTORIALS.filter((t) => t.lessonId === lessonId);
 
 /** What a step's check looks at: read from the screen and the document, not from clicks. */
-export interface Snapshot { tables: { rows: number; cols: number }[]; text: string; tab: string | null; visible: string[]; status: string; counts: Record<string, number>; checked: string[]; values: Record<string, string> }
+export interface Snapshot { tables: { rows: number; cols: number }[]; text: string; tab: string | null; visible: string[]; status: string; counts: Record<string, number>; checked: string[]; values: Record<string, string>; labels?: Record<string, string> }
 
 export function takeSnapshot(doc: Document = document): Snapshot {
   const ed = doc.querySelector<HTMLElement>('[data-lexical-editor="true"]');
@@ -122,7 +146,8 @@ export function takeSnapshot(doc: Document = document): Snapshot {
     status: [...doc.querySelectorAll('[role="status"]')].map((e) => e.textContent ?? '').join('\n'),
     counts: Object.fromEntries(TARGETS.map((t) => [t.id, doc.querySelectorAll(targetSelector(t)).length])),
     values: Object.fromEntries(TARGETS.flatMap((t) => { const el = findTarget(t.id, doc); return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? [[t.id, el.value]] : []; })),
-    checked: TARGETS.filter((t) => { const el = findTarget(t.id, doc); return !!el && (el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-pressed') === 'true'); }).map((t) => t.id),
+    checked: TARGETS.filter((t) => { const el = findTarget(t.id, doc); return !!el && (el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'); }).map((t) => t.id),
+    labels: Object.fromEntries(TARGETS.flatMap((t) => { const el = findTarget(t.id, doc); return el ? [[t.id, (el.textContent ?? '').trim().slice(0, 200)]] : []; })),
   };
 }
 
@@ -142,5 +167,7 @@ export function stepDone(e: Expect, before: Snapshot, now: Snapshot): boolean {
     case 'moreOf': return (now.counts[e.target] ?? 0) > (before.counts[e.target] ?? 0);
     case 'checked': return now.checked.includes(e.target);
     case 'value': return now.values[e.target] === e.value;
+    case 'shows': return (now.labels?.[e.target] ?? '').includes(e.text) && (!e.closed || !now.visible.includes(e.closed));
+    case 'textBack': return e.texts.every((t) => !before.text.includes(t) && now.text.includes(t));
   }
 }
