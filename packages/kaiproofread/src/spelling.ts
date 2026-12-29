@@ -301,21 +301,31 @@ function nameEvidence(text: string): NameEvidence {
 /** The word without a possessive ending: "Rona's" → "Rona". */
 const base = (w: string) => w.replace(/['’]s$/u, '');
 
+/** Whether two words differ only by one pair of neighbouring letters swapped: "unlce" and "uncle". */
+function swapped(a: string, b: string): boolean {
+  if (a.length !== b.length || a === b) return false;
+  const diff: number[] = [];
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) diff.push(i);
+  return diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]];
+}
+
 /**
  * Whether an unknown capitalised word is probably a slip rather than a name: its closest
  * suggestion is one edit away (a swapped pair counts as one). A name it resembles must
  * keep the first letter ("Huston" → "Houston", not "Qing" → "King"). At the start of a
  * sentence an everyday word counts too ("Becuase" → "Because").
  */
-function looksLikeSlip(word: string, suggestions: string[], atStart: boolean, partOfName: boolean, repeated: boolean, rank?: (w: string) => number | undefined): boolean {
+function looksLikeSlip(word: string, suggestions: string[], atStart: boolean, partOfName: boolean, repeated: boolean, rank?: (w: string) => number | undefined, everyday?: (w: string) => boolean): boolean {
   const close = (s: string) => !/[\s-]/.test(s) && (editDistance(word, s) <= 1 || (editDistance(word, s) === 2 && word.length >= 9));
   const veryCommon = (s: string) => { const r = rank?.(s.toLowerCase()); return !rank || (r !== undefined && r <= 40); };
   // The dictionary offers a capitalised word capitalised suggestions ("Casa" → "Case"); they are
   // weighed like names, which keeps the checks below cautious.
-  const isName = (s: string) => /^\p{Lu}/u.test(s);
+  // A capitalised suggestion that is an everyday word in lower case ("Fallen" for "Fallon",
+  // "Sire" for "Siri") is not a name the dictionary knows: it is weighed as an everyday word.
+  const isName = (s: string) => /^\p{Lu}/u.test(s) && !everyday?.(s.toLowerCase());
   const firstEveryday = suggestions.find((s) => !isName(s));
   // A repeated name stays unless it is one slip from a very common everyday word ("Arial" for "aerial").
-  if (repeated) return suggestions.slice(0, 3).some((s) => !isName(s) && close(s) && veryCommon(s));
+  if (repeated) return suggestions.slice(0, 3).some((s) => !/^\p{Lu}/u.test(s) && close(s) && veryCommon(s));
   for (const s of suggestions.slice(0, 3)) {
     if (!close(s) || (!isName(s) && s !== firstEveryday)) continue;
     const r = rank?.(s.toLowerCase());
@@ -331,7 +341,13 @@ function looksLikeSlip(word: string, suggestions: string[], atStart: boolean, pa
     // A short, rarer lookalike is more likely a name's ("Isner" → "inner").
     // Without a commonness list every word counts as common.
     const common = (max: number) => !rank || (r !== undefined && r <= max);
-    if (word.length >= 7 || (atStart ? common(50) : common(35) && word.length >= 5)) return true;
+    if (atStart) { if (word.length >= 7 || common(50)) return true; continue; }
+    // Mid-sentence, a capital letter is strong evidence of a name ("Fallon", "Reddit"): only two
+    // swapped letters ("Unlce" → "uncle") or a long, common word ("Accomodation") counts as a slip.
+    const w = word.toLowerCase(), c = s.toLowerCase();
+    // A first letter typed twice ("Sstaff" → "staff") is a slip: names do not start that way.
+    const doubledStart = w.length === c.length + 1 && w[0] === w[1] && w.slice(1) === c;
+    if (doubledStart || (swapped(w, c) && word.length >= 5) || (word.length >= 7 && common(35))) return true;
   }
   return false;
 }
@@ -420,7 +436,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       if (/[^\p{ASCII}]/u.test(stem)) continue;
       // The name checks see the dictionary's own list in the order they were tuned with.
       const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
-      if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank)) continue;
+      if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank, (w) => dictionary.correct(w))) continue;
     }
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: raw.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });

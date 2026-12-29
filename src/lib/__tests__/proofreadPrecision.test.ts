@@ -37,6 +37,22 @@ describe('spelling: names are left alone', () => {
   });
 });
 
+describe('spelling: a capitalised word mid-sentence is taken as a name', () => {
+  it('leaves names alone that are one letter from an everyday word', async () => {
+    // "Fallen", "Sire", "Redid", "Umber": everyday words with a capital, not names the dictionary knows.
+    expect(await flagged('We booked the job with Fallon on Monday.')).toEqual([]);
+    expect(await flagged('Ask Siri to set a reminder.')).toEqual([]);
+    expect(await flagged('The post went viral on Reddit and Uber replied.')).toEqual([]);
+    expect(await flagged('Lloyd and Aaron fitted the kitchen.')).toEqual([]);
+  });
+  it('still catches capitalised slips with strong evidence', async () => {
+    expect(await flagged('Friendly Sstaff at the depot.')).toEqual(['Sstaff']); // first letter typed twice
+    expect(await flagged('My aunt and Unlce came round.')).toEqual(['Unlce']); // two letters swapped
+    expect(await flagged('The invoice is due in Febuary.')).toEqual(['Febuary']); // a name the dictionary knows
+    expect(await flagged('Fallen leaves blocked the gutter.')).toEqual([]); // a correct word is never touched
+  });
+});
+
 describe('spelling: real slips are still caught', () => {
   it('flags slips in well-known names and in capitalised words', async () => {
     expect(await flagged('The invoice is due in Febuary.')).toEqual(['Febuary']);

@@ -12,20 +12,20 @@ these numbers (`packages/kaiproofread/bench/baseline.json`).
 
 | Measure | Result |
 | --- | --- |
-| Corrections (spelling, grammar, punctuation) per 1,000 words | 8.34 |
-| … of which British spellings flagged in American English (correct for the chosen dialect) | 2.37 |
-| **False alarms per 1,000 words** (everything else) | **5.98** |
-| Sentences with at least one correction | 13.7% |
+| Corrections (spelling, grammar, punctuation) per 1,000 words | 5.92 |
+| … of which British spellings flagged in American English (correct for the chosen dialect) | 2.31 |
+| **False alarms per 1,000 words** (everything else) | **3.61** |
+| Sentences with at least one correction | 9.9% |
 | Optional suggestions (clarity, style, tone) per 1,000 words | 7.81 |
 
-Everything reported in this set is a false alarm or optional advice. By kind: clarity 140, spelling 155, style 5.
+Everything reported in this set is a false alarm or optional advice. By kind: clarity 140, spelling 110, style 5.
 
 Most frequent false corrections:
 
-- 132 × spelling: Possible spelling error. Choose a replacement or add this wo
+- 87 × spelling: Possible spelling error. Choose a replacement or add this wo
 - 23 × spelling: UK spelling. In US English this is spelled differently.
 
-Words the dictionary does not know (mostly names and foreign words): tumour (5), defence (3), colours (2), civilisations (2), programme (2), litre (2), Saqib (1), Fallon (1), Knightley's (1), Siri (1), travellers (1), Reddit (1), Cuaron (1), analysing (1), behaviour (1).
+Words the dictionary does not know (mostly names and foreign words): tumour (5), defence (3), colours (2), civilisations (2), programme (2), litre (2), travellers (1), Cuaron (1), analysing (1), behaviour (1), counsellors (1), sacrococcygeal (1), teratoma (1), favourable (1), etym (1).
 
 ### Meaning check for optional suggestions
 
@@ -137,9 +137,9 @@ Intel(R) Xeon(R) Processor (4 cores), Node v22.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 80 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 337 ms (73,887 words a second) |
-| Checking one 360-word passage | 12.7 ms |
+| Building the dictionary (once per worker) | 73 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 334 ms (74,532 words a second) |
+| Checking one 360-word passage | 11.9 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

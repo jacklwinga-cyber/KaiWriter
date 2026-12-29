@@ -6,7 +6,7 @@ Every number here comes from a run of a test in this repository on the date show
 
 | Measure | Before | Now | Target | Met? |
 |---|---|---|---|---|
-| Genuine false alarms per 1,000 correct words (1,000 news sentences, American English) | 5.98 | 5.98 | ≤5 | **No** |
+| Genuine false alarms per 1,000 correct words (1,000 news sentences, American English) | 5.98 | **3.61** (engine 2.1.1) | ≤5 | Yes |
 | Held-out grammar recall (`fresh-2026-12`, 60 errors, frozen, never tuned against) | 73.3% | **80.0%** | ≥75% | Yes |
 | Correct held-out sentences wrongly corrected (90) | 0 genuine | 0 genuine | ≤5% | Yes |
 | Misspellings: first suggestion is the correction (556 real non-word typos in web writing) | 47.3% | 49.5% | ≥60% | **No** |
@@ -14,6 +14,7 @@ Every number here comes from a run of a test in this repository on the date show
 | Offline: web app's defined offline test (Phase 3) | partly verified | passes | 100% | Yes for the web app; native apps not tested |
 
 Notes:
+- **Engine 2.1.1 (fewer false alarms):** a capitalised word in the middle of a sentence is now taken as a name (Fallon, Reddit, Siri, Uber) unless the evidence of a slip is strong: two letters swapped ("Unlce"), a first letter typed twice ("Sstaff"), a long common word, or one letter from a name the dictionary knows ("Hoston"). Typos caught in web writing: 59.3%, the same as before (one real slip lost, "Bramen"; one gained). Tuned only on news sentences 1–200; the held-out sets were measured, not tuned against.
 
 - **The held-out rise from 73.3% to 80.0%** is the effect of Phases 4 to 9. Those phases were developed against other sets. The held-out file lives only on PR #67's branch, and was read once for this measurement. One caveat from earlier still stands: two false alarms on this set were fixed in Phase 4 of KaiWriter 1.0 with knowledge of it.
 - **The two held-out correct sentences that get a correction** are "labour" and "favourite" checked as American English. That is correct for the chosen dialect, so they are not counted as genuine false alarms. The same rule is used for the 5.98 figure.
