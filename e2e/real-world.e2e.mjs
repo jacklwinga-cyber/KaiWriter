@@ -377,6 +377,59 @@ test('works offline: edit, add a photo, save and export with no network', async 
   await context.close();
 });
 
+test('KaiProofread independence: with the network cut, outside addresses blocked and the page reloaded, spelling, grammar, a fix with undo, definitions and the thesaurus all work on the device', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const { page, id } = await openNewDocument(context, 'independent');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // No AI key is saved in a fresh browser. Block every address that is not this app, and record
+  // what was asked for, so "offline" is measured rather than assumed.
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => /key|token/i.test(k) && localStorage.getItem(k)).length), 0, 'no saved AI keys');
+  // While connected, the person saves the thesaurus and dictionary for offline use (Shift+F7).
+  await editor(page).focus();
+  await page.keyboard.press('Shift+F7');
+  const offline = page.getByRole('complementary', { name: 'Thesaurus' }).getByRole('group', { name: 'Thesaurus and dictionary offline' });
+  await offline.getByRole('button', { name: /Save for offline use \(\d+ MB\)/ }).click();
+  await offline.getByText('Saved. The thesaurus and dictionary now work with no connection.').waitFor({ timeout: 120_000 });
+  await page.getByRole('button', { name: 'Close thesaurus' }).click();
+  const outside = [], failed = [];
+  await context.route((url) => !url.href.startsWith(BASE), (route) => { outside.push(route.request().url()); return route.abort('blockedbyclient'); });
+  // Requests the page made (the offline copy's own network-first attempts are expected to fail).
+  context.on('requestfailed', (r) => { if (r.url().startsWith(BASE) && !r.serviceWorker()) failed.push(r.url()); });
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'load' });
+  await editor(page).waitFor({ timeout: 20_000 });
+  await toEnd(page);
+  await page.keyboard.type('Thank you for the quick responce. Their is a problem with the the invoice.');
+  const marks = (name) => page.evaluate((n) => [...(CSS.highlights.get(n) ?? [])].map((r) => r.startContainer.textContent.slice(r.startOffset, r.endOffset)), name);
+  await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0 && (CSS.highlights.get('kw-live-style')?.size ?? 0) > 1, null, { timeout: 20_000 });
+  assert.deepEqual(await marks('kw-live-error'), ['responce'], 'spelling found with no network');
+  assert.deepEqual((await marks('kw-live-style')).sort(), ['Their', 'the the'], 'grammar found with no network');
+  // A one-click fix, then undo puts the writer's words back.
+  const at = await page.evaluate(() => { const w = document.createTreeWalker(document.querySelector('[contenteditable="true"]'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.textContent.indexOf('Their'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 2); r.setEnd(n, i + 3); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; });
+  await page.mouse.click(at.x, at.y);
+  await page.getByRole('dialog', { name: 'Spelling and grammar suggestion' }).getByRole('button', { name: 'There', exact: true }).click();
+  assert.match(await editor(page).innerText(), /There is a problem/);
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => /Their is a problem/.test(document.querySelector('[contenteditable="true"]').innerText), null, { timeout: 5000 });
+  // Definitions and similar words come from KaiLexicon on the device.
+  await editor(page).focus();
+  await page.keyboard.press('Shift+F7');
+  const pane = page.getByRole('complementary', { name: 'Thesaurus' });
+  await pane.getByLabel('Word or professional term to look up').fill('problem');
+  await pane.getByRole('button', { name: 'Look up', exact: true }).click();
+  await pane.getByText(/Similar/).first().waitFor({ timeout: 15_000 });
+  const text = await pane.innerText();
+  assert.match(text, /noun/i, 'a definition with its word class');
+  assert.match(text, /\b(?:trouble|difficulty|issue)\b/i, 'similar words');
+  assert.match(text, /Saved on this device/, 'the pane says the word data is on this device');
+  await context.setOffline(false);
+  assert.deepEqual(outside, [], 'nothing was asked of any outside address');
+  assert.deepEqual(failed.filter((u) => !/\/(?:api|_vercel)\//.test(u)), [], 'every file the language features needed came from the offline copy');
+  await page.goto(`${BASE}/doc/${id}`).catch(() => {});
+  await context.close();
+});
+
 test('the File menu opens on top of everything and its items can be clicked, on a laptop and a phone', async () => {
   const { devices } = require('playwright');
   for (const options of [{ viewport: { width: 1366, height: 860 } }, devices['iPhone 13']]) {
