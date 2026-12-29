@@ -10,6 +10,7 @@ import {FileSupport} from '../components/ui/FileSupport';
 import {WorkspaceHealth} from '../components/ui/WorkspaceHealth';
 import {useOpenDocument} from '../lib/useOpenDocument';
 import {TravelModeDialog} from '../components/ui/TravelModeDialog';
+import {DeviceCheckDialog} from '../components/ui/DeviceCheckDialog';
 import {ProtectedBackupModal} from '../components/ui/ProtectedBackupModal';
 import {InstallAppButton} from '../components/ui/InstallAppButton';
 import { getStorageOwner } from '../lib/idb';
@@ -82,6 +83,7 @@ export function DashboardView() {
   const [conversionOpen,setConversionOpen]=useState(false);
   const [safetyOpen,setSafetyOpen]=useState(false);
   const [travelOpen,setTravelOpen]=useState(false);
+  const [deviceCheckOpen,setDeviceCheckOpen]=useState(false);
   // Travel workspaces an unfinished session left on this computer.
   const [leftoverTravel,setLeftoverTravel]=useState<string[]>([]);
   useEffect(()=>{let live=true;void import('../lib/travelMode').then(m=>m.leftoverTravelScopes()).then(s=>{if(live)setLeftoverTravel(s);}).catch(()=>undefined);return()=>{live=false;};},[]);
@@ -1122,6 +1124,7 @@ export function DashboardView() {
       {conversionOpen&&<ConvertDocumentModal onClose={()=>setConversionOpen(false)}/>}
       {safetyOpen&&<FileSafetyDialog onClose={()=>setSafetyOpen(false)}/>}
       {travelOpen&&<TravelModeDialog onClose={()=>setTravelOpen(false)}/>}
+      {deviceCheckOpen&&<DeviceCheckDialog onClose={()=>setDeviceCheckOpen(false)}/>}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)}>
 <dl aria-label="Installed version"><dt>Version</dt><dd>{import.meta.env.VITE_APP_VERSION??'development'}</dd><dt>Build number</dt><dd>{import.meta.env.VITE_BUILD_NUMBER??'development'}</dd><dt>Release ID</dt><dd style={{overflowWrap:'anywhere'}}>{import.meta.env.VITE_BUILD_ID??'development'}</dd></dl><NativeUpdateSettings/><AdvancedWritingSettings/><h3>Workspace & backups</h3>
           <div className={`kw-tools ${styles.workspaceActions}`}>
@@ -1129,6 +1132,7 @@ export function DashboardView() {
             <button data-kw-target="backup.workspace.export" onClick={()=>{setIsSettingsOpen(false);setProtectedBackup({});}}>Export protected backup</button>
             <button title="Unencrypted JSON backup: anyone with the file can read it" onClick={()=>void exportWorkspaceBackup().then(s=>setToolMessage(s?`Backup saved: ${describeBackup(s)}.`:'Save cancelled. No backup was saved.')).catch(e=>setToolMessage(e instanceof Error?e.message:String(e)))}>Download backup (unencrypted)</button>
             <button onClick={()=>restoreInput.current?.click()}>Restore backup</button>
+            <button title="Check that KaiWriter works on this Mac, iPhone or computer, and save a report" data-kw-target="settings.deviceCheck" onClick={()=>{setIsSettingsOpen(false);setDeviceCheckOpen(true);}}>Device check</button>
             <input ref={restoreInput} hidden type="file" accept=".json,.kwbackup" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.name.toLowerCase().endsWith('.kwbackup')){setIsSettingsOpen(false);setProtectedBackup({file});e.target.value='';return;}try{const r=await restoreWorkspaceBackupDetailed(file);setToolMessage(`Restored ${r.documents} documents and ${r.presentations} presentations as new copies.${r.warnings.length?` Not restored: ${r.warnings.join('; ')}`:''}`);await reloadLibrary();setLibraryVersion(v=>v+1);}catch(error){setToolMessage(String(error));}e.target.value='';}}/>
             {user&&<button onClick={async()=>{try{const count=await importDeviceDocuments();setToolMessage(`Copied ${count} device documents into this workspace. Originals remain on this device.`);await reloadLibrary();}catch(error){setToolMessage(String(error));}}}>Copy guest documents into this account</button>}
           </div>

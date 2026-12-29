@@ -4204,3 +4204,44 @@ test('KaiHub flagship workflow with KaiInvoice’s own file: the same quotation 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Device check: runs KaiWriter’s features on this device, names the device, and saves a report with the hand checks', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const sent = []; page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(BASE).origin) sent.push(r.url()); });
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  const before = await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
+  await page.locator('[data-kw-target="dashboard.settings"]').click();
+  await page.getByRole('button', { name: 'Device check' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Device check' });
+  await dialog.getByText('Chrome on Linux computer, browser tab').waitFor();
+  await dialog.getByLabel(/Which device is this/).fill('Test computer (headless Chromium)');
+  await dialog.getByRole('button', { name: 'Run the checks' }).click();
+  const results = dialog.getByRole('region', { name: 'Automatic results' });
+  await results.getByRole('heading', { name: /^Checked on this device:/ }).waitFor({ timeout: 120_000 });
+  const items = await results.locator('li').evaluateAll((li) => li.map((l) => [l.dataset.result, l.textContent]));
+  assert.equal(items.length, 10);
+  const failed = items.filter(([r, t]) => r === 'fail' && !/Ready to work without the internet/.test(t));
+  assert.deepEqual(failed, [], 'only the offline copy may be missing on a first visit');
+  for (const name of ['Spelling and grammar on this device', 'One-click correction', 'Personal vocabulary is respected', 'Photographs', 'Backup file', 'Documents can be saved on this device']) assert.ok(items.some(([r, t]) => r === 'pass' && t.includes(name)), `${name} passed`);
+  // Hand checks.
+  const mail = dialog.getByRole('group', { name: 'Apple Mail' });
+  await mail.getByLabel('Did not work').check();
+  await mail.getByLabel('What went wrong?').fill('The PDF did not attach');
+  await dialog.getByRole('group', { name: 'Microsoft Word' }).getByLabel('Worked').check();
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Save the report' }).click()]);
+  const text = readFileSync(await download.path(), 'utf8');
+  assert.match(download.suggestedFilename(), /^KaiWriter device check \d{4}-\d\d-\d\d Test computer headless Chromium\.txt$/);
+  assert.match(text, /Device \(confirmed by the person running it\): Test computer \(headless Chromium\)/);
+  assert.match(text, /\[FAIL\] Apple Mail: The PDF did not attach/);
+  assert.match(text, /\[PASS\] Microsoft Word/);
+  assert.match(text, /\[NOT TRIED\] Backup restoration/);
+  await dialog.getByText('Earlier reports on this device (1)').waitFor();
+  // The person's own data is untouched: only the device-check record is added.
+  const after = await page.evaluate(() => Object.keys(localStorage).sort());
+  assert.deepEqual(after.filter((k) => !JSON.parse(before).includes(k)), ['kaiwriter-device-checks']);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
