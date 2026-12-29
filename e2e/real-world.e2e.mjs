@@ -3798,3 +3798,35 @@ test('Brand profile: company details point out a mistyped web address, e-mail, p
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('Postcode: a business card and a brand profile tidy a postcode typed in lower case or without its space', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Brand Studio' }).first().click();
+  await page.getByRole('button', { name: 'Business cards' }).click();
+  const cardAddress = page.getByLabel('Address', { exact: true });
+  await cardAddress.fill('4 Quay Street, Bristol bs14db');
+  const note = page.locator('#kw-card-postcode-fix');
+  await note.waitFor();
+  assert.match(await note.innerText(), /BS1 4DB/);
+  assert.equal(await cardAddress.getAttribute('aria-describedby'), 'kw-card-postcode-fix');
+  await note.getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await cardAddress.inputValue(), '4 Quay Street, Bristol BS1 4DB');
+  assert.equal(await note.count(), 0);
+
+  await page.getByRole('button', { name: 'Brand profiles' }).click();
+  await page.getByRole('button', { name: 'New profile' }).click();
+  // Once it holds text, a text area's label reads as "Address" plus its text, so find the box itself.
+  const address = page.locator('.kw-brand-field textarea');
+  await address.fill('4 Quay Street\nBristol BS1 ODB');
+  const check = page.locator('.kw-brand-check');
+  await check.waitFor();
+  assert.match(await check.innerText(), /BS1 0DB/);
+  await check.getByRole('button', { name: 'Fix it' }).click();
+  assert.equal(await address.inputValue(), '4 Quay Street\nBristol BS1 0DB');
+  assert.equal(await check.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

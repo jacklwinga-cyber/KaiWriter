@@ -17,6 +17,7 @@ import './brand.css';
 import { readScoped } from '../../lib/scopedLocal';
 import { fixEmailAddresses, fixWebAddresses } from '../../../packages/kaiproofread/src/index';
 import { ukPhoneProblem } from '../../lib/ukPhone';
+import { fixUkPostcode } from '../../lib/ukPostcode';
 import { companyNumberProblem, ukVatProblem } from '../../lib/ukBusinessNumbers';
 
 type Section = 'company' | 'logos' | 'colours' | 'type' | 'contacts' | 'imagery' | 'guidelines' | 'templates' | 'assets' | 'ideas';
@@ -224,10 +225,12 @@ function Field({ label, value, onChange, max = 200, area = false, type = 'text',
 /** The contact and business-number checks for the company details (they print on letterheads and invoices). */
 function companyChecks(c: BrandProfile['company']) {
   const web = fixWebAddresses(c.website), mail = fixEmailAddresses(c.email);
+  const postcode = fixUkPostcode(c.address);
   const phone = ukPhoneProblem(c.phone), vat = ukVatProblem(c.vat), reg = companyNumberProblem(c.registration);
   return {
     website: web === null ? null : { text: `This web address is written incorrectly. It should read ${web}.`, fix: web },
     email: mail === null ? null : { text: `This e-mail address looks mistyped. Did you mean ${mail}?`, fix: mail },
+    address: postcode === null ? null : { text: `Postcodes are written in capitals with a space before the last three characters. This one should read ${postcode.postcode}.`, fix: postcode.address },
     phone: phone === null ? null : { text: phone },
     vat: vat === null ? null : { text: vat },
     registration: reg === null ? null : { text: reg, fix: /^\d{1,7}$/.test(c.registration.trim()) ? c.registration.trim().padStart(8, '0') : undefined },
@@ -247,7 +250,7 @@ function CompanySection({ p, update }: SP) {
       <div className="kw-brand-wide"><Field label="What the company does" value={c.description} onChange={set('description')} max={1000} area /></div>
       <Field label="Company registration number" value={c.registration} onChange={set('registration')} check={checks.registration} />
       <Field label="VAT / tax number" value={c.vat} onChange={set('vat')} check={checks.vat} />
-      <div className="kw-brand-wide"><Field label="Address" value={c.address} onChange={set('address')} max={1000} area /></div>
+      <div className="kw-brand-wide"><Field label="Address" value={c.address} onChange={set('address')} max={1000} area check={checks.address} /></div>
       <Field label="Phone" type="tel" value={c.phone} onChange={set('phone')} check={checks.phone} />
       <Field label="E-mail" type="email" value={c.email} onChange={set('email')} check={checks.email} />
       <Field label="Website" type="url" value={c.website} onChange={set('website')} check={checks.website} />
