@@ -12,6 +12,7 @@ import {
 } from '../../../lib/plainTextMap';
 import { analyzeWriting, type WritingIssue } from '../../../lib/writingAssist';
 import { loadWritingPreferences, saveWritingPreferences } from '../../../lib/writingPreferences';
+import { forgetKept, noteKept, rememberChoice, timesKept, withRememberedFirst } from '../../../lib/correctionMemory';
 import { loadDictionaryAddons, saveDictionaryAddons } from '../../../lib/advancedWriting';
 import { packForWord, withSubjectPack, type SubjectPackId } from '../../../lib/subjectPacks';
 import { clearHighlights, LIVE_HIGHLIGHTS, onScrollRepaint, paintHighlights, supportsHighlights } from '../proofreadHighlights';
@@ -140,10 +141,12 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     const still = getPlainTextFromEditor(editor).slice(issue.offset, issue.offset + issue.length) === issue.original;
     if (still && applyPlainTextEditInEditor(editor, issue.offset, issue.length, replacement)) {
       issuesRef.current = issuesRef.current.filter((i) => i !== issue);
+      if (issue.kind === 'spelling') rememberChoice(issue.original, replacement);
     }
     close();
   };
   const ignore = () => {
+    if (issue.kind === 'spelling') noteKept(issue.original);
     ignoredRef.current.add(liveIssueKey(issue));
     issuesRef.current = issuesRef.current.filter((i) => liveIssueKey(i) !== liveIssueKey(issue));
     repaint();
@@ -153,6 +156,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     try {
       const prefs = loadWritingPreferences();
       saveWritingPreferences({ ...prefs, words: [...prefs.words, issue.original] }); // re-runs the check
+      forgetKept(issue.original);
     } catch { /* dictionary full: the card just closes */ }
     close();
   };
@@ -164,6 +168,8 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const offer = pack && pack.word === issue.original ? pack : null;
   const why = whyFor === card;
   const canAdd = issue.kind === 'spelling' && /^[\p{L}'’-]{1,60}$/u.test(issue.original);
+  const suggestions = issue.kind === 'spelling' ? withRememberedFirst(issue.original, issue.suggestions) : issue.suggestions;
+  const kept = canAdd ? timesKept(issue.original) : 0;
 
   return createPortal(
     <div className={styles.liveCard} role="dialog" aria-label="Spelling and grammar suggestion" data-kw-target="proofread.suggestion"
@@ -174,15 +180,16 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
         <button type="button" aria-label="Close" onClick={close}><X size={12} /></button>
       </div>
       <div className={styles.liveCardActions}>
-        {issue.suggestions.slice(0, 3).map((s) => (
+        {suggestions.slice(0, 3).map((s) => (
           <button key={s} type="button" className={styles.liveCardFix} onClick={() => apply(s)}>{s}</button>
         ))}
-        {!issue.suggestions.length && <span className={styles.liveCardNone}>No suggestions</span>}
+        {!suggestions.length && <span className={styles.liveCardNone}>No suggestions</span>}
         <button type="button" onClick={ignore}>Ignore</button>
         <button type="button" aria-expanded={why} onClick={() => setWhyFor(why ? null : card)}>Why?</button>
         {canAdd && <button type="button" onClick={addWord}>Add to dictionary</button>}
         {offer && <button type="button" onClick={() => void addPack(offer.id)}>Add {offer.name} words</button>}
       </div>
+      {kept >= 2 && <p className={styles.liveCardNone} style={{ margin: '6px 0 0' }}>You have kept “{issue.original}” {kept} times. Add it to your dictionary so it is not flagged again.</p>}
       {why && (() => {
         const info = explainFinding(issue);
         return (

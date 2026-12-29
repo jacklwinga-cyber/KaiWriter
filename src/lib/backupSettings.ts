@@ -1,6 +1,7 @@
 /**
  * Personal writing settings in the workspace backup: the personal dictionary, dictionary
- * add-ons, AutoCorrect entries, writing preferences, saved signatures and KaiAcademy progress.
+ * add-ons, AutoCorrect entries, writing preferences, remembered corrections, saved signatures
+ * and KaiAcademy progress.
  *
  * Restoring never removes or replaces what is already on this device. Lists are merged
  * (missing entries are added) and a preference is only filled in when this device has none.
@@ -12,6 +13,7 @@ import { loadDictionaryAddons, parseDictionaryAddon, saveDictionaryAddons, PACK_
 import { listSignatures, saveSignature } from './signatureStore';
 import { readScoped } from './scopedLocal';
 import { cleanLearner, learnerKey, mergeLearner } from './academy/learner';
+import { cleanCorrectionMemory, loadCorrectionMemory, mergeCorrectionMemory } from './correctionMemory';
 import { getAutoCorrectEntries, isValidCorrectionKey, setCorrection } from '../components/editor/autoformat/autoCorrectList';
 
 const ADVANCED = 'kaiwriter-advanced-writing-v1';
@@ -28,6 +30,8 @@ export interface SettingsBackup {
   academyProgress: Record<string, unknown>;
   /** KaiAcademy bookmarks, learning history and learning preferences. */
   academyLearner?: unknown;
+  /** Corrections the person chose and words they kept (see correctionMemory.ts). */
+  correctionMemory?: unknown;
 }
 
 const json = (text: string | null): unknown => { try { return text === null ? null : JSON.parse(text); } catch { return null; } };
@@ -45,6 +49,7 @@ export function exportSettingsBackup(scope = getStorageOwner()): SettingsBackup 
     signatures,
     academyProgress: academy && typeof academy === 'object' && !Array.isArray(academy) ? academy as Record<string, unknown> : {},
     academyLearner: cleanLearner(json(localStorage.getItem(learnerKey(scope)))),
+    correctionMemory: loadCorrectionMemory(),
   };
 }
 
@@ -73,6 +78,8 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
   if (!progress || typeof progress !== 'object' || Array.isArray(progress) || Object.keys(progress).length > 2000) throw new Error('Invalid KaiAcademy progress in backup.');
   const learner = v.academyLearner;
   if (learner !== undefined && (!learner || typeof learner !== 'object' || Array.isArray(learner))) throw new Error('Invalid KaiAcademy bookmarks and history in backup.');
+  const memory = v.correctionMemory;
+  if (memory !== undefined && (!memory || typeof memory !== 'object' || Array.isArray(memory))) throw new Error('Invalid remembered corrections in backup.');
   const advanced = v.advancedWriting;
   return {
     counts: { personalWords: words.length, dictionaryAddons: addons.length, autoCorrect: corrections.length, signatures: sigs.length },
@@ -93,6 +100,7 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
         for (const [from, to] of corrections) if (!(from.toLowerCase() in existing)) { const err = setCorrection(from, to); if (err) throw new Error(err); }
       });
       step('Writing preferences', () => { const k = storageKey(ADVANCED, scope); if (advanced && typeof advanced === 'object' && localStorage.getItem(k) === null) localStorage.setItem(k, JSON.stringify(advanced)); });
+      step('Remembered corrections', () => { if (memory !== undefined) mergeCorrectionMemory(cleanCorrectionMemory(memory)); });
       step('Saved signatures', () => { for (const s of sigs as SettingsBackup['signatures']) saveSignature(s.name, s.dataUrl); });
       step('KaiAcademy progress', () => {
         const k = academyKey(scope);

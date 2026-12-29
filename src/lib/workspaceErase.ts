@@ -30,6 +30,7 @@ export const WORKSPACE_LOCAL_KEYS = [
   'kaiwriter-saved-signatures-v1',
   'kaiwriter-usage',
   'kaiwriter-writing-v1',
+  'kaiwriter-correction-memory-v1',
 ] as const;
 
 /** Key prefixes followed by an id (crash-recovery copies of each document). */
