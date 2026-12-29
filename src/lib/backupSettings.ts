@@ -1,7 +1,7 @@
 /**
  * Personal writing settings in the workspace backup: the personal dictionary, dictionary
- * add-ons, AutoCorrect entries, writing preferences, remembered corrections, saved signatures
- * and KaiAcademy progress.
+ * add-ons, AutoCorrect entries, writing preferences, remembered corrections, the proofing
+ * language the person chose, saved signatures and KaiAcademy progress.
  *
  * Restoring never removes or replaces what is already on this device. Lists are merged
  * (missing entries are added) and a preference is only filled in when this device has none.
@@ -14,6 +14,7 @@ import { listSignatures, saveSignature } from './signatureStore';
 import { readScoped } from './scopedLocal';
 import { cleanLearner, learnerKey, mergeLearner } from './academy/learner';
 import { cleanCorrectionMemory, loadCorrectionMemory, mergeCorrectionMemory } from './correctionMemory';
+import { loadEditorPreferences, saveEditorPreferences, PROOFING_LOCALES } from './editorPreferences';
 import { getAutoCorrectEntries, isValidCorrectionKey, setCorrection } from '../components/editor/autoformat/autoCorrectList';
 
 const ADVANCED = 'kaiwriter-advanced-writing-v1';
@@ -32,6 +33,8 @@ export interface SettingsBackup {
   academyLearner?: unknown;
   /** Corrections the person chose and words they kept (see correctionMemory.ts). */
   correctionMemory?: unknown;
+  /** The proofing language, only when the person chose it (for example British or American English). */
+  proofingLanguage?: string;
 }
 
 const json = (text: string | null): unknown => { try { return text === null ? null : JSON.parse(text); } catch { return null; } };
@@ -50,6 +53,7 @@ export function exportSettingsBackup(scope = getStorageOwner()): SettingsBackup 
     academyProgress: academy && typeof academy === 'object' && !Array.isArray(academy) ? academy as Record<string, unknown> : {},
     academyLearner: cleanLearner(json(localStorage.getItem(learnerKey(scope)))),
     correctionMemory: loadCorrectionMemory(),
+    ...(() => { const p = loadEditorPreferences(); return p.localeChosen ? { proofingLanguage: p.localeId } : {}; })(),
   };
 }
 
@@ -81,6 +85,8 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
   const memory = v.correctionMemory;
   if (memory !== undefined && (!memory || typeof memory !== 'object' || Array.isArray(memory))) throw new Error('Invalid remembered corrections in backup.');
   const advanced = v.advancedWriting;
+  const proofing = v.proofingLanguage;
+  if (proofing !== undefined && (typeof proofing !== 'string' || !PROOFING_LOCALES.some((l) => l.id === proofing))) throw new Error('Invalid proofing language in backup.');
   return {
     counts: { personalWords: words.length, dictionaryAddons: addons.length, autoCorrect: corrections.length, signatures: sigs.length },
     apply: () => {
@@ -100,6 +106,8 @@ export function prepareSettingsRestore(value: unknown, scope = getStorageOwner()
         for (const [from, to] of corrections) if (!(from.toLowerCase() in existing)) { const err = setCorrection(from, to); if (err) throw new Error(err); }
       });
       step('Writing preferences', () => { const k = storageKey(ADVANCED, scope); if (advanced && typeof advanced === 'object' && localStorage.getItem(k) === null) localStorage.setItem(k, JSON.stringify(advanced)); });
+      // Filled in only when this device has no language chosen: a restore never changes someone's choice.
+      step('Proofing language', () => { const p = loadEditorPreferences(); if (typeof proofing === 'string' && !p.localeChosen) saveEditorPreferences({ ...p, localeId: proofing, localeChosen: true }); });
       step('Remembered corrections', () => { if (memory !== undefined) mergeCorrectionMemory(cleanCorrectionMemory(memory)); });
       step('Saved signatures', () => { for (const s of sigs as SettingsBackup['signatures']) saveSignature(s.name, s.dataUrl); });
       step('KaiAcademy progress', () => {

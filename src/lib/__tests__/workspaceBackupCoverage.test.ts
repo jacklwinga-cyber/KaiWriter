@@ -182,3 +182,83 @@ describe('complete workspace backup', () => {
     expect(formatBackupSize(1200)).toBe('1 KB');
   });
 });
+
+describe('Phase 14: proofing language and damaged files', () => {
+  it('the proofing language the person chose comes back on an empty device', async () => {
+    const { saveEditorPreferences, loadEditorPreferences, DEFAULT_EDITOR_PREFERENCES } = await import('../editorPreferences');
+    await fillWorkspace();
+    saveEditorPreferences({ ...DEFAULT_EDITOR_PREFERENCES, localeId: 'en-US', localeChosen: true });
+    const text = await createWorkspaceBackup();
+    expect(JSON.parse(text).settings.proofingLanguage).toBe('en-US');
+    localStorage.clear(); useWorkspace('new-device');
+    await restoreWorkspaceBackup(file(text));
+    expect(loadEditorPreferences()).toMatchObject({ localeId: 'en-US', localeChosen: true });
+  });
+
+  it('a language nobody chose is not put in the backup, and a restore never changes a device’s own choice', async () => {
+    const { saveEditorPreferences, loadEditorPreferences, DEFAULT_EDITOR_PREFERENCES } = await import('../editorPreferences');
+    await fillWorkspace();
+    expect(JSON.parse(await createWorkspaceBackup()).settings.proofingLanguage).toBeUndefined();
+    saveEditorPreferences({ ...DEFAULT_EDITOR_PREFERENCES, localeId: 'en-US', localeChosen: true });
+    const text = await createWorkspaceBackup();
+    useWorkspace('british-device');
+    saveEditorPreferences({ ...DEFAULT_EDITOR_PREFERENCES, localeId: 'en-GB', localeChosen: true });
+    await restoreWorkspaceBackup(file(text));
+    expect(loadEditorPreferences().localeId).toBe('en-GB');
+  });
+
+  it('an unknown proofing language stops the restore before anything is written', async () => {
+    await fillWorkspace();
+    const backup = JSON.parse(await createWorkspaceBackup());
+    backup.settings.proofingLanguage = 'xx-<b>';
+    useWorkspace('bad-language');
+    await expect(restoreWorkspaceBackup(file(JSON.stringify(backup)))).rejects.toThrow('proofing language');
+    expect(await listDocuments()).toEqual([]);
+  });
+
+  it('a backup cut off while saving is refused in plain words and nothing is written', async () => {
+    await fillWorkspace();
+    const text = await createWorkspaceBackup();
+    useWorkspace('cut-off');
+    await saveDocument({ id: 'mine', name: 'My letter', content: content('Dear Sam'), lastModified: 2 });
+    for (const cut of [0.1, 0.5, 0.99]) {
+      await expect(restoreWorkspaceBackup(file(text.slice(0, Math.floor(text.length * cut))))).rejects.toThrow(/incomplete or damaged.*Nothing was restored; your current work is unchanged/);
+    }
+    await expect(restoreWorkspaceBackup(file('PK\u0003\u0004 not a backup'))).rejects.toThrow('This is not a KaiWriter backup file. Nothing was restored.');
+    await expect(restoreWorkspaceBackup(file('[1,2,3]'))).rejects.toThrow('This is not a KaiWriter backup file');
+    expect((await listDocuments()).map((d) => d.name)).toEqual(['My letter']);
+    expect(await listPresentations()).toEqual([]);
+  });
+
+  it('the coverage list names the language, remembered corrections and template favourites', () => {
+    expect(BACKUP_COVERAGE.included.join(' ')).toMatch(/Proofing language/);
+    expect(BACKUP_COVERAGE.included.join(' ')).toMatch(/Remembered corrections/);
+    expect(BACKUP_COVERAGE.excluded.join(' ')).toMatch(/favourite and recently used templates/);
+  });
+});
+
+describe('Phase 14: the backup file written piece by piece', () => {
+  it('reads back exactly like the one-piece backup, with the same counts, and restores in full', async () => {
+    const { createWorkspaceBackupFile } = await import('../workspaceBackup');
+    await fillWorkspace();
+    await saveDocument({ id: 'second', name: 'Snagging list', content: content('Touch up the skirting.'), lastModified: 3 });
+    const text = await createWorkspaceBackup();
+    const { file: blob, summary } = await createWorkspaceBackupFile();
+    const piece = await new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsText(blob); });
+    const strip = (t: string) => { const v = JSON.parse(t); delete v.exportedAt; return v; };
+    expect(strip(piece)).toEqual(strip(text));
+    expect(summary).toEqual({ ...summariseBackup(piece) });
+    expect(summary.documents).toBe(2);
+    useWorkspace('piece-target');
+    expect((await restoreWorkspaceBackupDetailed(file(piece))).documents).toBe(2);
+    expect((await listDocuments()).map((d) => d.name).sort()).toEqual(['Kitchen quotation (restored)', 'Snagging list (restored)']);
+  });
+
+  it('an empty workspace still makes a valid file', async () => {
+    const { createWorkspaceBackupFile } = await import('../workspaceBackup');
+    const { file: blob, summary } = await createWorkspaceBackupFile();
+    const piece = await new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsText(blob); });
+    expect(JSON.parse(piece).documents).toEqual([]);
+    expect(summary.documents).toBe(0);
+  });
+});
