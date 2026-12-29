@@ -54,7 +54,7 @@ function previewOf(canvas: HTMLCanvasElement): string {
  * scanned from straight above, and finished with a filter (Document, Photo,
  * Greyscale or Black and white).
  */
-export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, saveLabel, showSize = true }: {
+export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, saveLabel, showSize = true, files }: {
   mode: CameraMode;
   replacing: boolean;
   onInsert: (pictures: ProcessedPicture[], perRow: PicturesPerRow) => void;
@@ -63,10 +63,15 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
   saveLabel?: string;
   /** Offer “Size on the page” (only meaningful when inserting into a document). */
   showSize?: boolean;
+  /** Photos already taken (e.g. with the phone's camera app): each goes through the corners and filter steps in turn, without the live camera. */
+  files?: File[];
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<CameraMode>(startMode);
+  const fromFiles = Boolean(files?.length);
+  const [queue, setQueue] = useState<File[]>(() => files?.slice(1) ?? []);
+  const [loading, setLoading] = useState(fromFiles);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [cameraId, setCameraId] = useState<string>(remembered);
   const [live, setLive] = useState(false);
@@ -82,13 +87,13 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
   const [finished, setFinished] = useState<{ key: string; picture: ProcessedPicture } | null>(null);
   const [perRow, setPerRow] = useState<PicturesPerRow>(startMode === 'scan' ? 1 : 2);
   const scan = mode === 'scan';
-  const busy = Boolean(review || page);
+  const busy = Boolean(review || page || fromFiles);
 
   const media = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
   const message = media?.getUserMedia ? problem : 'This browser cannot use a camera here. Use “Take with device camera” or choose a photo instead.';
   // Start (or switch) the camera.
   useEffect(() => {
-    if (busy || !media?.getUserMedia) return undefined;
+    if (busy || fromFiles || !media?.getUserMedia) return undefined;
     let stream: MediaStream | null = null;
     let stopped = false;
     const video4k = { width: { ideal: 3840 }, height: { ideal: 2160 } };
@@ -116,7 +121,7 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
           : 'No camera was found. On a Mac, keep your iPhone nearby (same Apple ID, Wi-Fi and Bluetooth on) and it will appear as a camera; or use “Take with device camera” / choose a photo.');
       });
     return () => { stopped = true; stream?.getTracks().forEach((t) => t.stop()); };
-  }, [cameraId, busy, media]);
+  }, [cameraId, busy, media, fromFiles]);
 
   // While scanning, find the page in the camera picture a few times a second
   // (in the background, so the picture stays smooth) and outline it.
@@ -171,7 +176,8 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
     const found = detectCorners(canvas);
     const auto = found?.quad ?? null;
     // Use the page found in the shot; if none, where it was last seen live; else start just inside the photo.
-    const quad = auto ?? (source instanceof HTMLVideoElement ? liveQuad : null) ?? INSET;
+    // A picture from a file may already be cropped to the page, so it starts as the whole picture.
+    const quad = auto ?? (source instanceof HTMLVideoElement ? liveQuad : null) ?? (fromFiles ? FULL_QUAD : INSET);
     setPage({ canvas, preview: previewOf(canvas), quad, found: Boolean(auto), auto });
     setStep('corners');
     setTurns(0);
@@ -179,13 +185,33 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
   };
 
   const fromFile = async (file: File) => {
+    setLoading(true);
     try {
       const picture = await prepareImageFile(file);
       const img = new Image();
       img.src = picture.src;
       await img.decode();
       take(img);
-    } catch (error) { setProblem(error instanceof Error ? error.message : 'That photo could not be read.'); }
+    } catch (error) { setProblem(`${file.name}: ${error instanceof Error ? error.message : 'that photo could not be read.'}`); }
+    finally { setLoading(false); }
+  };
+
+  // Open the first chosen photo straight away.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !files?.length) return;
+    started.current = true;
+    void fromFile(files[0]);
+  });
+
+  /** Goes on to the next chosen photo, if any are left. */
+  const nextFile = (): boolean => {
+    if (!queue.length) return false;
+    const [next, ...rest] = queue;
+    setQueue(rest);
+    setPage(null); setFinished(null);
+    void fromFile(next);
+    return true;
   };
 
   const backToCamera = () => { setLive(false); setReview(null); setPage(null); setFinished(null); };
@@ -193,7 +219,12 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
     if (!result) return;
     if (replacing) { onInsert([result], 1); return; }
     setShots((s) => [...s, result]);
-    backToCamera();
+    if (!nextFile()) backToCamera();
+  };
+  /** Files mode: leave this photo out and go on. */
+  const skip = () => {
+    if (nextFile()) return;
+    if (shots.length) onInsert(shots, perRow); else onCancel();
   };
   const insertAll = (extra?: ProcessedPicture | null) => {
     const all = extra ? [...shots, extra] : shots;
@@ -217,11 +248,13 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
   const count = shots.length + (result ? 1 : 0);
   const noun = scan ? (count === 1 ? 'page' : 'pages') : (count === 1 ? 'photo' : 'photos');
   const finalLabel = `${saveLabel ?? 'Insert'}${shots.length ? ` (${count} ${noun})` : ''}`;
-  const hint = scan && !busy && live
+  const left = queue.length ? ` Photo ${(files?.length ?? 0) - queue.length} of ${files?.length}.` : fromFiles && (files?.length ?? 0) > 1 ? ` Photo ${files?.length} of ${files?.length}.` : '';
+  const hint = loading ? 'Opening the photo…' : scan && !busy && live
     ? (liveQuad ? 'Page found. Hold steady and tap Scan.' : 'Looking for the page… A darker surface behind it helps.')
     : page && step === 'corners'
       ? (page.found ? 'Check the corners sit on the page’s corners; drag any that don’t.' : 'No page edges found. Drag the four corners onto the corners of the page.')
       : '';
+  const status = hint && page ? hint + left : hint;
 
   return createPortal(
     <div className="kw-overlay" onKeyDown={onKey}>
@@ -263,12 +296,12 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
                     fill="rgba(59,130,246,0.18)" stroke="#3b82f6" strokeWidth={Math.max(videoSize.width, videoSize.height) / 200} strokeLinejoin="round" />
                 </svg>
               )}
-              {!live && <p style={{ color: '#ddd', padding: 24, textAlign: 'center', margin: 0 }}>{message || 'Starting the camera…'}</p>}
+              {!live && <p style={{ color: '#ddd', padding: 24, textAlign: 'center', margin: 0 }}>{fromFiles ? (problem || 'Opening the photo…') : (message || 'Starting the camera…')}</p>}
             </>
           )}
         </div>
 
-        {hint && <p role="status" style={{ margin: '8px 0 0', color: 'var(--text-secondary)' }}>{hint}</p>}
+        {status && <p role="status" style={{ margin: '8px 0 0', color: 'var(--text-secondary)' }}>{status}</p>}
 
         {page && step === 'corners' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
@@ -313,14 +346,20 @@ export function CameraDialog({ mode: startMode, replacing, onInsert, onCancel, s
         <footer style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
           {page && step === 'corners' ? (
             <>
-              <button type="button" onClick={backToCamera} style={{ marginRight: 'auto' }}><RotateCcw size={14} aria-hidden /> Retake</button>
+              {fromFiles
+                ? <button type="button" onClick={skip} style={{ marginRight: 'auto' }}>Leave this photo out</button>
+                : <button type="button" onClick={backToCamera} style={{ marginRight: 'auto' }}><RotateCcw size={14} aria-hidden /> Retake</button>}
               <button type="button" className="kw-primary" onClick={() => setStep('finish')}>Next</button>
             </>
           ) : busy ? (
             <>
               {page && <button type="button" onClick={() => setStep('corners')} style={{ marginRight: 'auto' }}><Crop size={14} aria-hidden /> Corners</button>}
-              <button type="button" onClick={backToCamera} style={page ? undefined : { marginRight: 'auto' }}>{page ? <ArrowLeft size={14} aria-hidden /> : <RotateCcw size={14} aria-hidden />} Retake</button>
-              {replacing ? <button type="button" className="kw-primary" disabled={!result} onClick={keep}>Replace picture</button> : (
+              {!fromFiles && <button type="button" onClick={backToCamera} style={page ? undefined : { marginRight: 'auto' }}>{page ? <ArrowLeft size={14} aria-hidden /> : <RotateCcw size={14} aria-hidden />} Retake</button>}
+              {replacing ? <button type="button" className="kw-primary" disabled={!result} onClick={keep}>Replace picture</button> : queue.length ? (
+                <button type="button" className="kw-primary" disabled={!result} onClick={keep}>Next photo ({queue.length} left)</button>
+              ) : fromFiles ? (
+                <button type="button" className="kw-primary" disabled={!result} onClick={() => insertAll(result)}>{finalLabel}</button>
+              ) : (
                 <>
                   <button type="button" disabled={!result} onClick={keep}>Keep and {scan ? 'scan' : 'take'} another</button>
                   <button type="button" className="kw-primary" disabled={!result} onClick={() => insertAll(result)}>{finalLabel}</button>
