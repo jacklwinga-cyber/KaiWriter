@@ -58,6 +58,7 @@ const MISHEARD: Array<[string, string]> = [
   ['expresso', 'espresso'],
   ['nucular', 'nuclear'],
   ['acrost', 'across'],
+  ['another thing coming', 'another think coming'],
 ];
 
 /** Confusions flagged only in a context that settles the meaning. */
@@ -76,9 +77,12 @@ const CONTEXT_RULES: ContextRule[] = [
   { pattern: /\b(who['’]s)\s+(?=(?:car|house|book|phone|idea|fault|turn|job|name|bag|coat|dog|cat|account|responsibility)\b)/giu, group: 1, fix: 'whose', message: 'For ownership use “whose”; “who’s” means “who is”.' },
   // "there" directly before a possessed noun after a verb of having: "they left there bags".
   { pattern: /\b(?:left|lost|forgot|brought|took|packed|sold|parked|did|finished|made|received|sent|checked|reviewed)\s+(there)\s+(?=(?:bags|keys|car|cars|coats|homework|books|phones|money|work|beds|lunch|own|payment|payments|invoice|invoices|quotation|quotations|order|orders|report|reports|application)\b)/giu, group: 1, fix: 'their', message: 'For belonging use “their”; “there” is a place.' },
-  // A specific verb + object context distinguishes "switch of the lights" from
-  // noun phrases such as "the turn of the century" or "the log of the error".
-  { pattern: /\b(?:turn|turned|switch|switched|shut)\s+(of)\b(?=\s+(?:(?:the|your|my|our|a)\s+(?:light|lights|power|heating|boiler|computer|engine|water|gas|phone|tap|supply)|it)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  // "of" for "off" in phrasal verbs. Clear verbs count anywhere except after "the", "a" and so on
+  // ("Turn of the lights", "he took of his coat"). Words that are also nouns ("the fall of",
+  // "back of the house", "sign of the times", "the first drop of the season") count only after a
+  // word that makes them verbs ("we drop of the keys", "please sign of the job").
+  { pattern: /(?<!\b(?:the|a|an|this|that|its|his|her|their|our|my|your|whose|first|last|next)[ \t]+)\b(?:turn|turned|switch|switched|shut|log|logged|signed|take|took|get|got|fell|dropped|paid|showed|kicked|called|wrote|laid)[ \t]+(of)[ \t]+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
+  { pattern: /(?<=\b(?:I|you|we|they|he|she|please|to|will|would|can|could|should|must|did|didn['’]t|don['’]t|just|then|and|never|always)[ \t]+)(?:sign|fall|drop|pay|set|show|cut|kick|call|write|lay)[ \t]+(of)[ \t]+(?=(?:the|your|my|his|her|their|our|a|an|it|work|now|soon|today|tomorrow|early|later)\b)/giu, group: 1, fix: 'off', message: 'In this phrasal verb the word is “off”.' },
   { pattern: /\b(?:log|logged|sign|signed)\s+(of)\b(?=\s*(?:[.!?]|$))/giu, group: 1, fix: 'off', message: 'Use “off” when ending a session.' },
   // A physical liquid can be poured over something; only flag the reading sense.
   { pattern: /\b(pour)\s+over\s+the\s+(?:report|reports|document|documents|records|manual|manuals|notes|figures|evidence|data|accounts)\b/giu, group: 1, fix: 'pore', message: 'To study something closely, use “pore over”.' },
