@@ -1,5 +1,7 @@
 # Offline neural grammar models: evaluation (December 2026)
 
+> **Update (Phase 10):** a second evaluation with three larger instruction models and a new correction guard is in [KAIPROOFREAD_LOCAL_MODELS.md](KAIPROOFREAD_LOCAL_MODELS.md). Decision unchanged: not shipped.
+
 **Decision: not shipped.** KaiProofread stays rule-based. The models tested change too many
 correct sentences, sometimes change their meaning, and are 60–140 MB per language even when
 compressed, against 0 MB extra for the rules.

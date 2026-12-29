@@ -4019,3 +4019,37 @@ test('Fix All: one tap fixes the sure mistakes, leaves prices and quotes alone, 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('AI rewrite check: the preview warns when a rewrite changes an amount or drops a name, before anything is replaced', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const { page } = await openNewDocument(context, 'rewrite-facts');
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await context.route('https://api.anthropic.com/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'msg_test', type: 'message', role: 'assistant', model: 'test', stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: 'text', text: JSON.stringify({ rewrite: 'The quote is around £1,200 and the team starts on Monday.' }) }],
+    }) });
+  });
+  const original = 'The quote is £1,250 and Mike starts on Monday.';
+  await editor(page).focus();
+  await page.keyboard.type(original);
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('F7');
+  await page.getByRole('button', { name: 'Rewrite', exact: true }).click();
+  await page.getByLabel('Anthropic API key').fill(`sk-ant-test-${'x'.repeat(40)}`);
+  await page.getByRole('button', { name: 'Use this key' }).click();
+  await page.getByRole('checkbox', { name: /Allow sending the text I select/ }).check();
+  await editor(page).focus();
+  await page.keyboard.press('Control+A');
+  await page.getByRole('button', { name: 'Improve', exact: true }).click();
+  const note = page.getByRole('note', { name: 'Check before replacing' });
+  await note.waitFor({ timeout: 20_000 });
+  const text = await note.innerText();
+  assert.match(text, /£1,250 is not in the rewrite/);
+  assert.match(text, /£1,200 is new in the rewrite/);
+  assert.match(text, /Mike is not in the rewrite/);
+  assert.equal(await editor(page).innerText(), original, 'nothing changes until Replace is pressed');
+  assert.deepEqual(errors, []);
+  await context.close();
+});

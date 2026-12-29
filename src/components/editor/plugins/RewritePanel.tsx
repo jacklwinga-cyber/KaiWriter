@@ -19,6 +19,7 @@ import {
 } from '../../../lib/aiRewrite';
 import { getPlainTextFromEditor, getSelectionPlainTextRange, selectPlainTextRangeInEditor } from '../../../lib/plainTextMap';
 import { diffStats, diffWords } from '../../../lib/wordDiff';
+import { factChanges } from '../../../../packages/kaiproofread/src/correctionGuard';
 import { $insertRewriteAfterRange, $replaceRangeWithRewrite, rewriteParagraphs } from '../rewriteApply';
 import { currentTrackingInfo } from '../trackChanges';
 import { connectOpenAIKey, DEFAULT_OPENAI_MODEL, disconnectOpenAIKey, openAIKeyConnected, openAIModel, requestOpenAIRewrite } from '../../../lib/aiRewriteOpenAI';
@@ -158,6 +159,7 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   };
 
   const diff = useMemo(() => (result ? diffWords(result.sent, result.rewrite) : []), [result]);
+  const checks = useMemo(() => (result && !result.unchanged ? factChanges(result.sent, result.rewrite) : []), [result]);
   const stats = useMemo(() => diffStats(diff), [diff]);
 
   if (!connected) {
@@ -238,6 +240,11 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
               : <span key={i}>{part.text}</span>,
             )}
           </p>
+          {checks.length > 0 && (
+            <p role="note" aria-label="Check before replacing" className={assistStyles.manualHint} style={{ margin: 0, color: 'var(--kw-warning-text, #8a4b00)' }}>
+              <Info size={12} /> Check before replacing: {checks.join('; ')}.
+            </p>
+          )}
           <div className={assistStyles.actionRow}>
             {!result.unchanged && (
               <button type="button" className={assistStyles.runBtn} style={{ flex: 'none' }} onClick={() => apply('replace')}><Check size={14} /> Replace</button>
