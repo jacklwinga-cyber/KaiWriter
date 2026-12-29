@@ -244,3 +244,31 @@ test('contextual intelligence: review-only evidence, phrase completion, auth and
   assert.ok(caps.endpoints.includes('/v1/context/analyse'));
   assert.ok(caps.endpoints.includes('/v1/context/complete'));
 });
+
+test('correct applies only sure fixes, leaves amounts and quotes, and says it ran locally', async () => {
+  const text = 'We could of left earlier. She dont know the answer. The quote is £1,250 and he said “we could of won”.';
+  const response = await post('/v1/correct', { text, language: 'en-GB' });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-kai-execution-mode'), 'local-service');
+  const body = await response.json();
+  assert.equal(body.mode, 'sure-fixes-only');
+  assert.equal(body.correctedText, "We could have left earlier. She doesn't know the answer. The quote is £1,250 and he said “we could of won”.");
+  assert.deepEqual(body.fixes.map(f => f.rule), ['modal-of', 'agreement']);
+  assert.ok(body.held >= 1, 'the quoted "could of" is held for review');
+  const spelling = await (await post('/v1/correct', { text: 'There is alot to do. We could of left.', fix: 'spelling' })).json();
+  assert.equal(spelling.correctedText, 'There is a lot to do. We could of left.');
+  assert.equal((await post('/v1/correct', { text: 'Hello there.', fix: 'everything' })).status, 400);
+  assert.equal((await post('/v1/correct', { text: 'Hello there.' }, 'wrong-key-wrong-key-wrong-key-wrong')).status, 401);
+});
+
+test('language names clear text and abstains on short or mixed text', async () => {
+  const fr = await (await post('/v1/language', { text: 'Nous allons installer le nouveau tableau électrique lundi et tester tous les circuits.' })).json();
+  assert.equal(fr.language, 'fr');
+  assert.equal(fr.certainty, 'clear');
+  const short = await (await post('/v1/language', { text: 'Invoice 1043' })).json();
+  assert.equal(short.language, null);
+  assert.equal(short.certainty, 'unclear');
+  const caps = await (await get('/v1/capabilities')).json();
+  assert.equal(caps.executionMode, 'local-service');
+  assert.ok(caps.endpoints.includes('/v1/correct') && caps.endpoints.includes('/v1/language'));
+});
