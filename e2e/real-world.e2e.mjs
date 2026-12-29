@@ -3902,6 +3902,99 @@ test('Thesaurus: the meaning that fits the sentence comes first ("We will bill y
   await context.close();
 });
 
+test('Personal dictionary: add, search, edit, remove and save the word list as a file', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 }, acceptDownloads: true });
+  const { page } = await openNewDocument(context, 'personal-dictionary');
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await editor(page).focus();
+  await page.keyboard.type('Draft for Kainotr.');
+  await page.keyboard.press('F7');
+  await page.getByText(/^Personal dictionary · \d+ words$/).click();
+  await page.getByLabel('Personal dictionary words').fill('Kainotr\nnoggin, drylining');
+  await page.getByRole('button', { name: 'Add words', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: '3 words added.' }).waitFor();
+  await page.getByText('Personal dictionary · 3 words').waitFor();
+  await page.getByLabel('Search your dictionary').fill('nog');
+  const list = page.getByRole('list', { name: 'Your words' });
+  assert.deepEqual(await list.getByRole('listitem').allInnerTexts().then((t) => t.map((s) => s.split('\n')[0].replace(/Edit.*/, '').trim())), ['noggin']);
+  await page.getByLabel('Search your dictionary').fill('');
+  await page.getByRole('button', { name: 'Edit Kainotr' }).click();
+  await page.getByLabel('New spelling for Kainotr', { exact: true }).fill('Kainoter');
+  await page.getByRole('button', { name: 'Save new spelling for Kainotr' }).click();
+  await page.getByRole('status').filter({ hasText: 'Changed “Kainotr” to “Kainoter”.' }).waitFor();
+  await page.getByRole('button', { name: 'Remove drylining from dictionary' }).click();
+  await page.getByText('Personal dictionary · 2 words').waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save list as a file' }).click()]);
+  const saved = readFileSync(await download.path(), 'utf8');
+  assert.match(saved, /^# KaiWriter personal dictionary, 2 words\nKainoter\nnoggin\n$/);
+  await page.getByRole('button', { name: 'Clear all…' }).click();
+  await page.getByRole('button', { name: 'Yes, remove all 2 words' }).click();
+  await page.getByText('Personal dictionary · 0 words').waitFor();
+  await page.locator('input[aria-label="Word list file"]').setInputFiles({ name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from(saved) });
+  await page.getByRole('status').filter({ hasText: '2 words added from words.txt.' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Correction memory: a chosen correction comes first next time; a word kept twice gets an offer to add it, never added by itself', async () => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 950 } });
+  const { page } = await openNewDocument(context, 'correction-memory');
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const card = page.getByRole('dialog', { name: 'Spelling and grammar suggestion' });
+  // The underlines are worked out again a moment after each edit, so a click straight after
+  // a correction can land before they move; try again after a short wait.
+  const openCard = async (word) => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await page.waitForFunction(() => (CSS.highlights.get('kw-live-error')?.size ?? 0) > 0, null, { timeout: 15_000 });
+      const at = await page.evaluate((w) => { const tw = document.createTreeWalker(document.querySelector('[data-lexical-editor]'), NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { const i = n.textContent.indexOf(w); if (i >= 0) { const r = document.createRange(); r.setStart(n, i + 2); r.setEnd(n, i + 3); const b = r.getBoundingClientRect(); return { x: b.x + 1, y: b.y + b.height / 2 }; } } return null; }, word);
+      await page.mouse.click(at.x, at.y);
+      if (await card.waitFor({ timeout: 2_000 }).then(() => true, () => false)) return;
+      await page.waitForTimeout(1_000);
+    }
+    throw new Error(`no suggestion card for ${word}`);
+  };
+  const fixes = () => card.locator('button').evaluateAll((bs) => bs.map((b) => b.textContent).filter((t) => t && !['Ignore', 'Why?', 'Add to dictionary'].includes(t) && !t.startsWith('Add ')));
+  const reopen = async () => {
+    await page.waitForTimeout(1_500); // the document is saved a moment after typing
+    await page.reload({ waitUntil: 'load' });
+    await editor(page).waitFor();
+  };
+  await editor(page).focus();
+  await page.keyboard.type('Please sweetenr the tea. We fit the kainotr panel.');
+  await openCard('sweetenr');
+  const before = await fixes();
+  assert.equal(before[0], 'sweetener');
+  assert.ok(before.includes('sweeten'), `sweeten is offered: ${before}`);
+  await card.getByRole('button', { name: 'sweeten', exact: true }).click();
+  assert.match(await editor(page).innerText(), /Please sweeten the tea/);
+  await openCard('kainotr');
+  assert.equal(await card.getByText(/You have kept/).count(), 0);
+  await card.getByRole('button', { name: 'Ignore' }).click();
+  await reopen();
+  await openCard('kainotr');
+  await card.getByRole('button', { name: 'Ignore' }).click();
+  await reopen();
+  await openCard('kainotr');
+  await card.getByText('You have kept “kainotr” 2 times. Add it to your dictionary so it is not flagged again.').waitFor();
+  await page.keyboard.press('Escape');
+  await editor(page).focus();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' Then sweetenr it again.');
+  await openCard('sweetenr');
+  assert.equal((await fixes())[0], 'sweeten', 'the word chosen last time comes first');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('F7');
+  await page.getByText(/^Personal dictionary · 0 words$/).click();
+  await page.getByRole('list', { name: 'Remembered corrections' }).getByText('sweetenr → sweeten').waitFor();
+  await page.getByRole('list', { name: 'Words you keep' }).getByText('kainotr (kept 2 times)').waitFor();
+  await page.getByRole('button', { name: 'Forget all of this' }).click();
+  assert.equal(await page.getByRole('list', { name: 'Remembered corrections' }).count(), 0);
+  await page.getByText('Personal dictionary · 0 words').waitFor();
+  await context.close();
+});
+
 test('Brand profile: people and social links point out a mistyped e-mail, phone or link instead of saving it mangled', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 950 } });
   const page = await context.newPage();
