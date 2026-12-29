@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 329417,
-      "sha256": "6e9f4cc245bf9fc3295bb32cee8493946de26b86198c50a8cc09deb8539a32fd",
+      "bytes": 330225,
+      "sha256": "c43da46aa8ccc7900536ece2c63bf207d2a67a2e16b29ea323011902567d0ca6",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -59,15 +59,15 @@
         "spelling.ts": "333007c3c73366817beb630a7d0390f61f53abd6706553a3cbea6b6552b85026",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
         "version.ts": "4169fd26376098e7cd802ddd788bd28ca06ee71a581212a268c2081026ed61d8",
-        "vocabulary.ts": "927697832c237140552f07760b002e8f61b14f747e31a0daac0f408b1b4b6298"
+        "vocabulary.ts": "8bf50696081e6ecdb72dd1dc0fc7b8df41c92ee8c20a093054e6f0056d3d6ed3"
       }
     },
     {
       "id": "kaiproofread-rules",
       "kind": "rules",
       "path": "/language/kaiproofread-rules.json",
-      "bytes": 8478,
-      "sha256": "799ee6b0395c74e94b579ae9920ee6029469e1094ed2870a7e51d18c6ec0779a"
+      "bytes": 8568,
+      "sha256": "7ff31a64f22c73c5e08982cb260bf7cb2572bef9b49573a363b53b854a20f20a"
     },
     {
       "id": "kailexicon-words-en",
