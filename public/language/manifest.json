@@ -20,7 +20,7 @@
       "source": "jacklwinga-cyber/KaiKeys scripts/lexicon/build_language_pack.py"
     },
     "benchmarks": {
-      "version": "8ff7d3cac6f4",
+      "version": "6839f957dda0",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread/bench"
     }
   },
@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 335576,
-      "sha256": "90a5c5dc69aa389211e4c6b4ef48d61b845ff794af987cde18e39c4f9c60da03",
+      "bytes": 343496,
+      "sha256": "45daef2a3e413539727b0daa610ace14adfdb8f24b6ffb3a213cb4eec7915d9d",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -46,7 +46,7 @@
         "dictionaryConnect.ts": "164715e74e00700e6635403aedf6354d34f5c8f5d9338c675924521042f2ad44",
         "englishVariants.ts": "8b9f2a949dc4c5b7dc75e4a53470d33daa20a9c5b2a1356130c6eef85ce7e453",
         "grammar.ts": "99cac170e90db457cd6004bdb7042f9a22f4b5dcd944f7dac1c9c737c76b9a9e",
-        "index.ts": "501b214e4cc5019cfe5149c2d8d4f176bd14b1e5a8d155210aef598e60444539",
+        "index.ts": "52fb37469cf67d5f86f0697a6d23bb1360d6b5ff88ddbac3ad9e09e896650ca4",
         "lexicon.ts": "686c5f084613e32fe7afad4a49b867cb17be791dbdef6effe9fb2bb1025e6eef",
         "literalSpans.ts": "e5bed2cea5287c1fe66ac2fff7796c7c7c69654b6e4057741218f9cb5e2888ba",
         "professional.ts": "f2a27a8e2a51b3afd3ab12f54265c23025985ad88182cc3403e78b5aad7d8283",
@@ -56,7 +56,7 @@
         "rulesData.ts": "e3dad51cb058e4b4cf06b16f0c9847b0aec7f1d1603cb32c6d035b6ab7078e4b",
         "semanticLexicon.ts": "4833a13dd7ced4720acd93d11d9fe19a693a5649a5d52aced6e1398017caae29",
         "sentence.ts": "24218bf4aeaba3f45f7cffbe388c06aaf6c30f70aea3e314b04cfc22a3787987",
-        "spelling.ts": "333007c3c73366817beb630a7d0390f61f53abd6706553a3cbea6b6552b85026",
+        "spelling.ts": "2d98b3c5df9816915f69d9b4332645448ceb6bf83b69be387c028736f6da354d",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
         "version.ts": "4169fd26376098e7cd802ddd788bd28ca06ee71a581212a268c2081026ed61d8",
         "vocabulary.ts": "c7a8920735123eb8f9b80c66280c41450bc472c4079b6f6d41b04bb6b4309191"

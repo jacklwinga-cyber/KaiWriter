@@ -86,6 +86,71 @@ export function editDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
+const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const KEY_AT = new Map<string, [number, number]>(KEY_ROWS.flatMap((row, r) => [...row].map((k, c) => [k, [r, c + r * 0.5]] as [string, [number, number]])));
+/** Whether two letters sit next to each other on a QWERTY keyboard. */
+function nextKeys(a: string, b: string): boolean {
+  const p = KEY_AT.get(a), q = KEY_AT.get(b);
+  return !!p && !!q && Math.abs(p[0] - q[0]) <= 1 && Math.abs(p[1] - q[1]) <= 1;
+}
+const VOWEL = /[aeiouy]/;
+
+/**
+ * Edit distance weighted by how people actually mistype (`typed` → `intended`): a neighbouring
+ * key, a mixed-up vowel, a swapped pair, a doubled or undoubled letter and a missed letter cost
+ * less than an arbitrary change. Used to rank suggestions, not to find them.
+ */
+export function typingDistance(typed: string, intended: string): number {
+  const a = typed.toLowerCase(), b = intended.toLowerCase();
+  if (a === b) return 0;
+  const sub = (x: string, y: string) => (x === y ? 0 : nextKeys(x, y) ? 0.75 : VOWEL.test(x) && VOWEL.test(y) ? 0.75 : 1);
+  // A letter in `intended` that the typist missed; cheaper when it doubles its neighbour ("adress").
+  const missed = (j: number) => (b[j - 1] === b[j - 2] || b[j - 1] === b[j] ? 0.45 : 0.6);
+  // An extra letter the typist added; cheaper when it repeats or sits next to its neighbour.
+  const extra = (i: number) => (a[i - 1] === a[i - 2] || a[i - 1] === a[i] ? 0.5 : (i > 1 && nextKeys(a[i - 1], a[i - 2])) || (i < a.length && nextKeys(a[i - 1], a[i])) ? 0.75 : 0.9);
+  let before: number[] = [];
+  let prev: number[] = [0];
+  for (let j = 1; j <= b.length; j += 1) prev[j] = prev[j - 1] + missed(j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [prev[0] + extra(i)];
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + extra(i), cur[j - 1] + missed(j), prev[j - 1] + sub(a[i - 1], b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], before[j - 2] + 0.6);
+    }
+    before = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Whether `a` and `b` (both lower case) are at most `k` edits apart; gives up as soon as they cannot be. */
+function withinEdits(a: string, b: string, k: number): boolean {
+  if (Math.abs(a.length - b.length) > k) return false;
+  let before: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], before[j - 2] + 1);
+      if (cur[j] < best) best = cur[j];
+    }
+    if (best > k) return false;
+    before = prev; prev = cur;
+  }
+  return prev[b.length] <= k;
+}
+
+/** How many letters of `a` are missing from `b`, counting repeats: a cheap lower bound on their distance. */
+const COUNTS = new Int16Array(128);
+function lettersMissing(a: string, b: string): number {
+  for (let i = 0; i < b.length; i += 1) COUNTS[b.charCodeAt(i) & 127] += 1;
+  let missing = 0;
+  for (let i = 0; i < a.length; i += 1) { const k = a.charCodeAt(i) & 127; if (COUNTS[k] > 0) COUNTS[k] -= 1; else missing += 1; }
+  for (let i = 0; i < b.length; i += 1) COUNTS[b.charCodeAt(i) & 127] = 0;
+  return missing;
+}
+
 const letters = (w: string) => [...w.toLowerCase()].sort().join('');
 /** Whether `s` is `word` with letters added only (a missed letter: "wich" → "which", "adress" → "address"). */
 function missedLetters(word: string, s: string): boolean {
@@ -104,18 +169,36 @@ export const FREQUENT_WORDS = ('the of and to a in is it you that he was for on 
 const FREQUENT = new Map(FREQUENT_WORDS.map((w, i) => [w.toLowerCase(), i] as const));
 
 /**
- * Order suggestions: closest spelling first; among equally close ones, a word with the same
- * letters (a swapped pair, the commonest typing slip), then one that only adds a missed letter,
- * then one of the most frequent words,
- * then the more common word, then the dictionary's own order.
+ * Order suggestions. For an ordinary lower-case word: the likeliest intended word first, by how
+ * people mistype (typingDistance) and how common the word is, so a near-miss on a common word
+ * ("featurd" → "featured") beats a rarer word that differs by the same number of letters. A
+ * capitalised word (often a name): fewest letters changed first. Then a word with the same
+ * letters, one that only adds a missed letter, one of the most frequent words, the more common
+ * word, and the dictionary's own order.
  */
-export function rankSuggestions(word: string, suggestions: string[], rank?: (w: string) => number | undefined): string[] {
+export function rankSuggestions(word: string, suggestions: string[], rank?: (w: string) => number | undefined, byLetterCount = false): string[] {
   const same = letters(word);
   // Capitalised words are often names, so frequent-word and missed-letter preferences apply to
   // ordinary lower-case words only.
   const everyday = !/^\p{Lu}/u.test(word);
-  const keyed = suggestions.map((s, i) => ({ s, i, d: editDistance(word, s), a: letters(s) === same ? 0 : 1, m: everyday && missedLetters(word, s) ? 0 : 1, f: everyday ? FREQUENT.get(s.toLowerCase()) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER, r: rank?.(s.toLowerCase()) ?? Number.MAX_SAFE_INTEGER }));
-  keyed.sort((a, b) => a.d - b.d || a.a - b.a || a.m - b.m || a.f - b.f || a.r - b.r || a.i - b.i);
+  const keyed = suggestions.map((s, i) => {
+    const f = everyday ? FREQUENT.get(s.toLowerCase()) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
+    const r = rank?.(s.toLowerCase()) ?? rank?.(s) ?? 99;
+    // How likely the word is to be meant: a very frequent word costs nothing, a rare one a little.
+    const commonness = f < 300 ? -0.15 : r <= 35 ? 0 : r <= 40 ? 0.1 : r <= 50 ? 0.2 : r <= 60 ? 0.3 : 0.4;
+    const lower = s.toLowerCase(), typed = word.toLowerCase();
+    // A contraction that only lacks its apostrophe ("im" → "I'm", "thats" → "that's"; not a
+    // possessive: "potatos" means "potatoes" more often than "potato's"), or a phrase that people often type as
+    // one word ("alot" → "a lot"), is a small slip.
+    const w = CONTRACTION.test(lower) && lower.replace(/['’]/g, '') === typed ? 0.3
+      : RUN_TOGETHER.has(lower) && lower.replace(/ /g, '') === typed ? 0.3
+        : typingDistance(word, s) + (everyday ? commonness : 0);
+    return { s, i, d: editDistance(word, s), w, a: letters(s) === same ? 0 : 1, m: everyday && missedLetters(word, s) ? 0 : 1, f, r };
+  });
+  // A capitalised word (often a name), or `byLetterCount`, puts the fewest letters changed first:
+  // names keep the dictionary's order, and the name checks in spellingFindings decide as before.
+  keyed.sort(byLetterCount || !everyday ? (a, b) => a.d - b.d || a.a - b.a || a.m - b.m || a.f - b.f || a.r - b.r || a.i - b.i
+    : (a, b) => a.w - b.w || a.d - b.d || a.a - b.a || a.m - b.m || a.f - b.f || a.r - b.r || a.i - b.i);
   return keyed.map((k) => k.s);
 }
 
@@ -124,17 +207,56 @@ export function rankSuggestions(word: string, suggestions: string[], rank?: (w: 
  * suggestions are missing or poor ("matierals" gets only "laterals"; "maintainance" gets none).
  * `byLength` holds the common words grouped by length; `isWord` confirms each candidate.
  */
-export function nearWords(word: string, byLength: Map<number, string[]>, isWord: (w: string) => boolean, max = 6): string[] {
+export function nearWords(word: string, byLength: Map<number, string[]>, isWord: (w: string) => boolean, max = 6, maxEdits = 2): string[] {
   const w = word.toLowerCase(), out: string[] = [];
   if (w.length < 4 || w.length > 24) return out;
-  for (let len = w.length - 2; len <= w.length + 2; len += 1) {
-    for (const c of byLength.get(len) ?? []) {
-      // Typists rarely get the first letter wrong; checking it first keeps the search quick.
-      if (c[0] !== w[0] && c[1] !== w[1]) continue;
-      if (editDistance(w, c) <= 2 && isWord(c)) out.push(c);
-    }
+  const index = letterIndex(byLength);
+  for (let len = w.length - maxEdits; len <= w.length + maxEdits; len += 1) {
+    // Typists rarely get the first letter wrong: only words sharing the first or the second
+    // letter are compared, which keeps the search quick.
+    const first = index.get(`${len}:0:${w[0]}`) ?? [], second = index.get(`${len}:1:${w[1]}`) ?? [];
+    const consider = (c: string) => {
+      if (lettersMissing(w, c) <= maxEdits && lettersMissing(c, w) <= maxEdits && withinEdits(w, c, maxEdits) && isWord(c)) out.push(c);
+    };
+    for (const c of first) consider(c);
+    for (const c of second) if (c[0] !== w[0]) consider(c);
   }
   return rankSuggestions(w, out).slice(0, max);
+}
+
+const letterIndexes = new WeakMap<Map<number, string[]>, Map<string, string[]>>();
+/** The common words grouped by length and first letter, and by length and second letter. */
+function letterIndex(byLength: Map<number, string[]>): Map<string, string[]> {
+  let index = letterIndexes.get(byLength);
+  if (!index) {
+    index = new Map();
+    for (const [len, list] of byLength) for (const c of list) {
+      for (const k of [`${len}:0:${c[0]}`, `${len}:1:${c[1]}`]) { const l = index.get(k); if (l) l.push(c); else index.set(k, [c]); }
+    }
+    letterIndexes.set(byLength, index);
+  }
+  return index;
+}
+
+/**
+ * Phrases people often type as one word ("alot", "infact", "aswell"). Only these count as a missed
+ * space when ranking; any other split ("delay is" for "delayis") is weighed like any other change.
+ */
+const RUN_TOGETHER = new Set(['a lot', 'a bit', 'a little', 'a while', 'all right', 'as well', 'as soon', 'as though', 'at all', 'at least', 'at last',
+  'at once', 'each other', 'even though', 'every time', 'every day', 'in fact', 'in case', 'in front', 'in order', 'in between', 'in time',
+  'no one', 'of course', 'on time', 'thank you', 'thanks you', 'up to', 'any more', 'any time', 'per cent', 'right now', 'so far', 'as far', 'next door',
+  'in touch', 'in charge', 'look forward', 'kind regards', 'best regards', 'set up', 'log in', 'sign up', 'check in', 'follow up', 'back up',
+  'in the', 'of the', 'to the', 'on the', 'at the', 'and the', 'for the', 'from the', 'with the', 'is the', 'by the']);
+/** Contractions ("I'm", "don't", "we've", "that's"); a possessive "'s" is not one. */
+const CONTRACTION = /(?:n['’]t|['’](?:m|ve|ll|re|d)|^(?:that|what|there|here|who|where|it|he|she|let|everyone|nobody)['’]s)$/;
+
+/** The phrases in RUN_TOGETHER that `word` is, typed without its space ("infact" → "in fact"). */
+export function missingSpace(word: string): string[] {
+  const w = word.toLowerCase();
+  if (w.length < 4 || !/^[a-z]+$/.test(w)) return [];
+  const out: string[] = [];
+  for (let i = 1; i < w.length; i += 1) { const pair = `${w.slice(0, i)} ${w.slice(i)}`; if (RUN_TOGETHER.has(pair)) out.push(pair); }
+  return out;
 }
 
 /** Keep the case of the word being corrected: "Recieve" → "Receive", "RECIEVE" → "RECEIVE". */
@@ -257,12 +379,19 @@ function hyphenatedWordKnown(text: string, at: number, length: number, dictionar
 
 const BUSINESS_ABBREVIATIONS = new Set(['plc', 'ltd', 'llp', 'llc', 'lp', 'inc', 'gmbh', 'pty', 'cic', 'vat', 'ein', 'ebitda', 'kpi', 'kpis', 'roi', 'faq', 'faqs', 'eta', 'asap', 'hr', 'ceo', 'cfo', 'coo', 'cto']);
 
+// The dictionary's own suggestion list for each word, kept beside the caller's cache: a search
+// takes tens of milliseconds, and the name checks need the same list in a different order.
+const UNRANKED = new WeakMap<Map<string, string[] | null>, Map<string, string[]>>();
+
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
   const limit = options.limit ?? 1000, per = options.suggestions ?? 4;
   if (limit <= 0) return [];
   const cache = options.cache ?? new Map<string, string[] | null>();
+  if (!UNRANKED.has(cache)) UNRANKED.set(cache, new Map());
+  const unranked = UNRANKED.get(cache)!;
+  const suggest = (w: string) => { let found = unranked.get(w); if (!found) { found = dictionary.suggest(w); unranked.set(w, found); } return found; };
   const prose = maskNonProse(text);
   const out: Finding[] = [];
   const names = nameEvidence(options.document === undefined ? prose : maskNonProse(options.document));
@@ -277,7 +406,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     if (raw === undefined) {
       const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)))
         || hyphenatedWordKnown(prose, at, word.length, dictionary);
-      raw = ok ? null : rankSuggestions(plain, dictionary.suggest(plain), options.rank);
+      raw = ok ? null : rankSuggestions(plain, suggest(plain), options.rank);
       cache.set(plain, raw);
     }
     if (!raw) continue;
@@ -289,7 +418,8 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       // Letters such as é, ü or ñ are almost never typed by mistake: an unknown capitalised
       // word that has them is a name written correctly ("González", "Rhône").
       if (/[^\p{ASCII}]/u.test(stem)) continue;
-      const suggestions = stem === plain ? raw : rankSuggestions(stem, dictionary.suggest(stem), options.rank);
+      // The name checks see the dictionary's own list in the order they were tuned with.
+      const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
       if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank)) continue;
     }
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: raw.slice(0, per).map((s) => caseLike(plain, s)),
