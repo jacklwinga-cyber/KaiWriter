@@ -4,6 +4,7 @@ const mock=vi.hoisted(()=>({page:vi.fn(),destroy:vi.fn(async()=>{}),importFile:v
 vi.mock('../pdfRuntime',()=>({loadPdfRuntime:async()=>({getDocument:()=>({promise:Promise.resolve({numPages:2,getPage:mock.page}),destroy:mock.destroy})})}));
 vi.mock('../importDocument',async original=>({...await original<typeof import('../importDocument')>(),importDocumentFile:mock.importFile}));
 import {convertDocument,pdfToWordState,conversionFormats} from '../documentConversion';
+import {extractDocumentText} from '../documentOcr';
 const file={name:'sample.pdf',size:100,arrayBuffer:async()=>new TextEncoder().encode('%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF\n').buffer} as File;
 afterEach(()=>{vi.clearAllMocks();});
 const read=(blob:Blob)=>new Promise<ArrayBuffer>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result as ArrayBuffer);reader.onerror=reject;reader.readAsArrayBuffer(blob);});
@@ -19,6 +20,7 @@ vi.mock('../documentOcr',()=>({extractDocumentText:vi.fn(async()=> 'Recognized s
 it('creates a valid Word document from scanned PDF OCR text',async()=>{
  const result=await convertDocument(file,'docx','ocr');const zip=await JSZip.loadAsync(await read(result));
  expect(await zip.file('word/document.xml')!.async('string')).toContain('Recognized scan text');
+ expect(extractDocumentText).toHaveBeenCalledWith(file,expect.objectContaining({requireCompletePdf:true}),expect.any(AbortSignal),expect.any(Function));
 });
 it('refuses to convert a program disguised as a document',async()=>{
  const program={name:'invoice.pdf',size:64,arrayBuffer:async()=>new Uint8Array([0x4d,0x5a,0x90,0,3,0,0,0]).buffer} as File;

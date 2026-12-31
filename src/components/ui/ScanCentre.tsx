@@ -4,7 +4,7 @@ import qrcode from 'qrcode-generator';
 import { FileText, ImagePlus, ScanLine, ScanText, Smartphone } from 'lucide-react';
 import { CameraDialog } from '../editor/insert/CameraDialog';
 import { EditOcrModal } from './EditOcrModal';
-import { extractDocumentText } from '../../lib/documentOcr';
+import { extractScannedImages } from '../../lib/documentOcr';
 import { listScans, phoneScanLink, pictureFile, saveScan, saveScanText, scanPictures, scanTextPreview, type ScanPicture } from '../../lib/scanLibrary';
 import type { StoredDocument } from '../../lib/documentStore';
 import styles from './ScanCentre.module.css';
@@ -65,20 +65,16 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
     const controller = new AbortController(); abort.current = controller; setReading(true);
     try {
       await saveScan(pictures);
-      const read: string[] = [];
-      for (let i = 0; i < pictures.length; i += 1) {
-        setStatus(`Reading page ${i + 1} of ${pictures.length}…`);
-        const file = await pictureFile(pictures[i].src, `Scanned page ${i + 1}.jpg`);
-        read.push((await extractDocumentText(file, { first: 1, last: 1, forceOcr: true }, controller.signal, () => undefined)).trim());
-      }
+      const result = await extractScannedImages(pictures.length, i => pictureFile(pictures[i].src, `Scanned page ${i + 1}.jpg`), controller.signal, setStatus);
       if (controller.signal.aborted) return;
-      const text = read.filter(Boolean).join('\n\n');
+      const text = result.text.trim();
       if (!text) { setStatus(''); setProblem('No words could be read. The scan is saved under Saved scans; try again in better light, with the page flat.'); await refresh(); return; }
+      setReading(false);
       const id = await saveScanText(text);
-      navigate(`/doc/${id}`);
+      if (!controller.signal.aborted) navigate(`/doc/${id}`);
     } catch (e) {
       if (!controller.signal.aborted) { setStatus(''); setProblem(e instanceof Error ? e.message : 'The text could not be read.'); await refresh(); }
-    } finally { setBusy(false); setReading(false); }
+    } finally { if (controller.signal.aborted) { setStatus('Stopped. Any saved scan remains under Saved scans.'); await refresh(); } abort.current = null; setBusy(false); setReading(false); }
   };
 
   const fromFiles = async (files: FileList | null) => {
@@ -102,7 +98,7 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
         <button type="button" disabled={busy} onClick={() => setCamera('text')}><ScanText size={18} aria-hidden />Scan to text</button>
         <label className={styles.fileBtn}><ImagePlus size={18} aria-hidden />Add a scan from a file<input type="file" multiple disabled={busy} accept="image/*,.heic,.heif,.dng,.tif,.tiff,.pdf" aria-label="Add a scan from a file" onChange={(e) => { void fromFiles(e.target.files); e.target.value = ''; }} /></label>
         <button type="button" disabled={busy} onClick={() => setOcrFile(null)}><FileText size={18} aria-hidden />Read a PDF or picture as text</button>
-        {reading && <button type="button" onClick={() => { abort.current?.abort(); setBusy(false); setReading(false); setStatus('Stopped. The scan is saved under Saved scans.'); void refresh(); }}>Stop reading</button>}
+        {reading && <button type="button" onClick={() => { abort.current?.abort(); setStatus('Stopping recognition…'); }}>Stop reading</button>}
       </div>
 
       <div className={styles.phone}>

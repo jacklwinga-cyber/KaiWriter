@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
 import { loadPdfRuntime } from '../../lib/pdfRuntime';
 import { buildPdf, movePages, turn, type PagePlan } from '../../lib/pdfOrganise';
+import { ocrSummaryText } from '../../../packages/kaidocs-engine/src/ocr/policy';
 import { makeSearchable, makeSmaller, savePictures } from '../../lib/pdfStudio';
 import { downloadBlob } from '../../lib/exportPlainText';
 import { useReaderDialogFocus } from './useReaderDialogFocus';
@@ -187,7 +188,10 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
     setBusy('Preparing the pages…');
     const base = file.name.replace(/\.pdf$/i, '');
     try {
-      const pdfBytes = await buildPdf(sources.map((s) => s.bytes), items.map(({ source, index, rotation }) => ({ source, index, rotation })), base);
+      const plan = items.map(({ source, index, rotation }) => ({ source, index, rotation }));
+      const unchanged = kind === 'searchable' && sources.length === 1 && items.length === sources[0].doc.numPages && plan.every((p, i) => p.source === 0 && p.index === i && p.rotation === 0);
+      const pdfBytes = unchanged ? new Uint8Array(sources[0].bytes) : await buildPdf(sources.map((s) => s.bytes), plan, base, {}, kind === 'searchable');
+      if (controller.signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
       if (kind === 'pictures') {
         const r = await savePictures(pdfBytes, setBusy, controller.signal);
         if (!r.count) { setMessage(`No pictures were found in the ${r.pages} ${r.pages === 1 ? 'page' : 'pages'}.`); return; }
@@ -195,10 +199,11 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
         if ((await downloadBlob(r.zip, name)) !== false) setMessage(`Saved ${r.count} ${r.count === 1 ? 'picture' : 'pictures'} as PNG files in ${name}.${r.limited ? ` That is the most KaiWriter saves at once: select fewer pages for the rest.` : ''}`);
       } else if (kind === 'searchable') {
         const r = await makeSearchable(pdfBytes, setBusy, controller.signal);
-        if (!r.recognised) { setMessage(r.kept ? 'Every page already has text you can search, so nothing needed changing.' : 'No text could be recognised on these pages.'); return; }
+        if (!r.recognised) { setMessage(r.blank ? 'No new text could be recognised. ' + ocrSummaryText(r) : 'Every page already has text you can search, so nothing needed changing.'); return; }
+        if (controller.signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
         const name = `${base} (searchable).pdf`;
         if ((await downloadBlob(new Blob([r.bytes as BlobPart], { type: 'application/pdf' }), name)) !== false)
-          setMessage(`Saved ${name}. Text was recognised on ${r.recognised} scanned ${r.recognised === 1 ? 'page' : 'pages'}${r.kept ? `; ${r.kept} ${r.kept === 1 ? 'page' : 'pages'} already had text and were left as they were` : ''}. Recognition can make mistakes: check names and figures.`);
+          setMessage(`Saved ${name}. ${ocrSummaryText(r)}. Pages with any existing text are not OCRed; mixed text/image pages may still contain unread image text. Check names and figures.`);
       } else {
         const r = await makeSmaller(pdfBytes, setBusy, controller.signal);
         if (r.after >= r.before) { setMessage('This PDF has no large photos to make smaller, so it is already as compact as KaiWriter can make it.'); return; }

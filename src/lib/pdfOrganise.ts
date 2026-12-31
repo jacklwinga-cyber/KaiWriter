@@ -42,10 +42,10 @@ export function movePages<T>(pages: T[], selected: (page: T) => boolean, dir: -1
 }
 
 /** Build a new PDF from the plan. Throws ProtectedPdfError for encrypted sources. */
-export async function buildPdf(sources: (ArrayBuffer | Uint8Array)[], plan: PagePlan[], title?: string, layout: PageLayoutOptions = {}): Promise<Uint8Array> {
+export async function buildPdf(sources: (ArrayBuffer | Uint8Array)[], plan: PagePlan[], title?: string, layout: PageLayoutOptions = {}, strictSources = false): Promise<Uint8Array> {
   if (!plan.length) throw new Error('Choose at least one page.');
   const advanced=hasPageLayout(layout)||plan.some(p=>p.blank);
-  if (advanced) {
+  if (advanced || strictSources) {
     validatePageLayout(layout);
     if(plan.length>PRODUCTION_MAX_PAGES)throw new Error('Page layout supports up to 100 output pages.');
   }
@@ -57,15 +57,15 @@ export async function buildPdf(sources: (ArrayBuffer | Uint8Array)[], plan: Page
     } else if(!Number.isInteger(p.source)||p.source<0||p.source>=sources.length||!Number.isInteger(p.index)||p.index<0)throw new Error('Invalid source page selection.');
   }
   const usedSources=[...new Set(plan.filter(p=>!p.blank).map(p=>p.source))];
-  if(advanced&&(usedSources.length>PRODUCTION_MAX_SOURCES||usedSources.some(i=>sources[i].byteLength>PRODUCTION_MAX_BYTES)||usedSources.reduce((sum,i)=>sum+sources[i].byteLength,0)>PRODUCTION_MAX_AGGREGATE_BYTES))throw new Error('Page layout supports up to 10 PDFs, 25 MiB each and 75 MiB in total.');
+  if((advanced||strictSources)&&(usedSources.length>PRODUCTION_MAX_SOURCES||usedSources.some(i=>sources[i].byteLength>PRODUCTION_MAX_BYTES)||usedSources.reduce((sum,i)=>sum+sources[i].byteLength,0)>PRODUCTION_MAX_AGGREGATE_BYTES))throw new Error('Page layout supports up to 10 PDFs, 25 MiB each and 75 MiB in total.');
   const loaded = new Map<number, PDFDocument>();
   // Parse only the sources included in this export. Strict checks for advanced operations
   // happen on original bytes before copyPages can discard document-level structure.
   for (const s of usedSources) {
     const bytes=sources[s];
-    const doc=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false,...(advanced?{throwOnInvalidObject:true}:{})});
+    const doc=await PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false,...(advanced||strictSources?{throwOnInvalidObject:true}:{})});
     if (doc.isEncrypted) throw new ProtectedPdfError();
-    if(advanced)inspectProductionSource(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),doc);
+    if(advanced||strictSources)inspectProductionSource(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),doc);
     else {
       // PDF page copies omit the catalog AcroForm. Do not silently orphan interactive widgets
       // or invalidate signatures, including ones found inside parsed compressed objects.
@@ -99,7 +99,7 @@ export async function buildPdf(sources: (ArrayBuffer | Uint8Array)[], plan: Page
     out.addPage(page);
   }
   if(advanced)await applyPageLayout(out,layout);
-  const expected=advanced?out.getPages().map(page=>({box:page.getCropBox(),rotation:rotationOf(page.getRotation().angle)})):null;
+  const expected=advanced||strictSources?out.getPages().map(page=>({box:page.getCropBox(),rotation:rotationOf(page.getRotation().angle)})):null;
   const result=await out.save();
   if(expected)await verifyProductionOutput(result,expected);
   return result;

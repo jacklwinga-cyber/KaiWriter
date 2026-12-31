@@ -189,3 +189,77 @@ test('KaiDocs page setup saves a composed PDF locally with crop, paper fit, blan
     assert.deepEqual(readFileSync(path),Buffer.from(bytes));assert.deepEqual(outside,[]);
   }finally{await context.close();}
 });
+
+test('Local English OCR extracts the bundled image and preserves a rotated scanned PDF and short digital text', { timeout: 150_000 }, async () => {
+  const { degrees } = require('pdf-lib');
+  const source = await PDFDocument.create();
+  const digital = source.addPage([420, 170]);
+  digital.drawText('Ref 42', { x: 20, y: 120 });
+  source.setTitle('OCR preservation test');
+  const image = await source.embedPng(readFileSync(join(process.cwd(), 'public/ocr/example.png')));
+  const scan = source.addPage([170, 420]);
+  scan.setCropBox(10, 10, 150, 400);
+  scan.setRotation(degrees(90));
+  // Raw PDF coordinates rotate counterclockwise to produce an upright image in the viewer.
+  scan.drawImage(image, { x: 160, y: 10, width: 400, height: 150, rotate: degrees(90) });
+  const bytes = await source.save();
+  const path = join(temp, 'ocr-mixed-rotated.pdf'); writeFileSync(path, bytes);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const outside = [];
+  await context.route('**/*', route => {
+    const url = route.request().url();
+    if (new URL(url).origin !== base && !url.startsWith('blob:')) { outside.push(url); return route.abort(); }
+    return route.continue();
+  });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(base + '/app', { waitUntil: 'networkidle' });
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open', exact: true }).first().click()]);
+    await picker.setFiles(path);
+    await page.getByRole('button', { name: 'Edit / OCR', exact: true }).click({ timeout: 30_000 });
+    const edit = page.getByRole('dialog', { name: 'Edit / OCR' });
+    await edit.getByRole('button', { name: 'Try sample image' }).click();
+    await edit.getByText('OCR example.png', { exact: true }).waitFor();
+    await edit.getByRole('button', { name: 'Extract editable text' }).click();
+    await edit.getByRole('button', { name: 'Open editable copy' }).waitFor({ timeout: 90_000 });
+    await page.waitForFunction(() => document.querySelector('[aria-labelledby="edit-ocr-title"] textarea')?.value.includes('125.50'), null, { timeout: 90_000 });
+    assert.match(await edit.getByRole('textbox', { name: 'Review and edit extracted text' }).inputValue(), /Invoice total GBP 125\.50/);
+    await edit.getByRole('button', { name: 'Close Edit / OCR' }).click();
+    await page.getByRole('button', { name: 'Organise pages…' }).click({ timeout: 30_000 });
+    const organise = page.getByRole('dialog', { name: 'Organise pages', exact: true });
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), organise.getByRole('button', { name: 'Make searchable' }).click()]);
+    const saved = join(temp, 'ocr-searchable.pdf'); await download.saveAs(saved);
+    const outputBytes = readFileSync(saved);
+    const output = await PDFDocument.load(outputBytes, { updateMetadata: false });
+    assert.equal(output.getTitle(), 'OCR preservation test');
+    assert.deepEqual(output.getPage(1).getCropBox(), scan.getCropBox());
+    assert.equal(output.getPage(1).getRotation().angle, 90);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const loading = pdfjs.getDocument({ data: new Uint8Array(outputBytes) });
+    const independent = await loading.promise;
+    assert.equal(independent.numPages, 2);
+    const first = (await (await independent.getPage(1)).getTextContent()).items.map(i => i.str ?? '').join(' ').trim();
+    assert.equal(first, 'Ref 42');
+    const second = (await (await independent.getPage(2)).getTextContent()).items.map(i => i.str ?? '').join(' ');
+    assert.match(second.replace(/\s+/g, ' '), /Invoice total GBP 125\.50/);
+    // Independently rasterize both copies: the text-only layer must leave visible pixels unchanged.
+    const originalLoading = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+    const original = await originalLoading.promise;
+    const raster = async doc => {
+      const p = await doc.getPage(2), viewport = p.getViewport({ scale: 2 });
+      const { createCanvas } = require('@napi-rs/canvas');
+      const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      await p.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+      return Buffer.from(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data);
+    };
+    assert.deepEqual(await raster(independent), await raster(original));
+    await originalLoading.destroy();
+    await loading.destroy();
+    assert.deepEqual(readFileSync(path), Buffer.from(bytes));
+    assert.deepEqual(outside, []); assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error('OCR dialog status:', await page.locator('[role="status"], [role="alert"], .kw-pdf-organise-status').allTextContents());
+    throw error;
+  } finally { await context.close(); }
+});
