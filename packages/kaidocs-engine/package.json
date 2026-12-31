@@ -1,0 +1,9 @@
+{
+  "name": "@kaihub/document-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first KaiDocs document engine for KaiWriter.",
+  "exports": { ".": "./src/index.ts" },
+  "peerDependencies": { "pdf-lib": "^1.17.1" }
+}
