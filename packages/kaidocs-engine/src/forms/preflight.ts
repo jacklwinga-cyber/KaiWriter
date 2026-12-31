@@ -36,11 +36,12 @@ const activeSubtypes = new Set(['FileAttachment', 'RichMedia', '3D', 'Screen', '
 const nameOf = (value: PDFObject | undefined) => value instanceof PDFName ? value.decodeText() : undefined;
 
 /** Inspect every parsed indirect object and nested dictionaries before calling getForm (which may strip XFA). */
-export function inspectParsedForm(doc: PDFDocument, mode: 'fill' | 'create' = 'fill'): FormPreflightResult {
+export function inspectParsedForm(doc: PDFDocument, mode: 'fill' | 'create' | 'page-copy' = 'fill'): FormPreflightResult {
   try {
     if (doc.isEncrypted || doc.context.trailerInfo.Encrypt) return blocked('encrypted');
+    const pageCopy=mode==='page-copy';
     const count = doc.getPageCount();
-    if (count < 1 || count > FORM_MAX_PAGES) return blocked('too_many_pages');
+    if (count < 1 || (!pageCopy && count > FORM_MAX_PAGES)) return blocked('too_many_pages');
     const objects = doc.context.enumerateIndirectObjects();
     if (objects.length > 100_000) return blocked('invalid_pdf');
     const pending: PDFObject[] = [doc.catalog, ...objects.map(([, obj]) => obj)];
@@ -60,22 +61,23 @@ export function inspectParsedForm(doc: PDFDocument, mode: 'fill' | 'create' = 'f
       for (const [key, value] of object.entries()) {
         const name = key.decodeText();
         if (name === 'XFA') return blocked('xfa');
-        if (name === 'JavaScript' || name === 'JS') return blocked('javascript');
+        if (!pageCopy && (name === 'JavaScript' || name === 'JS')) return blocked('javascript');
         if (name === 'ByteRange') return blocked('signed');
-        if (activeKeys.has(name)) return blocked('active_content');
-        if (name === 'UserUnit') {
+        if (pageCopy && (name==='Perms'||name==='DocMDP')) return blocked('signed');
+        if (!pageCopy && activeKeys.has(name)) return blocked('active_content');
+        if (!pageCopy && name === 'UserUnit') {
           const unit = resolve(value);
           if (!(unit instanceof PDFNumber) || unit.asNumber() !== 1) return blocked('user_unit');
         }
-        if (name === 'S' && actionNames.has(nameOf(resolve(value)) ?? '')) return blocked('active_content');
-        if (name === 'Subtype' && activeSubtypes.has(nameOf(resolve(value)) ?? '')) return blocked('active_content');
+        if (!pageCopy && name === 'S' && actionNames.has(nameOf(resolve(value)) ?? '')) return blocked('active_content');
+        if (!pageCopy && name === 'Subtype' && activeSubtypes.has(nameOf(resolve(value)) ?? '')) return blocked('active_content');
         if (name === 'Type' && nameOf(resolve(value)) === 'Sig') return blocked('signed');
         if (name === 'FT' && nameOf(resolve(value)) === 'Sig' && object.has(PDFName.of('V'))) return blocked('signed');
-        if (mode === 'create' && (name === 'AcroForm' || name === 'FT' || (name === 'Subtype' && nameOf(resolve(value)) === 'Widget'))) return blocked('existing_form');
+        if ((mode === 'create'||pageCopy) && (name === 'AcroForm' || name === 'FT' || (name === 'Subtype' && nameOf(resolve(value)) === 'Widget'))) return blocked('existing_form');
         pending.push(value);
       }
     }
-    if (mode === 'create') return { ok: true, pageCount: count };
+    if (mode !== 'fill') return { ok: true, pageCount: count };
     const acroform = resolve(doc.catalog.get(PDFName.of('AcroForm')));
     if (!(acroform instanceof PDFDict) || !(resolve(acroform.get(PDFName.of('Fields'))) instanceof PDFArray)) return blocked('no_acroform');
     return { ok: true, pageCount: count };

@@ -5,6 +5,8 @@ on:
       - 'packages/kaidocs-engine/**'
       - 'src/components/reader/**'
       - 'src/lib/kaiDocsForms*'
+      - 'src/lib/pdfOrganise.ts'
+      - 'src/lib/pdfProduction*'
       - 'e2e/kaidocs-forms.e2e.mjs'
       - '.github/workflows/kaidocs-browser.yml'
       - 'package-lock.json'

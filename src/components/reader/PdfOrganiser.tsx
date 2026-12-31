@@ -6,13 +6,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as pdfjs from 'pdfjs-dist';
 import { loadPdfRuntime } from '../../lib/pdfRuntime';
-import { buildPdf, movePages, turn } from '../../lib/pdfOrganise';
+import { buildPdf, movePages, turn, type PagePlan } from '../../lib/pdfOrganise';
 import { makeSearchable, makeSmaller, savePictures } from '../../lib/pdfStudio';
 import { downloadBlob } from '../../lib/exportPlainText';
 import { useReaderDialogFocus } from './useReaderDialogFocus';
+import { PdfPageLayout } from './PdfPageLayout';
+import { producePdf } from '../../lib/pdfProductionClient';
+import { hasPageLayout, validatePageLayout, PRODUCTION_MAX_PAGES, type PageLayoutOptions } from '../../../packages/kaidocs-engine/src/page-production/layout';
+import { resolvePageSize } from '../../../packages/kaidocs-engine/src/page-production/units';
+import './pdfPageLayout.css';
 
 interface Source { name: string; bytes: ArrayBuffer; doc: pdfjs.PDFDocumentProxy }
-interface Item { key: string; source: number; index: number; rotation: number }
+interface Item extends PagePlan { key: string }
 
 let nextKey = 0;
 const itemsFor = (source: number, count: number): Item[] =>
@@ -48,14 +53,37 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
-  const root = useReaderDialogFocus(onClose, true);
+  const [layout,setLayout]=useState<PageLayoutOptions>({});
+  const [layoutOpen,setLayoutOpen]=useState(false);
+  const [savedDraft,setSavedDraft]=useState(()=>JSON.stringify({pages:items,layout:{}}));
+  const advanced=hasPageLayout(layout)||items.some(i=>i.blank);
+  const snapshot=JSON.stringify({pages:items,layout});
+  const close=()=>{
+    if(busy)return;
+    if(snapshot!==savedDraft&&!window.confirm('Discard the unsaved page changes?'))return;
+    onClose();
+  };
+  const root = useReaderDialogFocus(close, true);
   const picker = useRef<HTMLInputElement>(null);
   const working = useRef<AbortController | null>(null);
   const [cancellable, setCancellable] = useState(false);
+  let layoutError='';
+  try{validatePageLayout(layout);}catch(e){layoutError=e instanceof Error?e.message:'Invalid page setup.';}
+  const applyLayout=(next:PageLayoutOptions)=>{setLayout(next);setMessage('');};
+  const addBlank=()=>{
+    if(items.length>=PRODUCTION_MAX_PAGES)return;
+    const size=resolvePageSize('a4','portrait');
+    const item:Item={key:`p${nextKey++}`,source:-1,index:0,rotation:0,blank:size};
+    const last=items.map(i=>selected.has(i.key)).lastIndexOf(true);
+    const at=last<0?items.length:last+1;
+    setItems([...items.slice(0,at),item,...items.slice(at)]);
+    setSelected(new Set([item.key]));setMessage('Inserted a blank A4 page.');
+  };
+  useEffect(()=>()=>working.current?.abort(),[]);
 
   useEffect(() => {
     let off = false;
-    void file.arrayBuffer().then((bytes) => { if (!off) setSources([{ name: file.name, bytes, doc: pdf }]); });
+    void file.arrayBuffer().then((bytes) => { if (!off) setSources([{ name: file.name, bytes, doc: pdf }]); }).catch(()=>{if(!off)setMessage('The original PDF bytes could not be read. Saving is disabled.');});
     return () => { off = true; };
   }, [file, pdf]);
 
@@ -121,26 +149,37 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
   };
 
   const save = async (only: boolean) => {
-    if (!sources) return;
-    const plan = (only ? items.filter(isSel) : items).map(({ source, index, rotation }) => ({ source, index, rotation }));
+    if (!sources || busy || working.current || layoutError) return;
+    const plan = (only ? items.filter(isSel) : items).map(({ source, index, rotation, blank }) => ({ source, index, rotation, blank }));
+    const useProduction=hasPageLayout(layout)||plan.some(p=>p.blank);
+    const controller=new AbortController(); working.current=controller;
+    setCancellable(useProduction);
     setBusy(only ? 'Saving the selected pages…' : 'Saving the new PDF…');
     setMessage('');
     try {
       const base = file.name.replace(/\.pdf$/i, '');
-      const bytes = await buildPdf(sources.map((s) => s.bytes), plan, base);
+      const bytes = useProduction
+        ? await producePdf({sources:sources.map(s=>s.bytes),plan,title:base,layout},controller.signal)
+        : await buildPdf(sources.map(s=>s.bytes),plan,base);
+      controller.signal.throwIfAborted();
+      setCancellable(false);setBusy('Saving PDF copy…');
       const name = `${base} (${only ? 'selected pages' : 'organised'}).pdf`;
       const saved = await downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), name);
-      if (saved !== false) setMessage(`Saved ${name} with ${plan.length} ${plan.length === 1 ? 'page' : 'pages'}. The original is unchanged.`);
+      if (saved !== false) {
+        if(!only||plan.length===items.length)setSavedDraft(snapshot);
+        setMessage(`Sent ${name} with ${plan.length} ${plan.length === 1 ? 'page' : 'pages'} to your save/download location. The original is unchanged.`);
+      } else setMessage('Save cancelled. Your page changes are unchanged.');
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Could not save the PDF.');
+      setMessage(controller.signal.aborted||(e instanceof DOMException&&e.name==='AbortError')?'Cancelled. Nothing was saved.':e instanceof Error ? e.message : 'Could not save the PDF.');
     } finally {
-      setBusy('');
+      if(working.current===controller)working.current=null;
+      setCancellable(false);setBusy('');
     }
   };
 
   /** Builds the PDF as it is now organised, then applies one of the PDF Studio tools to it. */
   const tool = async (kind: 'pictures' | 'searchable' | 'smaller') => {
-    if (!sources) return;
+    if (!sources || busy || advanced || working.current) return;
     const controller = new AbortController();
     working.current = controller;
     setCancellable(true);
@@ -177,43 +216,48 @@ export function PdfOrganiser({ file, pdf, onClose }: { file: File; pdf: pdfjs.PD
 
   return (
     <div ref={root} className="kw-pdf-organise" data-kw-help="pdf-studio" role="dialog" aria-modal="true" aria-label="Organise pages"
-      onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && anySel && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); remove(); } }}>
+      onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && anySel && !busy && !(e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable=true]'))) { e.preventDefault(); remove(); } }}>
       <header>
         <div><strong>Organise pages</strong><small>{items.length} {items.length === 1 ? 'page' : 'pages'} · {selected.size} selected · the original file is not changed</small></div>
-        <button type="button" disabled={!!busy || !sources} onClick={() => void save(false)}>Save as new PDF</button>
-        <button type="button" disabled={!!busy || !anySel || !sources} onClick={() => void save(true)}>Save selected pages</button>
-        <button type="button" onClick={onClose}>Close</button>
+        <button type="button" disabled={!!busy || !sources || !!layoutError || (advanced&&items.length>PRODUCTION_MAX_PAGES)} onClick={() => void save(false)}>Save as new PDF</button>
+        <button type="button" disabled={!!busy || !anySel || !sources || !!layoutError || (advanced&&selected.size>PRODUCTION_MAX_PAGES)} onClick={() => void save(true)}>Save selected pages</button>
+        <button type="button" disabled={!!busy} onClick={close}>Close</button>
       </header>
       <nav aria-label="Page tools">
-        <button type="button" onClick={() => setSelected(selected.size === items.length ? new Set() : new Set(items.map((i) => i.key)))}>{selected.size === items.length ? 'Select none' : 'Select all'}</button>
-        <button type="button" disabled={!anySel} onClick={() => rotate(-90)}>Rotate left</button>
-        <button type="button" disabled={!anySel} onClick={() => rotate(90)}>Rotate right</button>
-        <button type="button" disabled={!anySel} onClick={() => move(-1)}>Move earlier</button>
-        <button type="button" disabled={!anySel} onClick={() => move(1)}>Move later</button>
-        <button type="button" disabled={!anySel} onClick={remove}>Delete</button>
+        <button type="button" disabled={!!busy} onClick={() => setSelected(selected.size === items.length ? new Set() : new Set(items.map((i) => i.key)))}>{selected.size === items.length ? 'Select none' : 'Select all'}</button>
+        <button type="button" disabled={!anySel || !!busy} onClick={() => rotate(-90)}>Rotate left</button>
+        <button type="button" disabled={!anySel || !!busy} onClick={() => rotate(90)}>Rotate right</button>
+        <button type="button" disabled={!anySel || !!busy} onClick={() => move(-1)}>Move earlier</button>
+        <button type="button" disabled={!anySel || !!busy} onClick={() => move(1)}>Move later</button>
+        <button type="button" disabled={!anySel || !!busy} onClick={remove}>Delete</button>
         <button type="button" disabled={!!busy || !sources} onClick={() => picker.current?.click()}>Add pages from a PDF…</button>
-        <button type="button" disabled={!!busy || !sources} onClick={() => void tool('searchable')} title="Recognise the text on scanned pages so the PDF can be searched and copied">Make searchable</button>
-        <button type="button" disabled={!!busy || !sources} onClick={() => void tool('pictures')}>Save pictures</button>
-        <button type="button" disabled={!!busy || !sources} onClick={() => void tool('smaller')}>Make smaller</button>
+        <button type="button" disabled={!!busy || items.length>=PRODUCTION_MAX_PAGES} onClick={addBlank}>Insert blank A4</button>
+        <button type="button" disabled={!!busy} aria-expanded={layoutOpen} onClick={()=>setLayoutOpen(!layoutOpen)}>Page setup{advanced?' · on':''}</button>
+        <button type="button" disabled={!!busy || !sources || advanced} onClick={() => void tool('searchable')} title="Recognise the text on scanned pages so the PDF can be searched and copied">Make searchable</button>
+        <button type="button" disabled={!!busy || !sources || advanced} onClick={() => void tool('pictures')}>Save pictures</button>
+        <button type="button" disabled={!!busy || !sources || advanced} onClick={() => void tool('smaller')}>Make smaller</button>
         {busy && cancellable && <button type="button" onClick={() => working.current?.abort()}>Cancel</button>}
         <input ref={picker} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPdf(f); }} />
       </nav>
+      {layoutOpen&&<PdfPageLayout value={layout} onChange={applyLayout} disabled={!!busy}/>}
+      {layoutError&&<p role="alert" className="kw-pdf-organise-status">{layoutError}</p>}
+      {advanced&&<p className="kw-pdf-organise-status">Page setup and blank sheets are applied to the saved copy. Reopen that copy before using OCR, image extraction or compression.</p>}
       {(busy || message) && <p role="status" className="kw-pdf-organise-status">{busy || message}</p>}
       <ol className="kw-pdf-organise-grid">
         {items.map((it, n) => {
           const src = sources?.[it.source];
           return (
-            <li key={it.key} draggable onDragStart={() => setDragging(it.key)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); dropOn(it.key); }} onDragEnd={() => setDragging(null)}>
-              <button type="button" aria-pressed={isSel(it)} aria-label={`Page ${n + 1}${it.source ? `, from ${src?.name ?? 'added PDF'}` : ''}${it.rotation ? `, turned ${it.rotation}°` : ''}`}
+            <li key={it.key} draggable={!busy} onDragStart={() => !busy&&setDragging(it.key)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if(!busy)dropOn(it.key); }} onDragEnd={() => setDragging(null)}>
+              <button type="button" aria-pressed={isSel(it)} aria-label={`Page ${n + 1}${it.blank?", blank A4":it.source>0?`, from ${src?.name ?? 'added PDF'}`: ''}${it.rotation ? `, turned ${it.rotation}°` : ''}`} disabled={!!busy}
                 onClick={(e) => toggle(it.key, e.shiftKey)}>
-                {src ? <PageThumb doc={src.doc} index={it.index} rotation={it.rotation} /> : <canvas width={110} height={150} aria-hidden="true" />}
-                <span>{n + 1}{it.source ? ' · added' : ''}</span>
+                {src ? <PageThumb doc={src.doc} index={it.index} rotation={it.rotation} /> : <canvas width={it.blank&&it.rotation%180?150:110} height={it.blank&&it.rotation%180?110:150} aria-hidden="true" />}
+                <span>{n + 1}{it.blank?' · blank':it.source>0?' · added':''}</span>
               </button>
             </li>
           );
         })}
       </ol>
-      <footer>Click pages to select them (Shift+click selects a range), then use the tools above. Drag pages to reorder. Delete removes the selected pages.</footer>
+      <footer>Click pages to select them (Shift+click selects a range), then use the tools above. Drag pages to reorder. Delete removes the selected pages. New page copies may not preserve document-level bookmarks or metadata.</footer>
     </div>
   );
 }

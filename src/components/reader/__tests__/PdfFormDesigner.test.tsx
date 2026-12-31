@@ -40,6 +40,14 @@ describe('KaiDocs new-form designer',()=>{
     expect(vi.mocked(authorPdfForm).mock.calls[0][1].fields[0]).toMatchObject({name:'Company',value:'Prowire',required:true,widgets:[{x:0.2,pageIndex:0}]});
     expect(await screen.findByText(/Created 1 interactive fields/)).toBeTruthy();
   });
+  it('moves the field to page two using the separately labelled field and preview controls',async()=>{
+    await open();fireEvent.click(screen.getByRole('button',{name:'Add'}));
+    fireEvent.change(screen.getByLabelText('Field page',{exact:true}),{target:{value:'1'}});
+    expect((screen.getByLabelText('Preview page',{exact:true}) as HTMLSelectElement).value).toBe('2');
+    await waitFor(()=>expect(saveButton().disabled).toBe(false));
+    fireEvent.click(saveButton());await waitFor(()=>expect(authorPdfForm).toHaveBeenCalled());
+    expect(vi.mocked(authorPdfForm).mock.calls[0][1].fields[0].widgets[0].pageIndex).toBe(1);
+  });
   it('does not offer authoring for existing forms',async()=>{
     vi.mocked(discoverPdfDesign).mockResolvedValue({ok:false,message:'Existing form; use Fill PDF form.'});
     render(<PdfFormDesigner file={file} pdf={pdf} initialPage={1} onClose={vi.fn()}/>);

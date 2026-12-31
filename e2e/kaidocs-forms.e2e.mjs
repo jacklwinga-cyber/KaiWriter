@@ -119,7 +119,9 @@ test('KaiDocs designer creates an interactive copy on a cropped multipage PDF (r
     await dialog.getByLabel('Field name').fill('Customer');
     await dialog.getByLabel('Initial text').fill('Prowire');
     await dialog.getByLabel('Required',{exact:true}).check();
-    await dialog.getByLabel('Field page',{exact:true}).selectOption('1');
+    await dialog.getByLabel('Field page',{exact:true}).selectOption({label:'2'});
+    assert.equal(await dialog.getByLabel('Field page',{exact:true}).inputValue(),'1');
+    assert.equal(await dialog.getByLabel('Preview page',{exact:true}).inputValue(),'2');
     await dialog.getByLabel('Left (%)').fill('25');
     await dialog.getByRole('button',{name:'Select Customer widget 1'}).waitFor({timeout:30_000});
     const [download]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),dialog.getByRole('button',{name:'Save fillable PDF copy'}).click({timeout:30_000})]);
@@ -143,4 +145,47 @@ test('KaiDocs designer creates an interactive copy on a cropped multipage PDF (r
     } finally {await loadTask.destroy();}
     assert.deepEqual(readFileSync(path),Buffer.from(bytes));assert.deepEqual(outside,[]);
   } finally {await context.close();}
+});
+
+test('KaiDocs page setup saves a composed PDF locally with crop, paper fit, blank sheets and visible text',async()=>{
+  const source=await PDFDocument.create();
+  source.addPage([400,550]).drawText('Original customer document',{x:40,y:420});
+  const bytes=await source.save({useObjectStreams:true});
+  const path=join(temp,'page-setup-source.pdf');writeFileSync(path,bytes);
+  const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});
+  const outside=[];await context.route('**/*',route=>{
+    if(new URL(route.request().url()).origin!==base&&!route.request().url().startsWith('blob:')){outside.push(route.request().url());return route.abort();}
+    return route.continue();
+  });
+  const page=await context.newPage();
+  try{
+    await page.goto(`${base}/app`,{waitUntil:'networkidle'});
+    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Open',exact:true}).first().click()]);
+    await picker.setFiles(path);
+    await page.getByRole('button',{name:'Organise pages…'}).click({timeout:30_000});
+    const dialog=page.getByRole('dialog',{name:'Organise pages',exact:true});
+    await dialog.getByRole('button',{name:'Insert blank A4'}).click();
+    await dialog.getByRole('button',{name:'Page 2, blank A4'}).waitFor();
+    await dialog.getByRole('button',{name:/Page setup/}).click();
+    await dialog.getByLabel('Crop margins').check();
+    await dialog.getByLabel('Top (mm)',{exact:true}).fill('5');
+    await dialog.getByLabel('Fit to paper').check();
+    await dialog.getByLabel('Text watermark').check();
+    await dialog.getByLabel('Watermark text').fill('DRAFT');
+    await dialog.getByLabel('Header text').fill('Prowire');
+    await dialog.getByLabel('Page numbers').check();
+    const [download]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),dialog.getByRole('button',{name:'Save as new PDF'}).click({timeout:30_000})]);
+    const saved=join(temp,'page-setup-output.pdf');await download.saveAs(saved);
+    const output=readFileSync(saved),out=await PDFDocument.load(output);
+    assert.equal(out.getPageCount(),2);
+    assert.ok(out.getPages().every(p=>Math.abs(p.getWidth()-595.28)<0.001&&Math.abs(p.getHeight()-841.89)<0.001));
+    const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const task=pdfjs.getDocument({data:new Uint8Array(output)}),independent=await task.promise;
+    try{
+      const extract=async n=>(await(await independent.getPage(n)).getTextContent()).items.map(i=>i.str??'').join(' ');
+      assert.match(await extract(1),/Original customer document/);
+      for(const n of [1,2]){const text=await extract(n);assert.match(text,/DRAFT/);assert.match(text,/Prowire/);assert.match(text,new RegExp(`Page ${n} of 2`));}
+    }finally{await task.destroy();}
+    assert.deepEqual(readFileSync(path),Buffer.from(bytes));assert.deepEqual(outside,[]);
+  }finally{await context.close();}
 });

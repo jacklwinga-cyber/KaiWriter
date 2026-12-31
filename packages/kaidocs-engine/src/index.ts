@@ -9,3 +9,5 @@ export { discoverAuthoringSource } from './forms/author-preflight';
 export { applyFormAuthor } from './forms/author-apply';
 export { validateAuthoringDocument } from './forms/author-validate';
 export type { AuthoringDocument, AuthoringField, AuthoringWidget, AuthoringSource, AuthorApplyResult } from './forms/author-types';
+export { applyPageLayout, inspectProductionSource, validatePageLayout, hasPageLayout, verifyProductionOutput } from './page-production/layout';
+export type { PageLayoutOptions, Paper } from './page-production/layout';
