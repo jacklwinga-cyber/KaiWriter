@@ -95,6 +95,18 @@ const rules:readonly Rule[] = [
     'The expression meaning “remember” is “bear in mind”.',['in mind that','fixed expression']),
   rule('context-bear-with','phrase',start+'please'+join+target('bare')+join+phrase('with me while')+boundary,fixed('bear'),
     'Use “bear with me” when asking for patience.',['please','with me while']),
+  // Real-word typos: require grammatical role and neighbouring evidence. These are
+  // review-only because the writer may have intended a form, weather report or massage.
+  rule('context-mobile-from-origin','word-choice',start+words('came|returned|arrived|heard|replied')+join+target('form')+join+words('the|my|your|our|their|his|her')+join+words('office|shop|customer|client|supplier|station|school|garage|manager|team|house|site')+boundary,
+    fixed('from'),'Use “from” to identify an origin or source.',['movement or communication verb','source noun phrase']),
+  rule('context-mobile-from-sender','word-choice',start+words('received|got|obtained|collected')+join+words('the|a|an|my|our')+join+words('invoice|message|letter|email|report|document|payment|quote|estimate|receipt|parcel')+join+target('form')+join+words('you|him|her|them|us')+join+words('yesterday|today|earlier|recently')+boundary,
+    fixed('from'),'Use “from” to identify who sent or provided something.',['received object','source pronoun','time cue']),
+  rule('context-mobile-form-object','word-choice',start+words('complete|completed|submitted|submit|fill|filled|sign|signed|return|returned')+join+'(?:out'+join+')?'+words('the|this|that|your|our')+join+target('from')+boundary+'(?=[ \t]*(?:[.!?,;:]|$)|'+join+words('before|yesterday|today|tomorrow|now|online')+boundary+')',
+    fixed('form'),'Use the noun “form” for a document to complete, sign or return.',['document action','determiner','end or time cue']),
+  rule('context-mobile-whether-clause','word-choice',start+words('check|confirm|establish|verify|determine|clarify')+join+target('weather')+join+words(pronoun)+join+words('can|could|will|would|should|must|may|might|is|are|was|were|has|have|had|do|does|did')+boundary,
+    fixed('whether'),'Use “whether” to introduce an indirect yes-or-no question.',['question or verification verb','pronoun and finite auxiliary']),
+  rule('context-mobile-message-communication','word-choice',start+words('forwarded|forward|replied'+join+'to|reply'+join+'to|deleted|delete')+join+words('the|a|this|that|your|my|his|her|their')+join+target('massage')+boundary+'(?=[ \t]*(?:[.!?,;:]|$)|'+join+words('to|from|yesterday|today|earlier|now')+boundary+')',
+    fixed('message'),'A piece of correspondence is a “message”.',['communication action','object noun and boundary']),
   rule('context-between-pronoun','phrase',start+phrase('between you and')+join+target('I')+boundary+'(?=[ \t]*(?:[.!?,;:]|$))',fixed('me'),
     'After the preposition “between”, use the object form “me”.',['between','coordinated object pronouns']),
 ];
