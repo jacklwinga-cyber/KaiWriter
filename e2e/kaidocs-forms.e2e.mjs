@@ -119,7 +119,7 @@ test('KaiDocs designer creates an interactive copy on a cropped multipage PDF (r
     await dialog.getByLabel('Field name').fill('Customer');
     await dialog.getByLabel('Initial text').fill('Prowire');
     await dialog.getByLabel('Required',{exact:true}).check();
-    await dialog.getByLabel('Page',{exact:true}).selectOption('1');
+    await dialog.getByLabel('Field page',{exact:true}).selectOption('1');
     await dialog.getByLabel('Left (%)').fill('25');
     await dialog.getByRole('button',{name:'Select Customer widget 1'}).waitFor({timeout:30_000});
     const [download]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),dialog.getByRole('button',{name:'Save fillable PDF copy'}).click({timeout:30_000})]);

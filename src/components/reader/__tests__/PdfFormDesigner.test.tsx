@@ -51,7 +51,7 @@ describe('KaiDocs new-form designer',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Add'}));
     fireEvent.change(screen.getByLabelText('Radio option'),{target:{value:'1'}});
     fireEvent.change(screen.getByLabelText('Option value'),{target:{value:'Decline'}});
-    fireEvent.change(screen.getByLabelText('Page',{exact:true}),{target:{value:'1'}});
+    fireEvent.change(screen.getByLabelText('Field page',{exact:true}),{target:{value:'1'}});
     fireEvent.change(screen.getByLabelText('Initial selection'),{target:{value:'Decline'}});
     await waitFor(()=>expect(saveButton().disabled).toBe(false));
     fireEvent.click(saveButton());
