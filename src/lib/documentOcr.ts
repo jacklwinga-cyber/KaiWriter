@@ -1,40 +1,68 @@
-import {loadPdfRuntime} from './pdfRuntime';
-export type TextExtractionOptions={first:number;last:number;forceOcr:boolean;clampLast?:boolean};
-export async function extractDocumentText(file:File,options:TextExtractionOptions,signal:AbortSignal,progress:(text:string)=>void):Promise<string>{
- if(file.size>25*1024*1024)throw new Error('Choose a file smaller than 25 MB.');
- if(!/\.(pdf|png|jpe?g|webp)$/i.test(file.name))throw new Error('Choose a PDF, PNG, JPEG or WebP file.');
- if(!Number.isInteger(options.first)||!Number.isInteger(options.last)||options.first<1||options.last<options.first||options.last-options.first>=20)throw new Error('Choose a range of up to 20 pages.');
- let worker:import('tesseract.js').Worker|undefined;let task:import('pdfjs-dist').PDFDocumentLoadingTask|undefined;
- let rejectAbort:(reason:Error)=>void=()=>{};
- const cancelled=new Promise<never>((_,reject)=>{rejectAbort=reject;});
- const abort=()=>{rejectAbort(new Error('Text recognition cancelled.'));void worker?.terminate();void task?.destroy();};
- const wait=<T,>(promise:Promise<T>)=>Promise.race([promise,cancelled]);
- signal.addEventListener('abort',abort,{once:true});
- const check=()=>{if(signal.aborted)throw new Error('Text recognition cancelled.');};
- const recognize=async(image:File|HTMLCanvasElement)=>{
-  check();if(!worker){progress('Loading local English OCR…');const {createWorker}=await import('tesseract.js');check();
-   const base=new URL('/ocr/',location.href).href;
-   const pending=createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,workerBlobURL:false,cacheMethod:'none',logger:message=>{if(!signal.aborted&&message.status==='recognizing text')progress(`Recognizing text: ${Math.round(message.progress*100)}%`);}});
-   pending.then(value=>{if(signal.aborted)void value.terminate();}).catch(()=>{});worker=await wait(pending);
-  }
-  return (await wait(worker.recognize(image))).data.text.trim();
- };
- try{
-  check();if(!/\.pdf$/i.test(file.name)){
-   const bitmap=await createImageBitmap(file);const pixels=bitmap.width*bitmap.height;bitmap.close();if(pixels>20_000_000)throw new Error('Choose an image smaller than 20 megapixels.');return await recognize(file);
-  }
-  const runtime=await loadPdfRuntime();check();task=runtime.getDocument({data:new Uint8Array(await file.arrayBuffer()),useSystemFonts:true});const pdf=await wait(task.promise);
-  if(options.first>pdf.numPages||(!options.clampLast&&options.last>pdf.numPages))throw new Error(`This PDF has ${pdf.numPages} pages. Adjust the page range.`);
-  const last=Math.min(options.last,pdf.numPages);const pages:string[]=[];
-  for(let number=options.first;number<=last;number++){
-   check();progress(`Reading page ${number} of ${last}…`);const page=await wait(pdf.getPage(number));
-   try{
-    let text='';if(!options.forceOcr){const content=await wait(page.getTextContent());text=content.items.map(item=>'str'in item?item.str+(item.hasEOL?'\n':' '):'').join('').trim();}
-    if(!text){const initial=page.getViewport({scale:2});const scale=Math.min(2,Math.sqrt(12_000_000/(initial.width*initial.height))*2);const viewport=page.getViewport({scale});const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-     try{await wait(page.render({canvas,viewport}).promise);text=await recognize(canvas);}finally{canvas.width=canvas.height=0;}}
-    pages.push(text);
-   }finally{page.cleanup();}
-  }
-  return pages.join('\n\n');
- }finally{signal.removeEventListener('abort',abort);await worker?.terminate();await task?.destroy();}
+import { loadPdfRuntime } from './pdfRuntime';
+import { LocalOcrSession } from '../../packages/kaidocs-engine/src/ocr/session';
+import { OCR_MAX_BYTES, OCR_MAX_IMAGE_PIXELS, OCR_MAX_EDIT_PAGES, OCR_MAX_SCAN_PAGES, summarizeOcr, type OcrOptions, type OcrReading, type OcrSummary } from '../../packages/kaidocs-engine/src/ocr/policy';
+import { readPdfPageText, withOcrPageRaster } from './ocrPdfRaster';
+
+export type TextExtractionOptions = OcrOptions & { first: number; last: number; forceOcr: boolean; clampLast?: boolean; requireCompletePdf?: boolean };
+export type TextExtractionResult = OcrSummary & { text: string };
+type PageReading = OcrReading & { existing?: boolean };
+function result(pages: PageReading[]): TextExtractionResult { return { ...summarizeOcr(pages), text: pages.map(p => p.text).join('\n\n') }; }
+function validateFile(file: File) {
+  if (file.size > OCR_MAX_BYTES) throw new Error('Choose a file smaller than 25 MiB.');
+  if (!/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) throw new Error('Choose a PDF, PNG, JPEG or WebP file.');
+}
+async function imageReading(file: File, session: LocalOcrSession) {
+  validateFile(file);
+  if (/\.pdf$/i.test(file.name)) throw new Error('Choose PNG, JPEG or WebP scan images.');
+  // Close a bitmap even when decoding finishes after an aborted wait.
+  await session.wait(async () => {
+    const bitmap = await createImageBitmap(file);
+    try { session.reserveRaster(bitmap.width, bitmap.height, OCR_MAX_IMAGE_PIXELS); }
+    finally { bitmap.close(); }
+  });
+  return session.recognize(file);
+}
+export async function extractDocumentTextDetailed(file: File, options: TextExtractionOptions, signal: AbortSignal, progress: (text: string) => void): Promise<TextExtractionResult> {
+  validateFile(file);
+  if (!Number.isInteger(options.first) || !Number.isInteger(options.last) || options.first < 1 || options.last < options.first || options.last - options.first >= OCR_MAX_EDIT_PAGES)
+    throw new Error('Choose a range of up to 20 pages.');
+  const session = new LocalOcrSession(signal, progress, options);
+  let task: import('pdfjs-dist').PDFDocumentLoadingTask | undefined;
+  try {
+    session.check();
+    if (!/\.pdf$/i.test(file.name)) return result([await imageReading(file, session)]);
+    const runtime = await session.wait(loadPdfRuntime);
+    const data = new Uint8Array(await session.wait(() => file.arrayBuffer()));
+    task = runtime.getDocument({ data, useSystemFonts: true });
+    const pdf = await session.wait(() => task!.promise);
+    if (options.requireCompletePdf && (options.first !== 1 || pdf.numPages > options.last)) throw new Error('Complete OCR conversion supports up to 20 pages. Split the PDF or select a range in Edit / OCR.');
+    if (options.first > pdf.numPages || (!options.clampLast && options.last > pdf.numPages)) throw new Error('This PDF has ' + pdf.numPages + ' pages. Adjust the page range.');
+    const last = Math.min(options.last, pdf.numPages), pages: PageReading[] = [];
+    for (let number = options.first; number <= last; number++) {
+      session.check(); progress('Reading page ' + number + ' of ' + last + '…');
+      const page = await session.wait(() => pdf.getPage(number));
+      try {
+        const text = options.forceOcr ? '' : await readPdfPageText(page, session);
+        if (text) { session.accountText(text); pages.push({ text, existing: true }); }
+        else pages.push(await withOcrPageRaster(page, session, canvas => session.recognize(canvas)));
+      } finally { page.cleanup(); }
+    }
+    return result(pages);
+  } finally { session.close(); if (task) void task.destroy().catch(() => {}); }
+}
+export async function extractDocumentText(file: File, options: TextExtractionOptions, signal: AbortSignal, progress: (text: string) => void): Promise<string> {
+  return (await extractDocumentTextDetailed(file, options, signal, progress)).text;
+}
+/** Lazily read scan images in order, with one worker and one aggregate budget. */
+export async function extractScannedImages(count: number, getFile: (index: number) => Promise<File>, signal: AbortSignal, progress: (message: string) => void): Promise<TextExtractionResult> {
+  if (!Number.isInteger(count) || count < 1 || count > OCR_MAX_SCAN_PAGES) throw new Error('Read up to 50 scan images at a time.');
+  const session = new LocalOcrSession(signal, progress);
+  try {
+    const pages: PageReading[] = [];
+    for (let i = 0; i < count; i++) {
+      session.check(); progress('Reading scan ' + (i + 1) + ' of ' + count + '…');
+      pages.push(await imageReading(await session.wait(() => getFile(i)), session));
+    }
+    return result(pages);
+  } finally { session.close(); }
 }
