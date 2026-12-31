@@ -12,6 +12,7 @@ const MESSAGES = {
   too_large: 'This PDF exceeds the 25 MiB form-fill limit.',
   too_many_pages: 'Only PDFs with 1–100 pages can be filled.',
   invalid_pdf: 'The PDF is invalid or its structure could not be safely inspected.',
+  existing_form: 'This PDF already has form fields. Use Fill PDF form; redesign is not enabled.',
   no_acroform: 'This PDF has no standard interactive AcroForm to fill.',
 } as const;
 export type FormPreflightBlockReason = keyof typeof MESSAGES;
@@ -35,7 +36,7 @@ const activeSubtypes = new Set(['FileAttachment', 'RichMedia', '3D', 'Screen', '
 const nameOf = (value: PDFObject | undefined) => value instanceof PDFName ? value.decodeText() : undefined;
 
 /** Inspect every parsed indirect object and nested dictionaries before calling getForm (which may strip XFA). */
-export function inspectParsedForm(doc: PDFDocument): FormPreflightResult {
+export function inspectParsedForm(doc: PDFDocument, mode: 'fill' | 'create' = 'fill'): FormPreflightResult {
   try {
     if (doc.isEncrypted || doc.context.trailerInfo.Encrypt) return blocked('encrypted');
     const count = doc.getPageCount();
@@ -70,9 +71,11 @@ export function inspectParsedForm(doc: PDFDocument): FormPreflightResult {
         if (name === 'Subtype' && activeSubtypes.has(nameOf(resolve(value)) ?? '')) return blocked('active_content');
         if (name === 'Type' && nameOf(resolve(value)) === 'Sig') return blocked('signed');
         if (name === 'FT' && nameOf(resolve(value)) === 'Sig' && object.has(PDFName.of('V'))) return blocked('signed');
+        if (mode === 'create' && (name === 'AcroForm' || name === 'FT' || (name === 'Subtype' && nameOf(resolve(value)) === 'Widget'))) return blocked('existing_form');
         pending.push(value);
       }
     }
+    if (mode === 'create') return { ok: true, pageCount: count };
     const acroform = resolve(doc.catalog.get(PDFName.of('AcroForm')));
     if (!(acroform instanceof PDFDict) || !(resolve(acroform.get(PDFName.of('Fields'))) instanceof PDFArray)) return blocked('no_acroform');
     return { ok: true, pageCount: count };

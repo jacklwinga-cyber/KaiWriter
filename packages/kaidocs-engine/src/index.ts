@@ -5,3 +5,7 @@ export { validateFillPlan, validateFieldChange, valuesEqual } from './forms/vali
 export { FORM_MAX_BYTES, FORM_MAX_PAGES, FORM_WORKER_TIMEOUT_MS } from './forms/limits';
 export type { FormDiscoverResult, FormFieldChange, FormFieldDescriptor, FormFillPlan, SafeFormFieldDescriptor } from './forms/types';
 export type { FormApplyResult } from './forms/apply';
+export { discoverAuthoringSource } from './forms/author-preflight';
+export { applyFormAuthor } from './forms/author-apply';
+export { validateAuthoringDocument } from './forms/author-validate';
+export type { AuthoringDocument, AuthoringField, AuthoringWidget, AuthoringSource, AuthorApplyResult } from './forms/author-types';

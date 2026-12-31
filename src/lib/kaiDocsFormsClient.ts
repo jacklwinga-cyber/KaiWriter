@@ -1,8 +1,8 @@
 import type { FormWorkerRequest } from './kaiDocsForms.worker';
 import { FORM_MAX_BYTES, FORM_WORKER_TIMEOUT_MS } from '../../packages/kaidocs-engine/src/forms/limits';
-import type { FormApplyResult, FormDiscoverResult, FormFillPlan } from '../../packages/kaidocs-engine/src';
+import type { FormApplyResult, FormDiscoverResult, FormFillPlan, AuthoringDocument, AuthorApplyResult, AuthoringSource } from '../../packages/kaidocs-engine/src';
 
-type Response = { ok: true; result: FormDiscoverResult | FormApplyResult } | { ok: false; message: string };
+type Response = { ok: true; result: FormDiscoverResult | FormApplyResult | AuthoringSource | AuthorApplyResult } | { ok: false; message: string };
 async function run<T>(file: File, signal: AbortSignal, build: (bytes: Uint8Array) => FormWorkerRequest): Promise<T> {
   if (file.size === 0 || file.size > FORM_MAX_BYTES) throw new Error('Choose a PDF up to 25 MiB.');
   const buffer = await file.arrayBuffer();
@@ -29,3 +29,6 @@ async function run<T>(file: File, signal: AbortSignal, build: (bytes: Uint8Array
 }
 export const discoverPdfForm = (file: File, signal: AbortSignal) => run<FormDiscoverResult>(file, signal, bytes => ({ kind: 'discover', bytes }));
 export const fillPdfForm = (file: File, plan: FormFillPlan, signal: AbortSignal) => run<FormApplyResult>(file, signal, bytes => ({ kind: 'fill', bytes, plan }));
+
+export const discoverPdfDesign = (file: File, signal: AbortSignal) => run<AuthoringSource>(file, signal, bytes => ({ kind: 'design', bytes }));
+export const authorPdfForm = (file: File, document: AuthoringDocument, signal: AbortSignal) => run<AuthorApplyResult>(file, signal, bytes => ({ kind: 'author', bytes, document }));

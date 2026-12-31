@@ -1,0 +1,26 @@
+# KaiDocs consolidation — Phase 2: new interactive PDF forms
+
+## Decision
+
+KaiWriter remains the only product surface for document editing. KaiDocs capabilities are shared local modules under the private `@kaihub/document-engine` package. The separate KaiDocs-Pro repository is preserved, not retired. Phase 2 extends the draft consolidation branch (PR #163), after the initial fill/flatten foundation. No production data or infrastructure changes are included.
+
+## What is usable in this review candidate
+
+- Open a PDF in KaiWriter's local reader and choose **Design PDF form…**. Start with a PDF that does not already contain an AcroForm. Existing forms continue to use **Fill PDF form…**.
+- Add five types of interactive field: text, checkbox, radio group, dropdown, and list box. Select a field and place it by clicking on the page; edit its page, left/top/width/height percentages, field name, tooltip, required/read-only flags, and initial values. Text supports multiline, maximum length, alignment and comb. Radio options can have separate widgets across pages; lists can allow multiple selections. Move fields up/down in creation order or remove them from the draft.
+- View the actual source PDF via the reader's existing PDF.js renderer. The designer checks parsed CropBox against the rendered viewport. No field editing is sent to a server.
+- Save a distinct `(fillable).pdf` copy. Reopen in Fill PDF form and use the existing fill/flatten tools. Unexported drafts are memory-only; close is guarded, cancellation aborts the worker, and the source is never overwritten by this feature.
+
+## Upstream and safety choices
+
+Source provenance: KaiDocs-Pro `94c729b5c138f68b6c272f62cbc515c64721ddbd`. Adapted `src/lib/forms/author-apply.ts`, `author-model.ts`, `author-types.ts`, `author-names.ts`, `author-validate.ts`, and `author-roundtrip.ts`. New preflight and tests extend the Phase 1 parsed-object guard. The original `author-apply.ts` removes existing fields before rebuilding; this port intentionally excludes that path, the source's approximate raw scan, existing-field model conversion and private/custom appearance APIs. Existing /AcroForm or orphan /Widget or /FT objects are refused even when compressed, and the actual file is revalidated at export. Active actions, XFA, signed/encrypted PDFs, attachments and nondefault UserUnit are blocked; this is not a general malware scanner or sanitiser.
+
+Field/property validation is conservative: simple unique ASCII field names, WinAnsi-compatible field text and options, canonical bounded values, 1–100 pages, 25 MiB, 250 fields, 500 widgets, 200 options/field, 256 KiB definition, geometry within the CropBox and at least five PDF points. Radio options need at least two widgets. Required read-only fields need an initial value. Checkbox on-value is standard Yes. The built-in appearance uses Helvetica, a visible border and transparent background. Reopen and compare every field, accepted value, flag, option, widget location, order and page count before returning output. Generated PDF creation order is validated; viewer-specific tab traversal is not claimed. There is no new application runtime dependency or server request. Worker timeout/cancellation and existing save behavior are retained.
+
+## Known limits and promotion gate
+
+- New forms only; modifying existing fields without destroying custom appearances, hierarchies, actions, defaults, signature data or metadata remains blocked until an independently tested fidelity strategy exists. No redesign/removal of existing source fields.
+- Rotated pages, unusual page boxes, nonstandard forms, custom checkbox export values, arbitrary Unicode font support, visual drag-resize, custom appearance styles, true PDF reset-default semantics, signature widgets, and durable saved design projects are not part of this slice. Initial values are current interactive field values, not a claim of reset-default support. Browser and external-viewer accessibility/tab-order behavior requires testing. Save/download location is determined by the existing host save mechanism.
+- Local engine and mocked React tests exercise all five field types, compressed-object refusals, invalid input, flags and initial values, crop geometry, original page streams, fill interoperability, independent PDF.js extraction, draft ordering, failed preview geometry, cancel and late-result rejection. See the PR for observed test counts and build outcomes.
+- Real Chromium tests cover both fill and design with actual file input, PDF.js preview, worker and download. The sandbox's Chromium wrapper points to a missing executable; local browser setup failed before test bodies. The PR includes a targeted GitHub Actions browser gate using an isolated pinned Playwright install to obtain this evidence on a suitable runner. Real macOS/iPhone/native save and third-party PDF viewers remain unverified.
+- No public promotion, main merge, data migration, signature service change, original-record deletion, standalone KaiDocs shutdown, billing or domain redirect. Finish CI/browser/native validation, owner review, and backup/restore rehearsals before any retirement or connected migration. Preserve KaiWriter's existing PDF features and continue evaluating page production, OCR, redaction and document versions one bounded slice at a time.
