@@ -263,3 +263,33 @@ test('Local English OCR extracts the bundled image and preserves a rotated scann
     throw error;
   } finally { await context.close(); }
 });
+
+test('Phone QR handoff imports an actual photo into the desktop saved scans and confirms only after saving', { timeout: 90_000 }, async () => {
+  const desktopContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const desktop = await desktopContext.newPage(), phone = await phoneContext.newPage();
+  try {
+    await desktop.goto(base + '/app', { waitUntil: 'networkidle' });
+    await desktop.getByRole('button', { name: 'Scans', exact: true }).click();
+    await desktop.getByRole('button', { name: 'Receive from phone' }).click({ timeout: 15_000 });
+    const url = await desktop.getByRole('link', { name: 'Open phone link' }).getAttribute('href');
+    assert.ok(url && !url.includes('localhost') && !url.includes('127.0.0.1'));
+    const unpaired = await fetch(new URL('/status', url));
+    assert.equal(unpaired.status, 403);
+    await phone.goto(url);
+    await phone.getByText('Connected. Take a photo or choose photos.').waitFor();
+    await phone.getByLabel('Choose photos').setInputFiles(join(process.cwd(), 'public/ocr/example.png'));
+    await phone.getByText('1 page(s) ready to send.').waitFor();
+    await phone.getByRole('button', { name: 'Send to computer' }).click();
+    await phone.getByText('Received by your computer. Review the pages and save the scan there.').waitFor();
+    const review = desktop.getByRole('dialog', { name: 'Scan Document' });
+    await review.getByRole('button', { name: 'Next', exact: true }).click({ timeout: 30_000 });
+    await review.getByRole('button', { name: 'Save scan', exact: true }).click({ timeout: 30_000 });
+    await desktop.getByText('Scan saved (1 page). It is under Saved scans below.').waitFor();
+    await phone.getByText('Saved on your computer. You can close this page.').waitFor();
+    await desktop.getByRole('button', { name: /^Open Scan.*1 page/ }).waitFor();
+    await desktop.reload({ waitUntil: 'networkidle' });
+    await desktop.getByRole('button', { name: 'Scans', exact: true }).click();
+    await desktop.getByRole('button', { name: /^Open Scan.*1 page/ }).waitFor();
+  } finally { await phoneContext.close(); await desktopContext.close(); }
+});

@@ -34,4 +34,4 @@
 .text span{display:block;font-size:13px;color:var(--text-secondary);margin-top:3px;line-height:1.45}
 .status{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:var(--accent-light);color:var(--text-primary)}
 .problem{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:#fdecea;color:#8a1c12}
-@media(max-width:700px){.phone{grid-template-columns:1fr}.qrBox{display:none}.actions button,.fileBtn{flex:1 1 100%;justify-content:center}}
+@media(max-width:700px){.phone{grid-template-columns:1fr}.qrBox{justify-self:center}.actions button,.fileBtn{flex:1 1 100%;justify-content:center}}
