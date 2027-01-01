@@ -12,8 +12,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "setup:stripe": "node scripts/setup-stripe-test.mjs",
-    "desktop:dev": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri dev",
-    "desktop:build": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build",
+    "desktop:dev": "node scripts/prepare-native-wry.mjs && PATH=\"$HOME/.cargo/bin:$PATH\" tauri dev",
+    "desktop:build": "node scripts/prepare-native-wry.mjs --release && PATH=\"$HOME/.cargo/bin:$PATH\" tauri build",
     "deploy:checklist": "node scripts/print-kainoter-setup.mjs",
     "preview:import": "bash scripts/import-template-preview.sh",
     "test": "vitest run",
@@ -32,8 +32,10 @@
     "test:e2e": "npm run build && node --test --test-concurrency=1 e2e/real-world.e2e.mjs",
     "test:perf": "npm run build && node --test --test-concurrency=1 e2e/performance.e2e.mjs",
     "release:check": "node scripts/check-release-parity.mjs && vitest run src/lib/__tests__/documentFidelity.test.ts src/lib/__tests__/signatureExportLayout.test.ts src/lib/__tests__/nativeSave.test.ts src/lib/__tests__/writingTools.test.ts src/lib/__tests__/directDocumentShare.test.tsx src/lib/__tests__/pwa.test.ts",
-    "native:release": "node scripts/build-signed-native.mjs",
-    "lexicon:build": "node scripts/lexicon/build-lexicon.mjs"
+    "native:release": "node scripts/prepare-native-wry.mjs --release && node scripts/build-signed-native.mjs",
+    "lexicon:build": "node scripts/lexicon/build-lexicon.mjs",
+    "desktop:recover": "PATH=\"$HOME/.cargo/bin:$PATH\" node scripts/prepare-native-wry.mjs --allow-upstream && npm run desktop:dev",
+    "test:native-wry": "node --test scripts/prepare-native-wry.node-test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
