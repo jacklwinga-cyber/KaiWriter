@@ -13,3 +13,5 @@ Used only to measure the engine (`npm run bench:proofread`). Nothing here is shi
 annotations only) and keep their CC BY-SA licences; credit: the Universal Dependencies
 contributors, the PUD treebank (CoNLL 2017 shared task) and the English Web Treebank
 (Silveira et al. 2014, Linguistic Data Consortium release LDC2012T13, UD conversion).
+
+- `professional-spelling-2027-01.json` and `spelling-ambiguity-2027-01.json`: 70 original UK professional spelling challenge sentences, 90 corrected twins/controls including protected spans, written and frozen before implementing 2.1.4. Authored development evidence, not independently labelled; never used to fit the bundled word frequencies.

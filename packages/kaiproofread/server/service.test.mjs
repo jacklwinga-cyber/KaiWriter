@@ -56,6 +56,15 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
   assert.ok(result.findings.some(f => f.original === 'recieve' && f.suggestions.includes('receive')));
   assert.ok(result.findings.some(f => f.original === 'of' && f.suggestions.includes('have')));
 });
+test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
+  const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
+  const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
+  assert.equal(result.engine, 'kaiproofread@2.1.4');
+  assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
+  const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
+  assert.equal(preview.previewText, text);
+  assert.deepEqual(preview.edits, []);
+});
 test('spelling and grammar endpoints filter categories and respect accepted words', async () => {
   const text = 'We could of left. Prowire will recieve the payment.';
   const s = await (await post('/v1/spelling', { text, accepted: ['Prowire'] })).json();

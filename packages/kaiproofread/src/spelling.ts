@@ -7,6 +7,7 @@
 import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
+import { frequencyBoost, bigramEvidence } from './spellingFrequency.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -16,6 +17,8 @@ export interface SpellDictionary {
 export interface SpellingOptions {
   /** Words the person has accepted (personal dictionary, add-ons). Compared without case. */
   accepted?: Iterable<string>;
+  /** Explicit user-approved personal vocabulary; candidates must also be in accepted. */
+  personal?: Iterable<string>;
   /** At most this many findings (default 1,000). */
   limit?: number;
   /** At most this many suggestions per word (default 4). */
@@ -182,6 +185,14 @@ export function rankSuggestions(word: string, suggestions: string[], rank?: (w: 
   // Capitalised words are often names, so frequent-word and missed-letter preferences apply to
   // ordinary lower-case words only.
   const everyday = !/^\p{Lu}/u.test(word);
+  // A known missing apostrophe or a familiar missing space already has explicit
+  // evidence. Preserve its existing ordering: corpus counts may prefer 'him' to "I'm".
+  const typedWord = word.toLowerCase();
+  const hasExactSpecial = suggestions.some(s => {
+    const lower = s.toLowerCase();
+    return (CONTRACTION.test(lower) && lower.replace(/['’]/g, '') === typedWord) ||
+      (RUN_TOGETHER.has(lower) && lower.replace(/ /g, '') === typedWord);
+  });
   const keyed = suggestions.map((s, i) => {
     const f = everyday ? FREQUENT.get(s.toLowerCase()) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
     const r = rank?.(s.toLowerCase()) ?? rank?.(s) ?? 99;
@@ -193,7 +204,7 @@ export function rankSuggestions(word: string, suggestions: string[], rank?: (w: 
     // one word ("alot" → "a lot"), is a small slip.
     const w = CONTRACTION.test(lower) && lower.replace(/['’]/g, '') === typed ? 0.3
       : RUN_TOGETHER.has(lower) && lower.replace(/ /g, '') === typed ? 0.3
-        : typingDistance(word, s) + (everyday ? commonness : 0);
+        : typingDistance(word, s) + (everyday ? commonness - (hasExactSpecial ? 0 : frequencyBoost(s)) : 0);
     return { s, i, d: editDistance(word, s), w, a: letters(s) === same ? 0 : 1, m: everyday && missedLetters(word, s) ? 0 : 1, f, r };
   });
   // A capitalised word (often a name), or `byLetterCount`, puts the fewest letters changed first:
@@ -220,6 +231,45 @@ export function rankInPhrase(word: string, suggestions: string[], before: string
   const preferred = matches[0];
   if (editDistance(word, preferred) > 2 || typingDistance(word, preferred) > typingDistance(word, suggestions[0]) + 0.25) return suggestions;
   return [preferred, ...suggestions.filter(s => s !== preferred)];
+}
+
+/**
+ * Use the adjacent words on both sides of a typo when the licensed local bigram
+ * statistics give one close dictionary candidate clearly stronger support.
+ * No evidence crosses punctuation, line breaks, compounds or masked literals.
+ * The missing tail of the frequency table is unknown, never an invalid word.
+ */
+export function rankInContext(word: string, suggestions: string[], before: string, after: string): string[] {
+  const authored = rankInPhrase(word, suggestions, before);
+  if (authored !== suggestions) return authored;
+  if (!/^[a-z]{2,32}$/.test(word) || suggestions.length < 2 ||
+      !/^[a-z]+$/.test(suggestions[0])) return suggestions;
+  const left = /(?:^|[^\p{L}\p{N}'’-])([a-z]{1,32})[ \t]+$/iu.exec(before)?.[1].toLowerCase();
+  const right = /^[ \t]+([a-z]{1,32})(?=$|[^\p{L}\p{N}'’-])/iu.exec(after)?.[1].toLowerCase();
+  if (!left && !right) return suggestions;
+  const keyed = suggestions.filter(s => /^[a-z]{2,32}$/.test(s)).map((s, i) => ({
+    s, i, evidence: (left ? bigramEvidence(left, s) : 0) + (right ? bigramEvidence(s, right) : 0),
+  })).sort((a, b) => b.evidence - a.evidence || a.i - b.i);
+  const best = keyed[0];
+  if (!best || best.s === suggestions[0] || best.evidence < 10 ||
+      best.evidence - (keyed[1]?.evidence ?? 0) < 10 ||
+      editDistance(word, best.s) > 2 || typingDistance(word, best.s) > typingDistance(word, suggestions[0]) + 0.5) return suggestions;
+  return [best.s, ...suggestions.filter(s => s !== best.s)];
+}
+
+/** Approved personal words can be recovered as review-only spelling suggestions
+ * even if not in Hunspell. We never invent inflections or suggest arbitrary accepted
+ * add-on terms. Keep a confident dictionary candidate first; otherwise a unique
+ * one-edit approved word can lead. The candidate cache remains dictionary-only. */
+function withPersonalCandidates(word: string, suggestions: string[], personal: Map<string, string[]>): string[] {
+  if (!personal.size || !/^[a-z]{5,40}$/.test(word)) return suggestions;
+  const nearby = (personal.get(word.slice(0, 2)) ?? []).filter(w =>
+    w !== word && Math.abs(w.length - word.length) <= 1 && editDistance(word, w) === 1);
+  if (nearby.length !== 1 || suggestions.some(s => s.toLowerCase() === nearby[0])) return suggestions;
+  const candidate = nearby[0];
+  return suggestions[0] && editDistance(word, suggestions[0]) <= 1
+    ? [suggestions[0], candidate, ...suggestions.slice(1)]
+    : [candidate, ...suggestions];
 }
 
 /**
@@ -422,6 +472,12 @@ const UNRANKED = new WeakMap<Map<string, string[] | null>, Map<string, string[]>
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
+  const personal = new Map<string, string[]>();
+  for (const w of [...new Set(options.personal ?? [])].slice(0, 2000)) {
+    if (!/^[a-z]{5,40}$/.test(w) || !accepted.has(w)) continue;
+    const key = w.slice(0, 2), group = personal.get(key) ?? [];
+    group.push(w); personal.set(key, group);
+  }
   const limit = options.limit ?? 1000, per = options.suggestions ?? 4;
   if (limit <= 0) return [];
   const cache = options.cache ?? new Map<string, string[] | null>();
@@ -458,7 +514,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
       if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank, (w) => dictionary.correct(w))) continue;
     }
-    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: rankInPhrase(plain, raw, prose.slice(Math.max(0, at - 120), at)).slice(0, per).map((s) => caseLike(plain, s)),
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, rankInContext(plain, raw, prose.slice(Math.max(0, at - 120), at), prose.slice(at + word.length, at + word.length + 120)), personal).slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }

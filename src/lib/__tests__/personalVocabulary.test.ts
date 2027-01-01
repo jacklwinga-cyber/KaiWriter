@@ -42,3 +42,24 @@ describe('the sweetener check (Phase 8.1)', () => {
     expect((await spell('The company manufactures several sweetners.'))[0].suggestions[0]).toBe('sweeteners');
   }, 60000);
 });
+
+describe('explicit personal dictionary learning in KaiWriter', () => {
+  it('stores only explicit words, deduplicates case and sends approved terms to the local worker', async () => {
+    const {addPersonalWord,loadWritingPreferences,saveWritingPreferences} = await import('../writingPreferences');
+    localStorage.clear();
+    expect(addPersonalWord('sweetener')).toBe(true);
+    expect(addPersonalWord('Sweetener')).toBe(false);
+    expect(addPersonalWord('novapanel')).toBe(true);
+    expect(()=>addPersonalWord('two words')).toThrow();
+    expect(loadWritingPreferences().words).toEqual(['sweetener','novapanel']);
+    saveWritingPreferences({autoCorrect:true,words:['sweetener','Sweetener','novapanel']});
+    expect(loadWritingPreferences().words).toEqual(['sweetener','novapanel']);
+    const out: LanguageReply[] = [];
+    await handleLanguageRequest({op:'spell',id:66,text:'The novapanal is ready. A sweetener is available.',language:'en-GB',words:loadWritingPreferences().words,personal:loadWritingPreferences().words},r=>out.push(r));
+    const match = out.find(r=>'matches' in r);
+    if (!match || !('matches' in match)) throw new Error(JSON.stringify(out));
+    expect(match.matches.find(f=>f.original==='novapanal')?.suggestions).toContain('novapanel');
+    expect(match.matches.find(f=>f.original==='sweetener')).toBeUndefined();
+    localStorage.clear();
+  });
+});

@@ -34,7 +34,8 @@ describe('spelling suggestions', () => {
     const contextual = await spell('Please confirm the daty. I look forward to heerng from you.');
     expect(plain.daty[0]).not.toBe('date');
     expect(contextual.daty[0]).toBe('date');
-    expect(plain.heerng[0]).not.toBe('hearing');
+    // Corpus frequency now also offers the correct standalone word first.
+    expect(plain.heerng[0]).toBe('hearing');
     expect(contextual.heerng[0]).toBe('hearing');
     // No context from the preceding sentence may influence the ranking.
     expect((await spell('Please confirm the. daty.')).daty).toEqual(plain.daty);

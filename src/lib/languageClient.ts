@@ -6,7 +6,7 @@
  */
 import type { LanguageReply, LanguageRequest } from './languageService';
 
-type Outgoing = { op: 'spell'; text: string; language: string; words: string[] } | Omit<Extract<LanguageRequest, { op: 'document' }>, 'id'>;
+type Outgoing = Omit<Extract<LanguageRequest, { op: 'spell' }>, 'id'> | Omit<Extract<LanguageRequest, { op: 'document' }>, 'id'>;
 type Pending = { onReply: (reply: LanguageReply) => void; fail: (err: Error) => void; timer: ReturnType<typeof setTimeout> };
 const STALL_MS = 30_000, IDLE_MS = 5 * 60_000;
 let worker: Worker | null = null;

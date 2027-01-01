@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "created": "2027-01-01",
+  "provenance": "Additional original UK professional challenge frozen before implementation, including intended alternatives for identical typo strings; authored examples, not independent validation. Some tokens may be genuine words.",
+  "cases": [
+    {
+      "id": "ambiguity-01",
+      "group": "ambiguous",
+      "text": "Please complete the fom before leaving.",
+      "original": "fom",
+      "correction": "form",
+      "offset": 20,
+      "corrected": "Please complete the form before leaving."
+    },
+    {
+      "id": "ambiguity-02",
+      "group": "ambiguous",
+      "text": "The materials were delivered fom the warehouse.",
+      "original": "fom",
+      "correction": "from",
+      "offset": 29,
+      "corrected": "The materials were delivered from the warehouse."
+    },
+    {
+      "id": "ambiguity-03",
+      "group": "ambiguous",
+      "text": "Please confirm the dat of the inspection.",
+      "original": "dat",
+      "correction": "date",
+      "offset": 19,
+      "corrected": "Please confirm the date of the inspection."
+    },
+    {
+      "id": "ambiguity-04",
+      "group": "ambiguous",
+      "text": "The spreadsheet contains customer dat and totals.",
+      "original": "dat",
+      "correction": "data",
+      "offset": 34,
+      "corrected": "The spreadsheet contains customer data and totals."
+    },
+    {
+      "id": "ambiguity-05",
+      "group": "ambiguous",
+      "text": "We received advice from legal counsl.",
+      "original": "counsl",
+      "correction": "counsel",
+      "offset": 30,
+      "corrected": "We received advice from legal counsel."
+    },
+    {
+      "id": "ambiguity-06",
+      "group": "ambiguous",
+      "text": "The local counsl approved the application.",
+      "original": "counsl",
+      "correction": "council",
+      "offset": 10,
+      "corrected": "The local council approved the application."
+    },
+    {
+      "id": "ambiguity-07",
+      "group": "ambiguous",
+      "text": "Please sign the form in the presnce of a witness.",
+      "original": "presnce",
+      "correction": "presence",
+      "offset": 28,
+      "corrected": "Please sign the form in the presence of a witness."
+    },
+    {
+      "id": "ambiguity-08",
+      "group": "ambiguous",
+      "text": "The client requested a revised estimate for the extnsion.",
+      "original": "extnsion",
+      "correction": "extension",
+      "offset": 48,
+      "corrected": "The client requested a revised estimate for the extension."
+    },
+    {
+      "id": "ambiguity-09",
+      "group": "ambiguous",
+      "text": "The tenant has reported a leak in the celing.",
+      "original": "celing",
+      "correction": "ceiling",
+      "offset": 38,
+      "corrected": "The tenant has reported a leak in the ceiling."
+    },
+    {
+      "id": "ambiguity-10",
+      "group": "ambiguous",
+      "text": "The team will review the reslts before the meeting.",
+      "original": "reslts",
+      "correction": "results",
+      "offset": 25,
+      "corrected": "The team will review the results before the meeting."
+    },
+    {
+      "id": "ambiguity-11",
+      "group": "ambiguous",
+      "text": "We must check the temperture of the water.",
+      "original": "temperture",
+      "correction": "temperature",
+      "offset": 18,
+      "corrected": "We must check the temperature of the water."
+    },
+    {
+      "id": "ambiguity-12",
+      "group": "ambiguous",
+      "text": "The document includes instructions for the opertion of the equipment.",
+      "original": "opertion",
+      "correction": "operation",
+      "offset": 43,
+      "corrected": "The document includes instructions for the operation of the equipment."
+    },
+    {
+      "id": "ambiguity-13",
+      "group": "ambiguous",
+      "text": "We have arranged for the collection of the old applance.",
+      "original": "applance",
+      "correction": "appliance",
+      "offset": 47,
+      "corrected": "We have arranged for the collection of the old appliance."
+    },
+    {
+      "id": "ambiguity-14",
+      "group": "ambiguous",
+      "text": "I will attend the meeting on the behalf of my collegue.",
+      "original": "collegue",
+      "correction": "colleague",
+      "offset": 46,
+      "corrected": "I will attend the meeting on the behalf of my colleague."
+    },
+    {
+      "id": "ambiguity-15",
+      "group": "ambiguous",
+      "text": "There is a difference between the quoted cost and the actul cost.",
+      "original": "actul",
+      "correction": "actual",
+      "offset": 54,
+      "corrected": "There is a difference between the quoted cost and the actual cost."
+    },
+    {
+      "id": "ambiguity-16",
+      "group": "ambiguous",
+      "text": "We have completed the repair in accordnce with the agreed scope.",
+      "original": "accordnce",
+      "correction": "accordance",
+      "offset": 32,
+      "corrected": "We have completed the repair in accordance with the agreed scope."
+    },
+    {
+      "id": "ambiguity-17",
+      "group": "ambiguous",
+      "text": "The company intends to pay the remaning balance.",
+      "original": "remaning",
+      "correction": "remaining",
+      "offset": 31,
+      "corrected": "The company intends to pay the remaining balance."
+    },
+    {
+      "id": "ambiguity-18",
+      "group": "ambiguous",
+      "text": "The report outlines the finacial impact of the work.",
+      "original": "finacial",
+      "correction": "financial",
+      "offset": 24,
+      "corrected": "The report outlines the financial impact of the work."
+    },
+    {
+      "id": "ambiguity-19",
+      "group": "ambiguous",
+      "text": "We are grateful for your continud support.",
+      "original": "continud",
+      "correction": "continued",
+      "offset": 25,
+      "corrected": "We are grateful for your continued support."
+    },
+    {
+      "id": "ambiguity-20",
+      "group": "ambiguous",
+      "text": "The site requires a full assesment of the electrical installation.",
+      "original": "assesment",
+      "correction": "assessment",
+      "offset": 25,
+      "corrected": "The site requires a full assessment of the electrical installation."
+    },
+    {
+      "id": "ambiguity-21",
+      "group": "ambiguous",
+      "text": "We have contacted the manufaturer about the fault.",
+      "original": "manufaturer",
+      "correction": "manufacturer",
+      "offset": 22,
+      "corrected": "We have contacted the manufacturer about the fault."
+    },
+    {
+      "id": "ambiguity-22",
+      "group": "ambiguous",
+      "text": "The contractor is responsible for the safe dispsal of waste.",
+      "original": "dispsal",
+      "correction": "disposal",
+      "offset": 43,
+      "corrected": "The contractor is responsible for the safe disposal of waste."
+    },
+    {
+      "id": "ambiguity-23",
+      "group": "ambiguous",
+      "text": "The client has requested the orginal copy of the document.",
+      "original": "orginal",
+      "correction": "original",
+      "offset": 29,
+      "corrected": "The client has requested the original copy of the document."
+    },
+    {
+      "id": "ambiguity-24",
+      "group": "ambiguous",
+      "text": "Please keep a record of all expences for the project.",
+      "original": "expences",
+      "correction": "expenses",
+      "offset": 28,
+      "corrected": "Please keep a record of all expenses for the project."
+    },
+    {
+      "id": "ambiguity-25",
+      "group": "ambiguous",
+      "text": "Please make sure the bracket is securly fixed.",
+      "original": "securly",
+      "correction": "securely",
+      "offset": 32,
+      "corrected": "Please make sure the bracket is securely fixed."
+    },
+    {
+      "id": "ambiguity-26",
+      "group": "ambiguous",
+      "text": "The office is on the second flor of the building.",
+      "original": "flor",
+      "correction": "floor",
+      "offset": 28,
+      "corrected": "The office is on the second floor of the building."
+    },
+    {
+      "id": "ambiguity-27",
+      "group": "ambiguous",
+      "text": "The customer's email contains an attachement.",
+      "original": "attachement",
+      "correction": "attachment",
+      "offset": 33,
+      "corrected": "The customer's email contains an attachment."
+    },
+    {
+      "id": "ambiguity-28",
+      "group": "ambiguous",
+      "text": "The job requires a certifcate of completion.",
+      "original": "certifcate",
+      "correction": "certificate",
+      "offset": 19,
+      "corrected": "The job requires a certificate of completion."
+    },
+    {
+      "id": "ambiguity-29",
+      "group": "ambiguous",
+      "text": "We have agreed to meet at the train staton.",
+      "original": "staton",
+      "correction": "station",
+      "offset": 36,
+      "corrected": "We have agreed to meet at the train station."
+    },
+    {
+      "id": "ambiguity-30",
+      "group": "ambiguous",
+      "text": "The new engineer needs a valid identifcation card.",
+      "original": "identifcation",
+      "correction": "identification",
+      "offset": 31,
+      "corrected": "The new engineer needs a valid identification card."
+    }
+  ],
+  "controls": []
+}

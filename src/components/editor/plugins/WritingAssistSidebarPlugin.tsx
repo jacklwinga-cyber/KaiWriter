@@ -3,7 +3,7 @@ import {rebaseWritingIssues} from '../../../lib/rebaseWritingIssues';
 import {premiumConnected} from '../../../lib/languageToolPremium';
 import {WritingTools} from './WritingTools';
 import {RewritePanel} from './RewritePanel';
-import {loadWritingPreferences,saveWritingPreferences} from '../../../lib/writingPreferences';
+import {addPersonalWord} from '../../../lib/writingPreferences';
 import { LOCAL_ONLY } from '../../../lib/deploymentMode';
 import {TONE_GOALS,toneProfile,type ToneGoal,type ToneProfile} from '../../../lib/clarityTone';
 import {loadAdvancedPreferences,saveAdvancedPreferences} from '../../../lib/advancedWriting';
@@ -294,7 +294,7 @@ export function WritingAssistSidebarPlugin({
             onFocus={() => handleFocus(issue)}
             onApply={(suggestion) => handleApply(issue, suggestion)}
             onDismiss={() => handleDismiss(issue.id)}
-            onAddWord={issue.kind==='spelling'?()=>{try{const prefs=loadWritingPreferences();saveWritingPreferences({...prefs,words:[...prefs.words,issue.original]});forgetKept(issue.original);handleDismiss(issue.id);setError('Word added to your personal dictionary.');}catch{setError('Could not save your dictionary.');}}:undefined}
+            onAddWord={issue.kind==='spelling'?()=>{try{const added=addPersonalWord(issue.original);forgetKept(issue.original);handleDismiss(issue.id);setError(added?'Word added to your personal dictionary.':'Word is already in your personal dictionary.');}catch(error){setError(error instanceof Error?error.message:'Could not save your dictionary.');}}:undefined}
           />
         ))}
       </div>

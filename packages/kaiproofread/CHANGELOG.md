@@ -3,6 +3,12 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.4 (1 January 2027): independent local spelling ranking
+- Add pinned, compact unigram and bigram frequency evidence (40,000 words, 50,000 pairs) to rank existing dictionary candidates. No external service or automatic-fix expansion.
+- Use adjacent words on both sides with bounded edit distance and strong, unique phrase support; preserve contractions, known missing spaces, names and literal boundaries.
+- Explicit personal lowercase words may be suggested for one-edit misspellings; approved words are never flagged. Duplicate additions are prevented and save/limit failures surfaced.
+- Retain personal choice reordering in document review and reuse it in other text boxes without retaining additional text.
+
 ## 2.1.3 (1 January 2027): professional contextual grammar
 - Add review-only, bounded rules for gerunds after prepositional phrases, modal perfect
   verb forms, ability infinitives, whether/ weather, lose access, accept apologies and

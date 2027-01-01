@@ -66,3 +66,34 @@ describe('close spelling ties with local phrase context', () => {
     expect(planFixes(text, issues, 'all').fixes).toEqual([]);
   });
 });
+
+describe('corpus ranking and explicit personal vocabulary', () => {
+  it('uses two-sided statistical evidence for the same typo without crossing boundaries', async () => {
+    const { rankInContext } = await import('../src/spelling.js');
+    expect(rankInContext('fom', ['from','form'], 'Please complete the ', ' before leaving.')[0]).toBe('form');
+    expect(rankInContext('fom', ['form','from'], 'We received it ', ' the warehouse.')[0]).toBe('from');
+    expect(rankInContext('fom', ['from','form'], 'Please complete the. ', '\n before leaving.')).toEqual(['from','form']);
+    expect(rankInContext('fom', ['from','form'], 'Please complete the \uFFFC ', ' \uFFFC before leaving.')).toEqual(['from','form']);
+    expect(rankInContext('Fom', ['From','Form'], 'Please complete the ', ' before leaving.')).toEqual(['From','Form']);
+    expect(rankInContext('fom', ['from','foam'], 'Please complete the ', ' before leaving.')).not.toContain('form');
+  });
+  it('has bounded frequency evidence and does not treat an absent word as invalid', async () => {
+    const { frequencyBoost, bigramEvidence } = await import('../src/spellingFrequency.js');
+    expect(frequencyBoost('the')).toBeGreaterThan(frequencyBoost('zznovapanel'));
+    expect(frequencyBoost('the')).toBeLessThanOrEqual(0.60);
+    expect(bigramEvidence('from','the')).toBeGreaterThan(bigramEvidence('zznovapanel','the'));
+    expect(frequencyBoost('The')).toBe(0);
+  });
+  it('recovers an approved one-edit personal term but never an unapproved term or a protected literal', () => {
+    const dict = { correct: (w:string) => ['the','is','on','site'].includes(w), suggest: () => [] };
+    const words = ['novapanel'];
+    const issues = spellingFindings('the novapanal is on site', dict, { accepted: words, personal: words });
+    expect(issues.find(i=>i.original==='novapanal')?.suggestions[0]).toBe('novapanel');
+    expect(planFixes('the novapanal is on site', issues, 'all').fixes).toEqual([]);
+    expect(spellingFindings('the novapanel is on site', dict, { accepted: words, personal: words })).toEqual([]);
+    expect(spellingFindings('novapanal', dict, { accepted: words })[0].suggestions).toEqual([]);
+    expect(spellingFindings('novapanal', dict, { personal: words })[0].suggestions).toEqual([]);
+    expect(spellingFindings('https://example.com/novapanal', dict, { accepted: words, personal: words })).toEqual([]);
+    expect(spellingFindings('novapanal', dict, { accepted:['novapanel','novapanol'], personal:['novapanel','novapanol'] })[0].suggestions).toEqual([]);
+  });
+});

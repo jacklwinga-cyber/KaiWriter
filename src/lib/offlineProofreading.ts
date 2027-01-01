@@ -22,6 +22,8 @@ export interface ProofContext {
   addons: DictionaryAddon[];
   /** Personal dictionary and add-on words, which are never reported as misspelt. */
   accepted: string[];
+  /** Explicit personal words, a subset of accepted; only these can become custom suggestions. */
+  personalWords?: string[];
   /** Clarity, style and tone suggestions as well as corrections. */
   includeSuggestions: boolean;
   /** Chunked document checks handle consistency once across all chunks. */
@@ -31,11 +33,13 @@ export interface ProofContext {
 /** The context from the person's saved settings (main thread only). */
 export function loadProofContext(language = 'en-GB', includeSuggestions = true): ProofContext {
   const addons = activeDictionaryAddons(language);
+  const personalWords = loadWritingPreferences().words;
   return {
     language,
     prefs: loadAdvancedPreferences(),
     addons,
-    accepted: [...loadWritingPreferences().words, ...addons.flatMap((a) => a.words)],
+    accepted: [...personalWords, ...addons.flatMap((a) => a.words)],
+    personalWords,
     includeSuggestions,
   };
 }

@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {advancedGrammarIssues} from '../../lib/advancedGrammar';
 import {offlineSpelling} from '../../lib/offlineSpelling';
+import {withRememberedFirst} from '../../lib/correctionMemory';
 /** Local-only, non-destructive suggestions. Never inspect credential or code fields. */
 export function LiveProofreading(){
  const [summary,setSummary]=useState('');
@@ -28,7 +29,7 @@ export function LiveProofreading(){
     const grammar=advancedGrammarIssues(text,language);
     void offlineSpelling(text,language).then(spelling=>{
      if(id!==ticket||!node.isConnected)return;
-     const first=grammar[0];const candidate=grammar.find(i=>i.suggestions.length)||spelling.find(i=>i.suggestions.length);if(candidate){const replacement=candidate.suggestions[0];setSuggestion({target:node,snapshot,original:candidate.original,replacement,offset:base+candidate.offset});}const count=grammar.length+spelling.length;
+     const first=grammar[0];const grammarCandidate=grammar.find(i=>i.suggestions.length);const candidate=grammarCandidate||spelling.find(i=>i.suggestions.length);if(candidate){const replacement=grammarCandidate?candidate.suggestions[0]:withRememberedFirst(candidate.original,candidate.suggestions)[0];setSuggestion({target:node,snapshot,original:candidate.original,replacement,offset:base+candidate.offset});}const count=grammar.length+spelling.length;
      setSummary(count?`Writing check: ${count} possible issue${count===1?'':'s'}. ${first?.message??'Check underlined spelling or open Review for suggestions.'}`:'Writing check: no issues found by the local checks.');
     }).catch(()=>{if(id===ticket)setSummary(grammar.length?`Writing check: ${grammar[0].message}`:'Spelling suggestions are provided by your device.');});
    },1200);

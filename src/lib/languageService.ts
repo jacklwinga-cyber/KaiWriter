@@ -12,7 +12,7 @@ import type { SpellingMatch } from './spellingEngine';
 
 export type Variant = 'en-GB' | 'en-US';
 export type LanguageRequest =
-  | { id: number; op: 'spell'; text: string; language: string; words: string[] }
+  | { id: number; op: 'spell'; text: string; language: string; words: string[]; personal?: string[] }
   | { id: number; op: 'document'; text: string; ctx: ProofContext; chunkSize?: number }
   | { id: number; op: 'cancel' };
 export type LanguageReply =
@@ -128,9 +128,9 @@ const cancelled = new Set<number>();
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Spelling only, as the older one-shot worker did (live checking in text fields). */
-async function spell(text: string, language: string, words: string[]): Promise<SpellingMatch[]> {
+async function spell(text: string, language: string, words: string[], personal: string[] = []): Promise<SpellingMatch[]> {
   const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(language)), commonnessRank()]);
-  return spellingFindings(text, dictionary, { accepted: words, limit: 500, rank })
+  return spellingFindings(text, dictionary, { accepted: words, personal, limit: 500, rank })
     .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
 }
 
@@ -140,7 +140,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
   try {
     if (req.op === 'spell') {
       if (!req.language.startsWith('en')) throw new Error('The offline spelling dictionary currently supports English. Choose British or American English to use it.');
-      post({ id: req.id, matches: await spell(req.text, req.language, req.words) });
+      post({ id: req.id, matches: await spell(req.text, req.language, req.words, req.personal) });
       return;
     }
     const { text, ctx } = req;
@@ -156,7 +156,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
       const prosePart = masked.slice(start, start + part.length);
-      const spelling = spellingFindings(prosePart, dictionary, { accepted: ctx.accepted, cache, limit: 1000, rank, document: text })
+      const spelling = spellingFindings(prosePart, dictionary, { accepted: ctx.accepted, personal: ctx.personalWords, cache, limit: 1000, rank, document: text })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
       // The checks see the real words (a blanked-out link would break the sentence around it);
       // findings inside links, e-mail addresses and code are dropped afterwards, except the

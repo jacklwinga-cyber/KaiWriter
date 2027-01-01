@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "created": "2027-01-01",
+  "provenance": "Original project-authored UK professional spelling challenge, frozen before 2.1.4 implementation; not a blind or independent corpus. 'payed' is a real-word control case and may remain uncorrected.",
+  "cases": [
+    {
+      "id": "spelling-01",
+      "group": "frequency",
+      "text": "Could you plase send the revised programme?",
+      "original": "plase",
+      "correction": "please",
+      "offset": 10,
+      "corrected": "Could you please send the revised programme?"
+    },
+    {
+      "id": "spelling-02",
+      "group": "frequency",
+      "text": "The client has requested a statment of work.",
+      "original": "statment",
+      "correction": "statement",
+      "offset": 27,
+      "corrected": "The client has requested a statement of work."
+    },
+    {
+      "id": "spelling-03",
+      "group": "frequency",
+      "text": "The compny has accepted our proposal.",
+      "original": "compny",
+      "correction": "company",
+      "offset": 4,
+      "corrected": "The company has accepted our proposal."
+    },
+    {
+      "id": "spelling-04",
+      "group": "frequency",
+      "text": "The quotation is for the instlation of new flooring.",
+      "original": "instlation",
+      "correction": "installation",
+      "offset": 25,
+      "corrected": "The quotation is for the installation of new flooring."
+    },
+    {
+      "id": "spelling-05",
+      "group": "frequency",
+      "text": "Please confirm the appoitment by Friday.",
+      "original": "appoitment",
+      "correction": "appointment",
+      "offset": 19,
+      "corrected": "Please confirm the appointment by Friday."
+    },
+    {
+      "id": "spelling-06",
+      "group": "frequency",
+      "text": "The suplier will deliver the order tomorrow.",
+      "original": "suplier",
+      "correction": "supplier",
+      "offset": 4,
+      "corrected": "The supplier will deliver the order tomorrow."
+    },
+    {
+      "id": "spelling-07",
+      "group": "frequency",
+      "text": "I have attached the reciept for your records.",
+      "original": "reciept",
+      "correction": "receipt",
+      "offset": 20,
+      "corrected": "I have attached the receipt for your records."
+    },
+    {
+      "id": "spelling-08",
+      "group": "frequency",
+      "text": "Please allow sufficient time for the measurments.",
+      "original": "measurments",
+      "correction": "measurements",
+      "offset": 37,
+      "corrected": "Please allow sufficient time for the measurements."
+    },
+    {
+      "id": "spelling-09",
+      "group": "frequency",
+      "text": "We have recieved your instructions.",
+      "original": "recieved",
+      "correction": "received",
+      "offset": 8,
+      "corrected": "We have received your instructions."
+    },
+    {
+      "id": "spelling-10",
+      "group": "frequency",
+      "text": "The warrenty certificate is attached.",
+      "original": "warrenty",
+      "correction": "warranty",
+      "offset": 4,
+      "corrected": "The warranty certificate is attached."
+    },
+    {
+      "id": "spelling-11",
+      "group": "frequency",
+      "text": "Please send the qotation to the customer.",
+      "original": "qotation",
+      "correction": "quotation",
+      "offset": 16,
+      "corrected": "Please send the quotation to the customer."
+    },
+    {
+      "id": "spelling-12",
+      "group": "frequency",
+      "text": "We have a seperate invoice for materials.",
+      "original": "seperate",
+      "correction": "separate",
+      "offset": 10,
+      "corrected": "We have a separate invoice for materials."
+    },
+    {
+      "id": "spelling-13",
+      "group": "frequency",
+      "text": "Let us know if you require aditional details.",
+      "original": "aditional",
+      "correction": "additional",
+      "offset": 27,
+      "corrected": "Let us know if you require additional details."
+    },
+    {
+      "id": "spelling-14",
+      "group": "frequency",
+      "text": "The previous instalment is still outsanding.",
+      "original": "outsanding",
+      "correction": "outstanding",
+      "offset": 33,
+      "corrected": "The previous instalment is still outstanding."
+    },
+    {
+      "id": "spelling-15",
+      "group": "frequency",
+      "text": "The invoice was payed yesterday.",
+      "original": "payed",
+      "correction": "paid",
+      "offset": 16,
+      "corrected": "The invoice was paid yesterday."
+    },
+    {
+      "id": "spelling-16",
+      "group": "frequency",
+      "text": "The sweetner is optional.",
+      "original": "sweetner",
+      "correction": "sweetener",
+      "offset": 4,
+      "corrected": "The sweetener is optional."
+    },
+    {
+      "id": "spelling-17",
+      "group": "frequency",
+      "text": "The manager requested a breif summary.",
+      "original": "breif",
+      "correction": "brief",
+      "offset": 24,
+      "corrected": "The manager requested a brief summary."
+    },
+    {
+      "id": "spelling-18",
+      "group": "frequency",
+      "text": "The new system is definately ready.",
+      "original": "definately",
+      "correction": "definitely",
+      "offset": 18,
+      "corrected": "The new system is definitely ready."
+    },
+    {
+      "id": "spelling-19",
+      "group": "frequency",
+      "text": "We need to confirm the availablity of materials.",
+      "original": "availablity",
+      "correction": "availability",
+      "offset": 23,
+      "corrected": "We need to confirm the availability of materials."
+    },
+    {
+      "id": "spelling-20",
+      "group": "frequency",
+      "text": "The report describes a siginificant improvement.",
+      "original": "siginificant",
+      "correction": "significant",
+      "offset": 23,
+      "corrected": "The report describes a significant improvement."
+    },
+    {
+      "id": "spelling-21",
+      "group": "context",
+      "text": "We expect to arrve at the property before noon.",
+      "original": "arrve",
+      "correction": "arrive",
+      "offset": 13,
+      "corrected": "We expect to arrive at the property before noon."
+    },
+    {
+      "id": "spelling-22",
+      "group": "context",
+      "text": "Please confirm your addres and postcode.",
+      "original": "addres",
+      "correction": "address",
+      "offset": 20,
+      "corrected": "Please confirm your address and postcode."
+    },
+    {
+      "id": "spelling-23",
+      "group": "context",
+      "text": "The electrician will conect the wire to the terminal.",
+      "original": "conect",
+      "correction": "connect",
+      "offset": 21,
+      "corrected": "The electrician will connect the wire to the terminal."
+    },
+    {
+      "id": "spelling-24",
+      "group": "context",
+      "text": "The customer agreed to acept the offer.",
+      "original": "acept",
+      "correction": "accept",
+      "offset": 23,
+      "corrected": "The customer agreed to accept the offer."
+    },
+    {
+      "id": "spelling-25",
+      "group": "context",
+      "text": "Please let me knw if you need anything else.",
+      "original": "knw",
+      "correction": "know",
+      "offset": 14,
+      "corrected": "Please let me know if you need anything else."
+    },
+    {
+      "id": "spelling-26",
+      "group": "context",
+      "text": "We look forward to meetng you at the office.",
+      "original": "meetng",
+      "correction": "meeting",
+      "offset": 19,
+      "corrected": "We look forward to meeting you at the office."
+    },
+    {
+      "id": "spelling-27",
+      "group": "context",
+      "text": "We are writing to confim the date.",
+      "original": "confim",
+      "correction": "confirm",
+      "offset": 18,
+      "corrected": "We are writing to confirm the date."
+    },
+    {
+      "id": "spelling-28",
+      "group": "context",
+      "text": "We have enclosed the final invoce for payment.",
+      "original": "invoce",
+      "correction": "invoice",
+      "offset": 27,
+      "corrected": "We have enclosed the final invoice for payment."
+    },
+    {
+      "id": "spelling-29",
+      "group": "context",
+      "text": "The electrician will repalce the faulty socket.",
+      "original": "repalce",
+      "correction": "replace",
+      "offset": 21,
+      "corrected": "The electrician will replace the faulty socket."
+    },
+    {
+      "id": "spelling-30",
+      "group": "context",
+      "text": "Please revie the attached document.",
+      "original": "revie",
+      "correction": "review",
+      "offset": 7,
+      "corrected": "Please review the attached document."
+    },
+    {
+      "id": "spelling-31",
+      "group": "context",
+      "text": "We will provide an updated estimte by Monday.",
+      "original": "estimte",
+      "correction": "estimate",
+      "offset": 27,
+      "corrected": "We will provide an updated estimate by Monday."
+    },
+    {
+      "id": "spelling-32",
+      "group": "context",
+      "text": "We regret any inconvenince caused.",
+      "original": "inconvenince",
+      "correction": "inconvenience",
+      "offset": 14,
+      "corrected": "We regret any inconvenience caused."
+    },
+    {
+      "id": "spelling-33",
+      "group": "context",
+      "text": "Could you chec the figures again?",
+      "original": "chec",
+      "correction": "check",
+      "offset": 10,
+      "corrected": "Could you check the figures again?"
+    },
+    {
+      "id": "spelling-34",
+      "group": "context",
+      "text": "Thank you for your patince during the repairs.",
+      "original": "patince",
+      "correction": "patience",
+      "offset": 19,
+      "corrected": "Thank you for your patience during the repairs."
+    },
+    {
+      "id": "spelling-35",
+      "group": "context",
+      "text": "We decided to proceeed with the installation.",
+      "original": "proceeed",
+      "correction": "proceed",
+      "offset": 14,
+      "corrected": "We decided to proceed with the installation."
+    },
+    {
+      "id": "spelling-36",
+      "group": "context",
+      "text": "The work is schedueld for next week.",
+      "original": "schedueld",
+      "correction": "scheduled",
+      "offset": 12,
+      "corrected": "The work is scheduled for next week."
+    },
+    {
+      "id": "spelling-37",
+      "group": "context",
+      "text": "The contractor must obtan consent before starting.",
+      "original": "obtan",
+      "correction": "obtain",
+      "offset": 20,
+      "corrected": "The contractor must obtain consent before starting."
+    },
+    {
+      "id": "spelling-38",
+      "group": "context",
+      "text": "Please tell us the prefered date for the site visit.",
+      "original": "prefered",
+      "correction": "preferred",
+      "offset": 19,
+      "corrected": "Please tell us the preferred date for the site visit."
+    },
+    {
+      "id": "spelling-39",
+      "group": "context",
+      "text": "Please contact the custmer about the delivery.",
+      "original": "custmer",
+      "correction": "customer",
+      "offset": 19,
+      "corrected": "Please contact the customer about the delivery."
+    },
+    {
+      "id": "spelling-40",
+      "group": "context",
+      "text": "We need a writen confirmation of the agreement.",
+      "original": "writen",
+      "correction": "written",
+      "offset": 10,
+      "corrected": "We need a written confirmation of the agreement."
+    }
+  ],
+  "controls": [
+    "The sweetener is optional.",
+    "The sweeteners are stored separately.",
+    "The plumber will replace the faulty valve.",
+    "The ship's rope was payed out slowly.",
+    "We will keep both the quotation and the estimate.",
+    "The client agreed to accept the offer.",
+    "The electrician will connect the wire to the terminal.",
+    "We need a written confirmation.",
+    "Please review the attached document.",
+    "Payment is due within thirty days.",
+    "The preferred colour is grey.",
+    "The company organises the work.",
+    "The supplier sent the statement of work.",
+    "The station is near the site.",
+    "Please use the correct sealant.",
+    "An unusual surname is Nguyen.",
+    "The amount is £1,250.50.",
+    "Contact alex@example.com or visit https://example.com/plase.",
+    "The file is /usr/local/reciept.pdf.",
+    "Use `statment` as the exact variable name."
+  ]
+}
