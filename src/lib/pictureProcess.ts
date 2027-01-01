@@ -2,7 +2,8 @@
  * Browser side of picture clean-up: Auto Crop on a picture in the document,
  * and turning a camera shot into a photo or a scanned page ready to insert.
  */
-import { cleanScan, findPaper, trimBorders, type Pixels } from './documentScan';
+import { cleanScan, trimBorders, type Pixels } from './documentScan';
+import { blackAndWhite, findPageCorners, sharpenCorners, flattenPage, pageSize, rotatePixels, type PageFound, type Quad } from './pageCorners';
 import { framePixels, isFullFrame, type CropFrame } from '../components/editor/nodes/imageCrop';
 import { MAX_PHOTO_EDGE } from './imageImport';
 
@@ -64,11 +65,6 @@ export async function autoCrop(img: HTMLImageElement): Promise<ProcessedPicture 
   return out(drawFrame(img, frame, Math.max(img.naturalWidth, img.naturalHeight)), png);
 }
 
-/** Finds the page in a camera shot (null = keep the whole shot). */
-export function detectPage(source: Source): CropFrame | null {
-  return findPaper(sample(source, undefined, 480));
-}
-
 /** Freezes a camera frame (or any picture) as a canvas, so it can be previewed and processed. */
 export function snapshot(source: Source): HTMLCanvasElement {
   return drawFrame(source, { left: 0, top: 0, right: 1, bottom: 1 });
@@ -88,4 +84,46 @@ export function finishShot(shot: HTMLCanvasElement, options: { scan: boolean; pa
     ctx.putImageData(data, 0, 0);
   }
   return out(canvas);
+}
+
+/** A small copy of a picture or camera frame, for finding the page in it. */
+export function smallCopy(source: Source, edge = 480): Pixels {
+  return sample(source, undefined, edge);
+}
+
+/** Finds the page's four corners in a camera shot (null = none found; place them by hand). */
+export function detectCorners(source: Source): PageFound | null {
+  const found = findPageCorners(sample(source, undefined, 480));
+  if (!found) return null;
+  // Then snap the edges exactly in a bigger copy, so no desk shows along them.
+  return { ...found, quad: sharpenCorners(sample(source, undefined, 1400), found.quad) };
+}
+
+/** How a scanned page is finished, like a phone scanner app's filters. */
+export type ScanFilter = 'document' | 'colour' | 'grey' | 'bw';
+
+export const SCAN_FILTERS: { id: ScanFilter; label: string; hint: string }[] = [
+  { id: 'document', label: 'Document', hint: 'White paper, sharp writing, colour kept' },
+  { id: 'colour', label: 'Photo', hint: 'As the camera saw it, just straightened' },
+  { id: 'grey', label: 'Greyscale', hint: 'White paper, grey writing' },
+  { id: 'bw', label: 'Black and white', hint: 'Pure black on white, for forms and faxes' },
+];
+
+/**
+ * Makes the finished page: cut out along the four corners, flattened as if
+ * scanned from straight above, filtered and turned.
+ */
+export function finishScan(shot: HTMLCanvasElement, quad: Quad, filter: ScanFilter, turns = 0): ProcessedPicture {
+  const ctx = context(shot);
+  const src = ctx.getImageData(0, 0, shot.width, shot.height);
+  let page = flattenPage({ data: src.data, width: src.width, height: src.height }, quad, pageSize(quad, shot.width, shot.height, MAX_PHOTO_EDGE));
+  if (filter !== 'colour') cleanScan(page, filter === 'document');
+  if (filter === 'bw') blackAndWhite(page);
+  page = rotatePixels(page, turns);
+  const canvas = document.createElement('canvas');
+  canvas.width = page.width; canvas.height = page.height;
+  const image = context(canvas).createImageData(page.width, page.height);
+  image.data.set(page.data);
+  context(canvas).putImageData(image, 0, 0);
+  return out(canvas, filter === 'bw');
 }

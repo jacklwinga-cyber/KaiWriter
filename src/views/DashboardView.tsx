@@ -360,7 +360,6 @@ export function DashboardView() {
         ) : (
           <TemplateThumbnail templateId={id} category={template?.category} previewImage={template?.previewImage} />
         )}
-        {template?.premium && <span className={styles.premiumBadge}>Pro</span>}
         {hasSample && <span className={styles.sampleBadge}>Sample</span>}
         {isLocked && (
           <div className={styles.premiumLock} aria-hidden>
@@ -368,7 +367,7 @@ export function DashboardView() {
           </div>
         )}
       </div>
-      <span className={styles.templateName}>{name}{isLocked && <span className="kw-sr-only"> — Pro template</span>}</span>
+      <span className={styles.templateName}>{name}{template?.premium && <span className={styles.premiumBadge}>Pro</span>}{isLocked && <span className="kw-sr-only"> — Pro template</span>}</span>
       {template?.description && (
         <span className={styles.templateDesc}>{template.description}</span>
       )}

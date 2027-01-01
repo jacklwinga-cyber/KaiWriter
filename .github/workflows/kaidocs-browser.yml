@@ -1,0 +1,44 @@
+name: KaiDocs PDF browser gate
+on:
+  pull_request:
+    paths:
+      - 'packages/kaidocs-engine/**'
+      - 'src/components/reader/**'
+      - 'src/lib/kaiDocsForms*'
+      - 'src/lib/pdfOrganise.ts'
+      - 'src/lib/pdfProduction*'
+      - 'src/lib/*Ocr*'
+      - 'src/lib/ocrPdfRaster.ts'
+      - 'src/lib/pdfStudio.ts'
+      - 'src/lib/documentConversion.ts'
+      - 'src/components/ui/EditOcrModal.tsx'
+      - 'src/components/ui/ScanCentre.tsx'
+      - 'src/components/ui/ScanCentre.module.css'
+      - 'src/lib/phoneScanReceiver.ts'
+      - 'scripts/phoneScanBridge.ts'
+      - 'vite.config.ts'
+      - 'e2e/kaidocs-forms.e2e.mjs'
+      - '.github/workflows/kaidocs-browser.yml'
+      - 'package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      # Keep the browser runner out of the application dependency graph.
+      - name: Install isolated browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/kaidocs-browser" --no-package-lock --no-audit --no-fund playwright@1.62.1
+          echo "NODE_PATH=$RUNNER_TEMP/kaidocs-browser/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/kaidocs-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - run: npm run build
+      - run: node --test e2e/kaidocs-forms.e2e.mjs

@@ -97,64 +97,8 @@ export async function savePictures(bytes: Uint8Array, progress: Progress = () =>
 
 // ---- Searchable PDF --------------------------------------------------------------------------
 
-export interface SearchableResult { bytes: Uint8Array; recognised: number; kept: number }
-export const MAX_OCR_PAGES = 50;
-
-/** Recognises text on picture-only pages and lays it invisibly over the page. */
-export async function makeSearchable(bytes: Uint8Array, progress: Progress = () => {}, signal?: AbortSignal): Promise<SearchableResult> {
-  const { task, pdf } = await openPdf(bytes);
-  const out = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-  if (out.isEncrypted) { await task.destroy(); throw new Error('This PDF is password-protected. Remove the password in its own app first.'); }
-  let worker: import('tesseract.js').Worker | undefined;
-  const abort = () => { void worker?.terminate(); };
-  signal?.addEventListener('abort', abort, { once: true });
-  let recognised = 0, kept = 0;
-  try {
-    const scans: number[] = [];
-    for (let p = 1; p <= pdf.numPages; p++) {
-      check(signal);
-      const page = await pdf.getPage(p);
-      const text = (await page.getTextContent()).items.map((it) => ('str' in it ? it.str : '')).join('').trim();
-      page.cleanup();
-      if (text.length >= 20) kept++; else scans.push(p);
-    }
-    if (!scans.length) return { bytes, recognised: 0, kept };
-    if (scans.length > MAX_OCR_PAGES) throw new Error(`This PDF has ${scans.length} scanned pages. Recognise up to ${MAX_OCR_PAGES} at a time: save a selection of pages first.`);
-    progress('Loading local English text recognition…');
-    const { createWorker } = await import('tesseract.js');
-    const base = new URL('/ocr/', location.href).href;
-    worker = await createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none' });
-    for (const [k, p] of scans.entries()) {
-      check(signal);
-      progress(`Recognising text on page ${p} (${k + 1} of ${scans.length})…`);
-      const page = await pdf.getPage(p);
-      // Drawn without the page's rotation, so the text layer lines up with the page's own coordinates.
-      const base1 = page.getViewport({ scale: 1, rotation: 0 });
-      // About 300 dots an inch, at most 12 megapixels.
-      const scale = Math.min(300 / 72, Math.sqrt(12_000_000 / (base1.width * base1.height)));
-      const viewport = page.getViewport({ scale, rotation: 0 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-      try {
-        await page.render({ canvas, viewport }).promise;
-        const result = await worker.recognize(canvas, { pdfTextOnly: true }, { pdf: true, text: true });
-        check(signal);
-        if (!result.data.pdf || !result.data.text.trim()) continue;
-        const layer = await PDFDocument.load(new Uint8Array(result.data.pdf));
-        const [embedded] = await out.embedPdf(layer, [0]);
-        const { x, y, width, height } = out.getPage(p - 1).getCropBox();
-        out.getPage(p - 1).drawPage(embedded, { x, y, width, height });
-        recognised++;
-      } finally { canvas.width = canvas.height = 0; page.cleanup(); }
-    }
-    out.setProducer('KaiWriter');
-    return { bytes: await out.save(), recognised, kept };
-  } finally {
-    signal?.removeEventListener('abort', abort);
-    await worker?.terminate();
-    await task.destroy();
-  }
-}
+export { makeSearchable, MAX_OCR_PAGES } from './searchableOcr';
+export type { SearchableResult } from './searchableOcr';
 
 // ---- Smaller file ----------------------------------------------------------------------------
 

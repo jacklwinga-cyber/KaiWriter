@@ -102,43 +102,59 @@ export function findPaper(px: Pixels): CropFrame | null {
 }
 
 /**
- * Turns a photo of a page into a clean scan: evens out shadows and uneven
- * light so the paper comes out white and the writing dark. `colour` keeps
- * stamps, signatures and highlights in colour; otherwise the page is greyscale.
- * Changes the pixels in place.
+ * Turns a photo of a page into a clean scan: evens out shadows and uneven or
+ * coloured light so the paper comes out white and the writing dark. `colour`
+ * keeps stamps, logos, signatures and highlights in colour (each colour
+ * channel is evened out on its own, which also removes the yellow of lamp
+ * light); otherwise the page is greyscale. Changes the pixels in place.
  */
 export function cleanScan(px: Pixels, colour = false): void {
   const { data, width, height } = px;
-  // The paper's brightness around each point: the brightest value in blocks, smoothed.
   const block = Math.max(8, Math.round(Math.max(width, height) / 40));
   const bw = Math.ceil(width / block), bh = Math.ceil(height / block);
-  const bg = new Float32Array(bw * bh);
+  const channels = colour ? 3 : 1;
+  const value = (i: number, c: number) => (colour ? data[i + c] : lum(data, i));
+  // The paper's level in each block: a high percentile, so writing and a few glints don't count.
+  const levels = Array.from({ length: channels }, () => new Float32Array(bw * bh));
   for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
-    // A high percentile rather than the maximum, so a few glints don't count.
-    const vals: number[] = [];
-    for (let y = by * block; y < Math.min(height, (by + 1) * block); y += 2) for (let x = bx * block; x < Math.min(width, (bx + 1) * block); x += 2) vals.push(lum(data, (y * width + x) * 4));
-    vals.sort((a, b) => a - b);
-    bg[by * bw + bx] = Math.max(40, vals[Math.floor(vals.length * 0.9)] ?? 255);
+    for (let c = 0; c < channels; c++) {
+      const vals: number[] = [];
+      for (let y = by * block; y < Math.min(height, (by + 1) * block); y += 2) for (let x = bx * block; x < Math.min(width, (bx + 1) * block); x += 2) vals.push(value((y * width + x) * 4, c));
+      vals.sort((a, b) => a - b);
+      levels[c][by * bw + bx] = Math.max(40, vals[Math.floor(vals.length * 0.9)] ?? 255);
+    }
   }
-  // Blocks that are mostly ink borrow the paper level of their neighbours.
-  const fixed = bg.slice();
-  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
-    let m = bg[by * bw + bx];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const y = by + dy, x = bx + dx; if (y >= 0 && y < bh && x >= 0 && x < bw) m = Math.max(m, bg[y * bw + x]); }
-    fixed[by * bw + bx] = m;
-  }
-  const paper = (x: number, y: number) => {
+  // Blocks that are mostly ink (a logo, a heading) borrow the level of brighter
+  // neighbours. A shadow is only gently darker, so it keeps its own level and
+  // is lifted to white rather than leaving a band at its edge.
+  const paper = levels.map((lv) => {
+    const fixed = lv.slice();
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const y = by + dy, x = bx + dx; if (y >= 0 && y < bh && x >= 0 && x < bw) m = Math.max(m, lv[y * bw + x]); }
+      if (lv[by * bw + bx] < m * 0.62) fixed[by * bw + bx] = m;
+    }
+    // Soften block to block, so no grid shows.
+    const soft = fixed.slice();
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      let sum = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const y = by + dy, x = bx + dx; if (y >= 0 && y < bh && x >= 0 && x < bw) { sum += fixed[y * bw + x]; n++; } }
+      soft[by * bw + bx] = Math.max(fixed[by * bw + bx], sum / n);
+    }
+    return soft;
+  });
+  const at = (lv: Float32Array, x: number, y: number) => {
     const fx = Math.min(bw - 1, Math.max(0, x / block - 0.5)), fy = Math.min(bh - 1, Math.max(0, y / block - 0.5));
     const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(bw - 1, x0 + 1), y1 = Math.min(bh - 1, y0 + 1);
     const ax = fx - x0, ay = fy - y0;
-    return (fixed[y0 * bw + x0] * (1 - ax) + fixed[y0 * bw + x1] * ax) * (1 - ay) + (fixed[y1 * bw + x0] * (1 - ax) + fixed[y1 * bw + x1] * ax) * ay;
+    return (lv[y0 * bw + x0] * (1 - ax) + lv[y0 * bw + x1] * ax) * (1 - ay) + (lv[y1 * bw + x0] * (1 - ax) + lv[y1 * bw + x1] * ax) * ay;
   };
   // Light greys go to white, ink gets darker.
   const curve = (v: number) => { const n = Math.min(1, v); return n > 0.88 ? 255 : Math.round(255 * Math.pow(n / 0.88, 1.6)); };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const i = (y * width + x) * 4, p = paper(x, y);
-    if (colour) { for (let c = 0; c < 3; c++) data[i + c] = curve(data[i + c] / p); }
-    else { const v = curve(lum(data, i) / p); data[i] = data[i + 1] = data[i + 2] = v; }
+    const i = (y * width + x) * 4;
+    if (colour) { for (let c = 0; c < 3; c++) data[i + c] = curve(data[i + c] / at(paper[c], x, y)); }
+    else { const v = curve(lum(data, i) / at(paper[0], x, y)); data[i] = data[i + 1] = data[i + 2] = v; }
     data[i + 3] = 255;
   }
 }

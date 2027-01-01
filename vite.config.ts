@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { offlinePlugin } from './offlinePlugin.ts'
+import { phoneScanBridge } from './scripts/phoneScanBridge.ts'
 
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -11,7 +12,7 @@ const buildId=process.env.KAIWRITER_RELEASE_ID??releaseIdentity(fileURLToPath(ne
 if(!/^\d+\.\d+\.\d+-[a-f0-9]{12}$/.test(buildId))throw new Error('Invalid coordinated release identity');
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), offlinePlugin(buildId)],
+  plugins: [react(), offlinePlugin(buildId), phoneScanBridge()],
   // The Outlook .msg reader imports iconv-lite, which needs Node's Buffer; use the browser decoder.
   resolve:{alias:{'iconv-lite':fileURLToPath(new URL('./src/lib/shims/iconvLite.ts',import.meta.url))}},
   define:{'import.meta.env.VITE_BUILD_ID':JSON.stringify(buildId),'import.meta.env.VITE_BUILD_NUMBER':JSON.stringify(releaseMetadata.buildNumber),'import.meta.env.VITE_APP_VERSION':JSON.stringify(releaseMetadata.version)},

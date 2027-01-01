@@ -391,9 +391,10 @@
 }
 
 .premiumBadge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  /* Beside the template's name, never on top of its picture (it hid headings such as INVOICE). */
+  display: inline-block;
+  vertical-align: 2px;
+  margin-left: 8px;
   padding: 2px 8px;
   border-radius: 10px;
   background: var(--brand-gradient);
@@ -402,8 +403,8 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  box-shadow: 0 2px 8px rgb(107 63 160 / 0.45);
-  z-index: 2;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .sampleBadge {
