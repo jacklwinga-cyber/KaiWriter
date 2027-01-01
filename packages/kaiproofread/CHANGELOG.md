@@ -3,6 +3,33 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.4 (1 January 2027): independent local spelling ranking
+- Add pinned, compact unigram and bigram frequency evidence (40,000 words, 50,000 pairs) to rank existing dictionary candidates. No external service or automatic-fix expansion.
+- Use adjacent words on both sides with bounded edit distance and strong, unique phrase support; preserve contractions, known missing spaces, names and literal boundaries.
+- Explicit personal lowercase words may be suggested for one-edit misspellings; approved words are never flagged. Duplicate additions are prevented and save/limit failures surfaced.
+- Retain personal choice reordering in document review and reuse it in other text boxes without retaining additional text.
+
+## 2.1.3 (1 January 2027): professional contextual grammar
+- Add review-only, bounded rules for gerunds after prepositional phrases, modal perfect
+  verb forms, ability infinitives, whether/ weather, lose access, accept apologies and
+  duration expressions using for/since. Preserve literal spans and ambiguous noun readings.
+- Pass the selected English dialect through SDK, web document worker and local API;
+  cancel becomes cancelling in British English, canceling in American English.
+- Add a frozen, project-authored 44-error professional writing challenge with 89 clean
+  sentences and 9 protected contexts, plus adversarial and local API integration tests.
+- No external service, model, new dependency, or expansion of automatic correction eligibility.
+
+## 2.1.2 (29 December 2026): offline spelling ranking follow-up
+- Reorder close, already-generated spelling alternatives when a unique candidate fits an
+  authored phrase context. Names, contractions, punctuation boundaries and automatic fixes
+  retain their previous safeguards.
+- Review & Proofread now learns from successful explicit spelling choices and shares the
+  same local correction memory used by live spelling cards. Learning remains optional.
+- Add regression gates for non-word first-choice accuracy, detection and top-four coverage.
+
+## 2.1.1
+- Reduce false alarms on capitalised names. See docs/KAIPROOFREAD_SCORECARD.md.
+
 ## 2.1.0 (29 December 2026): one engine
 - Brings the separate 1.3–2.0 releases (local API, KaiLexicon catalogue, semantic and
   professional lexicons, Dictionary Connect, autocorrect previews, contextual prediction and

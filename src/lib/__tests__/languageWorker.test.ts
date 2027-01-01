@@ -7,6 +7,25 @@ import { splitIntoChunks, proofreadDocument, spellingFindings, editDistance, ran
 const ctx = (over: Partial<ProofContext> = {}): ProofContext => ({ language: 'en-GB', prefs: DEFAULT_ADVANCED, addons: [], accepted: [], includeSuggestions: true, ...over });
 const run = async (req: Parameters<typeof handleLanguageRequest>[0]) => { const out: LanguageReply[] = []; await handleLanguageRequest(req, (r) => out.push(r)); return out; };
 
+describe('professional contextual proofreading in the document worker', () => {
+  it('finds new review suggestions at the correct UTF-16 offsets across chunks', async () => {
+    const text = '😀 Please confirm weather you can attend.\nI look forward to hear from you.\nI have been waiting since three hours.';
+    const replies = await run({ id: 73, op: 'document', text, ctx: ctx(), chunkSize: 40 });
+    const issues = replies.flatMap(r => 'issues' in r ? r.issues : []).filter(f => ['context-whether-clause', 'context-gerund-complement', 'context-duration-for'].includes(f.rule ?? ''));
+    expect(issues.map(f => f.suggestions[0])).toEqual(['whether', 'hearing', 'for']);
+    for (const f of issues) expect(text.slice(f.offset, f.offset + f.length)).toBe(f.original);
+    expect(replies.some(r => 'done' in r)).toBe(true);
+  });
+  it('uses the document dialect when proposing a gerund', async () => {
+    const text = 'I apologise for cancel the appointment.';
+    for (const [language, replacement] of [['en-GB', 'cancelling'], ['en-US', 'canceling']]) {
+      const replies = await run({ id: 74, op: 'document', text, ctx: ctx({ language }) });
+      const issue = replies.flatMap(r => 'issues' in r ? r.issues : []).find(f => f.rule === 'context-gerund-object');
+      expect(issue?.suggestions).toEqual([replacement]);
+    }
+  });
+});
+
 describe('chunking', () => {
   it('splits at paragraph breaks, keeps every character, and never cuts a sentence', () => {
     const para = 'The committee met on Monday. It agreed the plan.\n';

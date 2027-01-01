@@ -11,7 +11,7 @@ import {
   piecesForRanges,
 } from '../../../lib/plainTextMap';
 import { analyzeWriting, type WritingIssue } from '../../../lib/writingAssist';
-import { loadWritingPreferences, saveWritingPreferences } from '../../../lib/writingPreferences';
+import { addPersonalWord } from '../../../lib/writingPreferences';
 import { forgetKept, noteKept, rememberChoice, timesKept, withRememberedFirst } from '../../../lib/correctionMemory';
 import { loadDictionaryAddons, saveDictionaryAddons } from '../../../lib/advancedWriting';
 import { packForWord, withSubjectPack, type SubjectPackId } from '../../../lib/subjectPacks';
@@ -36,6 +36,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const [pack, setPack] = useState<{ word: string; id: SubjectPackId; name: string } | null>(null);
   // Why? is open for this card only: another card starts closed.
   const [whyFor, setWhyFor] = useState<Card | null>(null);
+  const [dictionaryError, setDictionaryError] = useState<{ card: Card; message: string } | null>(null);
   const active = enabled && supportsHighlights();
 
   // Spelling paints red; grammar and punctuation paint blue (the "style" set), as in Word.
@@ -154,11 +155,12 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   };
   const addWord = () => {
     try {
-      const prefs = loadWritingPreferences();
-      saveWritingPreferences({ ...prefs, words: [...prefs.words, issue.original] }); // re-runs the check
+      addPersonalWord(issue.original); // re-runs the check after a successful save
       forgetKept(issue.original);
-    } catch { /* dictionary full: the card just closes */ }
-    close();
+      close();
+    } catch (error) {
+      setDictionaryError({card,message:error instanceof Error?error.message:'Could not save your dictionary.'});
+    }
   };
   const addPack = async (id: SubjectPackId) => {
     try { saveDictionaryAddons(await withSubjectPack(loadDictionaryAddons(), id)); } catch { /* storage full or offline: the card just closes */ }
@@ -189,6 +191,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
         {canAdd && <button type="button" onClick={addWord}>Add to dictionary</button>}
         {offer && <button type="button" onClick={() => void addPack(offer.id)}>Add {offer.name} words</button>}
       </div>
+      {dictionaryError?.card === card && <p role="alert" className={styles.liveCardNone}>{dictionaryError.message}</p>}
       {kept >= 2 && <p className={styles.liveCardNone} style={{ margin: '6px 0 0' }}>You have kept “{issue.original}” {kept} times. Add it to your dictionary so it is not flagged again.</p>}
       {why && (() => {
         const info = explainFinding(issue);

@@ -6,6 +6,7 @@
 import type { GrammarFinding } from './grammar.js';
 import { sentences } from './sentence.js';
 import { isProseRange, maskNonProse } from './spelling.js';
+import { englishVariantFor } from './englishVariants.js';
 
 export type ContextCategory = 'agreement' | 'verb-form' | 'word-choice' | 'phrase';
 export interface ContextFinding extends GrammarFinding {
@@ -19,7 +20,7 @@ interface Rule {
   id: string;
   category: ContextCategory;
   pattern: RegExp;
-  replacement: (m: RegExpMatchArray) => string;
+  replacement: (m: RegExpMatchArray, language: string) => string;
   explanation: string;
   cues: readonly string[];
 }
@@ -56,6 +57,53 @@ const rule = (id:string,category:ContextCategory,body:string,replacement:Rule['r
   ({id,category,pattern:pattern(body),replacement,explanation,cues});
 const fixed = (replacement:string) => () => replacement;
 const phrase = (s:string) => s.replaceAll(' ',join);
+// The preposition in these constructions requires a gerund when followed by
+// a verb, not when followed by a noun (e.g. "look forward to work tomorrow").
+// A following direct object or distinctive verbal complement is required.
+// Explicit forms avoid guessing the spelling of irregular -ing forms.
+const gerunds:Readonly<Record<string,string>> = {
+  hear:'hearing', meet:'meeting', see:'seeing', receive:'receiving', discuss:'discussing',
+  send:'sending', explain:'explaining', confirm:'confirming', cancel:'cancelling',
+  forget:'forgetting', provide:'providing', speak:'speaking', take:'taking',
+  attend:'attending', complete:'completing', read:'reading', build:'building',
+  check:'checking', finish:'finishing', resolve:'resolving', visit:'visiting',
+  review:'reviewing', return:'returning', submit:'submitting', prepare:'preparing',
+  arrange:'arranging', deliver:'delivering', install:'installing', replace:'replacing',
+  repair:'repairing', sign:'signing', share:'sharing', contact:'contacting',
+  reply:'replying', respond:'responding', listen:'listening',
+};
+const gerundForm:Rule['replacement']=(m,language)=>lower(m)==='cancel'&&englishVariantFor(language)==='en-US'?'canceling':gerunds[lower(m)];
+const gerundPrefix=words("look|looks|looked|looking")+join+phrase('forward to')+'|'+phrase('thank you for')+'|'+phrase('thanks for')+'|'+words('apologise|apologize|apologises|apologizes|apologised|apologized|apologising|apologizing|apology|apologies')+join+'for';
+const gerundObject=Object.keys(gerunds).filter(w=>!['reply','respond','listen','speak'].includes(w)).join('|');
+const objectCue='(?:the|a|an|this|that|these|those|my|your|his|her|our|their|me|him|us|them|you|it)';
+const infinitiveForms:Readonly<Record<string,string>> = {
+  ...base, confirms:'confirm', completes:'complete', delivers:'deliver', provides:'provide',
+  reviews:'review', installs:'install', repairs:'repair', replaces:'replace', submits:'submit',
+  measures:'measure', books:'book', calls:'call', pays:'pay', receives:'receive', responds:'respond',
+};
+// "saw" and "fell" are also real base verbs (saw timber, fell trees).
+const wrongInfinitive=Object.keys(infinitiveForms).filter(w=>w!=='saw'&&w!=='fell').join('|');
+const modalAux="can|could|will|would|should|must|might|may|can['’]t|won['’]t|couldn['’]t|wouldn['’]t|shouldn['’]t|mustn['’]t|mightn['’]t";
+const durationQuantity='a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|several|many|a'+join+'few|[0-9]{1,3}';
+const durationUnit='seconds?|minutes?|hours?|days?|weeks?|months?|years?';
+const professionalRules:readonly Rule[]=[
+  rule('context-gerund-object','verb-form',start+words(gerundPrefix)+join+target(gerundObject)+join+objectCue+boundary,
+    gerundForm,'After this preposition, use the -ing form when the next word is a verb with an object.',['prepositional expression','base-form verb','direct object']),
+  rule('context-gerund-complement','verb-form',start+words(gerundPrefix)+join+target('hear|speak|reply|respond|listen')+join+words('from|to|with|about')+join+objectCue+boundary,
+    gerundForm,'After this preposition, use the -ing form of the verb.',['prepositional expression','base-form verb','verbal complement']),
+  rule('context-modal-perfect','verb-form',start+words(modalAux)+join+'(?:not'+join+')?have'+join+'(?:'+words(adverb)+join+')?'+target(past)+boundary,
+    m=>participle[lower(m)],'A modal followed by have requires the past participle.',['modal auxiliary','perfect have','irregular past form']),
+  rule('context-able-infinitive','verb-form',start+'(?:able|unable)'+join+'to'+join+'(?:'+words(adverb)+join+')?'+target(wrongInfinitive)+boundary,
+    m=>infinitiveForms[lower(m)],'After able or unable to, use the base form of the verb.',['ability construction','infinitive marker','inflected verb']),
+  rule('context-whether-clause','word-choice',start+words('know|knows|knew|check|checks|checked|confirm|confirms|confirmed|ask|asks|asked|decide|decides|decided|determine|determined|wonder|wondered|clarify|clarified|see|find'+join+'out')+join+target('weather')+join+'(?:or'+join+'not'+join+')?'+words(pronoun)+join+words('can|could|will|would|should|must|might|may|is|are|was|were|am|has|have|had|do|does|did')+boundary,
+    fixed('whether'),'Use “whether” to introduce an indirect question or alternative; “weather” describes atmospheric conditions.',['question or decision verb','subject pronoun','finite auxiliary']),
+  rule('context-lose-access','word-choice',start+words(modalAux+"|don['’]t|doesn['’]t|didn['’]t|want"+join+"to|need"+join+"to|going"+join+"to")+join+'(?:not'+join+')?'+target('loose')+join+phrase('access to')+boundary,
+    fixed('lose'),'Use “lose access” when access may be lost; “loose” means not tight.',['verbal construction','access to']),
+  rule('context-accept-apology','word-choice',start+words('please|kindly')+join+target('except')+join+words('my|our|their|his|her|the')+join+words('sincere|deepest|heartfelt|humble|profuse')+join+'apolog(?:y|ies)'+boundary,
+    fixed('accept'),'Use “accept” when asking someone to receive an apology.',['polite request','apology']),
+  rule('context-duration-for','phrase',start+words('have|has')+join+'been'+join+'(?:[a-z]+'+join+'){1,5}'+target('since')+join+words(durationQuantity)+join+words(durationUnit)+boundary+'(?:'+join+'now)?(?=[ \\t]*(?:[.!?]+|$))',
+    fixed('for'),'Use “for” with a length of time; “since” introduces a starting point.',['present perfect construction','explicit duration','end of sentence']),
+];
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
     m=>sg[lower(m)],'The main subject is singular, even though the nearby noun is plural. Match the verb to the main subject.',['singular subject head','intervening plural noun','plural verb']),
@@ -97,6 +145,7 @@ const rules:readonly Rule[] = [
     'Use “bear with me” when asking for patience.',['please','with me while']),
   rule('context-between-pronoun','phrase',start+phrase('between you and')+join+target('I')+boundary+'(?=[ \t]*(?:[.!?,;:]|$))',fixed('me'),
     'After the preposition “between”, use the object form “me”.',['between','coordinated object pronouns']),
+  ...professionalRules,
 ];
 
 /** New review-only findings; never applies edits, treats a phrase as a spelling
@@ -104,7 +153,8 @@ const rules:readonly Rule[] = [
 export function contextualGrammarFindings(text:string, options:{language?:string;limit?:number} = {}):ContextFinding[] {
   const limit=options.limit??200;
   if (!Number.isInteger(limit)||limit<1||limit>200) throw new Error('Context finding limit must be 1–200');
-  if (!/^en(?:-|$)/i.test(options.language??'en-GB')) return [];
+  const language=options.language??'en-GB';
+  if (!/^en(?:-|$)/i.test(language)) return [];
   const masked=maskNonProse(text);
   const out:ContextFinding[]=[];
   for (const [start,end] of sentences(masked)) {
@@ -121,7 +171,9 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         // Avoid recasing titles and identifiers. Sentence-initial and ordinary
         // lowercase/uppercase words are supported; mixed-case targets abstain.
         if (!/^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+)$/.test(original)) continue;
-        const replacement=r.id==='context-between-pronoun' ? r.replacement(m) : caseLike(original,r.replacement(m));
+        // New professional patterns only change ordinary lowercase verb/word targets.
+        if (professionalRules.includes(r) && !/^[a-z]+$/.test(original)) continue;
+        const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));
         if (replacement===original||local.some(f=>offset<f.offset+f.length&&f.offset<offset+length)) continue;
         local.push({rule:r.id,kind:'grammar',category:r.category,offset,length,original,suggestions:[replacement],message:r.explanation,
           contextOffset,contextLength,evidence:[...r.cues],reviewOnly:true});

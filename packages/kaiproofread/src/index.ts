@@ -57,6 +57,8 @@ export interface ProofreadOptions {
   dictionary?: SpellDictionary;
   /** Words the person has accepted; never reported as misspelt. */
   accepted?: Iterable<string>;
+  /** Explicit personal vocabulary candidates; must also appear in accepted. */
+  personal?: Iterable<string>;
   /** Commonness rank for ordering spelling suggestions (smaller is more common). */
   rank?: (word: string) => number | undefined;
   /** Spelling results kept between calls, so repeated words are looked up once. */
@@ -99,11 +101,11 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     kind === 'grammar' ? on('grammar') : kind === 'spelling' ? on('spelling') : kind === 'punctuation' ? on('punctuation') : kind === 'tone' ? on('tone') : on('clarity');
 
   if (english) {
-    const grammar: GrammarFinding[] = englishGrammarFindings(text, { consistency: options.consistency });
+    const grammar: GrammarFinding[] = englishGrammarFindings(text, { consistency: options.consistency, language });
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
-      for (const f of spellingFindings(text, options.dictionary, { accepted, rank: options.rank, limit, cache: options.spellCache })) take(f);
+      for (const f of spellingFindings(text, options.dictionary, { accepted, personal: options.personal, rank: options.rank, limit, cache: options.spellCache })) take(f);
     }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {
@@ -142,13 +144,14 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
   const chunks = splitIntoChunks(text, options.chunkSize);
   const spellCache = options.spellCache ?? new Map<string, string[] | null>();
   const accepted = [...(options.accepted ?? [])];
+  const personal = [...(options.personal ?? [])];
   const masked = maskNonProse(text);
   const global = chunks.length > 1 && options.consistency !== false && options.checks?.clarity !== false && /^en(?:-|$)/i.test(options.language ?? 'en-GB')
     ? documentConsistencyFindings(text) : [];
   let left = options.limit ?? 5000;
   for (let i = 0; i < chunks.length; i += 1) {
     const { start, text: part } = chunks[i];
-    const found = left > 0 ? proofread(masked.slice(start, start + part.length), { ...options, accepted, spellCache, limit: left, consistency: chunks.length === 1 ? options.consistency : false }).findings
+    const found = left > 0 ? proofread(masked.slice(start, start + part.length), { ...options, accepted, personal, spellCache, limit: left, consistency: chunks.length === 1 ? options.consistency : false }).findings
       .map(f => ({ ...f, offset: f.offset + start }))
       .filter(f => isProseRange(text, masked, f.offset, f.length)) : [];
     // Report global consistency once and avoid competing with corrections.

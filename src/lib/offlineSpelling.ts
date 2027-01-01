@@ -8,6 +8,7 @@ export async function offlineSpelling(text:string,language:string):Promise<Spell
  if(!language.startsWith('en'))throw new Error('The offline spelling dictionary currently supports English. Choose British or American English to use it.');
  if(text.length>2_000_000)throw new Error('Select a shorter passage to check (up to 2,000,000 characters).');
  let matches:SpellingMatch[]=[];
- await languageRequest({op:'spell',text,language:englishVariantFor(language)==='en-GB'?'en-GB':'en-US',words:[...loadWritingPreferences().words,...addonWords(language)]},reply=>{if('matches' in reply){matches=reply.matches;return true;}return false;});
+ const personal=loadWritingPreferences().words;
+ await languageRequest({op:'spell',text,language:englishVariantFor(language)==='en-GB'?'en-GB':'en-US',words:[...personal,...addonWords(language)],personal},reply=>{if('matches' in reply){matches=reply.matches;return true;}return false;});
  return matches;
 }

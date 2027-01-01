@@ -1,0 +1,461 @@
+{
+  "version": 1,
+  "created": "2027-01-01",
+  "provenance": "Original authored UK business and everyday writing challenge cases, created before implementation; not an independently labelled or blind held-out corpus. British English.",
+  "cases": [
+    {
+      "id": "prepositional-verb-01",
+      "family": "prepositional-verb",
+      "wrong": "I look forward to hear from you.",
+      "offset": 18,
+      "original": "hear",
+      "correction": "hearing",
+      "right": "I look forward to hearing from you."
+    },
+    {
+      "id": "prepositional-verb-02",
+      "family": "prepositional-verb",
+      "wrong": "We are looking forward to meet the contractor.",
+      "offset": 26,
+      "original": "meet",
+      "correction": "meeting",
+      "right": "We are looking forward to meeting the contractor."
+    },
+    {
+      "id": "prepositional-verb-03",
+      "family": "prepositional-verb",
+      "wrong": "I look forward to receive your response.",
+      "offset": 18,
+      "original": "receive",
+      "correction": "receiving",
+      "right": "I look forward to receiving your response."
+    },
+    {
+      "id": "prepositional-verb-04",
+      "family": "prepositional-verb",
+      "wrong": "Thank you for send the quotation.",
+      "offset": 14,
+      "original": "send",
+      "correction": "sending",
+      "right": "Thank you for sending the quotation."
+    },
+    {
+      "id": "prepositional-verb-05",
+      "family": "prepositional-verb",
+      "wrong": "Thanks for explain the issue.",
+      "offset": 11,
+      "original": "explain",
+      "correction": "explaining",
+      "right": "Thanks for explaining the issue."
+    },
+    {
+      "id": "prepositional-verb-06",
+      "family": "prepositional-verb",
+      "wrong": "Thank you for confirm your availability.",
+      "offset": 14,
+      "original": "confirm",
+      "correction": "confirming",
+      "right": "Thank you for confirming your availability."
+    },
+    {
+      "id": "prepositional-verb-07",
+      "family": "prepositional-verb",
+      "wrong": "Please accept our apologies for cancel the meeting.",
+      "offset": 32,
+      "original": "cancel",
+      "correction": "cancelling",
+      "right": "Please accept our apologies for cancelling the meeting."
+    },
+    {
+      "id": "prepositional-verb-08",
+      "family": "prepositional-verb",
+      "wrong": "I apologise for forget your appointment.",
+      "offset": 16,
+      "original": "forget",
+      "correction": "forgetting",
+      "right": "I apologise for forgetting your appointment."
+    },
+    {
+      "id": "prepositional-verb-09",
+      "family": "prepositional-verb",
+      "wrong": "We look forward to discuss the proposal.",
+      "offset": 19,
+      "original": "discuss",
+      "correction": "discussing",
+      "right": "We look forward to discussing the proposal."
+    },
+    {
+      "id": "prepositional-verb-10",
+      "family": "prepositional-verb",
+      "wrong": "Thank you for provide the photographs.",
+      "offset": 14,
+      "original": "provide",
+      "correction": "providing",
+      "right": "Thank you for providing the photographs."
+    },
+    {
+      "id": "prepositional-verb-11",
+      "family": "prepositional-verb",
+      "wrong": "I look forward to speak with you again.",
+      "offset": 18,
+      "original": "speak",
+      "correction": "speaking",
+      "right": "I look forward to speaking with you again."
+    },
+    {
+      "id": "prepositional-verb-12",
+      "family": "prepositional-verb",
+      "wrong": "Thanks for take the time to respond.",
+      "offset": 11,
+      "original": "take",
+      "correction": "taking",
+      "right": "Thanks for taking the time to respond."
+    },
+    {
+      "id": "modal-perfect-01",
+      "family": "modal-perfect",
+      "wrong": "We could have went to the site earlier.",
+      "offset": 14,
+      "original": "went",
+      "correction": "gone",
+      "right": "We could have gone to the site earlier."
+    },
+    {
+      "id": "modal-perfect-02",
+      "family": "modal-perfect",
+      "wrong": "The engineer might have took the wrong key.",
+      "offset": 24,
+      "original": "took",
+      "correction": "taken",
+      "right": "The engineer might have taken the wrong key."
+    },
+    {
+      "id": "modal-perfect-03",
+      "family": "modal-perfect",
+      "wrong": "You should have wrote to the client.",
+      "offset": 16,
+      "original": "wrote",
+      "correction": "written",
+      "right": "You should have written to the client."
+    },
+    {
+      "id": "modal-perfect-04",
+      "family": "modal-perfect",
+      "wrong": "She must have already saw the report.",
+      "offset": 22,
+      "original": "saw",
+      "correction": "seen",
+      "right": "She must have already seen the report."
+    },
+    {
+      "id": "modal-perfect-05",
+      "family": "modal-perfect",
+      "wrong": "He would have chose the cheaper option.",
+      "offset": 14,
+      "original": "chose",
+      "correction": "chosen",
+      "right": "He would have chosen the cheaper option."
+    },
+    {
+      "id": "modal-perfect-06",
+      "family": "modal-perfect",
+      "wrong": "They may have forgot the appointment.",
+      "offset": 14,
+      "original": "forgot",
+      "correction": "forgotten",
+      "right": "They may have forgotten the appointment."
+    },
+    {
+      "id": "modal-perfect-07",
+      "family": "modal-perfect",
+      "wrong": "We could have gave you more notice.",
+      "offset": 14,
+      "original": "gave",
+      "correction": "given",
+      "right": "We could have given you more notice."
+    },
+    {
+      "id": "modal-perfect-08",
+      "family": "modal-perfect",
+      "wrong": "The apprentice might have broke the fitting.",
+      "offset": 26,
+      "original": "broke",
+      "correction": "broken",
+      "right": "The apprentice might have broken the fitting."
+    },
+    {
+      "id": "infinitive-verb-01",
+      "family": "infinitive-verb",
+      "wrong": "We should be able to sends the document today.",
+      "offset": 21,
+      "original": "sends",
+      "correction": "send",
+      "right": "We should be able to send the document today."
+    },
+    {
+      "id": "infinitive-verb-02",
+      "family": "infinitive-verb",
+      "wrong": "The inspector was not able to took the reading.",
+      "offset": 30,
+      "original": "took",
+      "correction": "take",
+      "right": "The inspector was not able to take the reading."
+    },
+    {
+      "id": "infinitive-verb-03",
+      "family": "infinitive-verb",
+      "wrong": "I will be able to wrote the report tomorrow.",
+      "offset": 18,
+      "original": "wrote",
+      "correction": "write",
+      "right": "I will be able to write the report tomorrow."
+    },
+    {
+      "id": "infinitive-verb-04",
+      "family": "infinitive-verb",
+      "wrong": "She is able to checks the measurements remotely.",
+      "offset": 15,
+      "original": "checks",
+      "correction": "check",
+      "right": "She is able to check the measurements remotely."
+    },
+    {
+      "id": "infinitive-verb-05",
+      "family": "infinitive-verb",
+      "wrong": "Would you be able to confirms the booking?",
+      "offset": 21,
+      "original": "confirms",
+      "correction": "confirm",
+      "right": "Would you be able to confirm the booking?"
+    },
+    {
+      "id": "infinitive-verb-06",
+      "family": "infinitive-verb",
+      "wrong": "They were able to went inside.",
+      "offset": 18,
+      "original": "went",
+      "correction": "go",
+      "right": "They were able to go inside."
+    },
+    {
+      "id": "confused-condition-01",
+      "family": "confused-condition",
+      "wrong": "Please confirm weather or not you can attend.",
+      "offset": 15,
+      "original": "weather",
+      "correction": "whether",
+      "right": "Please confirm whether or not you can attend."
+    },
+    {
+      "id": "confused-condition-02",
+      "family": "confused-condition",
+      "wrong": "I do not know weather you will be available.",
+      "offset": 14,
+      "original": "weather",
+      "correction": "whether",
+      "right": "I do not know whether you will be available."
+    },
+    {
+      "id": "confused-condition-03",
+      "family": "confused-condition",
+      "wrong": "Can you check weather it has been delivered?",
+      "offset": 14,
+      "original": "weather",
+      "correction": "whether",
+      "right": "Can you check whether it has been delivered?"
+    },
+    {
+      "id": "confused-condition-04",
+      "family": "confused-condition",
+      "wrong": "Let me know weather we should proceed.",
+      "offset": 12,
+      "original": "weather",
+      "correction": "whether",
+      "right": "Let me know whether we should proceed."
+    },
+    {
+      "id": "confused-condition-05",
+      "family": "confused-condition",
+      "wrong": "The client asked weather they could pay by card.",
+      "offset": 17,
+      "original": "weather",
+      "correction": "whether",
+      "right": "The client asked whether they could pay by card."
+    },
+    {
+      "id": "confused-condition-06",
+      "family": "confused-condition",
+      "wrong": "We need to decide weather he can return tomorrow.",
+      "offset": 18,
+      "original": "weather",
+      "correction": "whether",
+      "right": "We need to decide whether he can return tomorrow."
+    },
+    {
+      "id": "confused-idiom-01",
+      "family": "confused-idiom",
+      "wrong": "Do not loose track of the outstanding payments.",
+      "offset": 7,
+      "original": "loose",
+      "correction": "lose",
+      "right": "Do not lose track of the outstanding payments."
+    },
+    {
+      "id": "confused-idiom-02",
+      "family": "confused-idiom",
+      "wrong": "We might loose sight of the original objective.",
+      "offset": 9,
+      "original": "loose",
+      "correction": "lose",
+      "right": "We might lose sight of the original objective."
+    },
+    {
+      "id": "confused-idiom-03",
+      "family": "confused-idiom",
+      "wrong": "You could loose access to your account.",
+      "offset": 10,
+      "original": "loose",
+      "correction": "lose",
+      "right": "You could lose access to your account."
+    },
+    {
+      "id": "confused-idiom-04",
+      "family": "confused-idiom",
+      "wrong": "I do not want to loose track of the receipts.",
+      "offset": 17,
+      "original": "loose",
+      "correction": "lose",
+      "right": "I do not want to lose track of the receipts."
+    },
+    {
+      "id": "confused-idiom-05",
+      "family": "confused-idiom",
+      "wrong": "Please except my apologies for the delay.",
+      "offset": 7,
+      "original": "except",
+      "correction": "accept",
+      "right": "Please accept my apologies for the delay."
+    },
+    {
+      "id": "confused-idiom-06",
+      "family": "confused-idiom",
+      "wrong": "Please except our sincere apologies.",
+      "offset": 7,
+      "original": "except",
+      "correction": "accept",
+      "right": "Please accept our sincere apologies."
+    },
+    {
+      "id": "duration-01",
+      "family": "duration",
+      "wrong": "I have been waiting since three hours.",
+      "offset": 20,
+      "original": "since",
+      "correction": "for",
+      "right": "I have been waiting for three hours."
+    },
+    {
+      "id": "duration-02",
+      "family": "duration",
+      "wrong": "She has been working here since two years.",
+      "offset": 26,
+      "original": "since",
+      "correction": "for",
+      "right": "She has been working here for two years."
+    },
+    {
+      "id": "duration-03",
+      "family": "duration",
+      "wrong": "We have been discussing this since several weeks.",
+      "offset": 29,
+      "original": "since",
+      "correction": "for",
+      "right": "We have been discussing this for several weeks."
+    },
+    {
+      "id": "duration-04",
+      "family": "duration",
+      "wrong": "The property has been empty since six months.",
+      "offset": 28,
+      "original": "since",
+      "correction": "for",
+      "right": "The property has been empty for six months."
+    },
+    {
+      "id": "duration-05",
+      "family": "duration",
+      "wrong": "It has been running since 4 days.",
+      "offset": 20,
+      "original": "since",
+      "correction": "for",
+      "right": "It has been running for 4 days."
+    },
+    {
+      "id": "duration-06",
+      "family": "duration",
+      "wrong": "They have been repairing the cable since ten minutes.",
+      "offset": 35,
+      "original": "since",
+      "correction": "for",
+      "right": "They have been repairing the cable for ten minutes."
+    }
+  ],
+  "controls": [
+    "I look forward to work tomorrow.",
+    "We look forward to the visit.",
+    "We look forward to review of the proposal.",
+    "Thank you for help with the quotation.",
+    "Thanks for work on the kitchen.",
+    "Thank you for the report.",
+    "Please accept our apologies for the late arrival.",
+    "I apologise for any inconvenience.",
+    "I look forward to seeing you on Monday.",
+    "We look forward to speaking with the client.",
+    "We could have seen the site earlier.",
+    "They should have read the instructions.",
+    "You might have cut the cable.",
+    "The plumber may have set the timer.",
+    "She must have already seen the report.",
+    "The joiner is able to saw timber accurately.",
+    "We are able to fell trees safely.",
+    "I will be able to work next week.",
+    "The team was able to check the measurement.",
+    "We are unable to confirm the delivery.",
+    "Please check the weather forecast.",
+    "We need to decide whether to proceed.",
+    "The weather could change at any time.",
+    "We will check weather conditions on site.",
+    "The weather or the traffic may delay us.",
+    "The loose cable needs securing.",
+    "The loose track of the excavator must be replaced.",
+    "We will lose track of the receipts without a register.",
+    "There is loose access to the shared files.",
+    "Everyone attended except the surveyor.",
+    "Please accept our apologies.",
+    "I have been waiting since Monday.",
+    "We have been working here since 2024.",
+    "I have been waiting since three hours ago.",
+    "We have been here for two years.",
+    "The property has been empty since six months before the sale.",
+    "She has been away since the start of the project.",
+    "The price is £1,250.00 including VAT.",
+    "Invoice KW-2027-01 is due on 31 January.",
+    "Please e-mail office@example.com to confirm.",
+    "Prowire Ltd completed the work.",
+    "The kitchen is 2.4 m by 3.2 m.",
+    "The job will cost £650, excluding materials.",
+    "The customer asked whether the total included VAT.",
+    "The contractor has been on site for five hours."
+  ],
+  "protected": [
+    "`I look forward to hear from you.`",
+    "`We could have went earlier.`",
+    "https://example.com/except-my-apologies",
+    "`Please confirm weather or not you can attend.`",
+    "I look forward to\nhear from you.",
+    "We could have\nwent earlier.",
+    "Could you check\nweather you can attend?",
+    "Do not loose\ntrack of the receipts.",
+    "I have been waiting since\nthree hours."
+  ]
+}
