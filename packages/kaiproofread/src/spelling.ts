@@ -291,6 +291,21 @@ export function nearWords(word: string, byLength: Map<number, string[]>, isWord:
     for (const c of first) consider(c);
     for (const c of second) if (c[0] !== w[0]) consider(c);
   }
+  // The fast first/second-letter filter misses an initial swap or a dropped/
+  // extra initial character. Recover only exact one-edit shapes from the same
+  // common-word index, not an expensive wider search or new acceptance rule.
+  if (maxEdits >= 1 && word === w && /^[a-z]+$/.test(w)) {
+    const add = (candidate: string) => {
+      if (!out.includes(candidate) && isWord(candidate)) out.push(candidate);
+    };
+    const swapped = w[1] + w[0] + w.slice(2);
+    if (swapped !== w && index.get(`${w.length}:0:${w[1]}`)?.includes(swapped)) add(swapped);
+    const shorter = w.slice(1);
+    if (index.get(`${shorter.length}:0:${shorter[0]}`)?.includes(shorter)) add(shorter);
+    for (const candidate of index.get(`${w.length + 1}:1:${w[0]}`) ?? []) {
+      if (candidate.slice(1) === w) add(candidate);
+    }
+  }
   return rankSuggestions(w, out).slice(0, max);
 }
 
@@ -327,6 +342,31 @@ export function missingSpace(word: string): string[] {
   const out: string[] = [];
   for (let i = 1; i < w.length; i += 1) { const pair = `${w.slice(0, i)} ${w.slice(i)}`; if (RUN_TOGETHER.has(pair)) out.push(pair); }
   return out;
+}
+
+/** A missed space outside the original curated list. Only an already-rejected
+ * lowercase token whose two parts are accepted by the selected dictionary can
+ * qualify. Strong, unique local corpus evidence is needed; nothing is inserted
+ * automatically. Existing exact contractions and curated splits stay first.
+ */
+function recoverCorpusSplit(word: string, suggestions: string[], dictionary: SpellDictionary): string[] {
+  if (!/^[a-z]{5,32}$/.test(word) || suggestions.some(s => {
+    const lower = s.toLowerCase();
+    return (CONTRACTION.test(lower) && lower.replace(/['’]/g, '') === word) ||
+      (RUN_TOGETHER.has(lower) && lower.replace(/ /g, '') === word);
+  })) return suggestions;
+  const choices: { phrase: string; evidence: number }[] = [];
+  for (let i = 2; i <= word.length - 2; i++) {
+    const left = word.slice(0, i), right = word.slice(i);
+    const evidence = bigramEvidence(left, right);
+    // At least 31x the minimum retained frequency tier; don't ask the dictionary
+    // about hundreds of arbitrary boundaries.
+    if (evidence >= 15 && dictionary.correct(left) && dictionary.correct(right)) choices.push({ phrase: left + ' ' + right, evidence });
+  }
+  choices.sort((a, b) => b.evidence - a.evidence);
+  if (!choices.length || (choices.length > 1 && choices[0].evidence - choices[1].evidence < 10)) return suggestions;
+  const phrase = choices[0].phrase;
+  return [phrase, ...suggestions.filter(s => s !== phrase)];
 }
 
 /** Keep the case of the word being corrected: "Recieve" → "Receive", "RECIEVE" → "RECEIVE". */
@@ -498,7 +538,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     if (raw === undefined) {
       const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)))
         || hyphenatedWordKnown(prose, at, word.length, dictionary);
-      raw = ok ? null : rankSuggestions(plain, suggest(plain), options.rank);
+      raw = ok ? null : recoverCorpusSplit(plain, rankSuggestions(plain, suggest(plain), options.rank), dictionary);
       cache.set(plain, raw);
     }
     if (!raw) continue;

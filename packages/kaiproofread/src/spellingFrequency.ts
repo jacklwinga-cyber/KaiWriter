@@ -31,3 +31,43 @@ export function bigramEvidence(left: string, right: string): number {
   const tier = pairs.get(left + ' ' + right);
   return tier === undefined ? 0 : Math.max(0, tier - BIGRAM_MIN_TIER);
 }
+
+
+/** A bounded suffix for explicit predictions; never cross a line or punctuation.
+ * Only the last word drives the corpus fallback (not a neural language model).
+ */
+export function predictionAnchor(previous: string): string | null {
+  if (previous.length > 120 || /[\r\n]/.test(previous)) return null;
+  const value = previous.trim().toLowerCase().replaceAll('’', "'");
+  if (!/^[a-z]+(?:['-][a-z]+)*(?: [a-z]+(?:['-][a-z]+)*){0,3}$/.test(value)) return null;
+  const last = value.split(' ').at(-1)!;
+  return /^[a-z]{1,32}$/.test(last) ? last : null;
+}
+
+let followers: Map<string, { word: string; tier: number }[]> | undefined;
+/** Sparse, static index of only the existing strongest bigrams. No user data is
+ * retained; candidates still require independent locale acceptance by the catalog.
+ * Fixed threshold: at least ten times the minimum retained count tier; a missing
+ * or weak pair is not evidence. Limit the search, even for high-frequency anchors.
+ */
+export function corpusFollowers(previous: string, prefix = ''): string[] {
+  const last = predictionAnchor(previous);
+  if (!last || (prefix && !/^[a-z]{1,32}$/.test(prefix))) return [];
+  if (!followers) {
+    followers = new Map();
+    pairs ??= parse(SPELLING_BIGRAM_TIERS, '|');
+    for (const [pair, tier] of pairs) {
+      if (tier - BIGRAM_MIN_TIER < 10) continue;
+      const [left, word] = pair.split(' ');
+      const list = followers.get(left) ?? [];
+      list.push({ word, tier });
+      followers.set(left, list);
+    }
+    for (const list of followers.values()) {
+      list.sort((a, b) => b.tier - a.tier || frequencyBoost(b.word) - frequencyBoost(a.word) ||
+        (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
+    }
+  }
+  return (followers.get(last) ?? []).filter(e => e.word.startsWith(prefix) && e.word !== prefix)
+    .slice(0, 20).map(e => e.word);
+}

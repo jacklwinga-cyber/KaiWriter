@@ -137,9 +137,9 @@ INTEL(R) XEON(R) PLATINUM 8573C (9 cores), Node v24.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 99 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 753 ms (33,051 words a second) |
-| Checking one 360-word passage | 65.9 ms |
+| Building the dictionary (once per worker) | 87 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 438 ms (56,826 words a second) |
+| Checking one 360-word passage | 17.4 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.
