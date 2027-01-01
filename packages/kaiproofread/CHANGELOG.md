@@ -3,6 +3,16 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.3 (1 January 2027): professional contextual grammar
+- Add review-only, bounded rules for gerunds after prepositional phrases, modal perfect
+  verb forms, ability infinitives, whether/ weather, lose access, accept apologies and
+  duration expressions using for/since. Preserve literal spans and ambiguous noun readings.
+- Pass the selected English dialect through SDK, web document worker and local API;
+  cancel becomes cancelling in British English, canceling in American English.
+- Add a frozen, project-authored 44-error professional writing challenge with 89 clean
+  sentences and 9 protected contexts, plus adversarial and local API integration tests.
+- No external service, model, new dependency, or expansion of automatic correction eligibility.
+
 ## 2.1.2 (29 December 2026): offline spelling ranking follow-up
 - Reorder close, already-generated spelling alternatives when a unique candidate fits an
   authored phrase context. Names, contractions, punctuation boundaries and automatic fixes

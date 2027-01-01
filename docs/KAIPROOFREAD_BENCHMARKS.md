@@ -1,6 +1,6 @@
 # KaiProofread benchmarks
 
-Measured with `npm run bench:proofread` on 2026-12-29, using KaiWriter's offline
+Measured with `npm run bench:proofread` on 2027-01-01, using KaiWriter's offline
 pipeline exactly as the Spelling & Grammar pane runs it (background worker, American English
 dictionary, all checks on, default settings). The data is described in
 `packages/kaiproofread/bench/data/README.md`. The normal test run fails if accuracy drops below
@@ -137,9 +137,9 @@ INTEL(R) XEON(R) PLATINUM 8573C (9 cores), Node v24.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 146 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 464 ms (53,705 words a second) |
-| Checking one 360-word passage | 16 ms |
+| Building the dictionary (once per worker) | 83 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 400 ms (62,247 words a second) |
+| Checking one 360-word passage | 17.8 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

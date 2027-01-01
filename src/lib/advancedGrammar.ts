@@ -32,7 +32,7 @@ export function advancedGrammarIssues(text:string,language='en-GB',ctx?:{prefs:A
  if(language.startsWith('en')){
   const wanted=(kind:WritingIssue['kind'])=>kind==='grammar'||kind==='spelling'?p.grammar:kind==='punctuation'?p.punctuation:p.clarity;
   const taken=issues.map(i=>[i.offset,i.offset+i.length] as const);
-  for(const f of englishGrammarFindings(text,{consistency:ctx?.consistency})){
+  for(const f of englishGrammarFindings(text,{consistency:ctx?.consistency,language})){
    if(issues.length>=150)break;
    if(!wanted(f.kind)||taken.some(([a,b])=>f.offset<b&&f.offset+f.length>a))continue;
    add(f.offset,f.original,f.suggestions,f.message,f.kind,f.rule);taken.push([f.offset,f.offset+f.length]);

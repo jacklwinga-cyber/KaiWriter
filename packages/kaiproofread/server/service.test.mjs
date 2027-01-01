@@ -245,6 +245,26 @@ test('contextual intelligence: review-only evidence, phrase completion, auth and
   assert.ok(caps.endpoints.includes('/v1/context/complete'));
 });
 
+test('professional contextual upgrades are local, dialect-aware and review-only', async () => {
+  now+=60_001;
+  const text = 'Please confirm weather you can attend. I look forward to hear from you. The quote is £1,250.';
+  const response = await post('/v1/context/analyse', { text, language:'en-GB' });
+  assert.equal(response.status,200);
+  const result = await response.json();
+  const findings = result.findings.filter(f => ['context-whether-clause','context-gerund-complement'].includes(f.rule));
+  assert.deepEqual(findings.map(f=>f.suggestions[0]), ['whether','hearing']);
+  assert.ok(findings.every(f=>f.reviewOnly && text.slice(f.offset,f.offset+f.length)===f.original));
+  for (const [language,replacement] of [['en-GB','cancelling'],['en-US','canceling']]) {
+    const res = await post('/v1/grammar',{text:'I apologise for cancel the appointment.',language});
+    assert.equal(res.status,200);
+    const body = await res.json();
+    assert.equal(body.findings.find(f=>f.rule==='context-gerund-object')?.suggestions[0],replacement);
+  }
+  const corrected = await (await post('/v1/correct',{text,language:'en-GB'})).json();
+  assert.equal(corrected.correctedText,text);
+  assert.ok(corrected.held>=2);
+});
+
 test('correct applies only sure fixes, leaves amounts and quotes, and says it ran locally', async () => {
   const text = 'We could of left earlier. She dont know the answer. The quote is £1,250 and he said “we could of won”.';
   const response = await post('/v1/correct', { text, language: 'en-GB' });

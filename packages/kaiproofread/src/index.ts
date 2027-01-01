@@ -99,7 +99,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     kind === 'grammar' ? on('grammar') : kind === 'spelling' ? on('spelling') : kind === 'punctuation' ? on('punctuation') : kind === 'tone' ? on('tone') : on('clarity');
 
   if (english) {
-    const grammar: GrammarFinding[] = englishGrammarFindings(text, { consistency: options.consistency });
+    const grammar: GrammarFinding[] = englishGrammarFindings(text, { consistency: options.consistency, language });
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {

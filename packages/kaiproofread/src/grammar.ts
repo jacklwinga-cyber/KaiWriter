@@ -597,7 +597,7 @@ export function documentConsistencyFindings(text: string): GrammarFinding[] {
 // ---------------------------------------------------------------- entry point
 
 /** All offline English grammar findings for `text`, in document order. */
-export function englishGrammarFindings(text: string, options: { consistency?: boolean } = {}): GrammarFinding[] {
+export function englishGrammarFindings(text: string, options: { consistency?: boolean; language?: string } = {}): GrammarFinding[] {
   let out: GrammarFinding[] = [];
   const masked = maskNonProse(text);
   const inProse = (f: GrammarFinding) => isProseRange(text, masked, f.offset, f.length);
@@ -616,7 +616,7 @@ export function englishGrammarFindings(text: string, options: { consistency?: bo
   // Contextual rules (3.0) next: they only add where nothing earlier has spoken.
   for (const f of contextGrammarFindings(text)) if (inProse(f) && !out.some((g) => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) out.push(f);
   // The 2.0 contextual rules last, in the plain Finding shape (their explanations stay in the standalone context API).
-  for (const f of contextualGrammarFindings(text)) if (!out.some(g => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) {
+  for (const f of contextualGrammarFindings(text, { language: options.language })) if (!out.some(g => f.offset < g.offset + g.length && f.offset + f.length > g.offset)) {
     out.push({rule:f.rule,kind:f.kind,offset:f.offset,length:f.length,original:f.original,suggestions:f.suggestions,message:f.message});
   }
   // Mistyped web and e-mail addresses are masked as non-prose above, so they are checked on their own.
