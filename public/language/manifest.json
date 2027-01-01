@@ -5,7 +5,7 @@
   "built": "2026-12-29",
   "components": {
     "kaiproofread": {
-      "version": "2.1.6",
+      "version": "2.1.7",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread",
       "rulesFormat": 1
     },
@@ -20,7 +20,7 @@
       "source": "jacklwinga-cyber/KaiKeys scripts/lexicon/build_language_pack.py"
     },
     "benchmarks": {
-      "version": "072e2e5362b3",
+      "version": "ca37a3925015",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread/bench"
     }
   },
@@ -29,15 +29,15 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 1313279,
-      "sha256": "23d98c7b71f8c1540c2c639cc2ba2b613ba14b3e422aeffb1a6d70d8aea51fcd",
+      "bytes": 1321582,
+      "sha256": "770ddf2c13f838eff3b6c172e4af043b4fd3d03e6f1feb10139079e5ae9d395e",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
       },
       "files": {
         "autocorrect.ts": "a4b4d6f1468acfb44cc988e6036cab49d93e885df168e5b4babce5ae382acabe",
-        "catalog.ts": "a6008e2918c2c2ac40465573b72780246ae92eda84f536a1eb4b46fd98fb92ce",
+        "catalog.ts": "3885def586b12e808a00e62dd6e9319ecf4f8045220510dce09293f8779fdb22",
         "chunks.ts": "ce47b8e0953e2f8d2f6706a902fde1dad78a809ec619a7035de899d89bd0313b",
         "clarityTone.ts": "642c86402e556a929c15021261dd08ccac2459685d70bc9454770d76c89d4387",
         "context.ts": "8be093e7ae6122c8291f64a388606a4318b221dcd82a5860ba4aa50267ad631d",
@@ -50,8 +50,9 @@
         "grammar.ts": "90117a7c21e01a6cc65d7acd5941b98b99149034722c5091e9e5c46c78f41043",
         "index.ts": "cbdc99bbaee1c5015f82a6a82f9baa4cc6dc2ceceafa744f1c364a4a63293f4e",
         "languageDetect.ts": "5fdca6951d9a60ebfa083a8d759178976368a8cdeb42ca3e0775e5bc533d45f1",
-        "lexicon.ts": "686c5f084613e32fe7afad4a49b867cb17be791dbdef6effe9fb2bb1025e6eef",
+        "lexicon.ts": "7ddb8e16893e521f764c228569ea0e559dc8f061134d1bae1d6156f91bdcc151",
         "literalSpans.ts": "e5bed2cea5287c1fe66ac2fff7796c7c7c69654b6e4057741218f9cb5e2888ba",
+        "phonetic.ts": "ddc8d6f28d9c354f6cc325d52469b0a6912326c891ce10aac4bf52cdf28dca3b",
         "professional.ts": "f2a27a8e2a51b3afd3ab12f54265c23025985ad88182cc3403e78b5aad7d8283",
         "professionalEvidence.ts": "6e918bb4a4824c7b8181e83e30ea91f142f04a975f4b7e13cb52b32254477c58",
         "professionalSeeds.ts": "fd7fe0d875ed3a895ab10689df79c87eee575cffa457993f10c0ac6849fe6cb5",
@@ -59,12 +60,12 @@
         "rulesData.ts": "e3dad51cb058e4b4cf06b16f0c9847b0aec7f1d1603cb32c6d035b6ab7078e4b",
         "semanticLexicon.ts": "9464135e89a7c5a7612055759c7094affd09985315a830fbe3319ffc7d7d79b9",
         "sentence.ts": "24218bf4aeaba3f45f7cffbe388c06aaf6c30f70aea3e314b04cfc22a3787987",
-        "spelling.ts": "d6cda2286d0e0d27696f5f87e50c2e4e296411ee3fb46fe4a8088d9f82db0355",
+        "spelling.ts": "fe8d7ad00f07a446078d83794e6b8344719df9c11ab65e70f4c6202b60928ad0",
         "spellingBigramData.ts": "ae021b5ab7e6b3ab9bd13a3a2a0300c45b3458bf8821ad906c11889e4ff7f3ed",
-        "spellingFrequency.ts": "13e27cc2dae24f45ceecc7c76e9f46b55578a24634a62a29eaeabdba2a0df7eb",
+        "spellingFrequency.ts": "d8af62aea25fc55a6e105e887c838a6139c935e7d303203ac6f7a5002656efe6",
         "spellingFrequencyData.ts": "10ca7569866fc5d2228c4a7070a45ba89ca7d915cff5a04ed3fb71203c7e23c4",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
-        "version.ts": "180e386017ae71719e7e776563da2b05681f3b08914d4bddf0c86b98e3cc9a23",
+        "version.ts": "2e0ee1168553b6f106892e3dad53c2e581e71c63df4ee3b8d57b3596c2902145",
         "vocabulary.ts": "c7a8920735123eb8f9b80c66280c41450bc472c4079b6f6d41b04bb6b4309191"
       }
     },
@@ -73,7 +74,7 @@
       "kind": "rules",
       "path": "/language/kaiproofread-rules.json",
       "bytes": 8568,
-      "sha256": "592c02f0320636941b3ced849c87667308d05aa9fc8cbc62182b9dc41d46f365"
+      "sha256": "b698298abc2531fbdc9c765e06b6f6b858abe9d4838e7a2772b2c5940a2b15e2"
     },
     {
       "id": "kailexicon-words-en",

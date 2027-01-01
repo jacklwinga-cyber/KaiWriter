@@ -39,7 +39,7 @@ function validateText(body) {
 }
 function validateCatalog(body, isPrediction) {
   const key = isPrediction ? 'prefix' : 'word';
-  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous', 'corpus', 'includeExact'] : [key];
+  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous', 'corpus', 'includeExact', 'frequencyRank'] : [key];
   if (!isObject(body) || Object.keys(body).some(k => !fields.includes(k)) ||
       typeof body[key] !== 'string' || !/^[A-Za-z]+(?:['’-][A-Za-z]+)*$/.test(body[key].trim()) ||
       body[key].trim().length > 40 || (isPrediction && body[key].trim().length < 2)) fail(400, 'invalid_catalog_request');
@@ -47,6 +47,7 @@ function validateCatalog(body, isPrediction) {
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400, 'invalid_limit');
   if (owns(body, 'includeExtended') && typeof body.includeExtended !== 'boolean') fail(400, 'invalid_include_extended');
   if (owns(body, 'corpus') && typeof body.corpus !== 'boolean') fail(400, 'invalid_corpus');
+  if (owns(body, 'frequencyRank') && typeof body.frequencyRank !== 'boolean') fail(400, 'invalid_frequency_rank');
   if (owns(body, 'includeExact') && typeof body.includeExact !== 'boolean') fail(400, 'invalid_include_exact');
   if (owns(body, 'previous') && !validPrevious(body.previous)) fail(400, 'invalid_context');
 }
@@ -216,8 +217,8 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         validateCatalog(body, prediction);
         meter(body[prediction ? 'prefix' : 'word'].length + (body.previous?.length ?? 0));
         if (prediction) {
-          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous, corpus:body.corpus, includeExact:body.includeExact });
-          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.corpus ? 'corpus-assisted-prefix' : body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
+          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous, corpus:body.corpus, includeExact:body.includeExact, frequencyRank:body.frequencyRank });
+          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.frequencyRank ? 'frequency-ranked-prefix' : body.corpus ? 'corpus-assisted-prefix' : body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
         }
         const entry = await catalog.lookup(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });

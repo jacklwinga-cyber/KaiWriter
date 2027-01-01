@@ -97,10 +97,11 @@ export function ThesaurusPlugin() {
   if (!open) return null;
   const canReplace = !!target && !/\s/.test(target.text) && editor.isEditable();
   const use = (word: string) => {
-    if (!target || !canReplace) return;
+    if (!target || !canReplace) return false;
     const next = replaceTarget(editor, target, word);
     if (next) { setTarget(next); setStatus(`Replaced with “${next.text}”. Ctrl+Z undoes it.`); }
     else setStatus('The word in the document has changed. Select it again and reopen the thesaurus.');
+    return !!next;
   };
   const wordButton = (word: string) => (
     <li key={word} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -150,6 +151,7 @@ export function ThesaurusPlugin() {
           </div>)}
           <p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Writing reference only; no automatic substitutions or technical guidance.</p>
         </section>}
+        {entry && entry.word.toLowerCase()!==searchedTerm.toLowerCase().trim() && <p style={{fontSize:11,color:'var(--text-secondary)'}}>Dictionary base form: {entry.word}. Review word endings and grammar before replacing an inflected word.</p>}
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>

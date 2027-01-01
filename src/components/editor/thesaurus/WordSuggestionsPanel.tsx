@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { suggestWords, type WordSuggestion } from '../../../lib/wordSuggestions';
+import { rememberCompletion } from '../../../lib/correctionMemory';
+import { addonWords } from '../../../lib/advancedWriting';
 import { loadWritingPreferences } from '../../../lib/writingPreferences';
 import type { CatalogLanguage } from '../../../../packages/kaiproofread/src/catalog';
 
 const normalized = (s: string) => s.trim().toLowerCase().replaceAll('’', "'");
 export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onReplace }: {
-  initialPrefix: string; language: CatalogLanguage; onLookup: (word: string) => void; onReplace?: (word: string) => void;
+  initialPrefix: string; language: CatalogLanguage; onLookup: (word: string) => void; onReplace?: (word: string) => boolean | void;
 }) {
   const uid = useId(), version = useRef(0);
   const [prefix, setPrefix] = useState(initialPrefix);
@@ -18,7 +20,7 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
     const id = ++version.current;
     setWords([]); setStatus('Finding words…');
     try {
-      const result = await suggestWords(prefix, previous, language, loadWritingPreferences().words);
+      const result = await suggestWords(prefix, previous, language, loadWritingPreferences().words, addonWords(language));
       if (id !== version.current) return;
       setWords(result.words);
       setStatus(result.dictionaryUnavailable
@@ -39,9 +41,9 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
     </form>
     <div role="status" aria-live="polite" style={{ fontSize: 11, marginTop: 5 }}>{status}</div>
     {!!words.length && <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0' }}>
-      {words.map(({ word, personal }) => <li key={word} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 0', flexWrap: 'wrap' }}>
-        <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{word}{personal && <small> · Your dictionary</small>}</span>
-        {canReplace && normalized(word) !== normalized(initialPrefix) && <button type="button" onClick={() => onReplace?.(word)} aria-label={'Use ' + word}>Use</button>}
+      {words.map(({ word, personal, source, learned }) => <li key={word} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 0', flexWrap: 'wrap' }}>
+        <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{word}{personal && <small> · Your dictionary</small>}{source==='pack' && <small> · Dictionary pack</small>}{learned && <small> · Remembered</small>}</span>
+        {canReplace && normalized(word) !== normalized(initialPrefix) && <button type="button" onClick={() => { if (onReplace?.(word) === true) rememberCompletion(word); }} aria-label={'Use ' + word}>Use</button>}
         <button type="button" aria-label={'Look up ' + word} onClick={() => onLookup(word)}>Look up</button>
       </li>)}
     </ul>}

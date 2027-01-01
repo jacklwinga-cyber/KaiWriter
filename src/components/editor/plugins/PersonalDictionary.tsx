@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { clearCorrectionMemory, forgetChoice, forgetKept, loadCorrectionMemory, setLearning } from '../../../lib/correctionMemory';
+import { clearCorrectionMemory, forgetChoice, forgetKept, forgetCompletion, loadCorrectionMemory, setLearning } from '../../../lib/correctionMemory';
 import { loadWritingPreferences, saveWritingPreferences, type WritingPreferences } from '../../../lib/writingPreferences';
 import { addWords, exportWordList, MAX_PERSONAL_WORDS, parseWordList, renameWord, searchWords } from '../../../lib/personalVocabulary';
 
@@ -77,12 +77,18 @@ export function PersonalDictionary({ preferences, onSaved }: { preferences: Writ
     </div>
     <fieldset style={{ border: '1px solid var(--border-color)', borderRadius: 6, margin: '10px 0 0', padding: '6px 8px' }}>
       <legend>What KaiWriter remembers</legend>
-      <label><input type="checkbox" checked={memory.learn} onChange={(e) => setLearning(e.target.checked)} /> Remember the corrections I choose</label>
-      <p style={{ margin: '4px 0' }}>When you pick a correction for a misspelling, it is offered first next time. Only the two words are kept, never your sentence, and only on this device.</p>
+      <label><input type="checkbox" checked={memory.learn} onChange={(e) => setLearning(e.target.checked)} /> Remember the corrections and word suggestions I choose</label>
+      <p style={{ margin: '4px 0' }}>When you pick a correction for a misspelling, it is offered first next time. Chosen word suggestions are also remembered. No sentences or typed context are stored, and learning stays on this device.</p>
       {memory.choices.length > 0 && <ul aria-label="Remembered corrections" style={{ listStyle: 'none', padding: 0, margin: '4px 0', maxHeight: 160, overflowY: 'auto' }}>
         {memory.choices.map((c) => <li key={`${c.typo}>${c.word}`} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <span style={{ flex: 1 }}>{c.typo} → {c.word}{c.times > 1 ? ` (${c.times} times)` : ''}</span>
           <button type="button" aria-label={`Forget ${c.typo} to ${c.word}`} onClick={() => forgetChoice(c.typo, c.word)}>Forget</button>
+        </li>)}
+      </ul>}
+      {!!memory.completions?.length && <ul aria-label="Remembered word suggestions" style={{listStyle:'none',padding:0,margin:'4px 0',maxHeight:160,overflowY:'auto'}}>
+        {memory.completions.map(c=><li key={c.word} style={{display:'flex',gap:4,alignItems:'center'}}>
+          <span style={{flex:1}}>{c.word}{c.times>1?` (${c.times} times)`:''}</span>
+          <button type="button" aria-label={`Forget word ${c.word}`} onClick={()=>forgetCompletion(c.word)}>Forget</button>
         </li>)}
       </ul>}
       {keptWords.length > 0 && <>
@@ -95,7 +101,7 @@ export function PersonalDictionary({ preferences, onSaved }: { preferences: Writ
           </li>)}
         </ul>
       </>}
-      {(memory.choices.length > 0 || Object.keys(memory.kept).length > 0) && <button type="button" onClick={() => { clearCorrectionMemory(); setMessage('KaiWriter has forgotten the corrections you chose and the words you kept. Your dictionary is unchanged.'); }}>Forget all of this</button>}
+      {(memory.choices.length > 0 || !!memory.completions?.length || Object.keys(memory.kept).length > 0) && <button type="button" onClick={() => { clearCorrectionMemory(); setMessage('KaiWriter has forgotten the corrections, word suggestions and words you kept. Your dictionary is unchanged.'); }}>Forget all of this</button>}
     </fieldset>
     {message && <p role="status">{message}</p>}
   </details>;

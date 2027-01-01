@@ -59,7 +59,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.6');
+  assert.equal(result.engine, 'kaiproofread@2.1.7');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -320,7 +320,7 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const full = await post('/v1/proofread', { text, language: 'en-GB' });
   assert.equal(full.status, 200);
   const result = await full.json();
-  assert.equal(result.engine, 'kaiproofread@2.1.6');
+  assert.equal(result.engine, 'kaiproofread@2.1.7');
   for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
     const hit = result.findings.find(f=>f.original===original);
     assert.equal(hit?.offset, text.indexOf(original));
@@ -332,4 +332,19 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const protectedText = 'https://example.com/areinthe `Inthe`';
   const protectedResult = await (await post('/v1/proofread', { text:protectedText, language:'en-GB' })).json();
   assert.ok(!protectedResult.findings.some(f=>f.original==='areinthe'||f.original==='Inthe'));
+});
+
+test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API without auto-edits', async () => {
+  const text='the elektrishun checked the wiring';
+  const response=await post('/v1/proofread',{text,language:'en-GB'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.engine,'kaiproofread@2.1.7');
+  assert.equal(result.findings.find(f=>f.original==='elektrishun')?.suggestions[0],'electrician');
+  const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
+  assert.equal(preview.previewText,text);
+  const prediction=await (await post('/v1/predict',{prefix:'colo',language:'en-GB',frequencyRank:true,corpus:true})).json();
+  assert.equal(prediction.mode,'frequency-ranked-prefix');
+  assert.deepEqual(prediction.suggestions.map(s=>s.word),['colour']);
+  assert.equal((await post('/v1/predict',{prefix:'colo',frequencyRank:'true'})).status,400);
 });

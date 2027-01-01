@@ -20,8 +20,8 @@ const load = (file: string): string[] => (JSON.parse(readFileSync('packages/kaip
 it('measures actual locale-accepted next-word and prefix predictions on unchanged news and web corpora', async () => {
   const report = [];
   for (const file of ['pud.json', 'ewt.json']) {
-    const curated = counts(), corpus = counts(), basePrefix = counts(), corpusPrefix = counts();
-    const caches = Array.from({ length: 4 }, () => new Map<string, string[]>());
+    const curated = counts(), corpus = counts(), basePrefix = counts(), corpusPrefix = counts(), frequencyPrefix = counts();
+    const caches = Array.from({ length: 5 }, () => new Map<string, string[]>());
     const cached = async (cache: Map<string, string[]>, key: string, fn: () => Promise<{word:string}[]>) => {
       if (!cache.has(key)) cache.set(key, (await fn()).map(x => x.word));
       return cache.get(key)!;
@@ -40,9 +40,15 @@ it('measures actual locale-accepted next-word and prefix predictions on unchange
         const prefix = actual.slice(0, 2), key = previous + ' ' + prefix;
         score(basePrefix, await cached(caches[2], key, () => catalog.complete(prefix, { ...opts, previous })), actual);
         score(corpusPrefix, await cached(caches[3], key, () => catalog.complete(prefix, { ...opts, previous, corpus: true })), actual);
+        score(frequencyPrefix, await cached(caches[4], key, () => catalog.complete(prefix, { ...opts, previous, corpus: true, frequencyRank: true })), actual);
       }
     }
-    report.push({ file, curated, corpus, basePrefix, corpusPrefix });
+    report.push({ file, curated, corpus, basePrefix, corpusPrefix, frequencyPrefix });
+    expect(frequencyPrefix.top1).toBeGreaterThanOrEqual(corpusPrefix.top1);
+    expect(frequencyPrefix.top3).toBeGreaterThanOrEqual(corpusPrefix.top3);
+    const freqMin = file === 'pud.json' ? [4016,5516] : [4936,6870];
+    expect(frequencyPrefix.top1).toBeGreaterThanOrEqual(freqMin[0]);
+    expect(frequencyPrefix.top3).toBeGreaterThanOrEqual(freqMin[1]);
     expect(corpus.top1).toBeGreaterThan(curated.top1);
     expect(corpus.top3).toBeGreaterThan(curated.top3);
     expect(corpusPrefix.top1).toBeGreaterThanOrEqual(basePrefix.top1);

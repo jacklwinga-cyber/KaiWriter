@@ -15,12 +15,25 @@ function parse(text: string, separator: string): Map<string, number> {
   return result;
 }
 
+/** Local licensed unigram tiers. No absence-based rejection or acceptance. */
+export function wordFrequencyTier(word: string): number | undefined {
+  if (!/^[a-z]{2,32}$/.test(word)) return undefined;
+  words ??= parse(SPELLING_FREQUENCY_TIERS, ' ');
+  return words.get(word);
+}
+
+/** Iterate the existing data for a bounded, locally derived candidate index.
+ * This does not expose or retain any typed text. */
+export function frequencyVocabulary(): IterableIterator<[string, number]> {
+  words ??= parse(SPELLING_FREQUENCY_TIERS, ' ');
+  return words.entries();
+}
+
 /** A bounded preference for common words. Missing entries are unknown, not bad words.
  * Only dictionary-produced candidates use this signal; it cannot accept new vocabulary. */
 export function frequencyBoost(word: string): number {
   if (!/^[a-z]{2,32}$/.test(word)) return 0;
-  words ??= parse(SPELLING_FREQUENCY_TIERS, ' ');
-  const tier = words.get(word);
+  const tier = wordFrequencyTier(word);
   return tier === undefined ? 0 : Math.max(0, Math.min(0.60, (tier - 55) * 0.025));
 }
 

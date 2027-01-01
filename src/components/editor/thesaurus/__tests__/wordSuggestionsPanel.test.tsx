@@ -55,3 +55,19 @@ describe('local word suggestions in the thesaurus', () => {
     await expect(suggestWords('prov', 'https://example.com', 'en-GB', [])).rejects.toThrow();
   });
 });
+
+it('learns only successful explicit Use actions and reoffers the selected singular', async()=>{
+  const {loadCorrectionMemory}=await import('../../../../lib/correctionMemory');
+  const onReplace=vi.fn(()=>true);
+  render(<WordSuggestionsPanel initialPrefix="sweeten" language="en-GB" onLookup={vi.fn()} onReplace={onReplace}/>);
+  fireEvent.click(screen.getByText('Find suggestions'));
+  const use=await screen.findByRole('button',{name:'Use sweetener'});
+  expect(loadCorrectionMemory().completions).toBeUndefined();
+  fireEvent.click(use);
+  expect(onReplace).toHaveBeenCalledWith('sweetener');
+  expect(loadCorrectionMemory().completions?.[0].word).toBe('sweetener');
+  const found=await suggestWords('swee','','en-GB',[]);
+  expect(found.words[0]).toEqual({word:'sweetener',personal:false,learned:true});
+  const pack=await suggestWords('profe','','en-GB',[],['ProfessionalTerm']);
+  expect(pack.words[0]).toEqual({word:'ProfessionalTerm',personal:false,source:'pack'});
+});
