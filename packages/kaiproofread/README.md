@@ -217,3 +217,24 @@ All corrections are review-only. The existing spelling-only typo preview never
 applies these grammatical changes. The local thesaurus now suppresses a preferred
 sense when evidence is repeated, shared, insufficient or explicitly contrasted.
 Phrase suggestions are authored patterns, not neural or learned predictions.
+
+
+### 2.1.5: explicit offline word prediction
+
+The existing /v1/predict and /v1/next contracts remain curated by default.
+Clients may opt in to the corpus signal:
+
+```ts
+await catalog.complete('sweetener', { language: 'en-GB', includeExact: true });
+await catalog.complete('swe', { language: 'en-GB', previous: 'a', corpus: true });
+await catalog.next('according', { language: 'en-GB', corpus: true, limit: 3 });
+```
+
+Use the same optional boolean fields on authenticated /v1/predict (corpus and
+includeExact) and /v1/next (corpus). Corpus suggestions use existing Google Books
+frequency tiers, not a language model or a probability. Missing evidence is an
+abstention; every suggestion must be accepted by the selected dictionary. The
+unchanged default never includes the exact prefix. Suggestions are review-only.
+KaiWriter exposes the opt-in path in Review ▸ Thesaurus ▸ Word suggestions.
+The UI uses local dictionary files and explicitly approved personal words;
+the static files must be saved before a completely offline first use.

@@ -3,6 +3,7 @@
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
 import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
+import { bigramEvidence, corpusFollowers, predictionAnchor } from './spellingFrequency.js';
 
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
@@ -24,6 +25,10 @@ export interface CompletionOptions {
   includeExtended?: boolean;
   /** Optional preceding one or two words: use conservative curated context ranking. */
   previous?: string;
+  /** Explicit opt-in to the existing local corpus evidence, never a remote provider. */
+  corpus?: boolean;
+  /** Return the exact dictionary-backed word first when the prefix is already complete. */
+  includeExact?: boolean;
 }
 type Row = { word: string; rank: number; flags: number };
 const valid = /^[a-z]+(?:['-][a-z]+)*$/;
@@ -99,23 +104,38 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     // Binary search to the prefix range, then rank only that range.
     for (let i = lowerBound(rows, w); i < rows.length && rows[i].word.startsWith(w); i++) {
       const row = rows[i];
-      if (row.word === w) continue;
+      if (row.word === w && (!options.includeExact || !(row.flags & own))) continue;
       if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
     }
-    const context = new Map(contextFollowers(options.previous ?? '').map((word, i) => [word, i]));
+    const previous = options.previous ?? '';
+    const context = new Map((options.corpus && /[\r\n]/.test(previous) ? [] : contextFollowers(previous)).map((word, i) => [word, i]));
+    const anchor = options.corpus ? predictionAnchor(options.previous ?? '') : null;
+    const evidence = (r: Row) => {
+      if (!anchor || !(r.flags & own)) return 0;
+      const count = bigramEvidence(anchor, r.word);
+      return count >= 10 ? count : 0;
+    };
     // Only dictionary-backed candidates can receive the curated context boost.
     const ordinal = (r: Row) => (r.flags & own) ? (context.get(r.word) ?? 1_000) : 1_000;
-    results.sort((a, b) => ordinal(a) - ordinal(b) || a.rank - b.rank || a.word.length - b.word.length || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
-    return results.slice(0, limit).map(entry);
+    // Score once per prefix match instead of repeatedly looking up a pair during sort.
+    return results.map(row => ({ row, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row) }))
+      .sort((a, b) => a.exact - b.exact || a.curated - b.curated || b.evidence - a.evidence ||
+        a.row.rank - b.row.rank || a.row.word.length - b.row.word.length ||
+        (a.row.word < b.row.word ? -1 : a.row.word > b.row.word ? 1 : 0))
+      .slice(0, limit).map(({ row }) => entry(row));
   }
   /** Small, curated next-word suggestions; no evidence means an empty result. */
-  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit'> = {}): Promise<CatalogEntry[]> {
+  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit' | 'corpus'> = {}): Promise<CatalogEntry[]> {
     const language = options.language ?? 'en-GB';
     if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
     const limit = options.limit ?? 5;
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
     const found: CatalogEntry[] = [];
-    for (const word of contextFollowers(previous)) {
+    if (options.corpus && /[\r\n]/.test(previous)) return [];
+    const curated = contextFollowers(previous);
+    // Preserve the proven curated list; fall back only when no curated evidence exists.
+    const candidates = curated.length || !options.corpus ? curated : corpusFollowers(previous);
+    for (const word of candidates) {
       if (found.length >= limit) break;
       const candidate = await lookup(word);
       if (candidate?.dictionaryLanguages.includes(language)) found.push(candidate);

@@ -39,22 +39,25 @@ function validateText(body) {
 }
 function validateCatalog(body, isPrediction) {
   const key = isPrediction ? 'prefix' : 'word';
-  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous'] : [key];
+  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous', 'corpus', 'includeExact'] : [key];
   if (!isObject(body) || Object.keys(body).some(k => !fields.includes(k)) ||
       typeof body[key] !== 'string' || !/^[A-Za-z]+(?:['’-][A-Za-z]+)*$/.test(body[key].trim()) ||
       body[key].trim().length > 40 || (isPrediction && body[key].trim().length < 2)) fail(400, 'invalid_catalog_request');
   if (owns(body, 'language') && !['en-GB', 'en-US'].includes(body.language)) fail(400, 'invalid_language');
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400, 'invalid_limit');
   if (owns(body, 'includeExtended') && typeof body.includeExtended !== 'boolean') fail(400, 'invalid_include_extended');
+  if (owns(body, 'corpus') && typeof body.corpus !== 'boolean') fail(400, 'invalid_corpus');
+  if (owns(body, 'includeExact') && typeof body.includeExact !== 'boolean') fail(400, 'invalid_include_exact');
   if (owns(body, 'previous') && !validPrevious(body.previous)) fail(400, 'invalid_context');
 }
 const validPrevious = value => typeof value === 'string' && value.trim().length <= 80 &&
   /^[A-Za-z]+(?:['’-][A-Za-z]+)*(?: [A-Za-z]+(?:['’-][A-Za-z]+)*)?$/.test(value.trim());
 function validateNext(body) {
-  if (!isObject(body) || Object.keys(body).some(k=>!['previous','language','limit'].includes(k)) ||
+  if (!isObject(body) || Object.keys(body).some(k=>!['previous','language','limit','corpus'].includes(k)) ||
       !validPrevious(body.previous)) fail(400, 'invalid_context');
   if (owns(body, 'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400,'invalid_limit');
+  if (owns(body, 'corpus') && typeof body.corpus !== 'boolean') fail(400, 'invalid_corpus');
 }
 function validateWord(body) {
   if (!isObject(body) || Object.keys(body).some(k => k !== 'word') || typeof body.word !== 'string' ||
@@ -206,15 +209,15 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (path === '/v1/next') {
           validateNext(body);
           meter(body.previous.length);
-          const suggestions = await catalog.next(body.previous, {language:body.language,limit:body.limit});
-          return respond(res, 200, {engine:'kaiproofread@'+ENGINE_VERSION,mode:'curated-next-word',suggestions});
+          const suggestions = await catalog.next(body.previous, {language:body.language,limit:body.limit,corpus:body.corpus});
+          return respond(res, 200, {engine:'kaiproofread@'+ENGINE_VERSION,mode:body.corpus ? 'corpus-assisted-next-word' : 'curated-next-word',suggestions});
         }
         const prediction = path === '/v1/predict';
         validateCatalog(body, prediction);
         meter(body[prediction ? 'prefix' : 'word'].length + (body.previous?.length ?? 0));
         if (prediction) {
-          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous });
-          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
+          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous, corpus:body.corpus, includeExact:body.includeExact });
+          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.corpus ? 'corpus-assisted-prefix' : body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
         }
         const entry = await catalog.lookup(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });

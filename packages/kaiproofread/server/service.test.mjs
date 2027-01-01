@@ -16,7 +16,7 @@ const thesaurus = createThesaurus(async () => ({
   sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
   happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
 }));
-const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : letter === 'k' ? 'know\t35\t24\n' : '');
+const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : letter === 'k' ? 'know\t35\t24\n' : letter === 't' ? 'to\t35\t24\n' : '');
 const glossary = {format:'kailexicon-glossary',schema:1,id:'my-notes',title:'Trade notes',author:'Example author',rights:'original',rightsNote:'I wrote these entries.',entries:[{term:'project handover',definition:'Our final document delivery.'}]};
 let now = 0;
 let server, base;
@@ -59,7 +59,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.4');
+  assert.equal(result.engine, 'kaiproofread@2.1.5');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -300,4 +300,17 @@ test('language names clear text and abstains on short or mixed text', async () =
   const caps = await (await get('/v1/capabilities')).json();
   assert.equal(caps.executionMode, 'local-service');
   assert.ok(caps.endpoints.includes('/v1/correct') && caps.endpoints.includes('/v1/language'));
+});
+
+test('opt-in corpus prediction and completed words retain validation and default contracts', async () => {
+  const old = await (await post('/v1/next', {previous:'according'})).json();
+  assert.deepEqual(old.suggestions, []);
+  const result = await (await post('/v1/next', {previous:'according',corpus:true})).json();
+  assert.equal(result.mode, 'corpus-assisted-next-word');
+  assert.equal(result.suggestions[0].word, 'to');
+  const completed = await (await post('/v1/predict', {prefix:'colour',includeExact:true})).json();
+  assert.equal(completed.suggestions[0].word, 'colour');
+  assert.equal((await post('/v1/predict', {prefix:'colour',includeExact:'true'})).status, 400);
+  assert.equal((await post('/v1/next', {previous:'according',corpus:1})).status, 400);
+  assert.equal((await post('/v1/next', {previous:'according',corpus:true},'bad')).status, 401);
 });

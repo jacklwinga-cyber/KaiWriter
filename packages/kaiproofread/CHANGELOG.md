@@ -3,6 +3,17 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.5 (1 January 2027): local prediction and spelling recovery
+- Add opt-in dictionary-backed corpus next-word and prefix ranking using existing
+  frequency data. Preserve default curated API behaviour and exact completed
+  words when requested, including singular forms.
+- Recover exact initial-letter slips and strongly supported missing spaces in
+  rejected words. No widening of automatic correction eligibility.
+- Add Review ▸ Thesaurus ▸ Word suggestions, including explicit personal
+  vocabulary. Review-only, active UK/US locale, no external API or new dependency.
+- Benchmark actual dictionary-filtered next-word and two-letter prefix results.
+  Automatic suggestions while typing remain disabled pending device/quality review.
+
 ## 2.1.4 (1 January 2027): independent local spelling ranking
 - Add pinned, compact unigram and bigram frequency evidence (40,000 words, 50,000 pairs) to rank existing dictionary candidates. No external service or automatic-fix expansion.
 - Use adjacent words on both sides with bounded edit distance and strong, unique phrase support; preserve contractions, known missing spaces, names and literal boundaries.

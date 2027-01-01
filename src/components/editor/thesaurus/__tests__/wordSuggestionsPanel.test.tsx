@@ -1,0 +1,57 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { WordSuggestionsPanel } from '../WordSuggestionsPanel';
+import { saveWritingPreferences } from '../../../../lib/writingPreferences';
+import { suggestWords } from '../../../../lib/wordSuggestions';
+
+const mockFetch = vi.fn(async (url: string) => {
+  if (url === '/lexicon/catalog/s.tsv') return new Response('sweeten\t40\t24\nsweetener\t40\t24\nsweeteners\t40\t24\n');
+  if (url === '/lexicon/catalog/c.tsv') return new Response('color\t35\t16\ncolour\t35\t8\n');
+  if (url === '/lexicon/catalog/t.tsv') return new Response('to\t35\t24\n');
+  return new Response('', { status: 503 });
+});
+beforeEach(() => { vi.stubGlobal('fetch', mockFetch); saveWritingPreferences({ autoCorrect: true, words: ['SweetenerPlus'] }); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); mockFetch.mockClear(); });
+
+describe('local word suggestions in the thesaurus', () => {
+  it('keeps the fully typed singular and approved personal words, and does not replace automatically', async () => {
+    const onLookup = vi.fn(), onReplace = vi.fn();
+    render(<WordSuggestionsPanel initialPrefix="sweetener" language="en-GB" onLookup={onLookup} onReplace={onReplace} />);
+    fireEvent.click(screen.getByText('Word suggestions'));
+    fireEvent.click(screen.getByText('Find suggestions'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Look up sweetener' })).toBeTruthy());
+    const buttons = screen.getAllByRole('button', { name: /^Look up / });
+    expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Look up sweetener', 'Look up SweetenerPlus', 'Look up sweeteners']);
+    expect(onReplace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use SweetenerPlus' }));
+    expect(onReplace).toHaveBeenCalledWith('SweetenerPlus');
+    fireEvent.change(screen.getByLabelText('Word beginning'), { target: { value: 'sweeten' } });
+    expect(screen.queryByRole('button', { name: 'Use SweetenerPlus' })).toBeNull();
+    expect(mockFetch.mock.calls.map(call => call[0])).toEqual(['/lexicon/catalog/s.tsv']);
+  });
+  it('offers next words as reference only when there is no prefix to replace', async () => {
+    const onLookup = vi.fn(), onReplace = vi.fn();
+    render(<WordSuggestionsPanel initialPrefix="" language="en-GB" onLookup={onLookup} onReplace={onReplace} />);
+    fireEvent.click(screen.getByText('Word suggestions'));
+    fireEvent.change(screen.getByLabelText('Previous word(s)'), { target: { value: 'according' } });
+    fireEvent.click(screen.getByText('Find suggestions'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Look up to' })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Use to' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Look up to' }));
+    expect(onLookup).toHaveBeenCalledWith('to');
+    expect(onReplace).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls.every(call => /^\/lexicon\/catalog\/[a-z]\.tsv$/.test(call[0]))).toBe(true);
+  });
+  it('respects the active UK/US language and exact-word option', async () => {
+    const gb = await suggestWords('colo', '', 'en-GB', []);
+    const us = await suggestWords('colo', '', 'en-US', []);
+    expect(gb.words.map(w => w.word)).toEqual(['colour']);
+    expect(us.words.map(w => w.word)).toEqual(['color']);
+  });
+  it('shows personal words when the dictionary is unavailable, without linking document text to a request', async () => {
+    const result = await suggestWords('prov', '', 'en-GB', ['ProvenName']);
+    expect(result).toEqual({ words: [{ word: 'ProvenName', personal: true }], dictionaryUnavailable: true });
+    expect(mockFetch.mock.calls.map(call => call[0])).toEqual(['/lexicon/catalog/p.tsv']);
+    await expect(suggestWords('prov', 'https://example.com', 'en-GB', [])).rejects.toThrow();
+  });
+});
