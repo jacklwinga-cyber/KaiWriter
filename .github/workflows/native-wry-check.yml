@@ -1,0 +1,32 @@
+name: Native Wry recovery check
+
+on:
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'scripts/prepare-native-wry*'
+      - 'package.json'
+      - '.github/workflows/native-wry-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-development:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run test:native-wry
+      - run: node scripts/prepare-native-wry.mjs --allow-upstream
+      - run: cargo check --no-default-features --locked --manifest-path src-tauri/Cargo.toml
+      - name: Refuse packaging fallback
+        run: |
+          if node scripts/prepare-native-wry.mjs --release; then
+            echo 'Unverified fallback must not be packaged'
+            exit 1
+          fi
