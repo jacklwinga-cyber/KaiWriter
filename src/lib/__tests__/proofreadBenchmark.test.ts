@@ -145,6 +145,7 @@ describe('KaiProofread benchmarks', () => {
       wordsPerSecond: Math.round(words(doc) / (docMs / 1000)), paragraphMs: +paraMs.toFixed(1) };
 
     const result = { clean, typos, grammar, held, coverage, meaning, speed };
+    if (process.env.KAI_BENCH_REPORT) writeFileSync(process.env.KAI_BENCH_REPORT, JSON.stringify(result, null, 2) + "\n");
     if (WRITE) {
       writeFileSync(BASELINE, JSON.stringify({ clean, typos, grammar: { ...grammar, missedCategories: undefined, perCategory: undefined }, heldout: { ...held, missedCategories: undefined, perCategory: undefined }, coverage: { ...coverage, missedCategories: undefined, perCategory: undefined }, meaning: { ...meaning, examples: undefined } }, null, 2) + '\n');
       writeFileSync('docs/KAIPROOFREAD_BENCHMARKS.md', report(result, byKind, topFalse, falseWords));

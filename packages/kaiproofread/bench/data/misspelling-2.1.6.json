@@ -1,0 +1,246 @@
+{
+  "cases": [
+    {
+      "text": "We received the materials form the supplier.",
+      "original": "form",
+      "correction": "from",
+      "group": "contextual"
+    },
+    {
+      "text": "The team collected the keys form the office.",
+      "original": "form",
+      "correction": "from",
+      "group": "contextual"
+    },
+    {
+      "text": "Please submit the from by Friday.",
+      "original": "from",
+      "correction": "form",
+      "group": "contextual"
+    },
+    {
+      "text": "Please sign the from before leaving.",
+      "original": "from",
+      "correction": "form",
+      "group": "contextual"
+    },
+    {
+      "text": "I am quiet sure the work is complete.",
+      "original": "quiet",
+      "correction": "quite",
+      "group": "contextual"
+    },
+    {
+      "text": "We were quiet confident about the result.",
+      "original": "quiet",
+      "correction": "quite",
+      "group": "contextual"
+    },
+    {
+      "text": "The client requested a quite room.",
+      "original": "quite",
+      "correction": "quiet",
+      "group": "contextual"
+    },
+    {
+      "text": "There is a lose connection near the socket.",
+      "original": "lose",
+      "correction": "loose",
+      "group": "contextual"
+    },
+    {
+      "text": "Please tighten the lose screw on the hinge.",
+      "original": "lose",
+      "correction": "loose",
+      "group": "contextual"
+    },
+    {
+      "text": "We arranged household waist collection.",
+      "original": "waist",
+      "correction": "waste",
+      "group": "contextual"
+    },
+    {
+      "text": "Please measure your waste circumference.",
+      "original": "waste",
+      "correction": "waist",
+      "group": "contextual"
+    },
+    {
+      "text": "The manager ordered office stationary supplies.",
+      "original": "stationary",
+      "correction": "stationery",
+      "group": "contextual"
+    },
+    {
+      "text": "The vehicle remained stationery during the inspection.",
+      "original": "stationery",
+      "correction": "stationary",
+      "group": "contextual"
+    },
+    {
+      "text": "The mechanic checked the break pads yesterday.",
+      "original": "break",
+      "correction": "brake",
+      "group": "contextual"
+    },
+    {
+      "text": "The driver pressed the break pedal.",
+      "original": "break",
+      "correction": "brake",
+      "group": "contextual"
+    },
+    {
+      "text": "We took a lunch brake before returning to work.",
+      "original": "brake",
+      "correction": "break",
+      "group": "contextual"
+    },
+    {
+      "text": "Please confirm the appointmnet.",
+      "original": "appointmnet",
+      "correction": "appointment",
+      "group": "nonword"
+    },
+    {
+      "text": "We need to purchse the replacement parts.",
+      "original": "purchse",
+      "correction": "purchase",
+      "group": "nonword"
+    },
+    {
+      "text": "The electrician checked the cirucit.",
+      "original": "cirucit",
+      "correction": "circuit",
+      "group": "nonword"
+    },
+    {
+      "text": "Please check the insluation.",
+      "original": "insluation",
+      "correction": "insulation",
+      "group": "nonword"
+    },
+    {
+      "text": "The customer has an outstanding balnace.",
+      "original": "balnace",
+      "correction": "balance",
+      "group": "nonword"
+    },
+    {
+      "text": "The plumber fitted the theromstat.",
+      "original": "theromstat",
+      "correction": "thermostat",
+      "group": "nonword"
+    },
+    {
+      "text": "The supplier sent the wrong dimensons.",
+      "original": "dimensons",
+      "correction": "dimensions",
+      "group": "nonword"
+    },
+    {
+      "text": "The document includes the guarentee.",
+      "original": "guarentee",
+      "correction": "guarantee",
+      "group": "nonword"
+    },
+    {
+      "text": "We arranged a confernece.",
+      "original": "confernece",
+      "correction": "conference",
+      "group": "nonword"
+    },
+    {
+      "text": "Please check the proffesional advice.",
+      "original": "proffesional",
+      "correction": "professional",
+      "group": "nonword"
+    },
+    {
+      "text": "The report includes the specfication.",
+      "original": "specfication",
+      "correction": "specification",
+      "group": "nonword"
+    },
+    {
+      "text": "The client requested a swetener.",
+      "original": "swetener",
+      "correction": "sweetener",
+      "group": "nonword"
+    },
+    {
+      "text": "The client requested artificial sweetners.",
+      "original": "sweetners",
+      "correction": "sweeteners",
+      "group": "nonword"
+    },
+    {
+      "text": "The work must be completed beforethe inspection.",
+      "original": "beforethe",
+      "correction": "before the",
+      "group": "nonword"
+    },
+    {
+      "text": "We can discuss this afterthe meeting.",
+      "original": "afterthe",
+      "correction": "after the",
+      "group": "nonword"
+    },
+    {
+      "text": "They havebeen waiting.",
+      "original": "havebeen",
+      "correction": "have been",
+      "group": "nonword"
+    },
+    {
+      "text": "The parts areinthe van.",
+      "original": "areinthe",
+      "correction": "are in the",
+      "group": "nonword"
+    },
+    {
+      "text": "The electrician replaced the capcitor.",
+      "original": "capcitor",
+      "correction": "capacitor",
+      "group": "nonword"
+    },
+    {
+      "text": "The engineer checked the refridgerant.",
+      "original": "refridgerant",
+      "correction": "refrigerant",
+      "group": "nonword"
+    },
+    {
+      "text": "The customer received the acknolwedgement.",
+      "original": "acknolwedgement",
+      "correction": "acknowledgement",
+      "group": "nonword"
+    }
+  ],
+  "controls": [
+    "The form is ready for submission.",
+    "We received a form from the client.",
+    "The supplier will form the panel.",
+    "We returned from the office.",
+    "Quite a few rooms need work.",
+    "It was quite a quiet room.",
+    "Please remain quiet.",
+    "Do not lose the connection details.",
+    "The screw is loose.",
+    "The station is quiet.",
+    "Please dispose of household waste.",
+    "The waist measurement is correct.",
+    "The office supplies are stationary on the desk.",
+    "The stationery cupboard is full.",
+    "The brake pads are new.",
+    "Take a break after lunch.",
+    "The work will break the old seal.",
+    "Please submit the from field online.",
+    "The field is named Form.",
+    "Please leave the client alone.",
+    "The links are https://example.com/quiet/sure and `quiet sure`.",
+    "The identifier is `office stationary supplies`.",
+    "Please submit the form before leaving.",
+    "A sweetener is different from sweeteners."
+  ]
+}

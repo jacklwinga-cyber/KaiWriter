@@ -104,6 +104,32 @@ const professionalRules:readonly Rule[]=[
   rule('context-duration-for','phrase',start+words('have|has')+join+'been'+join+'(?:[a-z]+'+join+'){1,5}'+target('since')+join+words(durationQuantity)+join+words(durationUnit)+boundary+'(?:'+join+'now)?(?=[ \\t]*(?:[.!?]+|$))',
     fixed('for'),'Use “for” with a length of time; “since” introduces a starting point.',['present perfect construction','explicit duration','end of sentence']),
 ];
+// Contextual misspellings where both spellings exist in the dictionary. These
+// tight grammatical/semantic frames require evidence beyond edit distance.
+const contextualSpellingRules: readonly Rule[] = [
+  rule('context-spell-from-source','word-choice',start+words('received|collected|obtained|retrieved|downloaded')+join+words('the|our|your|their')+join+words('materials|keys|parts|documents|files|payment|invoice|report|equipment|goods|details|supplies|order|receipt|confirmation')+join+target('form')+join+words('the|our|your|their')+join+words('supplier|office|client|customer|warehouse|manufacturer|contractor|accountant|bank|shop|store|department')+boundary,
+    fixed('from'),'Use “from” to identify the source. “Form” is a document or a shape.',['verb of acquisition','object','source noun']),
+  rule('context-spell-form-document','word-choice',start+words('submit|sign|complete|fill'+join+'in|upload')+join+words('the|this|your')+join+target('from')+join+words('by|before|online|and'+join+'return|and'+join+'send|and'+join+'upload')+boundary,
+    fixed('form'),'Use “form” for a document that is signed or submitted.',['document action','determiner','submission cue']),
+  rule('context-spell-quite-degree','word-choice',start+words('am|is|are|was|were|feel|felt')+join+target('quiet')+join+words('sure|certain|confident|ready|clear')+boundary,
+    fixed('quite'),'Use “quite” to modify a degree of certainty or readiness; “quiet” means not noisy.',['linking verb','degree adjective']),
+  rule('context-spell-quiet-place','word-choice',start+words('a|the')+join+target('quite')+join+words('room|area|place|office|space|location')+boundary,
+    fixed('quiet'),'Use “quiet” for a place without much noise.',['determiner','place noun']),
+  rule('context-spell-loose-fitting','word-choice',start+words('a|the')+join+target('lose')+join+words('connection|screw|wire|fitting|hinge|bolt|terminal|handle|clamp|nut|fastener')+boundary,
+    fixed('loose'),'Use “loose” to describe something not firmly attached.',['determiner','physical fitting']),
+  rule('context-spell-waste-collection','word-choice',start+words('household|building|construction|commercial|general|garden|food')+join+target('waist')+join+words('collection|disposal|recycling|removal')+boundary,
+    fixed('waste'),'Use “waste” for discarded material; “waist” refers to the body.',['type of discarded material','disposal action']),
+  rule('context-spell-waist-measurement','word-choice',start+words('measure|record|check')+join+words('the|my|your|his|her|their')+join+target('waste')+join+'circumference'+boundary,
+    fixed('waist'),'A measurement around the middle of the body is a waist circumference.',['measurement verb','circumference']),
+  rule('context-spell-stationery-supplies','word-choice',start+'office'+join+target('stationary')+join+'supplies'+boundary,
+    fixed('stationery'),'Writing and office supplies are “stationery”; “stationary” means not moving.',['office','supplies']),
+  rule('context-spell-stationary-state','word-choice',start+words('vehicle|car|van|truck|machine|equipment|motor|wheel')+join+words('remained|remains|remain|stayed|stays|stay')+join+target('stationery')+boundary,
+    fixed('stationary'),'Something that does not move is “stationary”.',['physical object','state verb']),
+  rule('context-spell-brake-part','word-choice',start+words('the|a|its|their|your')+join+target('break')+join+words('pads|pedal|caliper|calliper|fluid|discs|rotors')+boundary,
+    fixed('brake'),'Use “brake” for the part of a vehicle that slows or stops it.',['determiner','braking component']),
+  rule('context-spell-break-rest','word-choice',start+words('a|the|our|your')+join+words('lunch|coffee|tea|rest')+join+target('brake')+boundary,
+    fixed('break'),'Use “break” for a pause or rest.',['determiner','rest activity']),
+];
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
     m=>sg[lower(m)],'The main subject is singular, even though the nearby noun is plural. Match the verb to the main subject.',['singular subject head','intervening plural noun','plural verb']),
@@ -160,7 +186,8 @@ export function contextualGrammarFindings(text:string, options:{language?:string
   for (const [start,end] of sentences(masked)) {
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
-    for (const r of rules) {
+    const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
+    for (const r of activeRules) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;
         if (!indices||m.index===undefined) continue;
@@ -172,7 +199,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         // lowercase/uppercase words are supported; mixed-case targets abstain.
         if (!/^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+)$/.test(original)) continue;
         // New professional patterns only change ordinary lowercase verb/word targets.
-        if (professionalRules.includes(r) && !/^[a-z]+$/.test(original)) continue;
+        if ((professionalRules.includes(r) || contextualSpellingRules.includes(r)) && !/^[a-z]+$/.test(original)) continue;
         const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));
         if (replacement===original||local.some(f=>offset<f.offset+f.length&&f.offset<offset+length)) continue;
         local.push({rule:r.id,kind:'grammar',category:r.category,offset,length,original,suggestions:[replacement],message:r.explanation,
