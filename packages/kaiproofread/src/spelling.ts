@@ -363,10 +363,44 @@ function recoverCorpusSplit(word: string, suggestions: string[], dictionary: Spe
     // about hundreds of arbitrary boundaries.
     if (evidence >= 15 && dictionary.correct(left) && dictionary.correct(right)) choices.push({ phrase: left + ' ' + right, evidence });
   }
+  // A missing space can join three words, too. Try a bounded three-part
+  // split only if no two-part split qualifies and no one-edit dictionary
+  // candidate is available. Each adjacent pair needs strong independent
+  // evidence; a common pair alone cannot justify an arbitrary third word.
+  if (!choices.length && word.length >= 7 && !suggestions.some(s => editDistance(word, s) <= 1)) {
+    for (let i = 2; i <= word.length - 4; i++) {
+      const left = word.slice(0, i);
+      for (let j = i + 2; j <= word.length - 2; j++) {
+        const middle = word.slice(i, j), right = word.slice(j);
+        const evidence = Math.min(bigramEvidence(left, middle), bigramEvidence(middle, right));
+        if (evidence >= 15 && dictionary.correct(left) && dictionary.correct(middle) && dictionary.correct(right)) {
+          choices.push({ phrase: left + ' ' + middle + ' ' + right, evidence });
+        }
+      }
+    }
+  }
   choices.sort((a, b) => b.evidence - a.evidence);
   if (!choices.length || (choices.length > 1 && choices[0].evidence - choices[1].evidence < 10)) return suggestions;
   const phrase = choices[0].phrase;
   return [phrase, ...suggestions.filter(s => s !== phrase)];
+}
+
+/** Exact phrase continuations can confirm a two-word split even when the
+ * frequency table has no retained pair. Require both words and the next two
+ * prose words to match the existing authored four-word frame. */
+function recoverPhraseSplit(word: string, after: string, dictionary: SpellDictionary): string | undefined {
+  if (!/^[a-z]{5,32}$/.test(word)) return undefined;
+  const right = /^[ \t]+([a-z]{1,32})[ \t]+([a-z]{1,32})(?![\p{L}\p{N}_'-])/u.exec(after);
+  if (!right) return undefined;
+  const candidates: string[] = [];
+  for (let i = 2; i <= word.length - 2; i++) {
+    const left = word.slice(0, i), second = word.slice(i);
+    const frame = left + ' ' + second + ' ' + right[1];
+    const evidence = phraseContextFollowers(frame);
+    if (evidence.matchedContext === frame && evidence.candidates.includes(right[2]) &&
+        dictionary.correct(left) && dictionary.correct(second)) candidates.push(left + ' ' + second);
+  }
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 /** Keep the case of the word being corrected: "Recieve" → "Receive", "RECIEVE" → "RECEIVE". */
@@ -534,14 +568,39 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     if (COMBINING_FORMS.has(word.toLowerCase()) && prose[at + word.length] === '-') continue;
     // Try the word as written, then without a possessive or curly apostrophe.
     const plain = word.replace(/’/g, "'");
+    // Compound recognition is occurrence-specific. Never cache its result
+    // under the bare token: a valid compound can precede an invalid
+    // standalone token (or vice versa) in the same document.
+    if ((prose[at - 1] === '-' || prose[at + word.length] === '-') &&
+        hyphenatedWordKnown(prose, at, word.length, dictionary)) continue;
     let raw = cache.get(plain);
     if (raw === undefined) {
-      const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)))
-        || hyphenatedWordKnown(prose, at, word.length, dictionary);
+      const ok = dictionary.correct(plain) || dictionary.correct(plain.toLowerCase()) || (/'s$/i.test(plain) && dictionary.correct(plain.slice(0, -2)));
       raw = ok ? null : recoverCorpusSplit(plain, rankSuggestions(plain, suggest(plain), options.rank), dictionary);
       cache.set(plain, raw);
     }
     if (!raw) continue;
+    // A sentence-initial joined phrase used to be suppressed by the name
+    // guard (e.g. "Inthe morning"). Require an independent, dictionary-
+    // confirmed split, an ordinary following word, and no name evidence.
+    // This is an explicit suggestion only, never an autocorrection.
+    if (/^[A-Z][a-z]{4,31}$/.test(plain) && sentenceStart(prose, at) &&
+        !names.midSentence.has(plain) && !names.repeated.has(plain) &&
+        !/\b(?:Mr|Mrs|Ms|Dr|Prof|Rev|St|[A-Z])\.[ \t]+$/u.test(prose.slice(Math.max(0, at - 20), at)) &&
+        /^[ \t]+[a-z]{2,}(?![\p{L}\p{N}_'-])/u.test(prose.slice(at + word.length, at + word.length + 40))) {
+      const lower = plain.toLowerCase();
+      const curated = missingSpace(lower).filter(phrase => phrase.split(' ').every(part => dictionary.correct(part)));
+      const split = curated.length === 1 ? curated[0] :
+        curated.length === 0 ? (recoverCorpusSplit(lower, [], dictionary)[0] ?? recoverPhraseSplit(lower, prose.slice(at + word.length, at + word.length + 80), dictionary)) : undefined;
+      if (split && !raw.some(s => !/[ \t]/.test(s) && editDistance(plain, s) <= 1)) {
+        const candidates = [caseLike(plain, split), ...raw.map(s => caseLike(plain, s))];
+        out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word,
+          suggestions: [...new Set(candidates)].slice(0, per),
+          message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
+        if (out.length >= limit) break;
+        continue;
+      }
+    }
     // A capitalised word the dictionary doesn't know is far more often a name ("Qing", "Kesha")
     // than a typo. Leave it alone unless it is one slip away from a word the dictionary knows
     // as a name or an everyday word ("Febuary", "Huston", "Unlce").
@@ -553,6 +612,11 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       // The name checks see the dictionary's own list in the order they were tuned with.
       const suggestions = rankSuggestions(stem, suggest(stem), options.rank, true);
       if (!looksLikeSlip(stem, suggestions, sentenceStart(prose, at) && !names.midSentence.has(stem), inLongerName(prose, at, word.length), names.repeated.has(stem), options.rank, (w) => dictionary.correct(w))) continue;
+    }
+    if (/^[a-z]{5,32}$/.test(plain) && !raw.some(s => editDistance(plain, s) <= 1) &&
+        !raw.some(s => s.replace(/[ '’]/g, '') === plain)) {
+      const split = recoverPhraseSplit(plain, prose.slice(at + word.length, at + word.length + 80), dictionary);
+      if (split) raw = [split, ...raw.filter(s => s !== split)];
     }
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, rankInContext(plain, raw, prose.slice(Math.max(0, at - 120), at), prose.slice(at + word.length, at + word.length + 120)), personal).slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });

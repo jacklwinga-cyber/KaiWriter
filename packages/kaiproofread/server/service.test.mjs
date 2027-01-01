@@ -59,7 +59,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.5');
+  assert.equal(result.engine, 'kaiproofread@2.1.6');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -313,4 +313,23 @@ test('opt-in corpus prediction and completed words retain validation and default
   assert.equal((await post('/v1/predict', {prefix:'colour',includeExact:'true'})).status, 400);
   assert.equal((await post('/v1/next', {previous:'according',corpus:1})).status, 400);
   assert.equal((await post('/v1/next', {previous:'according',corpus:true},'bad')).status, 401);
+});
+
+test('2.1.6 misspelling recovery is offline, context-aware and review-only through the API', async () => {
+  const text = 'Please submit the from by Friday. Inthe morning we will check the work. The parts areinthe van.';
+  const full = await post('/v1/proofread', { text, language: 'en-GB' });
+  assert.equal(full.status, 200);
+  const result = await full.json();
+  assert.equal(result.engine, 'kaiproofread@2.1.6');
+  for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
+    const hit = result.findings.find(f=>f.original===original);
+    assert.equal(hit?.offset, text.indexOf(original));
+    assert.equal(hit?.suggestions[0], correction);
+  }
+  const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
+  assert.equal(preview.previewText, text);
+  assert.deepEqual(preview.edits, []);
+  const protectedText = 'https://example.com/areinthe `Inthe`';
+  const protectedResult = await (await post('/v1/proofread', { text:protectedText, language:'en-GB' })).json();
+  assert.ok(!protectedResult.findings.some(f=>f.original==='areinthe'||f.original==='Inthe'));
 });

@@ -3,6 +3,13 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.6 (1 January 2027): contextual misspelling detection
+- Add review-only real-word contextual checks in bounded professional and everyday phrases.
+- Recover dictionary-confirmed, strongly supported missing spaces, including three-word joins and sentence-initial joins.
+- Keep hyphenated-compound recognition occurrence-specific; do not cache acceptance for a bare token.
+- Preserve names, personal vocabulary, protected text and automatic correction safeguards. See the
+  [before/after and release report](../../docs/KAIPROOFREAD_MISSPELLING_2_1_6.md).
+
 ## 2.1.5 (1 January 2027): local prediction and spelling recovery
 - Add opt-in dictionary-backed corpus next-word and prefix ranking using existing
   frequency data. Preserve default curated API behaviour and exact completed

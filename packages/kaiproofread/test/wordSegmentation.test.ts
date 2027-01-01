@@ -26,3 +26,24 @@ describe('dictionary-confirmed corpus missing spaces', () => {
     expect(spellingFindings('havebeen', { ...dictionary, correct: w => w === 'have' })[0]?.suggestions).toEqual([]);
   });
 });
+
+describe('2.1.6 compound context and multiple missing spaces', () => {
+  it('does not let a valid compound suppress a standalone misspelling in either direction', () => {
+    const dict = { correct: (w: string) => ['non-slip', 'slip', 'none'].includes(w), suggest: () => ['none'] };
+    for (const text of ['non-slip non', 'non non-slip']) {
+      const hits = spellingFindings(text, dict);
+      expect(hits.map(h=>[h.original,h.offset])).toEqual([['non',text==='non-slip non'?9:0]]);
+    }
+    const cache = new Map<string,string[]|null>();
+    expect(spellingFindings('non-slip',dict,{cache})).toEqual([]);
+    expect(spellingFindings('non',dict,{cache})[0]?.suggestions).toEqual(['none']);
+    expect(spellingFindings('non-slip',dict,{cache})).toEqual([]);
+  });
+  it('recovers a unique three-part split but not protected or accepted tokens', () => {
+    const dict = { correct: (w: string) => ['are','in','the'].includes(w), suggest: () => [] };
+    expect(spellingFindings('areinthe',dict)[0]?.suggestions[0]).toBe('are in the');
+    expect(spellingFindings('areinthe',dict,{accepted:['areinthe']})).toEqual([]);
+    expect(spellingFindings('`areinthe` https://example.com/areinthe',dict)).toEqual([]);
+    expect(previewSafeCorrections('areinthe',{dictionary:dict}).previewText).toBe('areinthe');
+  });
+});
