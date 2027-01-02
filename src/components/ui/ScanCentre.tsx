@@ -5,7 +5,7 @@ import { FileText, ImagePlus, ScanLine, ScanText, Smartphone } from 'lucide-reac
 import { CameraDialog } from '../editor/insert/CameraDialog';
 import { EditOcrModal } from './EditOcrModal';
 import { extractScannedImages } from '../../lib/documentOcr';
-import { listScans, pictureFile, saveScan, saveScanText, scanPictures, scanTextPreview, type ScanPicture } from '../../lib/scanLibrary';
+import { listScans, phoneScanLink, pictureFile, saveScan, saveScanText, scanPictures, scanTextPreview, type ScanPicture } from '../../lib/scanLibrary';
 import { listPhoneAddresses, startPhoneSession, pollPhoneSession, finishPhoneSession, phoneScanFiles, type PhoneAddress, type PhoneSession } from '../../lib/phoneScanReceiver';
 import { getStorageOwner } from '../../lib/idb';
 import type { StoredDocument } from '../../lib/documentStore';
@@ -17,10 +17,10 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-GB', { day: '2-digi
 const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`;
 
 /** The QR code a phone points its camera at to open KaiWriter's scanner. */
-function PhoneCode({ link }: { link: string }) {
+function PhoneCode({ link, label = 'QR code for sending scans to this computer' }: { link: string; label?: string }) {
   const svg = useMemo(() => { const q = qrcode(0, 'M'); q.addData(link); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }, [link]);
   // The SVG is made here from our own link, never from outside text.
-  return <div className={styles.qr} role="img" aria-label="QR code for sending scans to this computer" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div className={styles.qr} role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 /**
@@ -181,13 +181,17 @@ export function ScanCentre({ startScanning = false }: { startScanning?: boolean 
               <button type="button" disabled={blocked || !address || !!camera || !!photos || ocrFile !== undefined} onClick={() => void receivePhone()}>{startingPhone ? 'Starting receiver…' : 'Receive from phone'}</button>
             </div>}
             {receiver && <button type="button" disabled={busy} onClick={cancelPhone}>Cancel phone receiving</button>}
-          </> : <p>Direct phone transfer is available when KaiWriter runs locally with its receiving service. In this version use your phone as the computer’s camera, or add the photos from a file.</p>}
+          </> : <p>Scan on the phone itself: point the phone’s camera at the code to open KaiWriter’s scanner there. Those scans are saved on the phone; to get one onto this computer, open it on the phone and use Send. (Sending straight to this computer works when KaiWriter runs on the computer itself.)</p>}
           <p><strong>Phone as this computer’s camera:</strong> on a Mac, use iPhone Continuity Camera. On Windows 11, link an Android phone with Phone Link and enable connected camera. Choose Scan document and select the phone.</p>
         </div>
         {receiver && <div className={styles.qrBox}>
           <PhoneCode link={receiver.url} />
           <p className={styles.qrCaption}>Scan this temporary code (10 minutes)</p>
           <a className={styles.qrCaption} href={receiver.url} target="_blank" rel="noreferrer">Open phone link</a>
+        </div>}
+        {!receiver && networks.length === 0 && <div className={styles.qrBox}>
+          <PhoneCode link={phoneScanLink(window.location.origin)} label="QR code that opens KaiWriter's scanner on a phone" />
+          <p className={styles.qrCaption}>Opens the scanner on a phone</p>
         </div>}
       </div>
 
