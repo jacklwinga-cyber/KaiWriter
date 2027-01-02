@@ -59,7 +59,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.7');
+  assert.equal(result.engine, 'kaiproofread@2.1.8');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -320,7 +320,7 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const full = await post('/v1/proofread', { text, language: 'en-GB' });
   assert.equal(full.status, 200);
   const result = await full.json();
-  assert.equal(result.engine, 'kaiproofread@2.1.7');
+  assert.equal(result.engine, 'kaiproofread@2.1.8');
   for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
     const hit = result.findings.find(f=>f.original===original);
     assert.equal(hit?.offset, text.indexOf(original));
@@ -339,7 +339,7 @@ test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API
   const response=await post('/v1/proofread',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.1.7');
+  assert.equal(result.engine,'kaiproofread@2.1.8');
   assert.equal(result.findings.find(f=>f.original==='elektrishun')?.suggestions[0],'electrician');
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
   assert.equal(preview.previewText,text);
@@ -347,4 +347,26 @@ test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API
   assert.equal(prediction.mode,'frequency-ranked-prefix');
   assert.deepEqual(prediction.suggestions.map(s=>s.word),['colour']);
   assert.equal((await post('/v1/predict',{prefix:'colo',frequencyRank:'true'})).status,400);
+});
+
+test('2.1.8 contextual spelling, severe sound spelling and mode boundaries in the local API', async () => {
+  const text = 'The deposit has been payed already. Please precede with the installation. The district counsl issued the notice. The legal counsl advised the client. The engineer has practical nolij of the system.';
+  const response = await post('/v1/proofread', {text,language:'en-GB'});
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.equal(result.engine,'kaiproofread@2.1.8');
+  assert.deepEqual(result.findings.filter(f=>['payed','precede','counsl','nolij'].includes(f.original)).map(f=>f.suggestions[0]),['paid','proceed','council','counsel','knowledge']);
+  const context = await (await post('/v1/context/analyse',{text,language:'en-GB'})).json();
+  assert.deepEqual(context.findings.filter(f=>f.rule.startsWith('context-spell-')).map(f=>[f.original,f.suggestions[0],f.reviewOnly]),[['payed','paid',true],['precede','proceed',true]]);
+  const preview = await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
+  assert.equal(preview.previewText,text);
+  assert.deepEqual(preview.edits,[]);
+  const allowed = 'The sailor payed out the cable. Please insure that the doors are locked. The doctor conducted a sight assessment. The personal assistant replied.';
+  const valid = await (await post('/v1/context/analyse',{text:allowed,language:'en-GB'})).json();
+  assert.ok(!valid.findings.some(f=>f.rule.startsWith('context-spell-')));
+  const protectedText = 'The district `counsl` issued the notice. The invoice was `payed` yesterday.';
+  const protectedResult = await (await post('/v1/proofread',{text:protectedText,language:'en-GB'})).json();
+  assert.ok(!protectedResult.findings.some(f=>['counsl','payed'].includes(f.original)));
+  const personal = await (await post('/v1/spelling',{text:'The engineer has practical nolij of the system.',language:'en-GB',accepted:['nolij']})).json();
+  assert.ok(!personal.findings.some(f=>f.original==='nolij'));
 });
