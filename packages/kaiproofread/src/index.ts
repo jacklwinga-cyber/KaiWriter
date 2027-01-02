@@ -85,6 +85,8 @@ export interface Finding {
   length: number;
   original: string;
   suggestions: string[];
+  /** Strong, locale-verified contextual spelling leader; preserve its rank over remembered alternatives. */
+  contextualFirst?: true;
 }
 
 export interface ProofreadResult {
@@ -178,6 +180,7 @@ export function* proofreadDocument(text: string, options: ProofreadOptions & { c
 }
 
 export { protectedSpans, touchesLiteral, makeLiteralSlicer, type LiteralSpan } from './literalSpans.js';
+export { countFormPreference, completionContextSupport } from './adaptiveVocabulary.js';
 export { contextFollowers, phraseContextFollowers, type PhraseContext } from './contextPrediction.js';
 export { previewSafeCorrections, type CorrectionPreview, type SafeCorrection } from './autocorrect.js';
 export { createSemanticLexicon, createLegacySemanticLexicon, normaliseSemanticWord, PRINCETON_SEMANTIC_SOURCE,

@@ -3,6 +3,7 @@
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
 import { modernVocabularyEntries } from './modernVocabulary.js';
+import { countFormPreference } from './adaptiveVocabulary.js';
 import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
 import { adaptiveCorpusFollowers, bigramEvidence, corpusFollowers, followingAnchor, predictionAnchor, reserveCorpusFollowers, twoSidedCorpusCandidates, wordFrequencyTier } from './spellingFrequency.js';
 
@@ -148,6 +149,7 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
       if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
     }
     const previous = options.previous ?? '';
+    const preferredCount=options.contextualRank?countFormPreference(w,previous,options.following):null;
     const adaptive=options.contextualRank?adaptiveContext(previous,false):null;
     const context = new Map((options.corpus && /[\r\n]/.test(previous) ? [] : contextFollowers(previous)).map((word, i) => [word, i]));
     const anchor = options.corpus || adaptive ? predictionAnchor(options.previous ?? '') : null;
@@ -167,9 +169,9 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     // Only dictionary-backed candidates can receive the curated context boost.
     const ordinal = (r: Row) => (r.flags & own) ? (adaptive?adaptive.explicitRank(r.word):(context.get(r.word) ?? 1_000)) : 1_000;
     // Score once per prefix match instead of repeatedly looking up a pair during sort.
-    return results.map(row => ({ row, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row), both: both(row),
+    return results.map(row => ({ row, count: row.word===preferredCount&&(row.flags&own)?0:1, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row), both: both(row),
         frequency: (options.frequencyRank || adaptive) && (row.flags & own) ? (wordFrequencyTier(row.word) ?? 0) : 0 }))
-      .sort((a, b) => a.exact - b.exact || b.both - a.both || a.curated - b.curated || b.evidence - a.evidence || b.frequency - a.frequency ||
+      .sort((a, b) => a.count-b.count || a.exact - b.exact || b.both - a.both || a.curated - b.curated || b.evidence - a.evidence || b.frequency - a.frequency ||
         a.row.rank - b.row.rank || a.row.word.length - b.row.word.length ||
         (a.row.word < b.row.word ? -1 : a.row.word > b.row.word ? 1 : 0))
       .slice(0, limit).map(({ row }) => entry(row));

@@ -1,7 +1,7 @@
 {
   "format": "kaiproofread-rules",
   "version": 1,
-  "engine": "2.2.8",
+  "engine": "2.2.9",
   "misheardPhrases": [
     {
       "wrong": "for all intensive purposes",

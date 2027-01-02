@@ -21,6 +21,7 @@ import {FONT_CATALOG} from '../../lib/fonts';
 import {boundaryDesign,boundaryThickness} from '../../lib/pageBoundary';
 import {usePageGuides} from '../../lib/usePageGuides';
 import {LiveCorrectionPlugin} from './plugins/LiveCorrectionPlugin';
+import {TypedVocabularyPlugin} from './plugins/TypedVocabularyPlugin';
 import {LiveProofreadPlugin} from './plugins/LiveProofreadPlugin';
 import {FixAllPlugin} from './plugins/FixAllPlugin';
 import {AutoFormatPlugin} from './plugins/AutoFormatPlugin';
@@ -84,7 +85,7 @@ export function EditorCanvas({columns=1,design,page,paged=false,title}:{columns?
           placeholder={<Placeholder />}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        <HistoryPlugin /><AutoFormatPlugin trackChanges={tracking} /><PastePlugin /><LiveCorrectionPlugin /><LiveProofreadPlugin language={proofingLang} /><FixAllPlugin language={proofingLang} />
+        <HistoryPlugin /><AutoFormatPlugin trackChanges={tracking} /><PastePlugin /><LiveCorrectionPlugin /><LiveProofreadPlugin language={proofingLang} /><TypedVocabularyPlugin language={proofingLang} /><FixAllPlugin language={proofingLang} />
         <AutoFocusPlugin />
         <ListPlugin />
         <CheckListPlugin />

@@ -274,10 +274,10 @@ export function rankInContext(word: string, suggestions: string[], before: strin
  * recover a sound-spelling candidate the bounded dictionary search missed.
  * A broader vowel fold is allowed ONLY inside a matched two-sided frame.
  * Never override literal splits, names, accepted words, or a competing frame. */
-function rankInFrame(word:string, suggestions:string[], before:string, after:string, dictionary:SpellDictionary):string[] {
-  if(!/^[a-z]{4,24}$/.test(word) || suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word)) return suggestions;
+function framePreference(word:string, suggestions:string[], before:string, after:string, dictionary:SpellDictionary):string|null {
+  if(!/^[a-z]{4,24}$/.test(word) || suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word)) return null;
   const keys=phoneticKeys(word);
-  if(!keys)return suggestions;
+  if(!keys)return null;
   const frameSound=(strict:string)=>strict.replace(/ow(?=[^aeiouy]|$)/g,'o').replace(/ch/g,'k').replace(/[aeiouy]+/g,'#');
   const candidates=framedCandidates(before,after).filter(candidate=>{
     if(candidate===word || !dictionary.correct(candidate))return false;
@@ -287,8 +287,7 @@ function rankInFrame(word:string, suggestions:string[], before:string, after:str
     return !!sound && distance<=6 && Math.abs(candidate.length-word.length)<=4 &&
       (keys.strict===sound.strict || frameSound(keys.strict)===frameSound(sound.strict));
   });
-  if(candidates.length!==1||candidates[0]===suggestions[0])return suggestions;
-  return [candidates[0],...suggestions.filter(s=>s!==candidates[0])];
+  return candidates.length===1?candidates[0]:null;
 }
 
 /** Independent two-sided corpus support can rescue a plausible word not in
@@ -942,7 +941,8 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       if (split) raw = [split, ...raw.filter(s => s !== split)];
     }
     const before=prose.slice(Math.max(0,at-120),at), after=prose.slice(at+word.length,at+word.length+120);
-    const framed=rankInFrame(plain,raw,before,after,dictionary);
+    const frame=framePreference(plain,raw,before,after,dictionary);
+    const framed=frame&&frame!==raw[0]?[frame,...raw.filter(s=>s!==frame)]:raw;
     const ranked=framed===raw?rankInContext(plain,raw,before,after):framed;
     // Existing explicit phrase / statistical context wins are not overridden
     // by the approximate phonetic index.
@@ -966,8 +966,11 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     const pronounced=recoverPronunciation(plain,recovered,before,after,dictionary);
     if(recovered[0]===raw[0]||pronounced[0]===recovered[0])recovered=pronounced;
     recovered=recoverModernWord(plain,recovered,locale,recovered[0]===raw[0],specialists);
-    const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
+    const contextualFirst=!!frame&&frame===recovered[0];
+    const personalCandidates=withPersonalCandidates(plain,recovered,personal);
+    const candidates=contextualFirst?[frame!,...personalCandidates.filter(s=>s!==frame)]:rememberedFirst(plain,personalCandidates,choices,dictionary,approved);
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
+      ...(contextualFirst?{contextualFirst:true as const}:{}),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }

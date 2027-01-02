@@ -12,9 +12,12 @@ import { storageKey } from './idb';
 const MAX = 500;
 const WORD = /^[\p{L}'’-]{1,60}$/u;
 export interface Choice { typo: string; word: string; times: number; last: number }
-export interface CompletionChoice { word: string; times: number; last: number }
-interface Memory { learn: boolean; choices: Choice[]; kept: Record<string, number>; completions?: CompletionChoice[] }
+export interface CompletionChoice { word: string; times: number; last: number; typed?: true }
+interface Memory { learn: boolean; learnTyped?: boolean; choices: Choice[]; kept: Record<string, number>; completions?: CompletionChoice[] }
 const MAX_COMPLETIONS = 200;
+const MAX_TYPED_COMPLETIONS = 100;
+let typedEpoch=0;
+export const typedLearningEpoch=()=>typedEpoch;
 const COMPLETION_WORD = /^[a-z]+(?:['-][a-z]+)*$/i;
 
 const key = () => storageKey('kaiwriter-correction-memory-v1');
@@ -26,7 +29,7 @@ export function loadCorrectionMemory(): Memory {
 export function cleanCorrectionMemory(v: unknown): Memory {
   try {
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not a memory');
-    const m = v as { learn?: unknown; choices?: unknown; kept?: unknown; completions?: unknown };
+    const m = v as { learn?: unknown; choices?: unknown; kept?: unknown; completions?: unknown; learnTyped?: unknown };
     const choices = (Array.isArray(m.choices) ? m.choices as Choice[] : []).filter((c) => c && typeof c.typo === 'string' && typeof c.word === 'string' && WORD.test(c.typo) && WORD.test(c.word) && Number.isFinite(c.times) && Number.isFinite(c.last))
       .map((c) => ({ typo: lower(c.typo), word: lower(c.word), times: c.times, last: c.last })).slice(0, MAX);
     const kept: Record<string, number> = {};
@@ -37,9 +40,9 @@ export function cleanCorrectionMemory(v: unknown): Memory {
       if (!c || typeof c.word !== 'string' || c.word.length > 40 || !COMPLETION_WORD.test(c.word) ||
           !Number.isSafeInteger(c.times) || c.times < 1 || !Number.isFinite(c.last) || c.last < 0) continue;
       const word = lower(c.word);
-      if (!seen.has(word)) { seen.add(word); completions.push({ word, times: c.times, last: c.last }); }
+      if (!seen.has(word)) { seen.add(word); completions.push({ word, times: c.times, last: c.last, ...(c.typed===true?{typed:true as const}:{}) }); }
     }
-    return { learn: m.learn !== false, choices, kept, ...(completions.length ? { completions } : {}) };
+    return { learn: m.learn !== false, ...(m.learnTyped===true?{learnTyped:true}:{}), choices, kept, ...(completions.length ? { completions: boundCompletions(completions) } : {}) };
   } catch { return { learn: true, choices: [], kept: {} }; }
 }
 function save(m: Memory) {
@@ -79,19 +82,39 @@ export function rememberCompletion(word: string, now = Date.now()) {
   const completions=nextCompletions(m,word,now);
   if(completions!==m.completions)save({...m,completions});
 }
+/** Opt-in typed words never displace explicit learning and never alter
+ * dictionary acceptance. The existing workspace scope and backup apply. */
+function boundCompletions(entries:CompletionChoice[]):CompletionChoice[]{
+ const explicit=entries.filter(c=>!c.typed).slice(0,MAX_COMPLETIONS);
+ return [...explicit,...entries.filter(c=>c.typed).slice(0,Math.min(MAX_TYPED_COMPLETIONS,MAX_COMPLETIONS-explicit.length))];
+}
+export function setTypedLearning(learnTyped:boolean){
+ typedEpoch++;
+ save({...loadCorrectionMemory(),learnTyped});
+}
+export function rememberVerifiedTypedWord(word:string,now=Date.now()){
+ const m=loadCorrectionMemory();
+ if(!m.learn||!m.learnTyped||!/^[a-z]{6,30}$/.test(word)||!Number.isFinite(now)||now<0)return;
+ const current=m.completions??[], previous=current.find(c=>c.word===word);
+ if(previous&&!previous.typed)return; // explicit evidence remains authoritative
+ if(previous&&now-previous.last<30_000)return; // avoid storage churn within a burst
+ const entry:CompletionChoice={word,times:Math.min(Number.MAX_SAFE_INTEGER,(previous?.times??0)+1),last:now,typed:true};
+ save({...m,completions:boundCompletions([entry,...current.filter(c=>c.word!==word)])});
+}
 function nextCompletions(m:Memory,word:string,now:number):CompletionChoice[]|undefined{
   if (!m.learn || word.length > 40 || !COMPLETION_WORD.test(word) || !Number.isFinite(now) || now < 0) return m.completions;
   const w = lower(word), current = m.completions ?? [];
   const previous = current.find(c => c.word === w);
   const entry = { word: w, times: Math.min(Number.MAX_SAFE_INTEGER, (previous?.times ?? 0) + 1), last: now };
-  return [entry, ...current.filter(c => c.word !== w)].slice(0, MAX_COMPLETIONS);
+  return boundCompletions([entry, ...current.filter(c => c.word !== w)]);
 }
 export function learnedCompletions(prefix: string, m = loadCorrectionMemory()): string[] {
   if (!m.learn || !COMPLETION_WORD.test(prefix)) return [];
   return (m.completions ?? []).filter(c => c.word.startsWith(lower(prefix)))
-    .sort((a,b) => b.times-a.times || b.last-a.last || a.word.localeCompare(b.word,'en')).map(c=>c.word);
+    .sort((a,b) => Number(!!a.typed)-Number(!!b.typed) || b.times-a.times || b.last-a.last || a.word.localeCompare(b.word,'en')).map(c=>c.word);
 }
 export function forgetCompletion(word: string) {
+  typedEpoch++;
   const m=loadCorrectionMemory();
   save({ ...m, completions: (m.completions??[]).filter(c=>c.word!==lower(word)) });
 }
@@ -110,9 +133,9 @@ export function noteKept(word: string): number {
 export const timesKept = (word: string, m = loadCorrectionMemory()) => (m.learn ? m.kept[lower(word)] ?? 0 : 0);
 export const forgetKept = (word: string) => { const m = loadCorrectionMemory(); const kept = { ...m.kept }; delete kept[lower(word)]; save({ ...m, kept }); };
 
-export const setLearning = (learn: boolean) => save({ ...loadCorrectionMemory(), learn });
+export const setLearning = (learn: boolean) => {typedEpoch++;save({ ...loadCorrectionMemory(), learn });};
 export const forgetChoice = (typo: string, word: string) => { const m = loadCorrectionMemory(); save({ ...m, choices: m.choices.filter((c) => !(c.typo === typo && c.word === word)) }); };
-export const clearCorrectionMemory = () => save({ ...loadCorrectionMemory(), choices: [], kept: {}, completions: [] });
+export const clearCorrectionMemory = () => {typedEpoch++;save({ ...loadCorrectionMemory(), choices: [], kept: {}, completions: [] });};
 
 /**
  * Adds a backed-up memory to this device's: choices this device lacks are added (newest first,
@@ -129,6 +152,6 @@ export function mergeCorrectionMemory(backup: unknown): number {
   const known = new Set(completions.map(c=>c.word));
   for (const c of from.completions??[]) if (!known.has(c.word)) { known.add(c.word); completions.push(c); }
   save({ ...mine, choices: [...mine.choices, ...added].sort((a, b) => b.last - a.last).slice(0, MAX), kept,
-    completions: completions.sort((a,b)=>b.last-a.last).slice(0,MAX_COMPLETIONS) });
+    completions: boundCompletions(completions.sort((a,b)=>b.last-a.last)) });
   return added.length;
 }

@@ -107,3 +107,14 @@ it('accepts explicit gap editing and invalidates stale suggestions without sendi
   await screen.findByText('Enter one following word and valid preceding words for gap suggestions.');
   expect(mockFetch.mock.calls.every(call=>/^\/lexicon\/catalog\/[a-z]\.tsv$/.test(call[0]))).toBe(true);
 });
+
+it('explicitly remembers a fully typed singular without replacing it',async()=>{
+ const {loadCorrectionMemory}=await import('../../../../lib/correctionMemory');
+ const onReplace=vi.fn();
+ render(<WordSuggestionsPanel initialPrefix="sweetener" language="en-GB" onLookup={vi.fn()} onReplace={onReplace}/>);
+ fireEvent.click(screen.getByText('Find suggestions'));
+ fireEvent.click(await screen.findByRole('button',{name:'Remember sweetener'}));
+ expect(onReplace).not.toHaveBeenCalled();
+ expect(loadCorrectionMemory().completions?.[0]?.word).toBe('sweetener');
+ expect(await screen.findByText('Remembered locally for future suggestions.')).toBeTruthy();
+});

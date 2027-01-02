@@ -55,12 +55,20 @@ export async function suggestWords(prefix: string, previous: string, language: C
       word, personal: isPersonal, ...(source?{source}:{}), ...(remembered?{learned:true}:{})
     });
   };
+  let contextual: string[] = [];
   let general: string[] = [], verifiedLearned: string[] = [], dictionaryUnavailable = false;
   try {
     const catalog = await loadCatalog();
     general = (p
       ? await catalog.complete(p, { previous, following: following || undefined, language, corpus: true, frequencyRank: true, contextualRank: true, includeExact: true, limit: 20 })
       : await catalog.next(previous, { following: following || undefined, language, contextualRank: true, limit: 8 })).map(e => e.word);
+    if(p && previous){
+      const {completionContextSupport}=await import('../../packages/kaiproofread/src/adaptiveVocabulary');
+      contextual=general.filter(word=>completionContextSupport(word,p,previous,following)>0);
+      // Prefer the distinctly best supported, already verified suggestions,
+      // preserving catalog order within ties. Keep all other words available.
+      contextual.sort((a,b)=>completionContextSupport(b,p,previous,following)-completionContextSupport(a,p,previous,following));
+    }
     // A chosen word may have fallen outside today's top candidates. It must
     // still be accepted for the active locale, not merely remembered.
     if (p) {
@@ -71,9 +79,14 @@ export async function suggestWords(prefix: string, previous: string, language: C
   // A completed singular, or an explicitly approved personal spelling, stays
   // visible even when plural/longer alternatives would otherwise outrank it.
   for (const word of personal.filter(w => normalize(w) === p)) add(word, true);
+  // Do not demote the exact singular to satisfy a remembered plural.
+  // When a clear count cue supports a different completion, the catalogue
+  // ranks that form first even when the prefix is itself a different word.
+  if(contextual.length && general[0]===contextual[0])add(contextual[0],false,undefined,learned.includes(contextual[0]));
   for (const word of general.filter(w => w === p)) add(word, false);
   for (const word of pack.filter(w=>normalize(w)===p)) add(word,false,'pack');
   for (const word of personal) add(word, true);
+  for (const word of contextual.slice(0,3)) add(word,false,undefined,learned.includes(word));
   for (const word of learned) {
     const fromPack=pack.find(w=>normalize(w)===word);
     if (fromPack) add(fromPack,false,'pack',true);

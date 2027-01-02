@@ -333,3 +333,15 @@ changing dictionary acceptance or automatically inserting text. No new
 provider or external API. See
 `docs/KAIPROOFREAD_CONTEXTUAL_THESAURUS_2_2_8.md` for the targeted
 benchmarks and limitations.
+
+### 2.2.9: adaptive vocabulary and correction intelligence
+
+The shared local catalogue ranks locale-verified singular/plural
+forms in clear count contexts, and the editor prioritises supported
+context over contradictory learned completions. Four spelling frames
+and three narrow review-only word-choice rules improve advice/advise
+and affect/effect handling. Strong verified frames cannot be overridden
+by remembered spelling choices. KaiWriter adds an optional, default-off
+typed-word memory limited to verified completed words, and an explicit
+Remember action. No automatic spelling acceptance or external providers.
+See `docs/KAIPROOFREAD_ADAPTIVE_VOCABULARY_2_2_9.md` for evidence and limits.

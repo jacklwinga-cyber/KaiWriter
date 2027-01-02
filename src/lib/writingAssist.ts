@@ -20,6 +20,7 @@ export interface WritingIssue {
   source: 'languagetool' | 'local' | 'ai';
   /** The KaiProofread rule that found it, when the engine gives one (for Help ▸ Why?). */
   rule?: string;
+  contextualFirst?: true;
 }
 
 const LANGUAGE_TOOL_URL = 'https://api.languagetool.org/v2/check';

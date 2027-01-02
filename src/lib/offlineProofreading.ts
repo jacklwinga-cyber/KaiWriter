@@ -128,7 +128,7 @@ export function offlineIssues(text: string, ctx: ProofContext, spelling: Spellin
     .map((m) => ({
       id: `dictionary-${m.offset}`, offset: m.offset, length: m.original.length, original: m.original, suggestions: m.suggestions,
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.',
-      kind: 'spelling' as const, context: snippet(text, m.offset, m.original.length), source: 'local' as const, rule: 'spelling',
+      kind: 'spelling' as const, context: snippet(text, m.offset, m.original.length), source: 'local' as const, rule: 'spelling', ...(m.contextualFirst?{contextualFirst:true as const}:{}),
     }));
   return filterIssues([...rules, ...dictionary, ...(ctx.includeSuggestions ? styleIssues(text, ctx.language, ctx.prefs) : [])], ctx);
 }
