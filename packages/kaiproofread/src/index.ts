@@ -33,14 +33,14 @@ export { planFixes, applyPlan, isEligibleRule, type Fix, type FixPlan, type FixM
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
-export { spellingFindings, rankSuggestions, editDistance, typingDistance, missingSpace, nearWords, FREQUENT_WORDS, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { spellingFindings, rankSuggestions, editDistance, typingDistance, missingSpace, nearWords, FREQUENT_WORDS, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions, type RememberedCorrection } from './spelling.js';
 export { contextualWordReviewFindings, type WordReviewFinding } from './realWordReview.js';
 export { rankThesaurusAlternatives } from './thesaurusContext.js';
 export { baseForms, createThesaurus, POS_LABELS, type ThesaurusEntry, type ThesaurusSense, type ThesaurusShard, type PartOfSpeech } from './lexicon.js';
 export { createVocabularyCatalog, CATALOG_SOURCES, type CatalogEntry, type CatalogLanguage, type CatalogSource, type CompletionOptions } from './catalog.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
 import { contextualWordReviewFindings } from './realWordReview.js';
-import { spellingFindings, maskNonProse, isProseRange, type SpellDictionary } from './spelling.js';
+import { spellingFindings, maskNonProse, isProseRange, type SpellDictionary, type RememberedCorrection } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';
 
 export interface ProofreadOptions {
@@ -62,6 +62,8 @@ export interface ProofreadOptions {
   accepted?: Iterable<string>;
   /** Explicit personal vocabulary candidates; must also appear in accepted. */
   personal?: Iterable<string>;
+  /** Explicit, local correction choices for review ranking. */
+  rememberedCorrections?: readonly RememberedCorrection[];
   /** Commonness rank for ordering spelling suggestions (smaller is more common). */
   rank?: (word: string) => number | undefined;
   /** Spelling results kept between calls, so repeated words are looked up once. */
@@ -110,7 +112,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
-      for (const f of spellingFindings(text, options.dictionary, { accepted, personal: options.personal, rank: options.rank, limit, cache: options.spellCache })) take(f);
+      for (const f of spellingFindings(text, options.dictionary, { accepted, personal: options.personal, rememberedCorrections: options.rememberedCorrections, rank: options.rank, limit, cache: options.spellCache })) take(f);
     }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {

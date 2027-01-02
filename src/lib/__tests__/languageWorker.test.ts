@@ -133,6 +133,19 @@ describe('language worker client', () => {
     expect(FakeWorker.made).toBe(1);
     expect(got.sort()).toEqual([1, 2, 3]);
   });
+  it('sends selected corrections only to the local worker and honours learning opt-out', async () => {
+    localStorage.clear();
+    vi.stubGlobal('Worker', FakeWorker);
+    const { languageRequest } = await import('../languageClient');
+    const { rememberChoice,setLearning }=await import('../correctionMemory');
+    rememberChoice('hite','height',1);
+    await languageRequest({op:'spell',text:'hite',language:'en-GB',words:[]},()=>true);
+    expect(FakeWorker.last.sent.at(-1)).toMatchObject({rememberedCorrections:[{typo:'hite',word:'height',last:1}]});
+    setLearning(false);
+    await languageRequest({op:'spell',text:'hite',language:'en-GB',words:[]},()=>true);
+    expect(FakeWorker.last.sent.at(-1)).toMatchObject({rememberedCorrections:[]});
+    localStorage.clear();
+  });
   it('tells the worker to stop when the caller aborts, and ends a stalled worker', async () => {
     vi.useFakeTimers(); FakeWorker.made = 0; vi.stubGlobal('Worker', FakeWorker);
     const { languageRequest } = await import('../languageClient');

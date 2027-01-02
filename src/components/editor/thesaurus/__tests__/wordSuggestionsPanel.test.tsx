@@ -80,3 +80,15 @@ it('supports a longer preceding phrase and rejects context across a line',async(
   await expect(suggestWords('','please\nlet me','en-GB',[])).rejects.toThrow();
   await expect(suggestWords('','one two three four five','en-GB',[])).rejects.toThrow();
 });
+
+it('reoffers an accepted singular spelling correction in the actual completion path',async()=>{
+  const {rememberChoice,setLearning}=await import('../../../../lib/correctionMemory');
+  rememberChoice('sweetner','sweetener',1);
+  const result=await suggestWords('swee','','en-GB',[]);
+  expect(result.words[0]).toEqual({word:'sweetener',personal:false,learned:true});
+  rememberChoice('colur','colour',2);
+  const us=await suggestWords('colo','','en-US',[]);
+  expect(us.words.map(w=>w.word)).toEqual(['color']);
+  setLearning(false);
+  expect((await suggestWords('swee','','en-GB',[])).words.some(w=>w.learned)).toBe(false);
+});

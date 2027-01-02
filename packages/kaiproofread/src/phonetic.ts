@@ -57,3 +57,39 @@ export function soundCandidates(word:string):SoundCandidate[] {
     out.set(e.word,{word:e.word,tier:e.tier,strength:'relaxed',distinctive:keys.distinctive||e.keys.distinctive});
   return [...out.values()];
 }
+
+/** Additional narrow, strict keys for silent consonants. These patterns
+ * describe spelling families, not a full pronunciation dictionary. Keep
+ * their index separate from the established phonetic ranker. */
+function silentLetterKey(word:string):string|null {
+  if(!/^[a-z]{4,24}$/.test(word))return null;
+  const folded=word
+    .replace(/^(bom|clim|com|crum|dum|lam|lim|num|plum|thum|tom|wom)b(?=$|s$|ed$|ing$|er(?:s)?$|ness$|ly$)/,'$1')
+    .replace(/bt(?=$|s$|ed$|ing$|le(?:r|st|s)?$|ly$|ful$|less$)/g,'t')
+    .replace(/eipt(?=$|s$|ed$|ing$)/g,'eet')
+    .replace(/eigh(?=t)/g,'ay')
+    .replace(/igh(?=$|t|s)/g,'i')
+    .replace(/alk(?=$|s$|ed$|ing$|er(?:s)?$)/g,'awk');
+  return folded===word?null:ordinarySilentKey(folded);
+}
+function ordinarySilentKey(word:string):string|null {
+  // A terminal, unpronounced e before an inflection is optional here.
+  return phoneticKeys(word.replace(/([a-z])e(?=s$|d$)/,'$1'))?.strict??null;
+}
+let silentIndex:Map<string,{word:string;tier:number}[]>|undefined;
+export function silentLetterCandidates(word:string):{word:string;tier:number}[] {
+  if(!/^[a-z]{4,24}$/.test(word))return [];
+  if(!silentIndex){
+    silentIndex=new Map();
+    for(const [word,tier] of frequencyVocabulary()){
+      const key=silentLetterKey(word);
+      if(!key)continue;
+      const items=silentIndex.get(key)??[];
+      items.push({word,tier});silentIndex.set(key,items);
+    }
+  }
+  const key=ordinarySilentKey(word);
+  if(!key)return [];
+  const matches=silentIndex.get(key)??[];
+  return matches.length<=12?matches.filter(c=>c.word!==word):[];
+}

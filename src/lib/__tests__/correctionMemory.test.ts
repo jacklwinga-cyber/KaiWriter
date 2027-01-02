@@ -89,3 +89,18 @@ describe('explicit word completion learning',()=>{
     clearCorrectionMemory();expect(loadCorrectionMemory().completions).toBeUndefined();
   });
 });
+
+it('learns a successfully selected correction as a completion in the same saved memory',async()=>{
+  localStorage.clear();
+  const {learnedCompletions,forgetCompletion}=await import('../correctionMemory');
+  rememberChoice('sweetner','sweetener',1);
+  expect(learnedCompletions('sweeten')).toEqual(['sweetener']);
+  expect(loadCorrectionMemory().choices).toHaveLength(1);
+  forgetCompletion('sweetener');
+  expect(learnedCompletions('sweeten')).toEqual([]);
+  expect(loadCorrectionMemory().choices).toHaveLength(1);
+  setLearning(false);
+  rememberChoice('sweetner','sweetener',2);
+  setLearning(true);
+  expect(learnedCompletions('sweeten')).toEqual([]);
+});
