@@ -92,3 +92,18 @@ it('reoffers an accepted singular spelling correction in the actual completion p
   setLearning(false);
   expect((await suggestWords('swee','','en-GB',[])).words.some(w=>w.learned)).toBe(false);
 });
+
+it('accepts explicit gap editing and invalidates stale suggestions without sending prose',async()=>{
+  const onReplace=vi.fn();
+  render(<WordSuggestionsPanel initialPrefix="" language="en-GB" onLookup={vi.fn()} onReplace={onReplace}/>);
+  fireEvent.change(screen.getByLabelText('Previous word(s)'),{target:{value:'according'}});
+  fireEvent.change(screen.getByLabelText('Following word (optional)'),{target:{value:'the'}});
+  fireEvent.click(screen.getByText('Find suggestions'));
+  await screen.findByRole('button',{name:'Look up to'});
+  expect(onReplace).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Following word (optional)'),{target:{value:'the report'}});
+  expect(screen.queryByRole('button',{name:'Look up to'})).toBeNull();
+  fireEvent.click(screen.getByText('Find suggestions'));
+  await screen.findByText('Enter one following word and valid preceding words for gap suggestions.');
+  expect(mockFetch.mock.calls.every(call=>/^\/lexicon\/catalog\/[a-z]\.tsv$/.test(call[0]))).toBe(true);
+});

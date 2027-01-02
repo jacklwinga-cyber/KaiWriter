@@ -1,0 +1,155 @@
+{
+  "description": "Authored severe sound spelling challenge frozen before changes.",
+  "cases": [
+    {
+      "text": "Please complete the aplicayshun form.",
+      "original": "aplicayshun",
+      "correction": "application"
+    },
+    {
+      "text": "The guvverment of the country changed.",
+      "original": "guvverment",
+      "correction": "government"
+    },
+    {
+      "text": "We discussed the administrayshun of the estate.",
+      "original": "administrayshun",
+      "correction": "administration"
+    },
+    {
+      "text": "The recomendasun of the committee was accepted.",
+      "original": "recomendasun",
+      "correction": "recommendation"
+    },
+    {
+      "text": "The patient needs a prescripshun for the medication.",
+      "original": "prescripshun",
+      "correction": "prescription"
+    },
+    {
+      "text": "Please provide a referens number.",
+      "original": "referens",
+      "correction": "reference"
+    },
+    {
+      "text": "The nashunal anthem was playing.",
+      "original": "nashunal",
+      "correction": "national"
+    },
+    {
+      "text": "The inspeckshun of the property is complete.",
+      "original": "inspeckshun",
+      "correction": "inspection"
+    },
+    {
+      "text": "The kontrakshun of the material was measured.",
+      "original": "kontrakshun",
+      "correction": "contraction"
+    },
+    {
+      "text": "I received an acknowlejment of my request.",
+      "original": "acknowlejment",
+      "correction": "acknowledgement"
+    },
+    {
+      "text": "There is a disconekshun in the cable.",
+      "original": "disconekshun",
+      "correction": "disconnection"
+    },
+    {
+      "text": "The electrissity supply has been restored.",
+      "original": "electrissity",
+      "correction": "electricity"
+    },
+    {
+      "text": "Please check the manufakchurer instructions.",
+      "original": "manufakchurer",
+      "correction": "manufacturer"
+    },
+    {
+      "text": "The technician repaired the refrijerashun unit.",
+      "original": "refrijerashun",
+      "correction": "refrigeration"
+    },
+    {
+      "text": "She made an exajerashun of the claim.",
+      "original": "exajerashun",
+      "correction": "exaggeration"
+    },
+    {
+      "text": "He demonstrated a lack of nolij about the system.",
+      "original": "nolij",
+      "correction": "knowledge"
+    },
+    {
+      "text": "We need to assess the condishun of the roof.",
+      "original": "condishun",
+      "correction": "condition"
+    },
+    {
+      "text": "The bilding requires a new foundayshun.",
+      "original": "foundayshun",
+      "correction": "foundation"
+    },
+    {
+      "text": "The organization has a new komunikashun policy.",
+      "original": "komunikashun",
+      "correction": "communication"
+    },
+    {
+      "text": "The competishun was very strong.",
+      "original": "competishun",
+      "correction": "competition"
+    },
+    {
+      "text": "The mischeevus child laughed.",
+      "original": "mischeevus",
+      "correction": "mischievous"
+    },
+    {
+      "text": "The fashun designer presented the collection.",
+      "original": "fashun",
+      "correction": "fashion"
+    },
+    {
+      "text": "The proseedure for the installation was explained.",
+      "original": "proseedure",
+      "correction": "procedure"
+    },
+    {
+      "text": "The renovayshun of the house is complete.",
+      "original": "renovayshun",
+      "correction": "renovation"
+    }
+  ],
+  "controls": [
+    "The application form was signed.",
+    "The government of the country changed.",
+    "The administration of the estate was discussed.",
+    "The patient needs a prescription.",
+    "The reference number is correct.",
+    "The national anthem was playing.",
+    "The inspection is complete.",
+    "The contraction of the material was measured.",
+    "The acknowledgement was received.",
+    "The disconnection was planned.",
+    "The electricity supply was restored.",
+    "The manufacturer issued instructions.",
+    "The refrigeration unit was repaired.",
+    "The exaggeration was unnecessary.",
+    "The knowledge was useful.",
+    "The condition of the roof was checked.",
+    "The foundation was strong.",
+    "The communication policy was updated.",
+    "The competition was strong.",
+    "The mischievous child laughed.",
+    "The fashion designer presented the collection.",
+    "The procedure was explained.",
+    "The renovation is complete.",
+    "The typed code is `komunikashun`.",
+    "Contact aplicayshun@example.com.",
+    "The correct word is commission.",
+    "The correct word is compression.",
+    "The staff received a promotion."
+  ]
+}

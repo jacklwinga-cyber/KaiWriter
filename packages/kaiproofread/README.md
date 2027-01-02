@@ -238,3 +238,35 @@ unchanged default never includes the exact prefix. Suggestions are review-only.
 KaiWriter exposes the opt-in path in Review ▸ Thesaurus ▸ Word suggestions.
 The UI uses local dictionary files and explicitly approved personal words;
 the static files must be saved before a completely offline first use.
+
+### 2.2.4: two-sided editing and prediction recovery
+
+In adaptive contextual mode only, the existing local retained bigrams can
+fill unused suggestion slots. Existing ranked strong continuations keep
+their order; unknown pairs do not create fabricated evidence.
+
+For an explicit gap or a partially typed word **inside** a sentence, supply
+the immediately following intact English word (1–32 ASCII letters) as well
+as a valid preceding context of one to four words:
+
+```ts
+await catalog.next('according', {
+  language: 'en-GB', contextualRank: true, following: 'the', limit: 3
+});
+await catalog.complete('col', {
+  language: 'en-GB', previous: 'the', following: 'of',
+  contextualRank: true, includeExact: true, limit: 3
+});
+```
+
+The same optional `following` string works on authenticated `/v1/next`
+and `/v1/predict` with `contextualRank: true`; their response modes are
+`two-sided-context-next-word` and `two-sided-context-prefix`. The server
+rejects malformed input, punctuation, multiword following context and
+following context without a valid preceding anchor. Legacy requests keep
+their existing mode. Both neighbouring pairs must have retained corpus
+evidence to boost a candidate, which still must pass locale validation.
+Exact completions and approved personal/remembered choices stay protected.
+In KaiWriter: Review ▸ Thesaurus ▸ Word suggestions ▸ Following word
+(optional). Leave the field empty for normal continuation. This is
+review-only, not an automatic rewrite. There is no new external API.

@@ -12,6 +12,7 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
   const uid = useId(), version = useRef(0);
   const [prefix, setPrefix] = useState(initialPrefix);
   const [previous, setPrevious] = useState('');
+  const [following, setFollowing] = useState('');
   const [words, setWords] = useState<WordSuggestion[]>([]);
   const [status, setStatus] = useState('');
   const invalidate = () => { version.current++; setWords([]); setStatus(''); };
@@ -20,7 +21,7 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
     const id = ++version.current;
     setWords([]); setStatus('Finding words…');
     try {
-      const result = await suggestWords(prefix, previous, language, loadWritingPreferences().words, addonWords(language));
+      const result = await suggestWords(prefix, previous, language, loadWritingPreferences().words, addonWords(language), following);
       if (id !== version.current) return;
       setWords(result.words);
       setStatus(result.dictionaryUnavailable
@@ -37,6 +38,8 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
       <input id={uid + '-prefix'} value={prefix} maxLength={40} placeholder="e.g. sweeten" onChange={e => { invalidate(); setPrefix(e.target.value); }} />
       <label htmlFor={uid + '-previous'}>Previous word(s)</label>
       <input id={uid + '-previous'} value={previous} maxLength={120} placeholder="e.g. please send me" onChange={e => { invalidate(); setPrevious(e.target.value); }} />
+      <label htmlFor={uid + '-following'}>Following word (optional)</label>
+      <input id={uid + '-following'} value={following} maxLength={32} placeholder="e.g. quotation" onChange={e => { invalidate(); setFollowing(e.target.value); }} />
       <button type="submit">Find suggestions</button>
     </form>
     <div role="status" aria-live="polite" style={{ fontSize: 11, marginTop: 5 }}>{status}</div>

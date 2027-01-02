@@ -25,12 +25,15 @@ function loadCatalog() {
 export interface WordSuggestion { word: string; personal: boolean; source?: 'pack'; learned?: boolean }
 export interface WordSuggestionResult { words: WordSuggestion[]; dictionaryUnavailable: boolean }
 
-export async function suggestWords(prefix: string, previous: string, language: CatalogLanguage, personalWords: readonly string[], packWords: readonly string[] = []): Promise<WordSuggestionResult> {
+export async function suggestWords(prefix: string, previous: string, language: CatalogLanguage, personalWords: readonly string[], packWords: readonly string[] = [], following = ''): Promise<WordSuggestionResult> {
   const p = normalize(prefix);
   if (p && (p.length < 2 || p.length > 40 || !WORD.test(p))) throw new Error('Enter at least two letters of a single English word.');
   if (previous && (previous.length > 120 || /[\r\n]/.test(previous) ||
       !/^[a-z]+(?:['-][a-z]+)*(?: [a-z]+(?:['-][a-z]+)*){0,3}$/.test(normalize(previous))))
     throw new Error('Enter one to four preceding English words, without punctuation.');
+  if (following && (following.length > 32 || /[\r\n]/.test(following) ||
+      !/^[a-z]{1,32}$/.test(normalize(following)) || !/^[a-z]{1,32}$/.test(normalize(previous).split(' ').at(-1) ?? '')))
+    throw new Error('Enter one following word and valid preceding words for gap suggestions.');
   if (!p && !previous.trim()) throw new Error('Enter a word beginning or preceding word.');
   const personal = p ? personalWords.filter(w => {
     const value = normalize(w);
@@ -50,8 +53,8 @@ export async function suggestWords(prefix: string, previous: string, language: C
   try {
     const catalog = await loadCatalog();
     general = (p
-      ? await catalog.complete(p, { previous, language, corpus: true, frequencyRank: true, contextualRank: true, includeExact: true, limit: 20 })
-      : await catalog.next(previous, { language, contextualRank: true, limit: 8 })).map(e => e.word);
+      ? await catalog.complete(p, { previous, following: following || undefined, language, corpus: true, frequencyRank: true, contextualRank: true, includeExact: true, limit: 20 })
+      : await catalog.next(previous, { following: following || undefined, language, contextualRank: true, limit: 8 })).map(e => e.word);
     // A chosen word may have fallen outside today's top candidates. It must
     // still be accepted for the active locale, not merely remembered.
     if (p) {

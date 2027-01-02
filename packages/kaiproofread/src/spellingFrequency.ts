@@ -127,3 +127,31 @@ export function adaptiveCorpusFollowers(previous:string):string[] {
     .sort((a,b)=>b.n-a.n||b.tier-a.tier||(a.w<b.w?-1:a.w>b.w?1:0))
     .slice(0,48).map(x=>x.w);
 }
+
+let reserveFollowers:Map<string,{word:string;tier:number}[]>|undefined;
+/** Real retained low-tier pairs only, used to fill otherwise empty review
+ * slots. Missing pairs are never treated as observed zero-tier pairs. */
+export function reserveCorpusFollowers(previous:string):string[] {
+  const left=predictionAnchor(previous);
+  if(!left)return [];
+  if(!reserveFollowers){
+    reserveFollowers=new Map();
+    pairs??=parse(SPELLING_BIGRAM_TIERS,'|');
+    for(const [pair,tier] of pairs){
+      if(tier-BIGRAM_MIN_TIER>=5)continue;
+      const [anchor,word]=pair.split(' ');
+      const list=reserveFollowers.get(anchor)??[];
+      list.push({word,tier});reserveFollowers.set(anchor,list);
+    }
+    for(const list of reserveFollowers.values())list.sort((a,b)=>b.tier-a.tier||
+      (wordFrequencyTier(b.word)??0)-(wordFrequencyTier(a.word)??0)||(a.word<b.word?-1:a.word>b.word?1:0));
+  }
+  return (reserveFollowers.get(left)??[]).slice(0,48).map(e=>e.word);
+}
+
+/** Explicit gap editing requires a single intact word on the right. */
+export function followingAnchor(value:string|undefined):string|null {
+  if(!value||value.length>32||/[\r\n]/.test(value))return null;
+  const word=value.trim().toLowerCase();
+  return /^[a-z]{1,32}$/.test(word)?word:null;
+}
