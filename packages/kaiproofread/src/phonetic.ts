@@ -93,3 +93,33 @@ export function silentLetterCandidates(word:string):{word:string;tier:number}[] 
   const matches=silentIndex.get(key)??[];
   return matches.length<=12?matches.filter(c=>c.word!==word):[];
 }
+
+/** Narrow consonant/vowel skeleton for the English -tion/-sion family.
+ * The deliberately looser spelling of the suffix is not used as a general
+ * pronunciation key. Use only as an empty-list rescue for long rejected
+ * tokens with a pronounced suffix and a unique dictionary candidate. */
+function longSuffixKey(word:string,typed=false):string|null {
+  if(!/^[a-z]{7,24}$/.test(word))return null;
+  const end=typed?/(?:shun|sun)$/:/(?:tion|sion|cian)$/;
+  if(!end.test(word))return null;
+  const stem=word.replace(end,'').replace(/gg(?=[eiy])/g,'g');
+  if(stem.length<4)return null;
+  const key=phoneticKeys(stem);
+  return key?.relaxed??null;
+}
+let longSuffixIndex:Map<string,{word:string;tier:number}[]>|undefined;
+export function longSuffixCandidates(word:string):{word:string;tier:number}[]{
+  const key=longSuffixKey(word,true);
+  if(!key)return [];
+  if(!longSuffixIndex){
+    longSuffixIndex=new Map();
+    for(const [word,tier] of frequencyVocabulary()){
+      const k=longSuffixKey(word);
+      if(!k)continue;
+      const list=longSuffixIndex.get(k)??[];
+      list.push({word,tier});longSuffixIndex.set(k,list);
+    }
+  }
+  const results=longSuffixIndex.get(key)??[];
+  return results.length<=12?results:[];
+}

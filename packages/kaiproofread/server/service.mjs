@@ -39,7 +39,7 @@ function validateText(body) {
 }
 function validateCatalog(body, isPrediction) {
   const key = isPrediction ? 'prefix' : 'word';
-  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous', 'corpus', 'includeExact', 'frequencyRank', 'contextualRank'] : [key];
+  const fields = isPrediction ? [key, 'language', 'limit', 'includeExtended', 'previous', 'corpus', 'includeExact', 'frequencyRank', 'contextualRank', 'following'] : [key];
   if (!isObject(body) || Object.keys(body).some(k => !fields.includes(k)) ||
       typeof body[key] !== 'string' || !/^[A-Za-z]+(?:['’-][A-Za-z]+)*$/.test(body[key].trim()) ||
       body[key].trim().length > 40 || (isPrediction && body[key].trim().length < 2)) fail(400, 'invalid_catalog_request');
@@ -51,17 +51,26 @@ function validateCatalog(body, isPrediction) {
   if (owns(body, 'includeExact') && typeof body.includeExact !== 'boolean') fail(400, 'invalid_include_exact');
   if (owns(body, 'contextualRank') && typeof body.contextualRank !== 'boolean') fail(400, 'invalid_contextual_rank');
   if (owns(body, 'previous') && !validPrevious(body.previous, body.contextualRank === true)) fail(400, 'invalid_context');
+  validateFollowing(body);
 }
 const validPrevious = (value, adaptive = false) => typeof value === 'string' && !/[\r\n]/.test(value) &&
   value.trim().length <= (adaptive ? 120 : 80) &&
   (adaptive ? /^[A-Za-z]+(?:['’-][A-Za-z]+)*(?: [A-Za-z]+(?:['’-][A-Za-z]+)*){0,3}$/ : /^[A-Za-z]+(?:['’-][A-Za-z]+)*(?: [A-Za-z]+(?:['’-][A-Za-z]+)*)?$/).test(value.trim());
+function validateFollowing(body){
+  if (!owns(body,'following')) return;
+  if(body.contextualRank!==true||!validPrevious(body.previous,true)||
+    !/^[A-Za-z]{1,32}$/.test(body.previous.trim().split(' ').at(-1))||
+    typeof body.following!=='string'||body.following.length>32||/[\r\n]/.test(body.following)||
+    !/^[A-Za-z]{1,32}$/.test(body.following.trim())) fail(400,'invalid_following');
+}
 function validateNext(body) {
-  if (!isObject(body) || Object.keys(body).some(k=>!['previous','language','limit','corpus','contextualRank'].includes(k)) ||
+  if (!isObject(body) || Object.keys(body).some(k=>!['previous','language','limit','corpus','contextualRank','following'].includes(k)) ||
       !validPrevious(body.previous, body.contextualRank === true)) fail(400, 'invalid_context');
   if (owns(body, 'language') && !['en-GB','en-US'].includes(body.language)) fail(400,'invalid_language');
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400,'invalid_limit');
   if (owns(body, 'corpus') && typeof body.corpus !== 'boolean') fail(400, 'invalid_corpus');
   if (owns(body, 'contextualRank') && typeof body.contextualRank !== 'boolean') fail(400, 'invalid_contextual_rank');
+  validateFollowing(body);
 }
 function validateWord(body, contextual = false) {
   if (!isObject(body) || Object.keys(body).some(k => !(contextual ? ['word','context','at'] : ['word']).includes(k)) || typeof body.word !== 'string' ||
@@ -217,16 +226,16 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       if (catalog && CATALOG_ROUTES.has(path)) {
         if (path === '/v1/next') {
           validateNext(body);
-          meter(body.previous.length);
-          const suggestions = await catalog.next(body.previous, {language:body.language,limit:body.limit,corpus:body.corpus,contextualRank:body.contextualRank});
-          return respond(res, 200, {engine:'kaiproofread@'+ENGINE_VERSION,mode:body.contextualRank ? 'adaptive-context-next-word' : body.corpus ? 'corpus-assisted-next-word' : 'curated-next-word',suggestions});
+          meter(body.previous.length + (body.following?.length ?? 0));
+          const suggestions = await catalog.next(body.previous, {language:body.language,limit:body.limit,corpus:body.corpus,contextualRank:body.contextualRank,following:body.following});
+          return respond(res, 200, {engine:'kaiproofread@'+ENGINE_VERSION,mode:body.following ? 'two-sided-context-next-word' : body.contextualRank ? 'adaptive-context-next-word' : body.corpus ? 'corpus-assisted-next-word' : 'curated-next-word',suggestions});
         }
         const prediction = path === '/v1/predict';
         validateCatalog(body, prediction);
-        meter(body[prediction ? 'prefix' : 'word'].length + (body.previous?.length ?? 0));
+        meter(body[prediction ? 'prefix' : 'word'].length + (body.previous?.length ?? 0)+(body.following?.length ?? 0));
         if (prediction) {
-          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous, corpus:body.corpus, includeExact:body.includeExact, frequencyRank:body.frequencyRank, contextualRank:body.contextualRank });
-          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.contextualRank ? 'adaptive-context-prefix' : body.frequencyRank ? 'frequency-ranked-prefix' : body.corpus ? 'corpus-assisted-prefix' : body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
+          const suggestions = await catalog.complete(body.prefix, { language: body.language, limit: body.limit, includeExtended: body.includeExtended, previous:body.previous, corpus:body.corpus, includeExact:body.includeExact, frequencyRank:body.frequencyRank, contextualRank:body.contextualRank,following:body.following });
+          return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, mode: body.following ? 'two-sided-context-prefix' : body.contextualRank ? 'adaptive-context-prefix' : body.frequencyRank ? 'frequency-ranked-prefix' : body.corpus ? 'corpus-assisted-prefix' : body.previous ? 'context-ranked-prefix' : 'prefix', suggestions });
         }
         const entry = await catalog.lookup(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });

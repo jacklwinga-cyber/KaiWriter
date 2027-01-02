@@ -8,7 +8,7 @@ import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
-import { phoneticKeys, soundCandidates, silentLetterCandidates } from './phonetic.js';
+import { phoneticKeys, soundCandidates, silentLetterCandidates, longSuffixCandidates } from './phonetic.js';
 import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
@@ -826,6 +826,13 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       recoveredCache.set(plain,recovered);
     }
     if(recovered[0]===raw[0]) recovered=recoverSilentLetters(plain,recovered,before,after,dictionary);
+    // A narrow long-suffix rescue fills an empty review list only. No
+    // already-ranked suggestion or personal choice can be displaced.
+    if(!recovered.length){
+      const suffix=longSuffixCandidates(plain).filter(c=>Math.abs(c.word.length-plain.length)<=4&&
+        editDistance(plain,c.word)<=6&&dictionary.correct(c.word));
+      if(suffix.length===1)recovered=[suffix[0].word];
+    }
     const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
