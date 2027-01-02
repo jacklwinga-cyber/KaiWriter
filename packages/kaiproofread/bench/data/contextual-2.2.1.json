@@ -1,0 +1,446 @@
+{
+  "source": "Original authored UK professional regression challenge, CC0; frozen before implementation. Not independent or blind.",
+  "cases": [
+    {
+      "id": "possessive-1",
+      "group": "possessive",
+      "text": "Thank you for you patience.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-2",
+      "group": "possessive",
+      "text": "Thank you for you help with the quotation.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-3",
+      "group": "possessive",
+      "text": "I appreciate you assistance.",
+      "offset": 13,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-4",
+      "group": "possessive",
+      "text": "I appreciate you understanding.",
+      "offset": 13,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-5",
+      "group": "possessive",
+      "text": "Please provide you details before Friday.",
+      "offset": 15,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-6",
+      "group": "possessive",
+      "text": "Please submit you documents by Monday.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-7",
+      "group": "possessive",
+      "text": "Kindly attach you CV before sending the email.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-8",
+      "group": "possessive",
+      "text": "Thank you for you support throughout the project.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-9",
+      "group": "possessive",
+      "text": "We appreciate you cooperation.",
+      "offset": 14,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "possessive-10",
+      "group": "possessive",
+      "text": "Please send you contact details before the visit.",
+      "offset": 12,
+      "original": "you",
+      "correction": "your"
+    },
+    {
+      "id": "modal-lookalike-1",
+      "group": "modal-lookalike",
+      "text": "Were can I find the invoice?",
+      "offset": 0,
+      "original": "Were",
+      "correction": "Where"
+    },
+    {
+      "id": "modal-lookalike-2",
+      "group": "modal-lookalike",
+      "text": "Were should we send the confirmation?",
+      "offset": 0,
+      "original": "Were",
+      "correction": "Where"
+    },
+    {
+      "id": "modal-lookalike-3",
+      "group": "modal-lookalike",
+      "text": "Were will they meet us?",
+      "offset": 0,
+      "original": "Were",
+      "correction": "Where"
+    },
+    {
+      "id": "modal-lookalike-4",
+      "group": "modal-lookalike",
+      "text": "Were could you store the materials?",
+      "offset": 0,
+      "original": "Were",
+      "correction": "Where"
+    },
+    {
+      "id": "modal-lookalike-5",
+      "group": "modal-lookalike",
+      "text": "Where you able to attend the meeting?",
+      "offset": 0,
+      "original": "Where",
+      "correction": "Were"
+    },
+    {
+      "id": "modal-lookalike-6",
+      "group": "modal-lookalike",
+      "text": "Where they unable to complete the installation?",
+      "offset": 0,
+      "original": "Where",
+      "correction": "Were"
+    },
+    {
+      "id": "modal-lookalike-7",
+      "group": "modal-lookalike",
+      "text": "Where we able to access the building?",
+      "offset": 0,
+      "original": "Where",
+      "correction": "Were"
+    },
+    {
+      "id": "modal-lookalike-8",
+      "group": "modal-lookalike",
+      "text": "Where you ready to start the work?",
+      "offset": 0,
+      "original": "Where",
+      "correction": "Were"
+    },
+    {
+      "id": "missing-auxiliary-1",
+      "group": "missing-auxiliary",
+      "text": "I waiting for your response.",
+      "offset": 2,
+      "original": "waiting",
+      "correction": "am waiting"
+    },
+    {
+      "id": "missing-auxiliary-2",
+      "group": "missing-auxiliary",
+      "text": "We waiting for the delivery.",
+      "offset": 3,
+      "original": "waiting",
+      "correction": "are waiting"
+    },
+    {
+      "id": "missing-auxiliary-3",
+      "group": "missing-auxiliary",
+      "text": "He working on the boiler.",
+      "offset": 3,
+      "original": "working",
+      "correction": "is working"
+    },
+    {
+      "id": "missing-auxiliary-4",
+      "group": "missing-auxiliary",
+      "text": "They working on the installation.",
+      "offset": 5,
+      "original": "working",
+      "correction": "are working"
+    },
+    {
+      "id": "missing-auxiliary-5",
+      "group": "missing-auxiliary",
+      "text": "She looking forward to the meeting.",
+      "offset": 4,
+      "original": "looking",
+      "correction": "is looking"
+    },
+    {
+      "id": "missing-auxiliary-6",
+      "group": "missing-auxiliary",
+      "text": "I looking forward to hearing from you.",
+      "offset": 2,
+      "original": "looking",
+      "correction": "am looking"
+    },
+    {
+      "id": "missing-auxiliary-7",
+      "group": "missing-auxiliary",
+      "text": "We planning to visit the site tomorrow.",
+      "offset": 3,
+      "original": "planning",
+      "correction": "are planning"
+    },
+    {
+      "id": "missing-auxiliary-8",
+      "group": "missing-auxiliary",
+      "text": "I interested in the proposal.",
+      "offset": 2,
+      "original": "interested",
+      "correction": "am interested"
+    },
+    {
+      "id": "missing-auxiliary-9",
+      "group": "missing-auxiliary",
+      "text": "They interested in the new service.",
+      "offset": 5,
+      "original": "interested",
+      "correction": "are interested"
+    },
+    {
+      "id": "missing-auxiliary-10",
+      "group": "missing-auxiliary",
+      "text": "He unable to attend on Friday.",
+      "offset": 3,
+      "original": "unable",
+      "correction": "is unable"
+    },
+    {
+      "id": "missing-auxiliary-11",
+      "group": "missing-auxiliary",
+      "text": "We unable to open the attachment.",
+      "offset": 3,
+      "original": "unable",
+      "correction": "are unable"
+    },
+    {
+      "id": "missing-auxiliary-12",
+      "group": "missing-auxiliary",
+      "text": "She ready to begin the inspection.",
+      "offset": 4,
+      "original": "ready",
+      "correction": "is ready"
+    },
+    {
+      "id": "missing-link-1",
+      "group": "missing-link",
+      "text": "I would like discuss the estimate.",
+      "offset": 13,
+      "original": "discuss",
+      "correction": "to discuss"
+    },
+    {
+      "id": "missing-link-2",
+      "group": "missing-link",
+      "text": "We would like confirm the appointment.",
+      "offset": 14,
+      "original": "confirm",
+      "correction": "to confirm"
+    },
+    {
+      "id": "missing-link-3",
+      "group": "missing-link",
+      "text": "They would like review the contract.",
+      "offset": 16,
+      "original": "review",
+      "correction": "to review"
+    },
+    {
+      "id": "missing-link-4",
+      "group": "missing-link",
+      "text": "I would like receive the documents.",
+      "offset": 13,
+      "original": "receive",
+      "correction": "to receive"
+    },
+    {
+      "id": "missing-link-5",
+      "group": "missing-link",
+      "text": "We are able complete the repair.",
+      "offset": 12,
+      "original": "complete",
+      "correction": "to complete"
+    },
+    {
+      "id": "missing-link-6",
+      "group": "missing-link",
+      "text": "I am unable open the attachment.",
+      "offset": 12,
+      "original": "open",
+      "correction": "to open"
+    },
+    {
+      "id": "missing-link-7",
+      "group": "missing-link",
+      "text": "We will be able deliver the materials.",
+      "offset": 16,
+      "original": "deliver",
+      "correction": "to deliver"
+    },
+    {
+      "id": "missing-link-8",
+      "group": "missing-link",
+      "text": "He was unable attend the inspection.",
+      "offset": 14,
+      "original": "attend",
+      "correction": "to attend"
+    },
+    {
+      "id": "missing-link-9",
+      "group": "missing-link",
+      "text": "I look forward hearing from you.",
+      "offset": 15,
+      "original": "hearing",
+      "correction": "to hearing"
+    },
+    {
+      "id": "missing-link-10",
+      "group": "missing-link",
+      "text": "We look forward meeting you.",
+      "offset": 16,
+      "original": "meeting",
+      "correction": "to meeting"
+    },
+    {
+      "id": "missing-link-11",
+      "group": "missing-link",
+      "text": "She looks forward receiving the report.",
+      "offset": 18,
+      "original": "receiving",
+      "correction": "to receiving"
+    },
+    {
+      "id": "missing-link-12",
+      "group": "missing-link",
+      "text": "I am looking forward discussing the proposal.",
+      "offset": 21,
+      "original": "discussing",
+      "correction": "to discussing"
+    },
+    {
+      "id": "word-choice-1",
+      "group": "word-choice",
+      "text": "Please bare in mind that the price may change.",
+      "offset": 7,
+      "original": "bare",
+      "correction": "bear"
+    },
+    {
+      "id": "word-choice-2",
+      "group": "word-choice",
+      "text": "We must bare in mind the agreed deadline.",
+      "offset": 8,
+      "original": "bare",
+      "correction": "bear"
+    },
+    {
+      "id": "word-choice-3",
+      "group": "word-choice",
+      "text": "Could you bare with me for a moment?",
+      "offset": 10,
+      "original": "bare",
+      "correction": "bear"
+    },
+    {
+      "id": "word-choice-4",
+      "group": "word-choice",
+      "text": "Please bare with us while we check the documents.",
+      "offset": 7,
+      "original": "bare",
+      "correction": "bear"
+    },
+    {
+      "id": "word-choice-5",
+      "group": "word-choice",
+      "text": "The affect of the delay was significant.",
+      "offset": 4,
+      "original": "affect",
+      "correction": "effect"
+    },
+    {
+      "id": "word-choice-6",
+      "group": "word-choice",
+      "text": "The new system will have an affect on productivity.",
+      "offset": 28,
+      "original": "affect",
+      "correction": "effect"
+    },
+    {
+      "id": "word-choice-7",
+      "group": "word-choice",
+      "text": "The change had a positive affect on the team.",
+      "offset": 26,
+      "original": "affect",
+      "correction": "effect"
+    },
+    {
+      "id": "word-choice-8",
+      "group": "word-choice",
+      "text": "We must assess the full affect of the decision.",
+      "offset": 24,
+      "original": "affect",
+      "correction": "effect"
+    }
+  ],
+  "controls": [
+    "Thank you for your patience.",
+    "I saw you help the customer.",
+    "I appreciate you helping me.",
+    "I appreciate you taking the time.",
+    "I sent you documents yesterday.",
+    "We will send you contact details later.",
+    "The manager will send you support materials.",
+    "Were we supposed to meet here?",
+    "Where were you yesterday?",
+    "Where can I find the file?",
+    "Were I able to help, I would.",
+    "Where you live is your decision.",
+    "Where you are ready to start is up to you.",
+    "I, waiting for a reply, opened the file.",
+    "We were waiting for the delivery.",
+    "They are planning to visit the site.",
+    "I wanted to ask if he was interested in the proposal.",
+    "She interested the group in the new plans.",
+    "We ready the equipment before every shift.",
+    "They ready the materials before the client arrives.",
+    "I would like a review of the report.",
+    "We were able to complete the job.",
+    "We look forward to hearing from you.",
+    "I look forward, hearing someone behind me.",
+    "The bare wall needs painting.",
+    "Please bare the wire before connecting it.",
+    "His affect was neutral throughout the discussion.",
+    "The patient's affect was flat.",
+    "The company will affect the market.",
+    "I will bear the cost.",
+    "https://example.com/bare-in-mind",
+    "Use code `Were can I` as the search phrase.",
+    "I\nwaiting for the delivery.",
+    "Please bare\nwith us.",
+    "The word AFFECT is printed on the label.",
+    "Were CAN I find the label?",
+    "The affect of sadness was visible on his face.",
+    "The film portrayed the affect of grief.",
+    "Our psychologist assessed the affect of the patient."
+  ]
+}
