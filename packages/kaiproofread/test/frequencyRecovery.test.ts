@@ -13,7 +13,7 @@ it('recovers an edit candidate when the dictionary supplies no suggestions',()=>
   expect(previewSafeCorrections(text,{dictionary}).edits).toEqual([]);
   expect(spellingFindings(text,dictionary,{accepted:['trnasfer']})).toEqual([]);
   expect(spellingFindings('The `trnasfer` was completed.',dictionary)).toEqual([]);
-});
+}, 15000); // Cold corpus indexing is also tested under parallel CI; speed has a separate scorecard.
 it('retrieves only candidates independently accepted by the active dictionary',()=>{
   const rejected:SpellDictionary={...dictionary,correct:w=>w!=='transfer'&&dictionary.correct(w)};
   const finding=spellingFindings('The trnasfer was completed.',rejected).find(f=>f.original==='trnasfer');

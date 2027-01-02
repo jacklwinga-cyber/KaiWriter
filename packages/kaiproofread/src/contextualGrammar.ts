@@ -4,7 +4,7 @@
  * Evidence is review-only and contains UTF-16 ranges in the original text.
  */
 import type { GrammarFinding } from './grammar.js';
-import { sentences } from './sentence.js';
+import { sentences, COMMON_VERBS, PARTICIPLE } from './sentence.js';
 import { isProseRange, maskNonProse } from './spelling.js';
 import { englishVariantFor } from './englishVariants.js';
 
@@ -156,6 +156,46 @@ const contextualSpellingRules: readonly Rule[] = [
     fixed('morale'),'Use “morale” for the confidence and spirit of a group.',['group of people','state or effect']),
 
 ];
+
+// Construct apostrophe repairs from grammatical slot families. Never assume a
+// valid word such as "cant", "wont", "ill", "well", "were" or "shed" is
+// wrong in isolation: require a subject and a compatible following predicate.
+const negativeBase:Readonly<Record<string,string>> = {
+  cant:"can't",wont:"won't",couldnt:"couldn't",wouldnt:"wouldn't",shouldnt:"shouldn't",
+  mustnt:"mustn't",mightnt:"mightn't",shant:"shan't",dont:"don't",doesnt:"doesn't",didnt:"didn't",
+};
+const negativePerfect:Readonly<Record<string,string>>={havent:"haven't",hasnt:"hasn't",hadnt:"hadn't"};
+const negativeBe:Readonly<Record<string,string>>={isnt:"isn't",arent:"aren't",wasnt:"wasn't",werent:"weren't"};
+const subjectBe:Readonly<Record<string,string>>={im:"I'm",youre:"you're",theyre:"they're",hes:"he's",shes:"she's",thats:"that's",whats:"what's",heres:"here's",theres:"there's"};
+const subjectPerfect:Readonly<Record<string,string>>={ive:"I've",youve:"you've",weve:"we've",theyve:"they've"};
+const subjectModal:Readonly<Record<string,string>>={youll:"you'll",theyll:"they'll",youd:"you'd",theyd:"they'd"};
+const keys=(m:Readonly<Record<string,string>>)=>Object.keys(m).join('|');
+const restore=(m:Readonly<Record<string,string>>):Rule['replacement']=>(match)=>m[lower(match)];
+const contractionVerb=words([...new Set([...COMMON_VERBS,...Object.keys(gerunds),'be','have','do','go','pay','attend','accept','install','repair','replace','submit','arrange','deliver','require','prefer'])].join('|'));
+const optionalAdverb='(?:'+words(adverb+'|just|still|even|quite|yet')+join+')?';
+const contractedParticiple=words([...PARTICIPLE.keys(),...Object.values(participle),'finished','completed','received','arranged','delivered','installed','repaired','replaced','confirmed','checked','submitted','reviewed','started','approved','attached','booked','called','worked','sent','paid'].join('|'));
+const beComplement=words('[a-z]{3,}ing|ready|available|sorry|sure|able|unable|happy|busy|fine|clear|correct|wrong|here|there|late|early|safe|possible|necessary|a|an|the|this|that|my|our|your|their|his|her');
+const contractionRules:readonly Rule[]=[
+  rule('context-contraction-negative-verb','word-choice',start+words(pronoun)+join+target(keys(negativeBase))+join+optionalAdverb+contractionVerb+boundary,
+    restore(negativeBase),'This looks like a negative auxiliary missing an apostrophe.',['subject pronoun','negative auxiliary','base-form predicate']),
+  rule('context-contraction-negative-perfect','word-choice',start+words(pronoun)+join+target(keys(negativePerfect))+join+optionalAdverb+contractedParticiple+boundary,
+    restore(negativePerfect),'Use an apostrophe in this negative perfect contraction.',['subject pronoun','negative perfect auxiliary','participle']),
+  rule('context-contraction-negative-be','word-choice',start+words(pronoun)+join+target(keys(negativeBe))+join+optionalAdverb+beComplement+boundary,
+    restore(negativeBe),'Use an apostrophe in this negative form of be.',['subject pronoun','negative be auxiliary','complement']),
+  rule('context-contraction-subject-be','word-choice',start+target(keys(subjectBe))+join+optionalAdverb+beComplement+boundary,
+    restore(subjectBe),'This subject and form of be appear to be joined without an apostrophe.',['contracted subject','be complement']),
+  rule('context-contraction-subject-perfect','word-choice',start+target(keys(subjectPerfect))+join+optionalAdverb+contractedParticiple+boundary,
+    restore(subjectPerfect),'Use an apostrophe between the subject and have.',['contracted subject','participle']),
+  rule('context-contraction-subject-modal','word-choice',start+target(keys(subjectModal))+join+optionalAdverb+contractionVerb+boundary,
+    restore(subjectModal),'Use an apostrophe between the subject and modal auxiliary.',['contracted subject','base-form predicate']),
+  // "Ill" and "Id" are ambiguous real words/labels. Only a sentence-initial
+  // clause with a distinctive predicate is eligible, and never ALL CAPS.
+  rule('context-contraction-i-will','word-choice',head+target('ill')+join+words('be|have|send|check|call|need|arrive|come|go|return')+boundary,
+    fixed("I'll"),'This sentence may start with “I’ll”, meaning I will.',['sentence beginning','modal-compatible predicate']),
+  rule('context-contraction-i-would','word-choice',head+target('id')+join+words('like|love|prefer|rather')+join+words('to|not|have|be')+boundary,
+    fixed("I'd"),'This sentence may start with “I’d”, meaning I would.',['sentence beginning','conditional preference','verb complement']),
+];
+const contractionTrigger=new RegExp('\\b(?:'+[...Object.keys(negativeBase),...Object.keys(negativePerfect),...Object.keys(negativeBe),...Object.keys(subjectBe),...Object.keys(subjectPerfect),...Object.keys(subjectModal),'ill','id'].join('|')+')\\b','i');
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
     m=>sg[lower(m)],'The main subject is singular, even though the nearby noun is plural. Match the verb to the main subject.',['singular subject head','intervening plural noun','plural verb']),
@@ -213,7 +253,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
     const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake|payed|precede|complaint|compliant|personal|personnel|roll|role|excess|site|sight|moral)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
-    for (const r of activeRules) {
+    for (const r of (contractionTrigger.test(sentence)?[...activeRules,...contractionRules]:activeRules)) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;
         if (!indices||m.index===undefined) continue;
@@ -226,6 +266,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         if (!/^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+)$/.test(original)) continue;
         // New professional patterns only change ordinary lowercase verb/word targets.
         if ((professionalRules.includes(r) || contextualSpellingRules.includes(r)) && !/^[a-z]+$/.test(original)) continue;
+        if (contractionRules.includes(r) && !/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original)) continue;
         const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));
         if (replacement===original||local.some(f=>offset<f.offset+f.length&&f.offset<offset+length)) continue;
         local.push({rule:r.id,kind:'grammar',category:r.category,offset,length,original,suggestions:[replacement],message:r.explanation,

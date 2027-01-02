@@ -8,7 +8,9 @@ const mockFetch = vi.fn(async (url: string) => {
   if (url === '/lexicon/catalog/s.tsv') return new Response('sweeten\t40\t24\nsweetener\t40\t24\nsweeteners\t40\t24\n');
   if (url === '/lexicon/catalog/c.tsv') return new Response('color\t35\t16\ncolour\t35\t8\n');
   if (url === '/lexicon/catalog/t.tsv') return new Response('to\t35\t24\n');
-  return new Response('', { status: 503 });
+  if (url === '/lexicon/catalog/k.tsv') return new Response('know\t35\t24\n');
+  if (url === '/lexicon/catalog/p.tsv') return new Response('', { status: 503 });
+  return new Response('');
 });
 beforeEach(() => { vi.stubGlobal('fetch', mockFetch); saveWritingPreferences({ autoCorrect: true, words: ['SweetenerPlus'] }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); mockFetch.mockClear(); });
@@ -70,4 +72,11 @@ it('learns only successful explicit Use actions and reoffers the selected singul
   expect(found.words[0]).toEqual({word:'sweetener',personal:false,learned:true});
   const pack=await suggestWords('profe','','en-GB',[],['ProfessionalTerm']);
   expect(pack.words[0]).toEqual({word:'ProfessionalTerm',personal:false,source:'pack'});
+});
+
+it('supports a longer preceding phrase and rejects context across a line',async()=>{
+  const result=await suggestWords('','please let me','en-GB',[]);
+  expect(result.words[0]?.word).toBe('know');
+  await expect(suggestWords('','please\nlet me','en-GB',[])).rejects.toThrow();
+  await expect(suggestWords('','one two three four five','en-GB',[])).rejects.toThrow();
 });

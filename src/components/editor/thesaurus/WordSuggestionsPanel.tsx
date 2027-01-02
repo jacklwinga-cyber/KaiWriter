@@ -36,7 +36,7 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
       <label htmlFor={uid + '-prefix'}>Word beginning</label>
       <input id={uid + '-prefix'} value={prefix} maxLength={40} placeholder="e.g. sweeten" onChange={e => { invalidate(); setPrefix(e.target.value); }} />
       <label htmlFor={uid + '-previous'}>Previous word(s)</label>
-      <input id={uid + '-previous'} value={previous} maxLength={80} placeholder="e.g. according" onChange={e => { invalidate(); setPrevious(e.target.value); }} />
+      <input id={uid + '-previous'} value={previous} maxLength={120} placeholder="e.g. please send me" onChange={e => { invalidate(); setPrevious(e.target.value); }} />
       <button type="submit">Find suggestions</button>
     </form>
     <div role="status" aria-live="polite" style={{ fontSize: 11, marginTop: 5 }}>{status}</div>

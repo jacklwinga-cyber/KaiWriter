@@ -60,7 +60,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.9');
+  assert.equal(result.engine, 'kaiproofread@2.2.0');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -321,7 +321,7 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const full = await post('/v1/proofread', { text, language: 'en-GB' });
   assert.equal(full.status, 200);
   const result = await full.json();
-  assert.equal(result.engine, 'kaiproofread@2.1.9');
+  assert.equal(result.engine, 'kaiproofread@2.2.0');
   for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
     const hit = result.findings.find(f=>f.original===original);
     assert.equal(hit?.offset, text.indexOf(original));
@@ -340,7 +340,7 @@ test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API
   const response=await post('/v1/proofread',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.1.9');
+  assert.equal(result.engine,'kaiproofread@2.2.0');
   assert.equal(result.findings.find(f=>f.original==='elektrishun')?.suggestions[0],'electrician');
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
   assert.equal(preview.previewText,text);
@@ -355,7 +355,7 @@ test('2.1.8 contextual spelling, severe sound spelling and mode boundaries in th
   const response = await post('/v1/proofread', {text,language:'en-GB'});
   assert.equal(response.status,200);
   const result = await response.json();
-  assert.equal(result.engine,'kaiproofread@2.1.9');
+  assert.equal(result.engine,'kaiproofread@2.2.0');
   assert.deepEqual(result.findings.filter(f=>['payed','precede','counsl','nolij'].includes(f.original)).map(f=>f.suggestions[0]),['paid','proceed','council','counsel','knowledge']);
   const context = await (await post('/v1/context/analyse',{text,language:'en-GB'})).json();
   assert.deepEqual(context.findings.filter(f=>f.rule.startsWith('context-spell-')).map(f=>[f.original,f.suggestions[0],f.reviewOnly]),[['payed','paid',true],['precede','proceed',true]]);
@@ -386,4 +386,25 @@ test('2.1.9 thesaurus optional phrase context preserves legacy calls and validat
   assert.equal((await post('/v1/thesaurus',{word:'aid',context:text,at:0})).status,400);
   assert.equal((await post('/v1/thesaurus',{word:'aid',context:text})).status,400);
   assert.equal((await post('/v1/definitions',{word:'aid',context:text,at:text.indexOf('aid')})).status,400);
+});
+
+test('2.2.0 explicit adaptive prediction uses up to four words and preserves legacy callers', async () => {
+  const response=await post('/v1/next',{previous:'please let me',contextualRank:true,language:'en-GB'});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.mode,'adaptive-context-next-word');
+  assert.equal(result.suggestions[0].word,'know');
+  assert.equal((await post('/v1/next',{previous:'please let me'})).status,400);
+  assert.equal((await post('/v1/next',{previous:'one two three four five',contextualRank:true})).status,400);
+  assert.equal((await post('/v1/next',{previous:'please\nlet me',contextualRank:true})).status,400);
+  assert.equal((await post('/v1/next',{previous:'according',contextualRank:'true'})).status,400);
+  assert.equal((await post('/v1/next',{previous:'according',contextualRank:true},'bad')).status,401);
+  const prefix=await (await post('/v1/predict',{prefix:'colour',previous:'I would like',contextualRank:true,includeExact:true,language:'en-GB'})).json();
+  assert.equal(prefix.mode,'adaptive-context-prefix');
+  assert.equal(prefix.suggestions[0].word,'colour');
+  const text='Ill send the invoice. Id like to confirm the date.';
+  const review=await (await post('/v1/proofread',{text,language:'en-GB'})).json();
+  assert.deepEqual(review.findings.filter(f=>['Ill','Id'].includes(f.original)).map(f=>f.suggestions[0]),["I'll","I'd"]);
+  const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
+  assert.equal(preview.previewText,text);
 });

@@ -124,7 +124,7 @@ export function offlineIssues(text: string, ctx: ProofContext, spelling: Spellin
   const basic = localGrammarIssues(text, ctx.language, ctx.accepted);
   const rules = [...basic, ...advancedGrammarIssues(text, ctx.language, ctx).filter((i) => !basic.some((b) => i.offset < b.offset + b.length && i.offset + i.length > b.offset))];
   const dictionary = spelling
-    .filter((m) => !rules.some((r) => r.offset === m.offset && r.kind === 'spelling'))
+    .filter((m) => !rules.some((r) => r.offset === m.offset && (r.kind === 'spelling' || (r.length === m.original.length && /^(?:context-contraction-|context-spell-)/.test(r.rule ?? '')))))
     .map((m) => ({
       id: `dictionary-${m.offset}`, offset: m.offset, length: m.original.length, original: m.original, suggestions: m.suggestions,
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.',
