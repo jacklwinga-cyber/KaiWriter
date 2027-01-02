@@ -3,7 +3,7 @@
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
 import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
-import { bigramEvidence, corpusFollowers, predictionAnchor, wordFrequencyTier } from './spellingFrequency.js';
+import { adaptiveCorpusFollowers, bigramEvidence, corpusFollowers, predictionAnchor, wordFrequencyTier } from './spellingFrequency.js';
 
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
@@ -31,6 +31,8 @@ export interface CompletionOptions {
   frequencyRank?: boolean;
   /** Return the exact dictionary-backed word first when the prefix is already complete. */
   includeExact?: boolean;
+  /** Opt-in longest phrase plus ranked corpus context. Legacy defaults stay unchanged. */
+  contextualRank?: boolean;
 }
 type Row = { word: string; rank: number; flags: number };
 const valid = /^[a-z]+(?:['-][a-z]+)*$/;
@@ -92,6 +94,21 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     const row = rows[lowerBound(rows, w)];
     return row?.word === w ? entry(row) : null;
   }
+  function adaptiveContext(previous:string) {
+    const left=predictionAnchor(previous);
+    const match=left?phraseContextFollowers(previous):{matchedContext:null,candidates:[]};
+    const explicit=match.matchedContext?.includes(' ')?match.candidates:[];
+    const curated=left?contextFollowers(previous):[];
+    const corpus=left?adaptiveCorpusFollowers(previous):[];
+    const pool=[...new Set([...explicit,...curated,...corpus])];
+    const support=(w:string)=>left?bigramEvidence(left,w):0;
+    const explicitRank=(w:string)=>{const i=explicit.indexOf(w);return i<0?1000:i;};
+    const curatedBoost=(w:string)=>curated.includes(w)?3:0;
+    const candidates=pool.sort((a,b)=>explicitRank(a)-explicitRank(b)||
+      support(b)+curatedBoost(b)-support(a)-curatedBoost(a)||
+      (wordFrequencyTier(b)??0)-(wordFrequencyTier(a)??0)||(a<b?-1:a>b?1:0));
+    return {left,candidates,explicitRank,support};
+  }
   async function complete(prefix: string, options: CompletionOptions = {}): Promise<CatalogEntry[]> {
     const w = normalize(prefix);
     if (!allowedWord(w) || w.length < 2) return [];
@@ -110,34 +127,38 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
       if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
     }
     const previous = options.previous ?? '';
+    const adaptive=options.contextualRank?adaptiveContext(previous):null;
     const context = new Map((options.corpus && /[\r\n]/.test(previous) ? [] : contextFollowers(previous)).map((word, i) => [word, i]));
-    const anchor = options.corpus ? predictionAnchor(options.previous ?? '') : null;
+    const anchor = options.corpus || adaptive ? predictionAnchor(options.previous ?? '') : null;
     const evidence = (r: Row) => {
       if (!anchor || !(r.flags & own)) return 0;
+      if(adaptive)return adaptive.support(r.word);
       const count = bigramEvidence(anchor, r.word);
       return count >= 10 ? count : 0;
     };
     // Only dictionary-backed candidates can receive the curated context boost.
-    const ordinal = (r: Row) => (r.flags & own) ? (context.get(r.word) ?? 1_000) : 1_000;
+    const ordinal = (r: Row) => (r.flags & own) ? (adaptive?adaptive.explicitRank(r.word):(context.get(r.word) ?? 1_000)) : 1_000;
     // Score once per prefix match instead of repeatedly looking up a pair during sort.
     return results.map(row => ({ row, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row),
-        frequency: options.frequencyRank && (row.flags & own) ? (wordFrequencyTier(row.word) ?? 0) : 0 }))
+        frequency: (options.frequencyRank || adaptive) && (row.flags & own) ? (wordFrequencyTier(row.word) ?? 0) : 0 }))
       .sort((a, b) => a.exact - b.exact || a.curated - b.curated || b.evidence - a.evidence || b.frequency - a.frequency ||
         a.row.rank - b.row.rank || a.row.word.length - b.row.word.length ||
         (a.row.word < b.row.word ? -1 : a.row.word > b.row.word ? 1 : 0))
       .slice(0, limit).map(({ row }) => entry(row));
   }
   /** Small, curated next-word suggestions; no evidence means an empty result. */
-  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit' | 'corpus'> = {}): Promise<CatalogEntry[]> {
+  async function next(previous: string, options: Pick<CompletionOptions, 'language' | 'limit' | 'corpus' | 'contextualRank'> = {}): Promise<CatalogEntry[]> {
     const language = options.language ?? 'en-GB';
     if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
     const limit = options.limit ?? 5;
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
     const found: CatalogEntry[] = [];
-    if (options.corpus && /[\r\n]/.test(previous)) return [];
+    if ((options.corpus||options.contextualRank) && /[\r\n]/.test(previous)) return [];
+    const adaptive=options.contextualRank?adaptiveContext(previous):null;
+    if(adaptive&&!adaptive.left)return [];
     const curated = contextFollowers(previous);
     // Preserve the proven curated list; fall back only when no curated evidence exists.
-    const candidates = curated.length || !options.corpus ? curated : corpusFollowers(previous);
+    const candidates = adaptive?adaptive.candidates:(curated.length || !options.corpus ? curated : corpusFollowers(previous));
     for (const word of candidates) {
       if (found.length >= limit) break;
       const candidate = await lookup(word);

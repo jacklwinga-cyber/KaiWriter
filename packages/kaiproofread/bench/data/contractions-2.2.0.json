@@ -1,0 +1,228 @@
+{
+  "cases": [
+    {
+      "text": "I cant attend the meeting.",
+      "original": "cant",
+      "correction": "can't"
+    },
+    {
+      "text": "They wont pay the invoice today.",
+      "original": "wont",
+      "correction": "won't"
+    },
+    {
+      "text": "We couldnt confirm the date.",
+      "original": "couldnt",
+      "correction": "couldn't"
+    },
+    {
+      "text": "You shouldnt use the damaged cable.",
+      "original": "shouldnt",
+      "correction": "shouldn't"
+    },
+    {
+      "text": "I wouldnt change the order.",
+      "original": "wouldnt",
+      "correction": "wouldn't"
+    },
+    {
+      "text": "They mustnt leave the site.",
+      "original": "mustnt",
+      "correction": "mustn't"
+    },
+    {
+      "text": "I dont know the answer.",
+      "original": "dont",
+      "correction": "don't"
+    },
+    {
+      "text": "She doesnt need the extra parts.",
+      "original": "doesnt",
+      "correction": "doesn't"
+    },
+    {
+      "text": "He didnt send the report.",
+      "original": "didnt",
+      "correction": "didn't"
+    },
+    {
+      "text": "We cant just accept the proposal.",
+      "original": "cant",
+      "correction": "can't"
+    },
+    {
+      "text": "They wont be available tomorrow.",
+      "original": "wont",
+      "correction": "won't"
+    },
+    {
+      "text": "We havent received the payment.",
+      "original": "havent",
+      "correction": "haven't"
+    },
+    {
+      "text": "She hasnt paid the deposit.",
+      "original": "hasnt",
+      "correction": "hasn't"
+    },
+    {
+      "text": "They hadnt finished the work.",
+      "original": "hadnt",
+      "correction": "hadn't"
+    },
+    {
+      "text": "He isnt working today.",
+      "original": "isnt",
+      "correction": "isn't"
+    },
+    {
+      "text": "We arent ready yet.",
+      "original": "arent",
+      "correction": "aren't"
+    },
+    {
+      "text": "They werent available yesterday.",
+      "original": "werent",
+      "correction": "weren't"
+    },
+    {
+      "text": "Im ready to send the quote.",
+      "original": "Im",
+      "correction": "I'm"
+    },
+    {
+      "text": "Youre working on the installation.",
+      "original": "Youre",
+      "correction": "You're"
+    },
+    {
+      "text": "Theyre ready for the inspection.",
+      "original": "Theyre",
+      "correction": "They're"
+    },
+    {
+      "text": "Ive sent the invoice.",
+      "original": "Ive",
+      "correction": "I've"
+    },
+    {
+      "text": "Weve received the documents.",
+      "original": "Weve",
+      "correction": "We've"
+    },
+    {
+      "text": "Youve paid the deposit.",
+      "original": "Youve",
+      "correction": "You've"
+    },
+    {
+      "text": "Theyve finished the repair.",
+      "original": "Theyve",
+      "correction": "They've"
+    },
+    {
+      "text": "Ill be there tomorrow.",
+      "original": "Ill",
+      "correction": "I'll"
+    },
+    {
+      "text": "Youll need the new parts.",
+      "original": "Youll",
+      "correction": "You'll"
+    },
+    {
+      "text": "Theyll send the quotation.",
+      "original": "Theyll",
+      "correction": "They'll"
+    },
+    {
+      "text": "Id like to review the contract.",
+      "original": "Id",
+      "correction": "I'd"
+    },
+    {
+      "text": "Youd prefer to change the date.",
+      "original": "Youd",
+      "correction": "You'd"
+    },
+    {
+      "text": "Theyd like to arrange a visit.",
+      "original": "Theyd",
+      "correction": "They'd"
+    },
+    {
+      "text": "Thats the new invoice.",
+      "original": "Thats",
+      "correction": "That's"
+    },
+    {
+      "text": "Whats the next step?",
+      "original": "Whats",
+      "correction": "What's"
+    },
+    {
+      "text": "Heres the report.",
+      "original": "Heres",
+      "correction": "Here's"
+    },
+    {
+      "text": "Theres a problem with the connection.",
+      "original": "Theres",
+      "correction": "There's"
+    },
+    {
+      "text": "She cant open the file.",
+      "original": "cant",
+      "correction": "can't"
+    },
+    {
+      "text": "They wont finish the job.",
+      "original": "wont",
+      "correction": "won't"
+    },
+    {
+      "text": "I cant do that today.",
+      "original": "cant",
+      "correction": "can't"
+    },
+    {
+      "text": "Youre available for the inspection.",
+      "original": "Youre",
+      "correction": "You're"
+    }
+  ],
+  "controls": [
+    "The cant of that group was difficult to understand.",
+    "He is wont to arrive early.",
+    "They are wont to work late.",
+    "Ill people need support.",
+    "I am ill today.",
+    "We will be there tomorrow.",
+    "The well is deep.",
+    "Well, be careful.",
+    "The shell was damaged.",
+    "The shed needs a new door.",
+    "They were working yesterday.",
+    "We will wed next month.",
+    "The ID number is correct.",
+    "The id field stores an identifier.",
+    "The student quoted cant in the essay.",
+    "The word wont is found in the dictionary.",
+    "Please keep CANT as a label.",
+    "I can't attend the meeting.",
+    "They won't pay the invoice today.",
+    "We have not received payment.",
+    "The line reads `I cant attend the meeting.`",
+    "The filename is /docs/cant/attend.",
+    "I cant\nattend the meeting.",
+    "The note contains the word ill.",
+    "The subject is a complaint about noise.",
+    "A quote from the client is attached.",
+    "She is ready to leave.",
+    "They have been working all day.",
+    "The company will send the invoice.",
+    "I would like to review the contract.",
+    "There is a problem with the connection.",
+    "We may well be available tomorrow."
+  ]
+}

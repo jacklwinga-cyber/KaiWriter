@@ -34,10 +34,12 @@ import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
 export { rulesData, type RulesData } from './rulesData.js';
 export { spellingFindings, rankSuggestions, editDistance, typingDistance, missingSpace, nearWords, FREQUENT_WORDS, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions } from './spelling.js';
+export { contextualWordReviewFindings, type WordReviewFinding } from './realWordReview.js';
 export { rankThesaurusAlternatives } from './thesaurusContext.js';
 export { baseForms, createThesaurus, POS_LABELS, type ThesaurusEntry, type ThesaurusSense, type ThesaurusShard, type PartOfSpeech } from './lexicon.js';
 export { createVocabularyCatalog, CATALOG_SOURCES, type CatalogEntry, type CatalogLanguage, type CatalogSource, type CompletionOptions } from './catalog.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
+import { contextualWordReviewFindings } from './realWordReview.js';
 import { spellingFindings, maskNonProse, isProseRange, type SpellDictionary } from './spelling.js';
 import { splitIntoChunks } from './chunks.js';
 
@@ -64,6 +66,8 @@ export interface ProofreadOptions {
   rank?: (word: string) => number | undefined;
   /** Spelling results kept between calls, so repeated words are looked up once. */
   spellCache?: Map<string, string[] | null>;
+  /** Explicit opt-in to experimental two-sided word choice review. */
+  contextualWordReview?: boolean;
 }
 
 export interface Finding {
@@ -115,6 +119,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
           message: m.message ?? (variant === 'en-GB' ? 'US spelling. In UK English this is spelled differently.' : 'UK spelling. In US English this is spelled differently.') });
       }
     }
+    if (options.contextualWordReview && options.dictionary && on('grammar') && found.length < limit) for (const f of contextualWordReviewFindings(text,options.dictionary,{language,accepted,limit:Math.min(200,limit)})) take(f);
     if (on('clarity')) for (const f of clarityFindings(text, { style: options.style, language })) take({ ...f, rule: f.kind });
     if (on('tone')) for (const f of toneFindings(text, options.tone ?? 'neutral')) take({ ...f, rule: 'tone' });
   }

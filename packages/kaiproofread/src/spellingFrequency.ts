@@ -113,3 +113,17 @@ export function twoSidedCorpusCandidates(left:string,right:string):string[] {
     .sort((a,b)=>b.evidence-a.evidence||(a.w<b.w?-1:a.w>b.w?1:0))
     .slice(0,48).map(e=>e.w);
 }
+
+/** Ranked local continuations for explicit review. The lower corpus threshold
+ * expands coverage only in opt-in contextual prediction. */
+export function adaptiveCorpusFollowers(previous:string):string[] {
+  const left=predictionAnchor(previous);
+  if(!left)return [];
+  if(!contextFollowers){
+    // Build the same static adjacency index as two-sided retrieval.
+    twoSidedCorpusCandidates(left,left);
+  }
+  return (contextFollowers?.get(left)??[]).map(w=>({w,n:bigramEvidence(left,w),tier:wordFrequencyTier(w)??0}))
+    .sort((a,b)=>b.n-a.n||b.tier-a.tier||(a.w<b.w?-1:a.w>b.w?1:0))
+    .slice(0,48).map(x=>x.w);
+}
