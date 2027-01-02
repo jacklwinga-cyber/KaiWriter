@@ -5,7 +5,7 @@
   "built": "2026-12-29",
   "components": {
     "kaiproofread": {
-      "version": "2.2.9",
+      "version": "2.3.0",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread",
       "rulesFormat": 1
     },
@@ -20,7 +20,7 @@
       "source": "jacklwinga-cyber/KaiKeys scripts/lexicon/build_language_pack.py"
     },
     "benchmarks": {
-      "version": "8dbe75bef189",
+      "version": "493af4ac88cb",
       "source": "jacklwinga-cyber/KaiWriter packages/kaiproofread/bench"
     }
   },
@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 2805199,
-      "sha256": "236738d82c5af0c35f2adcf23a08b98c34f285e5cd718b898711efd8e6086185",
+      "bytes": 2817131,
+      "sha256": "6fbab87746cda1b98090e39249da8148ede2eaf46aba9ef363e2eab8431310a2",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -42,18 +42,19 @@
         "chunks.ts": "ce47b8e0953e2f8d2f6706a902fde1dad78a809ec619a7035de899d89bd0313b",
         "clarityTone.ts": "642c86402e556a929c15021261dd08ccac2459685d70bc9454770d76c89d4387",
         "context.ts": "8be093e7ae6122c8291f64a388606a4318b221dcd82a5860ba4aa50267ad631d",
-        "contextPrediction.ts": "9715db0c6741c350d04632fdc8133e91d9978cc4d8b94f079c640f2e4f59f4ed",
-        "contextualGrammar.ts": "febab6312f3b21b2d1838b7ffbd780609ac3b6d799edf7a7cc38b17b9f410e9d",
+        "contextPrediction.ts": "59a483e528619a1485d22558d09623bb5df55582c80b2dfaeb2bf5c361014e79",
+        "contextualGrammar.ts": "59e6ec447724ba9e7412bc3ab1af6bbb6ea4b15109a4dd6fa171c249db6e5c71",
         "contextualThesaurus.ts": "522e9a936f89ff53759d8aff34a3b7653d4015b8986b7cf03641a96267e26aef",
         "correctionGuard.ts": "b3eb6cf21310770efda1753df54424c4be49bf5335711ff1882a23c6f769d4f8",
         "dictionaryConnect.ts": "164715e74e00700e6635403aedf6354d34f5c8f5d9338c675924521042f2ad44",
         "englishVariants.ts": "28e85e2b654d12819fc2b0b019b23e7a99540e32637bab61a25de66340bccae4",
         "fixPlan.ts": "3f1c648e07cea6d6f62fa5b455aea4b2a3eaa43831efc8ddbf94204ed15d05fd",
         "grammar.ts": "90117a7c21e01a6cc65d7acd5941b98b99149034722c5091e9e5c46c78f41043",
-        "index.ts": "1e3b6936b60afe5c3d274f2addaad63cfe1441886f12d70b8371b29777a22245",
+        "index.ts": "7ce9f2d39462208219d913c6a718e6d6959fc8484e4cb6d0e4f02fafc8324362",
         "languageDetect.ts": "5fdca6951d9a60ebfa083a8d759178976368a8cdeb42ca3e0775e5bc533d45f1",
         "lexicon.ts": "c2e2d18d78dd88297d34660d4d12e0b7afb33bbae3088518b24732ed64a3f3db",
         "literalSpans.ts": "e5bed2cea5287c1fe66ac2fff7796c7c7c69654b6e4057741218f9cb5e2888ba",
+        "localRewrite.ts": "fb34db6373e3b6f0f64f3b0d1688072a78fdd52a158ccae964925428a60ec92e",
         "modernVocabulary.ts": "ec4d8d3090b3952802547a0e17d3c7e92f09452bac175df615cfc5d93ba86614",
         "modernVocabularyData.ts": "cf1c915d61d4aea84213e191d4f8384b82205c27a6c20a704aa75bcbedabe5a9",
         "phonetic.ts": "b3c9b7a96fe6ed3565466cf6ab2b28a92d62dd35a89b81e5e2a0d479c7aa4387",
@@ -99,14 +100,14 @@
         "sentence.ts": "24218bf4aeaba3f45f7cffbe388c06aaf6c30f70aea3e314b04cfc22a3787987",
         "spelling.ts": "7c5d301e340687c8d21377c92ce0b8773543864fa6f87915fecf3ffdb1d0f400",
         "spellingBigramData.ts": "ae021b5ab7e6b3ab9bd13a3a2a0300c45b3458bf8821ad906c11889e4ff7f3ed",
-        "spellingFrames.ts": "cd6133a7c910175c0da14568091f83ea27e2c520d957b4fbd541c77c7e63dda1",
+        "spellingFrames.ts": "3f73e1dbd2b78b982e251ee8d7c9f88b8494cc64ce1874d308f00061301b9dc6",
         "spellingFrequency.ts": "5c4463ec854b98aa698c58988eed34d29cb9e30873163647beaf7b88e5e94630",
         "spellingFrequencyData.ts": "10ca7569866fc5d2228c4a7070a45ba89ca7d915cff5a04ed3fb71203c7e23c4",
         "thesaurusContext.ts": "74c6b4acc6084aa32be1441cf857e8f057e061b69477728701b4a5ca8baa24c6",
         "thesaurusInflections.ts": "9a9db39c64125e751531a1cdb59e2137f61d2ee6d09ddbd24b39c829fd166566",
         "thesaurusProfiles.ts": "312ea8753a74d245218ad47cde635db48eb35e6c69765dafc6926db474dfdecb",
         "types.ts": "dc20c0e2f20a3a1c8fe6fff986b66e4242aa7d7c0048a629788e78216051e45a",
-        "version.ts": "964ec30af1684a324500dd4a2482a7e494fe092d82d1e32362626f8aa4cf9997",
+        "version.ts": "675fc4b96db9dc7847e1227b05c70dafcb08c7f91d408f76606f6e5b541cfab9",
         "vocabulary.ts": "732533a3e9dd013c8624cd8dab90b3b847a7c684985b510db1298e54f7064408"
       }
     },
@@ -115,7 +116,7 @@
       "kind": "rules",
       "path": "/language/kaiproofread-rules.json",
       "bytes": 8568,
-      "sha256": "a766f3072fa20d62387ac47fe83c84660f763f5fec891edc979d9e3ea02a6864"
+      "sha256": "a55dcdce08259bb13e6b2e9443c3cec6554456284fa08bcd818fff6d81f9cce8"
     },
     {
       "id": "kailexicon-words-en",
@@ -149,8 +150,8 @@
       "id": "subject-pack-care",
       "kind": "subject-pack",
       "path": "/lexicon/packs/care.json",
-      "bytes": 4226,
-      "sha256": "d9fbd427b8e16b1458e2b44fd9124134a232b8498b939a2abfcc4c2ba8ded89a"
+      "bytes": 5664,
+      "sha256": "87db189117406fc599cccb1f57a8ebee133f37b40cf58cdb1c07d84597d2eded"
     },
     {
       "id": "subject-pack-extended",

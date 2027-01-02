@@ -86,7 +86,7 @@ function editorActions(editor: LexicalEditor): TellMeAction[] {
     { label: 'Split table', keywords: 'table split divide break two tables', run: upd(() => { if (currentTrackingInfo()) showEditorNotice(TABLE_TRACKING); else $splitTable(); }) },
     { label: 'Convert table to text', keywords: 'table text convert remove table tabs', run: upd(() => { if (currentTrackingInfo()) showEditorNotice(TABLE_TRACKING); else $convertTableToText(); }) },
     { label: 'Collapse or show the ribbon', keywords: 'ribbon toolbar hide show collapse expand minimise minimize more space ctrl+f1', run: () => toggleRibbon() },
-    { label: 'Rewrite with AI', keywords: 'ai claude rewrite improve shorten simplify expand summarise summarize tone professional friendly paraphrase', run: () => openRewrite() },
+    { label: 'Rewrite', keywords: 'ai claude offline local rewrite improve shorten simplify expand summarise summarize tone professional friendly paraphrase', run: () => openRewrite() },
     { label: 'Word Count', keywords: 'words characters statistics readability reading ease grade level reading time', run: () => openWordCount() },
     { label: 'Header & Footer', keywords: 'header footer page numbers first page different title date roman', run: () => openHeaderFooter('header') },
     { label: 'Section settings', keywords: 'section orientation landscape columns header footer page numbers', run: () => openSectionSettings() },

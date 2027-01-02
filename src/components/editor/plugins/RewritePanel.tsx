@@ -24,16 +24,18 @@ import { $insertRewriteAfterRange, $replaceRangeWithRewrite, rewriteParagraphs }
 import { currentTrackingInfo } from '../trackChanges';
 import { connectOpenAIKey, DEFAULT_OPENAI_MODEL, disconnectOpenAIKey, openAIKeyConnected, openAIModel, requestOpenAIRewrite } from '../../../lib/aiRewriteOpenAI';
 
-type Provider = 'anthropic' | 'openai';
-const PROVIDER_NAME: Record<Provider, string> = { anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
-const isConnected = (p: Provider) => (p === 'anthropic' ? anthropicKeyConnected() : openAIKeyConnected());
+import { localRewrite, LOCAL_REWRITE_STYLES, type LocalRewriteStyle } from '../../../../packages/kaiproofread/src/localRewrite';
+
+type Provider = 'local' | 'anthropic' | 'openai';
+const PROVIDER_NAME: Record<Provider, string> = { local: 'KaiProofread (offline)', anthropic: 'Anthropic (Claude)', openai: 'OpenAI' };
+const isConnected = (p: Provider) => p === 'local' || (p === 'anthropic' ? anthropicKeyConnected() : openAIKeyConnected());
 
 interface Pending {
   start: number;
   end: number;
   /** Plain text of the range when it was sent (to check it hasn't changed). */
   expected: string;
-  /** Text as sent to Claude. */
+  /** Text used for the preview (or sent to a chosen external service). */
   sent: string;
   style: RewriteStyle;
 }
@@ -48,15 +50,16 @@ const STALE = 'The selected text has changed since it was rewritten. Select it a
 const hint = { display: 'block', margin: '8px 12px', lineHeight: 1.45 } as const;
 
 /**
- * Review ▸ Rewrite: rewrite the selection with Claude or an OpenAI model.
+ * Review ▸ Rewrite: default to the local phrase engine; optional Claude or OpenAI.
  * Nothing is sent until the person has added their own key for the chosen
  * service, ticked the consent box, and clicked a style; then only the
  * selected text goes to that service.
  */
 export function RewritePanel({ languageCode }: { languageCode: string }) {
   const [editor] = useLexicalComposerContext();
-  const [provider, setProvider] = useState<Provider>(() => (openAIKeyConnected() && !anthropicKeyConnected() ? 'openai' : 'anthropic'));
+  const [provider, setProvider] = useState<Provider>('local');
   const [connected, setConnected] = useState(() => isConnected(provider));
+  const isLocal = provider === 'local';
   const [keyInput, setKeyInput] = useState('');
   const [modelInput, setModelInput] = useState(DEFAULT_OPENAI_MODEL);
   const [consent, setConsent] = useState(false);
@@ -99,14 +102,22 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   const run = async (style: RewriteStyle, target?: Pending) => {
     setError(null);
     setNotice(null);
-    if (!consent) { setError(`Tick the box to allow sending the selected text to ${PROVIDER_NAME[provider]} first.`); return; }
+    if (!isLocal && !consent) { setError(`Tick the box to allow sending the selected text to ${PROVIDER_NAME[provider]} first.`); return; }
     let pending = target ? { ...target, style } : null;
     if (!pending) {
       const range = getSelectionPlainTextRange(editor);
       const expected = range ? getPlainTextFromEditor(editor).slice(range.start, range.end) : '';
-      const sent = textForRewrite(expected);
-      if (!range || !sent) { setError('Select the text you want to rewrite first.'); return; }
+      const sent = isLocal ? expected : textForRewrite(expected);
+      if (!range || !sent.trim()) { setError('Select the text you want to rewrite first.'); return; }
       pending = { start: range.start, end: range.end, expected, sent, style };
+    }
+    if (isLocal && (!/^en(?:-|$)/i.test(languageCode) || !(LOCAL_REWRITE_STYLES as readonly string[]).includes(style))) {
+      setError('Local rewriting supports English and the four displayed styles.'); return;
+    }
+    // The existing range replacement reconstructs paragraphs. Restrict local
+    // rewriting to a clean single selection so no paragraph structure is lost.
+    if (isLocal && (/\r|\n/.test(pending.expected) || pending.expected !== pending.expected.trim())) {
+      setError('For local rewriting, select text within one paragraph without surrounding spaces.'); return;
     }
     if (pending.sent.length > MAX_REWRITE_CHARS) {
       setError(`Rewriting works on up to ${MAX_REWRITE_CHARS.toLocaleString('en-GB')} characters at a time. Select a shorter passage.`);
@@ -119,6 +130,12 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
     setResult(null);
     try {
       const sent = pending.sent;
+      if (isLocal) {
+        const reply = localRewrite(sent, style as LocalRewriteStyle, languageCode);
+        if (!controller.signal.aborted) setResult({ ...pending, rewrite: reply.rewrite, unchanged: reply.unchanged });
+        if (reply.unchanged) setNotice('No supported phrase change found. Your text has not been altered.');
+        return;
+      }
       const { reply } = await guarded({ action: `Rewrite (${style})`, provider, sent }, () => provider === 'anthropic'
         ? requestRewrite(sent, style, { language: languageCode, signal: controller.signal })
         : requestOpenAIRewrite(sent, style, { language: languageCode, signal: controller.signal }), { cache: false });
@@ -133,6 +150,19 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   };
 
   const cancel = () => { inFlight.current?.abort(); inFlight.current = null; setLoading(null); };
+
+  const changeProvider = (p: Provider) => {
+    cancel(); setResult(null); setError(null); setNotice(null); setConsent(false); setKeyInput('');
+    setConnected(isConnected(p)); setProvider(p);
+  };
+  const providerPicker = (
+    <fieldset style={{ border: 'none', margin: 0, padding: 0, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <legend style={{ padding: 0, marginBottom: 4 }}>Rewrite engine</legend>
+      <label><input type="radio" name="kw-ai-provider" checked={isLocal} onChange={() => changeProvider('local')} /> KaiProofread — local, no API key</label>
+      <label><input type="radio" name="kw-ai-provider" checked={provider === 'anthropic'} onChange={() => changeProvider('anthropic')} /> Claude, by Anthropic</label>
+      <label><input type="radio" name="kw-ai-provider" checked={provider === 'openai'} onChange={() => changeProvider('openai')} /> OpenAI</label>
+    </fieldset>
+  );
 
   const apply = (how: 'replace' | 'insert') => {
     if (!result) return;
@@ -162,17 +192,13 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   const checks = useMemo(() => (result && !result.unchanged ? factChanges(result.sent, result.rewrite) : []), [result]);
   const stats = useMemo(() => diffStats(diff), [diff]);
 
-  if (!connected) {
+  if (!isLocal && !connected) {
     return (
       <div className={assistStyles.controls} aria-label="AI rewriting setup">
         <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
           <Sparkles size={12} /> Rewrite the text you select with AI: improve it, change its tone, shorten, simplify, expand or summarise. This is optional; KaiWriter’s own checks never send text anywhere.
         </p>
-        <fieldset style={{ border: 'none', margin: 0, padding: 0, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <legend style={{ padding: 0, marginBottom: 4 }}>AI service</legend>
-          <label><input type="radio" name="kw-ai-provider" checked={provider === 'anthropic'} onChange={() => { setProvider('anthropic'); setError(null); }} /> Claude, by Anthropic</label>
-          <label><input type="radio" name="kw-ai-provider" checked={provider === 'openai'} onChange={() => { setProvider('openai'); setError(null); }} /> OpenAI</label>
-        </fieldset>
+        {providerPicker}
         <p style={{ fontSize: 12, margin: 0, lineHeight: 1.45 }}>
           It uses your own {PROVIDER_NAME[provider]} API key and that account is charged for each rewrite. The key stays in this tab only: it isn’t saved, and it is forgotten when you close or reload KaiWriter.
         </p>
@@ -197,9 +223,10 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
   return (
     <>
       <div className={assistStyles.controls}>
-        <label style={{ fontSize: 12, lineHeight: 1.5 }}>
+        {providerPicker}
+        {isLocal ? <p className={assistStyles.manualHint} style={{ margin: 0 }}>Private phrase-based editing, not a generative model. Review the preview before replacing. No text leaves this device.</p> : <label style={{ fontSize: 12, lineHeight: 1.5 }}>
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Allow sending the text I select to {provider === 'anthropic' ? 'Anthropic (Claude)' : `OpenAI (${openAIModel()})`} when I choose a style. Nothing else is sent.
-        </label>
+        </label>}
         <p className={assistStyles.manualHint} style={{ margin: 0 }}>
           <TextCursorInput size={12} />
           {selectionWords > 0
@@ -207,8 +234,8 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
             : ' Select text in the document, then choose how to rewrite it.'}
         </p>
         <div className={assistStyles.styleGrid}>
-          {REWRITE_STYLES.map((style) => (
-            <button key={style} type="button" className={assistStyles.styleBtn} disabled={!!loading || !consent} onClick={() => void run(style)}>
+          {(isLocal ? LOCAL_REWRITE_STYLES : REWRITE_STYLES).map((style) => (
+            <button key={style} type="button" className={assistStyles.styleBtn} disabled={!!loading || (!isLocal && !consent)} onClick={() => void run(style)}>
               {REWRITE_STYLE_LABELS[style]}
             </button>
           ))}
@@ -251,15 +278,15 @@ export function RewritePanel({ languageCode }: { languageCode: string }) {
             )}
             <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => apply('insert')}>Insert below</button>
             <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void copy()}><Copy size={12} /> Copy</button>
-            <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void run(result.style, result)}><RefreshCw size={12} /> Try again</button>
+            {!isLocal && <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => void run(result.style, result)}><RefreshCw size={12} /> Try again</button>}
             <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none' }} onClick={() => { setResult(null); selectPlainTextRangeInEditor(editor, result.start, result.end - result.start); }}><X size={12} /> Discard</button>
           </div>
         </div>
       )}
 
       <p className={assistStyles.manualHint} style={hint}>
-        <Info size={12} /> AI can make mistakes. Check the rewrite before replacing your text.{' '}
-        <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none', marginTop: 6 }} onClick={() => { cancel(); if (provider === 'anthropic') disconnectAnthropicKey(); else disconnectOpenAIKey(); setResult(null); }}>Remove my API key</button>
+        <Info size={12} /> {isLocal ? 'Local rewriting uses a limited set of reviewed phrase alternatives. It may leave your text unchanged.' : 'AI can make mistakes. Check the rewrite before replacing your text.'}{' '}
+        {!isLocal && <button type="button" className={assistStyles.scopeBtn} style={{ flex: 'none', marginTop: 6 }} onClick={() => { cancel(); if (provider === 'anthropic') disconnectAnthropicKey(); else disconnectOpenAIKey(); setResult(null); }}>Remove my API key</button>}
       </p>
     </>
   );

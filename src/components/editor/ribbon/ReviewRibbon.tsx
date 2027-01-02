@@ -73,8 +73,8 @@ export function ReviewRibbon({ onProofread, onWritingSuggestions, onKaiAssist, o
           <Small icon={<BookA {...smallIcon} />} label="Thesaurus" title="Words with a similar meaning (Shift+F7)" onClick={openThesaurus} />
           <Small icon={<Sparkles {...smallIcon} />} label="Kai Assist" onClick={onKaiAssist} />
         </div>
-        <button type="button" className={styles.largeToolBtn} style={large} onClick={openRewrite} title="Rewrite the selected text with AI">
-          <PenLine {...icon} /><span>Rewrite with AI</span>
+        <button type="button" className={styles.largeToolBtn} style={large} onClick={openRewrite} title="Rewrite locally or use your chosen AI service">
+          <PenLine {...icon} /><span>Rewrite</span>
         </button>
         <div className={styles.ribbonColumn} style={column}>
           <Small icon={<Accessibility {...smallIcon} />} label="Check Accessibility" title="Find things that make the document hard to read with a screen reader"

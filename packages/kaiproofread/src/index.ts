@@ -32,6 +32,7 @@ export { planFixes, applyPlan, isEligibleRule, type Fix, type FixPlan, type FixM
 
 import { ENGINE_VERSION } from './version.js';
 export { ENGINE_VERSION } from './version.js';
+export { localRewrite, LOCAL_REWRITE_STYLES, LOCAL_REWRITE_MAX_CHARS, type LocalRewriteStyle, type LocalRewriteResult } from './localRewrite.js';
 export { rulesData, type RulesData } from './rulesData.js';
 export { spellingFindings, rankSuggestions, editDistance, typingDistance, missingSpace, nearWords, FREQUENT_WORDS, maskNonProse, isProseRange, type SpellDictionary, type SpellingOptions, type RememberedCorrection } from './spelling.js';
 export { contextualWordReviewFindings, type WordReviewFinding } from './realWordReview.js';

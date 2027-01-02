@@ -275,6 +275,45 @@ const reconstructionRules:readonly Rule[]=[
 ];
 const reconstructTrigger=/\b(?:you|were|where|waiting|working|looking|planning|preparing|interested|unable|ready|like|able|forward|bare)\b/i;
 
+// Bounded noun-phrase subjects and explicit complement frames. Review only:
+// do not change a clinical term (e.g. content/consent) based on plausibility.
+const professionalSubject=words('the|this|that|our|your|their|my|his|her|these|those')+join+
+  '(?:'+words('care|support|project|service|office|site|customer|team|senior|junior|maintenance|clinical|shift|housing')+join+')?'+
+  words('worker|workers|manager|managers|team|teams|resident|residents|customer|customers|technician|technicians|contractor|contractors|supplier|suppliers|staff|engineer|engineers|assistant|assistants|coordinator|coordinators|employee|employees|colleague|colleagues|supervisor|supervisors');
+const extended230:readonly Rule[]=[
+  rule('context-professional-perfect','verb-form',head+professionalSubject+join+words('has|have|had')+join+words(adverb)+join+target(past)+boundary,
+    m=>participle[lower(m)],'Use the past participle after a perfect auxiliary.',['bounded occupational subject','perfect auxiliary','adverb','irregular past form']),
+  rule('context-responsible-for','phrase',start+words('am|is|are|was|were|be|been|remains|remain|remained')+join+'responsible'+join+target('of')+join+words(objectCue+'|maintaining|managing|checking|recording|reviewing|providing|ensuring|organising|organizing|supervising|coordinating|completing')+boundary,
+    fixed('for'),'Use “responsible for” before a duty or responsibility.',['linking verb','responsible','noun or gerund complement']),
+  rule('context-comparison-than','word-choice',start+words('am|is|are|was|were|seems|seem|seemed|became|becomes')+join+'(?:'+words('much|far|slightly|considerably|significantly')+join+')?'+words(
+    '(?:more|less)'+join+'(?:reliable|expensive|efficient|effective|accurate|suitable|convenient|comfortable|accessible|flexible|practical|complex|difficult|durable)|cheaper|larger|smaller|faster|slower|better|worse|easier|harder|longer|shorter')+join+target('then')+join+words('the|this|that|these|those|our|your|their|my|his|her')+join+words('old|new|original|previous|current|alternative|other|earlier|existing|proposed|former')+boundary,
+    fixed('than'),'Use “than” when introducing the other item in a comparison.',['linking verb','comparative','explicit comparison item']),
+  rule('context-copy-of-document','phrase',start+words('keep|received|receive|send|sent|request|requested|provide|provided|retain|retained|attach|attached|include|included')+join+'a'+join+'copy'+join+target('off')+join+words('the|this|your|our|their')+join+'(?:'+words('signed|completed|original|revised|updated|final')+join+')?'+words('document|invoice|report|agreement|contract|quotation|estimate|certificate|form|receipt')+boundary,
+    fixed('of'),'Use “a copy of” to describe a duplicate of a document.',['document action','a copy','document noun']),
+];
+const extended230Trigger=/\b(?:has|have|had|responsible|then|copy)\b/i;
+// New professional frames are suppressed in every sentence touching a quote,
+// including multi-sentence or unfinished quotations. Straight apostrophes
+// inside words do not open or close a quotation.
+function quoteSpans230(text:string):Array<[number,number]> {
+  const spans:Array<[number,number]>=[];
+  let opened=-1, closing='';
+  for(const m of text.matchAll(/["“”‘’']/g)){
+    const at=m.index!, mark=m[0];
+    const internal=/\p{L}/u.test(text[at-1]??'')&&/\p{L}/u.test(text[at+1]??'');
+    if(opened>=0){
+      if(mark===closing&&(!internal||mark==='"'||mark==='”')){
+        spans.push([opened,at+1]);opened=-1;closing='';
+      }
+    }else if(mark==='"'||mark==='“'||mark==='‘'||(mark==="'"&&!internal&&(at===0||/[\s(]/.test(text[at-1])))){
+      opened=at;closing=mark==='“'?'”':mark==='‘'?'’':mark;
+    }
+  }
+  if(opened>=0)spans.push([opened,text.length]);
+  return spans;
+}
+
+
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
     m=>sg[lower(m)],'The main subject is singular, even though the nearby noun is plural. Match the verb to the main subject.',['singular subject head','intervening plural noun','plural verb']),
@@ -334,6 +373,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
   if (!/^en(?:-|$)/i.test(language)) return [];
   const masked=maskNonProse(text);
   const out:ContextFinding[]=[];
+  const quotes=quoteSpans230(masked);let quoteIndex=0;
   for (const [start,end] of sentences(masked)) {
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
@@ -341,7 +381,12 @@ export function contextualGrammarFindings(text:string, options:{language?:string
     // The grammar-slot families are only considered for relevant tokens.
     const withSlots=wordSlotTrigger.test(sentence)?[...activeRules,...wordSlotRules]:activeRules;
     const withContractions=contractionTrigger.test(sentence)?[...withSlots,...contractionRules]:withSlots;
-    for (const r of (reconstructTrigger.test(sentence)?[...withContractions,...reconstructionRules]:withContractions)) {
+    const withReconstruction=reconstructTrigger.test(sentence)?[...withContractions,...reconstructionRules]:withContractions;
+    // Do not rewrite literal quotations in these newly introduced frames.
+    while(quoteIndex<quotes.length&&quotes[quoteIndex][1]<=start)quoteIndex++;
+    const touchesQuote=quoteIndex<quotes.length&&quotes[quoteIndex][0]<end;
+    const withExtended=extended230Trigger.test(sentence)&&!touchesQuote&&!/["“”‘’]/.test(sentence)&&!/(?:^|\s)'/.test(sentence)?[...withReconstruction,...extended230]:withReconstruction;
+    for (const r of withExtended) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;
         if (!indices||m.index===undefined) continue;
@@ -353,7 +398,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         // lowercase/uppercase words are supported; mixed-case targets abstain.
         if (!/^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+)$/.test(original)) continue;
         // New professional patterns only change ordinary lowercase verb/word targets.
-        if ((professionalRules.includes(r) || contextualSpellingRules.includes(r) || wordSlotRules.includes(r)) && !/^[a-z]+$/.test(original) && !(r.id==='context-spell-there-existential' && original==='Their')) continue;
+        if ((professionalRules.includes(r) || contextualSpellingRules.includes(r) || wordSlotRules.includes(r) || extended230.includes(r)) && !/^[a-z]+$/.test(original) && !(r.id==='context-spell-there-existential' && original==='Their')) continue;
         if (contractionRules.includes(r) && !/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original)) continue;
         if (reconstructionRules.includes(r) && (!/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original) || (m.groups?.cue && m.groups.cue!==m.groups.cue.toLowerCase()))) continue;
         const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));

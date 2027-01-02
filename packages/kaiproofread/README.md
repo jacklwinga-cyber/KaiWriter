@@ -345,3 +345,20 @@ by remembered spelling choices. KaiWriter adds an optional, default-off
 typed-word memory limited to verified completed words, and an explicit
 Remember action. No automatic spelling acceptance or external providers.
 See `docs/KAIPROOFREAD_ADAPTIVE_VOCABULARY_2_2_9.md` for evidence and limits.
+
+### 2.3.0: independent contextual language assistance
+
+`localRewrite(text, style, language)` is a synchronous, no-network,
+review-only phrase paraphrase preview with deterministic edit ranges.
+Styles: `improve`, `professional`, `concise`, `simplify`. It deliberately
+does not generate new content, infer clinical meanings or rewrite
+arbitrary sentences. The authenticated reference API exposes
+`POST /v1/rewrite` with `{text, style, language?}` (6,000 UTF-16 characters
+maximum); responses identify the local phrase-preview mode.
+The KaiWriter Rewrite panel defaults to this local mode, retains existing
+optional AI providers behind their key/consent workflow, and adds privacy
+routing and Academy guidance. This is not a generative model.
+Four conservative contextual grammar families, ten documentation spelling
+frames, 22 authored continuation profiles and 70 additional UK care-pack
+forms are covered by targeted regressions. See
+`docs/KAIPROOFREAD_LOCAL_LANGUAGE_2_3_0.md` for results and limits.
