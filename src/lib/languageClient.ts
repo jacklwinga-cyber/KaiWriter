@@ -4,6 +4,7 @@
  * progress for 30 s ends the worker (it may be stuck), and a fresh one starts on the next request.
  * After 5 minutes with nothing to do, the worker is closed to free its memory.
  */
+import { loadCorrectionMemory } from './correctionMemory';
 import type { LanguageReply, LanguageRequest } from './languageService';
 
 type Outgoing = Omit<Extract<LanguageRequest, { op: 'spell' }>, 'id'> | Omit<Extract<LanguageRequest, { op: 'document' }>, 'id'>;
@@ -63,6 +64,10 @@ export function languageRequest(req: Outgoing, onReply: (reply: LanguageReply) =
         if (onReply(reply)) finish();
       },
     });
-    w.postMessage({ ...req, id });
+    const memory=loadCorrectionMemory();
+    // The snapshot goes only to the local Web Worker, never to online
+    // proofreading or an external provider. Respect the current opt-out.
+    w.postMessage({ ...req, id, rememberedCorrections: memory.learn?
+      memory.choices.map(({typo,word,last})=>({typo,word,last})):[] });
   });
 }

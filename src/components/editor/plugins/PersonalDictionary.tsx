@@ -78,7 +78,7 @@ export function PersonalDictionary({ preferences, onSaved }: { preferences: Writ
     <fieldset style={{ border: '1px solid var(--border-color)', borderRadius: 6, margin: '10px 0 0', padding: '6px 8px' }}>
       <legend>What KaiWriter remembers</legend>
       <label><input type="checkbox" checked={memory.learn} onChange={(e) => setLearning(e.target.checked)} /> Remember the corrections and word suggestions I choose</label>
-      <p style={{ margin: '4px 0' }}>When you pick a correction for a misspelling, it is offered first next time. Chosen word suggestions are also remembered. No sentences or typed context are stored, and learning stays on this device.</p>
+      <p style={{ margin: '4px 0' }}>When you choose a spelling correction, KaiWriter remembers the replacement for future checks and word suggestions. It still checks the active dictionary before offering it. You can forget a correction or a remembered word separately. No sentences or typed context are stored, and learning stays on this device.</p>
       {memory.choices.length > 0 && <ul aria-label="Remembered corrections" style={{ listStyle: 'none', padding: 0, margin: '4px 0', maxHeight: 160, overflowY: 'auto' }}>
         {memory.choices.map((c) => <li key={`${c.typo}>${c.word}`} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <span style={{ flex: 1 }}>{c.typo} → {c.word}{c.times > 1 ? ` (${c.times} times)` : ''}</span>

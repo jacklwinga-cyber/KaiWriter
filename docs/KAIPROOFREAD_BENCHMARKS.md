@@ -1,6 +1,6 @@
 # KaiProofread benchmarks
 
-Measured with `npm run bench:proofread` on 2027-01-01, using KaiWriter's offline
+Measured with `npm run bench:proofread` on 2027-01-02, using KaiWriter's offline
 pipeline exactly as the Spelling & Grammar pane runs it (background worker, American English
 dictionary, all checks on, default settings). The data is described in
 `packages/kaiproofread/bench/data/README.md`. The normal test run fails if accuracy drops below
@@ -42,8 +42,8 @@ why rewrites are only ever suggested, never applied automatically.
 | --- | --- | --- |
 | Errors | 1248 | 556 |
 | Found (recall) | 59.3% | 94.2% |
-| First suggestion is the correction | 24.4% | 51.8% |
-| Correction among the first four suggestions | 27.2% | |
+| First suggestion is the correction | 24.4% | 52.0% |
+| Correction among the first four suggestions | 27.3% | |
 
 The rest of the typos are real words used wrongly (*inks* for *links*, *contradict* for
 *contradicts*), which a dictionary cannot catch.
@@ -133,13 +133,13 @@ optional clarity suggestions, not corrections, because they are often deliberate
 
 ## Speed
 
-INTEL(R) XEON(R) PLATINUM 8573C (9 cores), Node v24.24.0.
+Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz (9 cores), Node v24.24.0.
 
 | Measure | Result |
 | --- | --- |
-| Building the dictionary (once per worker) | 87 ms |
-| Checking a 24,896-word document (about 50 pages), dictionary warm | 438 ms (56,826 words a second) |
-| Checking one 360-word passage | 17.4 ms |
+| Building the dictionary (once per worker) | 210 ms |
+| Checking a 24,896-word document (about 50 pages), dictionary warm | 993 ms (25,067 words a second) |
+| Checking one 360-word passage | 61.8 ms |
 
 In the app this work runs in the background worker, so typing is not blocked while a long
 document is checked; the pane shows progress and a new check cancels the old one.

@@ -8,7 +8,7 @@ import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
-import { phoneticKeys, soundCandidates } from './phonetic.js';
+import { phoneticKeys, soundCandidates, silentLetterCandidates } from './phonetic.js';
 import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
@@ -16,7 +16,12 @@ export interface SpellDictionary {
   suggest(word: string): string[];
 }
 
+/** Explicitly selected review corrections; not an acceptance list or autocorrect. */
+export interface RememberedCorrection { typo: string; word: string; last: number }
+
 export interface SpellingOptions {
+  /** Local review choices supplied by the caller; ranked only after rejection. */
+  rememberedCorrections?: readonly RememberedCorrection[];
   /** Words the person has accepted (personal dictionary, add-ons). Compared without case. */
   accepted?: Iterable<string>;
   /** Explicit user-approved personal vocabulary; candidates must also be in accepted. */
@@ -378,6 +383,47 @@ function rankPhonetic(word:string, suggestions:string[], before:string, after:st
   return [best.word,...suggestions.filter(s=>s!==best.word)];
 }
 
+/** Consider a narrow silent-letter match only when the active dictionary
+ * verifies it. Existing context wins, exact splits and contractions stay
+ * intact. Ambiguous sound-alikes can fill a single review slot but do not
+ * displace a close leader without stronger surrounding evidence. */
+function recoverSilentLetters(word:string,suggestions:string[],before:string,after:string,dictionary:SpellDictionary):string[]{
+  if(!/^[a-z]{4,24}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const left=/(?:^|[^\p{L}\p{N}'’-])([a-z]{1,32})[ \t]+$/iu.exec(before)?.[1].toLowerCase();
+  const right=/^[ \t]+([a-z]{1,32})(?=$|[^\p{L}\p{N}'’-])/iu.exec(after)?.[1].toLowerCase();
+  const evidence=(s:string)=>(left?bigramEvidence(left,s):0)+(right?bigramEvidence(s,right):0);
+  const pool=silentLetterCandidates(word).filter(c=>editDistance(word,c.word)<=3&&dictionary.correct(c.word))
+    .map(c=>({...c,d:editDistance(word,c.word),e:evidence(c.word)}))
+    .sort((a,b)=>b.e-a.e||a.d-b.d||b.tier-a.tier||a.word.localeCompare(b.word,'en'));
+  const best=pool[0],runner=pool[1],first=suggestions[0];
+  if(!best||best.word===first)return suggestions;
+  // Require evidence for a context-based promotion. Without it, promote
+  // only an unambiguous, equally close match (and never replace a compatible
+  // existing sound or stronger context).
+  const sameSound=first&&phoneticKeys(first)?.strict===phoneticKeys(word)?.strict;
+  const contextWins=best.e>=15&&best.e-evidence(first??'')>=10&&best.e-(runner?.e??0)>=10;
+  const clear=!runner&&best.d<=(first?editDistance(word,first):3)&&!sameSound&&best.e>=evidence(first??'');
+  if(contextWins||clear)return [best.word,...suggestions.filter(s=>s!==best.word)];
+  // Keep an existing shortlist unless its review slots would otherwise all
+  // be filled with orthographically plausible but sound-mismatched guesses.
+  if(suggestions.slice(0,4).includes(best.word)||runner&&runner.e===best.e&&runner.d===best.d)return suggestions;
+  return [...suggestions.slice(0,3),best.word,...suggestions.slice(3).filter(s=>s!==best.word)];
+}
+
+function rememberedFirst(word:string,suggestions:string[],choices:Map<string,RememberedCorrection[]>,dictionary:SpellDictionary,personal:Set<string>):string[]{
+  if(!/^[a-z]{3,40}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  for(const choice of choices.get(word)??[]){
+    if(!dictionary.correct(choice.word)&&!personal.has(choice.word))continue;
+    // A deliberately chosen sound-spelling correction can be farther away
+    // than an ordinary typing slip. Bound it, and require the same initial
+    // for four-edit recovery of a longer word.
+    const bound=word.length>=4&&choice.word.length>=6&&word[0]===choice.word[0]?4:word.length>=7?3:2;
+    if(editDistance(word,choice.word)>bound)continue;
+    return [choice.word,...suggestions.filter(s=>s.toLowerCase()!==choice.word)];
+  }
+  return suggestions;
+}
+
 /** Approved personal words can be recovered as review-only spelling suggestions
  * even if not in Hunspell. We never invent inflections or suggest arbitrary accepted
  * add-on terms. Keep a confident dictionary candidate first; otherwise a unique
@@ -686,8 +732,17 @@ const UNRANKED = new WeakMap<Map<string, string[] | null>, Map<string, string[]>
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
   const personal = new Map<string, string[]>();
+  const approved=new Set<string>();
+  const choices=new Map<string,RememberedCorrection[]>();
+  for(const c of (options.rememberedCorrections??[]).slice(0,500)){
+    if(!c||typeof c.typo!=='string'||typeof c.word!=='string'||!Number.isFinite(c.last)||
+        !/^[a-z]{3,40}$/.test(c.typo)||!/^[a-z]{3,40}$/.test(c.word)||c.typo===c.word)continue;
+    const group=choices.get(c.typo)??[];group.push(c);choices.set(c.typo,group);
+  }
+  for(const group of choices.values())group.sort((a,b)=>b.last-a.last);
   for (const w of [...new Set(options.personal ?? [])].slice(0, 2000)) {
     if (!/^[a-z]{5,40}$/.test(w) || !accepted.has(w)) continue;
+    approved.add(w);
     const key = w.slice(0, 2), group = personal.get(key) ?? [];
     group.push(w); personal.set(key, group);
   }
@@ -770,7 +825,9 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       recovered=recoveredCache.get(plain)??recoverFrequencyEdits(plain,phonetic,dictionary,options.rank);
       recoveredCache.set(plain,recovered);
     }
-    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, recovered, personal).slice(0, per).map((s) => caseLike(plain, s)),
+    if(recovered[0]===raw[0]) recovered=recoverSilentLetters(plain,recovered,before,after,dictionary);
+    const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }

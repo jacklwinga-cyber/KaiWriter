@@ -55,7 +55,9 @@ export function rememberChoice(typo: string, word: string, now = Date.now()) {
   const entry = at >= 0 ? { ...m.choices[at], times: m.choices[at].times + 1, last: now } : { typo: lower(typo), word: lower(word), times: 1, last: now };
   const rest = m.choices.filter((_, i) => i !== at);
   // Newest first; the oldest choices drop off once the list is full.
-  save({ ...m, choices: [entry, ...rest].slice(0, MAX) });
+  // A successfully selected spelling correction is also a deliberately
+  // chosen word. Learn it in the same write, without retaining any prose.
+  save({ ...m, choices: [entry, ...rest].slice(0, MAX), completions: nextCompletions(m,word,now) });
 }
 
 /** The suggestions with the person's own past choice for this misspelling first, when it is among them. */
@@ -74,11 +76,15 @@ export function withRememberedFirst(typo: string, suggestions: string[], m = loa
  * typed prefix, preceding words, searched words or surrounding document. */
 export function rememberCompletion(word: string, now = Date.now()) {
   const m = loadCorrectionMemory();
-  if (!m.learn || word.length > 40 || !COMPLETION_WORD.test(word) || !Number.isFinite(now) || now < 0) return;
+  const completions=nextCompletions(m,word,now);
+  if(completions!==m.completions)save({...m,completions});
+}
+function nextCompletions(m:Memory,word:string,now:number):CompletionChoice[]|undefined{
+  if (!m.learn || word.length > 40 || !COMPLETION_WORD.test(word) || !Number.isFinite(now) || now < 0) return m.completions;
   const w = lower(word), current = m.completions ?? [];
   const previous = current.find(c => c.word === w);
   const entry = { word: w, times: Math.min(Number.MAX_SAFE_INTEGER, (previous?.times ?? 0) + 1), last: now };
-  save({ ...m, completions: [entry, ...current.filter(c => c.word !== w)].slice(0, MAX_COMPLETIONS) });
+  return [entry, ...current.filter(c => c.word !== w)].slice(0, MAX_COMPLETIONS);
 }
 export function learnedCompletions(prefix: string, m = loadCorrectionMemory()): string[] {
   if (!m.learn || !COMPLETION_WORD.test(prefix)) return [];
