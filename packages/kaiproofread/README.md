@@ -270,3 +270,25 @@ Exact completions and approved personal/remembered choices stay protected.
 In KaiWriter: Review ▸ Thesaurus ▸ Word suggestions ▸ Following word
 (optional). Leave the field empty for normal continuation. This is
 review-only, not an automatic rewrite. There is no new external API.
+
+### 2.2.5: short sound spelling and inflected vocabulary
+
+The offline spelling reviewer can now retrieve short distinctive sounded
+endings, including an unusual written terminal `j` versus conventional
+`ge/dge`, and a narrow `shur/zhur` family. All proposals require dictionary
+acceptance and bounded edit distance. A relaxed sound match needs both
+adjacent word pairs to support the word, with a clear margin. A unique
+strict sound match may recover an unusual rejected word when competing
+suggestions have no stronger context. Exact phrase/split winners, approved
+spellings and explicit personal choices remain protected. A strongly
+supported direct adjacent swap is considered before looser sound ranking.
+The safe automatic-fix list is unchanged.
+
+The thesaurus and semantic dictionary now resolve previously unresolved
+comparative/superlative forms such as `happier`, `biggest`, `sunnier`, and
+`healthiest` to locally verified adjective/adverb senses of the base word.
+Exact entries (including noun homographs), accepted spellings and singular
+forms remain authoritative. The semantic lookup labels the result
+`match: "inflected"`; the editor already labels the dictionary base form.
+These are meaning and vocabulary references, not instructions to replace
+the inflected word ungrammatically.

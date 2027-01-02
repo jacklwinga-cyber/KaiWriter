@@ -123,3 +123,43 @@ export function longSuffixCandidates(word:string):{word:string;tier:number}[]{
   const results=longSuffixIndex.get(key)??[];
   return results.length<=12?results:[];
 }
+
+/** A separate narrowly scoped recovery index for pronounced final /j/ and
+ * /shur/. These spellings are distinctive, but are not a full pronunciation
+ * dictionary. Retain exact and vowel-group keys separately; the latter
+ * require independent two-sided sentence evidence in the caller. */
+function shortSoundKey(word:string,typed:boolean):{strict:string;relaxed:string}|null{
+  if(!/^[a-z]{3,12}$/.test(word))return null;
+  const j=typed?/j(?:s)?$/:/(?:dge|ge)(?:s)?$/;
+  const sh=typed?/(?:zhur|shur)$/:/(?:ssure|sure|ture)$/;
+  if(!j.test(word)&&!sh.test(word))return null;
+  const folded=word.replace(/(?:ssure|sure)$/,'shur').replace(/zhur$/,'shur')
+    .replace(/ture$/,'chur').replace(/(?:dge|ge)(s)?$/,'j$1');
+  const key=phoneticKeys(folded.length===3?folded+'e':folded);
+  if(!key)return null;
+  return {strict:key.strict,relaxed:key.strict.replace(/ow(?=[^aeiouy]|$)/g,'o').replace(/[aeiouy]+/g,'#')};
+}
+let shortSoundIndex:{strict:Map<string,{word:string;tier:number}[]>;relaxed:Map<string,{word:string;tier:number}[]>}|undefined;
+export function shortSoundCandidates(word:string):{word:string;tier:number;strict:boolean}[]{
+  if(!/^[a-z]{3,8}$/.test(word))return [];
+  const key=shortSoundKey(word,true);
+  if(!key)return [];
+  if(!shortSoundIndex){
+    const strict=new Map<string,{word:string;tier:number}[]>(),relaxed=new Map<string,{word:string;tier:number}[]>();
+    for(const [word,tier] of frequencyVocabulary()){
+      const k=shortSoundKey(word,false);
+      if(!k)continue;
+      for(const [map,value] of [[strict,k.strict],[relaxed,k.relaxed]] as const){
+        const list=map.get(value)??[];
+        list.push({word,tier});map.set(value,list);
+      }
+    }
+    shortSoundIndex={strict,relaxed};
+  }
+  const strict=shortSoundIndex.strict.get(key.strict)??[],relaxed=shortSoundIndex.relaxed.get(key.relaxed)??[];
+  if(strict.length>12||relaxed.length>24)return [];
+  const out=new Map<string,{word:string;tier:number;strict:boolean}>();
+  for(const row of strict)if(row.word!==word)out.set(row.word,{...row,strict:true});
+  for(const row of relaxed)if(row.word!==word&&!out.has(row.word))out.set(row.word,{...row,strict:false});
+  return [...out.values()];
+}

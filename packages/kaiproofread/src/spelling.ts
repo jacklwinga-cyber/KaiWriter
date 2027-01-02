@@ -8,7 +8,7 @@ import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
-import { phoneticKeys, soundCandidates, silentLetterCandidates, longSuffixCandidates } from './phonetic.js';
+import { phoneticKeys, soundCandidates, silentLetterCandidates, longSuffixCandidates, shortSoundCandidates } from './phonetic.js';
 import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
@@ -408,6 +408,62 @@ function recoverSilentLetters(word:string,suggestions:string[],before:string,aft
   // be filled with orthographically plausible but sound-mismatched guesses.
   if(suggestions.slice(0,4).includes(best.word)||runner&&runner.e===best.e&&runner.d===best.d)return suggestions;
   return [...suggestions.slice(0,3),best.word,...suggestions.slice(3).filter(s=>s!==best.word)];
+}
+
+/** A short pronounced j/shur often differs from conventional spelling by
+ * several letters. Only rejected tokens enter this stage. Preserve phrase
+ * winners, exact splits, and remembered choices. A relaxed sound match
+ * needs real evidence on BOTH sides; a unique strict match can rescue the
+ * unusual final grapheme when none of the current shortlist share it. */
+function recoverShortSounds(word:string,suggestions:string[],before:string,after:string,dictionary:SpellDictionary):string[]{
+  if(!/^[a-z]{3,8}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const context=adjacentContext(before,after);
+  const pair=(s:string)=>context?[bigramEvidence(context.left,s),bigramEvidence(s,context.right)]:[0,0];
+  const evidence=(s:string)=>pair(s).reduce((a,b)=>a+b,0);
+  const pool=shortSoundCandidates(word).filter(c=>c.tier>=55&&Math.abs(c.word.length-word.length)<=4&&
+    editDistance(word,c.word)<=6&&dictionary.correct(c.word))
+    .map(c=>({...c,pair:pair(c.word),e:evidence(c.word),d:editDistance(word,c.word)}));
+  const first=suggestions[0];
+  const ranked=pool.filter(c=>c.pair.every(n=>n>=5)&&c.e>=15)
+    .sort((a,b)=>b.e-a.e||Number(b.strict)-Number(a.strict)||a.d-b.d||b.tier-a.tier);
+  const best=ranked[0];
+  if(best&&best.word!==first&&best.e-(ranked[1]?.e??0)>=8&&
+      suggestions.every(s=>s===best.word||best.e-evidence(s)>=8))
+    return [best.word,...suggestions.filter(s=>s!==best.word)];
+  const strict=pool.filter(c=>c.strict);
+  if(strict.length!==1)return suggestions;
+  const candidate=strict[0];
+  if(candidate.word===first||suggestions.some(s=>pool.some(c=>c.word===s&&c.strict)))return suggestions;
+  // A distinctive exact sound match can lead only where the original
+  // shortlist has no comparable sound and no stronger local context.
+  // A short token followed by j is rare in standard English; do not
+  // generalise this rule to arbitrary vowel-group similarities.
+  if(candidate.d<=3&&suggestions.every(s=>evidence(s)<=candidate.e)&&
+    (/j(?:s)?$/.test(word)||!first))return [candidate.word,...suggestions];
+  if(!first&&candidate.e>=5)return [candidate.word];
+  return suggestions;
+}
+
+/** A direct adjacent swap with strong independent evidence on each side
+ * may outrank a different edit, but not a prior explicit context winner.
+ * This is review ranking only; accepted words and automatic edits stay
+ * untouched. */
+function recoverContextSwap(word:string,suggestions:string[],before:string,after:string,dictionary:SpellDictionary):string[]{
+  if(!/^[a-z]{4,12}$/.test(word)||!suggestions.length||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const neighbours=adjacentContext(before,after);
+  if(!neighbours)return suggestions;
+  const {left,right}=neighbours;
+  const score=(s:string)=>bigramEvidence(left,s)+bigramEvidence(s,right);
+  const choices=new Set<string>();
+  for(let i=0;i<word.length-1;i++){
+    if(word[i]===word[i+1])continue;
+    const w=word.slice(0,i)+word[i+1]+word[i]+word.slice(i+2);
+    if(bigramEvidence(left,w)>=7&&bigramEvidence(w,right)>=7&&score(w)>=24&&dictionary.correct(w))choices.add(w);
+  }
+  if(choices.size!==1)return suggestions;
+  const best=[...choices][0];
+  if(suggestions.some(s=>s!==best&&score(best)-score(s)<12))return suggestions;
+  return [best,...suggestions.filter(s=>s!==best)];
 }
 
 function rememberedFirst(word:string,suggestions:string[],choices:Map<string,RememberedCorrection[]>,dictionary:SpellDictionary,personal:Set<string>):string[]{
@@ -819,7 +875,8 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     // Existing explicit phrase / statistical context wins are not overridden
     // by the approximate phonetic index.
     const corpus=ranked[0]===raw[0]?rankTwoSidedCorpus(plain,ranked,before,after,dictionary):ranked;
-    const phonetic=corpus[0]===raw[0]?rankPhonetic(plain,corpus,before,after,dictionary):corpus;
+    const swapped=corpus[0]===raw[0]?recoverContextSwap(plain,corpus,before,after,dictionary):corpus;
+    const phonetic=swapped===corpus&&swapped[0]===raw[0]?rankPhonetic(plain,swapped,before,after,dictionary):swapped;
     let recovered=phonetic;
     if(phonetic===raw){
       recovered=recoveredCache.get(plain)??recoverFrequencyEdits(plain,phonetic,dictionary,options.rank);
@@ -833,6 +890,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
         editDistance(plain,c.word)<=6&&dictionary.correct(c.word));
       if(suffix.length===1)recovered=[suffix[0].word];
     }
+    if(recovered[0]===raw[0])recovered=recoverShortSounds(plain,recovered,before,after,dictionary);
     const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
