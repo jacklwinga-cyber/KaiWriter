@@ -94,13 +94,13 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     const row = rows[lowerBound(rows, w)];
     return row?.word === w ? entry(row) : null;
   }
-  function adaptiveContext(previous:string) {
+  function adaptiveContext(previous:string, nextWords=true) {
     const left=predictionAnchor(previous);
     const match=left?phraseContextFollowers(previous):{matchedContext:null,candidates:[]};
     const explicit=match.matchedContext?.includes(' ')?match.candidates:[];
-    const curated=left?contextFollowers(previous):[];
-    const corpus=left?adaptiveCorpusFollowers(previous):[];
-    const pool=[...new Set([...explicit,...curated,...corpus])];
+    const curated=left&&nextWords?contextFollowers(previous):[];
+    const corpus=left&&nextWords?adaptiveCorpusFollowers(previous):[];
+    const pool=nextWords?[...new Set([...explicit,...curated,...corpus])]:[];
     const support=(w:string)=>left?bigramEvidence(left,w):0;
     const explicitRank=(w:string)=>{const i=explicit.indexOf(w);return i<0?1000:i;};
     const curatedBoost=(w:string)=>curated.includes(w)?3:0;
@@ -127,7 +127,7 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
       if ((row.flags & own) || (options.includeExtended && !(row.flags & dialectBits))) results.push(row);
     }
     const previous = options.previous ?? '';
-    const adaptive=options.contextualRank?adaptiveContext(previous):null;
+    const adaptive=options.contextualRank?adaptiveContext(previous,false):null;
     const context = new Map((options.corpus && /[\r\n]/.test(previous) ? [] : contextFollowers(previous)).map((word, i) => [word, i]));
     const anchor = options.corpus || adaptive ? predictionAnchor(options.previous ?? '') : null;
     const evidence = (r: Row) => {

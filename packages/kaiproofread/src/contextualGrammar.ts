@@ -196,6 +196,51 @@ const contractionRules:readonly Rule[]=[
     fixed("I'd"),'This sentence may start with “I’d”, meaning I would.',['sentence beginning','conditional preference','verb complement']),
 ];
 const contractionTrigger=new RegExp('\\b(?:'+[...Object.keys(negativeBase),...Object.keys(negativePerfect),...Object.keys(negativeBe),...Object.keys(subjectBe),...Object.keys(subjectPerfect),...Object.keys(subjectModal),'ill','id'].join('|')+')\\b','i');
+
+// Clause repair with explicit grammatical slots. This is not a general sentence
+// rewrite: return an exact replacement for one word only, and never auto-apply.
+// Pronoun + missing auxiliary must begin a clause and have a distinctive
+// complement. Do not turn an object/gerund construction into a finite clause.
+const subjectCapture='(?<subject>'+pronoun+')';
+const presentBe=(m:RegExpMatchArray)=>({i:'am',he:'is',she:'is',it:'is',we:'are',you:'are',they:'are'} as Record<string,string>)[m.groups!.subject.toLowerCase()];
+const addBe:Rule['replacement']=m=>presentBe(m)+' '+lower(m);
+const baseObject=words([...new Set([...Object.keys(gerunds),'open','close','start','begin','access','attend','meet','work','send','stop','finish','visit','check','pay','inspect','test','discuss','call','ask','explain','complete','continue','find','store'])].join('|'));
+const reconstructionRules:readonly Rule[]=[
+  rule('context-reconstruct-possessive-thanks','word-choice',start+phrase('thank you for')+join+target('you')+join+words('patience|help|assistance|support|cooperation|time|feedback|payment|consideration')+boundary,
+    fixed('your'),'A possessive determiner belongs before the thing you are thanking someone for.',['expression of thanks','object noun']),
+  rule('context-reconstruct-possessive-appreciate','word-choice',head+words(pronoun)+join+words('appreciate|appreciated|value|valued')+join+target('you')+join+words('assistance|cooperation|patience|support|feedback|consideration')+boundary,
+    fixed('your'),'Use “your” before a noun meaning something belonging to the recipient.',['clause subject','verb of appreciation','noun']),
+  rule('context-reconstruct-possessive-request','word-choice',head+words('please|kindly')+join+words('provide|submit|attach|upload')+join+target('you')+join+words('details|documents|cv|passport|identification|certificate|certificates|application|references|credentials')+boundary,
+    fixed('your'),'This request appears to refer to the recipient’s document or details.',['polite imperative','document verb','document noun']),
+  rule('context-reconstruct-where-modal','word-choice',head+target('were')+join+'(?<cue>can|could|should|will|would|may|might|must)'+join+words(pronoun)+join+words(contractionVerb+'|'+baseObject)+boundary+'[^!?\\n]*\\?',
+    fixed('where'),'Use “where” when asking about a place; “were” is a past form of be.',['question beginning','modal','subject and verb']),
+  rule('context-reconstruct-were-question','word-choice',head+target('where')+join+'(?<cue>you|we|they)'+join+words('able|unable|ready')+join+'to'+join+baseObject+boundary+'[^!?\\n]*\\?',
+    fixed('were'),'Did you mean to ask a yes/no question with “were”? Review if a location question was intended.',['question beginning','plural subject','adjective with infinitive']),
+  rule('context-reconstruct-progressive-be','verb-form',head+subjectCapture+join+target('waiting')+join+'for'+join+objectCue+boundary,
+    addBe,'A progressive clause with this subject needs a form of be.',['sentence subject','waiting for','object']),
+  rule('context-reconstruct-progressive-on','verb-form',head+subjectCapture+join+target('working')+join+'on'+join+objectCue+boundary,
+    addBe,'A progressive clause with this subject needs a form of be.',['sentence subject','working on','object']),
+  rule('context-reconstruct-progressive-forward','verb-form',head+subjectCapture+join+target('looking')+join+phrase('forward to')+join+words('[a-z]{3,}ing|my|your|our|their|the|a|an')+boundary,
+    addBe,'A progressive clause with this subject needs a form of be.',['sentence subject','looking forward to','complement']),
+  rule('context-reconstruct-progressive-plan','verb-form',head+subjectCapture+join+target('planning|preparing')+join+'to'+join+baseObject+boundary,
+    addBe,'A progressive clause with this subject needs a form of be.',['sentence subject','planning or preparing','infinitive']),
+  rule('context-reconstruct-adjective-in','verb-form',head+subjectCapture+join+target('interested')+join+'in'+join+objectCue+boundary,
+    addBe,'A subject followed by this adjective needs a linking verb.',['sentence subject','interested in','object']),
+  rule('context-reconstruct-adjective-to','verb-form',head+subjectCapture+join+target('unable|ready')+join+'to'+join+baseObject+boundary,
+    addBe,'A subject followed by this adjective needs a linking verb.',['sentence subject','adjective','infinitive']),
+  rule('context-reconstruct-infinitive-like','phrase',start+phrase('would like')+join+target(baseObject)+join+objectCue+boundary,
+    m=>'to '+lower(m),'Use “to” before the verb in this construction.',['would like','base-form verb','direct object']),
+  rule('context-reconstruct-infinitive-able','phrase',start+words('am|is|are|was|were|be')+join+words('able|unable')+join+target(baseObject)+join+words(objectCue+'|on|at|by|before|after')+boundary,
+    m=>'to '+lower(m),'Use “to” between able or unable and a base-form verb.',['linking verb','ability adjective','base-form verb with object']),
+  rule('context-reconstruct-forward-to','phrase',start+words('look|looks|looked|looking')+join+'forward'+join+target('hearing|meeting|receiving|discussing|seeing|reviewing')+join+words('from|you|the|your|our|their|this|that')+boundary,
+    m=>'to '+lower(m),'Use the preposition “to” in “look forward to”.',['fixed expression','gerund','verbal complement']),
+  rule('context-reconstruct-bear-in-mind','phrase',start+words('please|kindly|must|should|could')+join+target('bare')+join+phrase('in mind')+join+words('that|the|this|these|those|our|your|their')+boundary,
+    fixed('bear'),'The conventional expression is “bear in mind”.',['request or modal','in mind','complement']),
+  rule('context-reconstruct-bear-with','phrase',start+words('please|kindly|could'+join+'you|would'+join+'you')+join+target('bare')+join+'with'+join+words('me|us')+join+words('while|for')+boundary,
+    fixed('bear'),'Use “bear with me/us” when requesting patience.',['polite request','with a person','duration or circumstance']),
+];
+const reconstructTrigger=/\b(?:you|were|where|waiting|working|looking|planning|preparing|interested|unable|ready|like|able|forward|bare)\b/i;
+
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
     m=>sg[lower(m)],'The main subject is singular, even though the nearby noun is plural. Match the verb to the main subject.',['singular subject head','intervening plural noun','plural verb']),
@@ -253,7 +298,8 @@ export function contextualGrammarFindings(text:string, options:{language?:string
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
     const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake|payed|precede|complaint|compliant|personal|personnel|roll|role|excess|site|sight|moral)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
-    for (const r of (contractionTrigger.test(sentence)?[...activeRules,...contractionRules]:activeRules)) {
+    const withContractions=contractionTrigger.test(sentence)?[...activeRules,...contractionRules]:activeRules;
+    for (const r of (reconstructTrigger.test(sentence)?[...withContractions,...reconstructionRules]:withContractions)) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;
         if (!indices||m.index===undefined) continue;
@@ -267,6 +313,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         // New professional patterns only change ordinary lowercase verb/word targets.
         if ((professionalRules.includes(r) || contextualSpellingRules.includes(r)) && !/^[a-z]+$/.test(original)) continue;
         if (contractionRules.includes(r) && !/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original)) continue;
+        if (reconstructionRules.includes(r) && (!/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original) || (m.groups?.cue && m.groups.cue!==m.groups.cue.toLowerCase()))) continue;
         const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));
         if (replacement===original||local.some(f=>offset<f.offset+f.length&&f.offset<offset+length)) continue;
         local.push({rule:r.id,kind:'grammar',category:r.category,offset,length,original,suggestions:[replacement],message:r.explanation,
