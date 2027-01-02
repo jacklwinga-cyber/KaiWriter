@@ -1,0 +1,292 @@
+{
+  "cases": [
+    {
+      "text": "The outstanding invoice was payed yesterday.",
+      "original": "payed",
+      "correction": "paid",
+      "group": "contextual"
+    },
+    {
+      "text": "All fees were payed in full.",
+      "original": "payed",
+      "correction": "paid",
+      "group": "contextual"
+    },
+    {
+      "text": "The deposit has been payed already.",
+      "original": "payed",
+      "correction": "paid",
+      "group": "contextual"
+    },
+    {
+      "text": "Please precede with the installation.",
+      "original": "precede",
+      "correction": "proceed",
+      "group": "contextual"
+    },
+    {
+      "text": "We can precede with the work tomorrow.",
+      "original": "precede",
+      "correction": "proceed",
+      "group": "contextual"
+    },
+    {
+      "text": "The contractor is complaint with the regulations.",
+      "original": "complaint",
+      "correction": "compliant",
+      "group": "contextual"
+    },
+    {
+      "text": "The new equipment was complaint with the standard.",
+      "original": "complaint",
+      "correction": "compliant",
+      "group": "contextual"
+    },
+    {
+      "text": "She lodged a compliant about the service.",
+      "original": "compliant",
+      "correction": "complaint",
+      "group": "contextual"
+    },
+    {
+      "text": "The customer filed a compliant about the delay.",
+      "original": "compliant",
+      "correction": "complaint",
+      "group": "contextual"
+    },
+    {
+      "text": "Access is restricted to authorised personal only.",
+      "original": "personal",
+      "correction": "personnel",
+      "group": "contextual"
+    },
+    {
+      "text": "Wear personnel protective equipment on site.",
+      "original": "personnel",
+      "correction": "personal",
+      "group": "contextual"
+    },
+    {
+      "text": "The supervisor plays a key roll in this process.",
+      "original": "roll",
+      "correction": "role",
+      "group": "contextual"
+    },
+    {
+      "text": "We need a role of wallpaper for the bedroom.",
+      "original": "role",
+      "correction": "roll",
+      "group": "contextual"
+    },
+    {
+      "text": "The apprentice gained excess to the training portal.",
+      "original": "excess",
+      "correction": "access",
+      "group": "contextual"
+    },
+    {
+      "text": "The new password provides excess to the system.",
+      "original": "excess",
+      "correction": "access",
+      "group": "contextual"
+    },
+    {
+      "text": "Please insure that all doors are locked.",
+      "original": "insure",
+      "correction": "ensure",
+      "group": "contextual"
+    },
+    {
+      "text": "Kindly insure that the invoice is attached.",
+      "original": "insure",
+      "correction": "ensure",
+      "group": "contextual"
+    },
+    {
+      "text": "The patient reported a loss of site in one eye.",
+      "original": "site",
+      "correction": "sight",
+      "group": "contextual"
+    },
+    {
+      "text": "The surveyor completed the sight inspection.",
+      "original": "sight",
+      "correction": "site",
+      "group": "contextual"
+    },
+    {
+      "text": "The owner arranged a sight visit with the contractor.",
+      "original": "sight",
+      "correction": "site",
+      "group": "contextual"
+    },
+    {
+      "text": "The team moral is improving after the meeting.",
+      "original": "moral",
+      "correction": "morale",
+      "group": "contextual"
+    },
+    {
+      "text": "Poor staff moral affects retention.",
+      "original": "moral",
+      "correction": "morale",
+      "group": "contextual"
+    },
+    {
+      "text": "The supplier must precede with the delivery.",
+      "original": "precede",
+      "correction": "proceed",
+      "group": "contextual"
+    },
+    {
+      "text": "The employee received a compliant about the noise.",
+      "original": "compliant",
+      "correction": "complaint",
+      "group": "contextual"
+    },
+    {
+      "text": "The district counsl issued the notice.",
+      "original": "counsl",
+      "correction": "council",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The legal counsl advised the client.",
+      "original": "counsl",
+      "correction": "counsel",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The team prepared an akshun plan.",
+      "original": "akshun",
+      "correction": "action",
+      "group": "context-ranked"
+    },
+    {
+      "text": "We need to take akshun immediately.",
+      "original": "akshun",
+      "correction": "action",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The engineer has practical nolij of the system.",
+      "original": "nolij",
+      "correction": "knowledge",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The course requires basic nolij of English.",
+      "original": "nolij",
+      "correction": "knowledge",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The new installation teknik reduces waste.",
+      "original": "teknik",
+      "correction": "technique",
+      "group": "context-ranked"
+    },
+    {
+      "text": "We improved our welding teknik during training.",
+      "original": "teknik",
+      "correction": "technique",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The contractor submitted a detailed kwotashun for the work.",
+      "original": "kwotashun",
+      "correction": "quotation",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The customer requested a written kwotashun by email.",
+      "original": "kwotashun",
+      "correction": "quotation",
+      "group": "context-ranked"
+    },
+    {
+      "text": "We discussed the main objekshun to the proposal.",
+      "original": "objekshun",
+      "correction": "objection",
+      "group": "context-ranked"
+    },
+    {
+      "text": "They checked the water preshur before testing.",
+      "original": "preshur",
+      "correction": "pressure",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The team discussed the new prosedure for reporting.",
+      "original": "prosedure",
+      "correction": "procedure",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The safety inspeckshun is booked for Friday.",
+      "original": "inspeckshun",
+      "correction": "inspection",
+      "group": "context-ranked"
+    },
+    {
+      "text": "We arranged a consultashun with the client.",
+      "original": "consultashun",
+      "correction": "consultation",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The engineer checked the tempreture of the water.",
+      "original": "tempreture",
+      "correction": "temperature",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The plan includes a detailed spesifikashun for the materials.",
+      "original": "spesifikashun",
+      "correction": "specification",
+      "group": "context-ranked"
+    },
+    {
+      "text": "The company requires written konfirmashun of payment.",
+      "original": "konfirmashun",
+      "correction": "confirmation",
+      "group": "context-ranked"
+    }
+  ],
+  "controls": [
+    "The sailor payed out the cable.",
+    "The rope was payed out slowly.",
+    "The invoice was paid yesterday.",
+    "Please precede the introduction with a short summary.",
+    "The opening remarks precede the presentation.",
+    "The customer raised a complaint with the company.",
+    "The product is compliant with the requirements.",
+    "The complaint was resolved yesterday.",
+    "The personal assistant answered the call.",
+    "Only authorised personnel may enter.",
+    "The personnel department handles recruitment.",
+    "A roll of wallpaper is in the van.",
+    "She plays a key role in the project.",
+    "The container holds excess water.",
+    "The bank charges for excess borrowing.",
+    "We need to insure the vehicle against damage.",
+    "Please ensure that the vehicle is secure.",
+    "The view was a wonderful sight.",
+    "The site inspection is on Friday.",
+    "The sight of the building was impressive.",
+    "The moral of the story is clear.",
+    "Staff morale has improved.",
+    "The council met yesterday.",
+    "The legal counsel attended the meeting.",
+    "A technical manual describes the technic.",
+    "We discussed our knowledge of the process.",
+    "The label reads PAYED.",
+    "The word complaint is a noun.",
+    "Use the path /office/complaint/with and leave it unchanged.",
+    "Please precede\nwith a short introduction.",
+    "Please precede\nwith the introduction.",
+    "The sign says Authorised Personal Only.",
+    "She has personal protective equipment.",
+    "The report describes a complaint about noise."
+  ]
+}

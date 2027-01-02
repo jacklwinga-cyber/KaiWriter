@@ -129,6 +129,32 @@ const contextualSpellingRules: readonly Rule[] = [
     fixed('brake'),'Use “brake” for the part of a vehicle that slows or stops it.',['determiner','braking component']),
   rule('context-spell-break-rest','word-choice',start+words('a|the|our|your')+join+words('lunch|coffee|tea|rest')+join+target('brake')+boundary,
     fixed('break'),'Use “break” for a pause or rest.',['determiner','rest activity']),
+  // Financial "paid" is distinct from the nautical verb "pay out".
+  rule('context-spell-paid-finance','word-choice',start+words('invoice|invoices|bill|bills|fee|fees|deposit|deposits|balance|balances|rent|wages|salary|salaries|payment|payments')+join+words('was|were|is|are|has'+join+'been|have'+join+'been|had'+join+'been')+join+target('payed')+boundary+'(?='+join+words('yesterday|today|already|on'+join+'[a-z]+|in'+join+'full|by'+join+'[a-z]+')+boundary+'|[ \t]*(?:[.!?]+|$))',
+    fixed('paid'),'Use “paid” for money and financial obligations; “payed out” also has a nautical meaning.',['financial noun','passive auxiliary','payment time or completion']),
+  rule('context-spell-proceed-work','word-choice',start+words('please|kindly|can|could|will|would|should|must|may')+join+target('precede')+join+'with'+join+words('the|our|your|their|this')+join+words('work|installation|delivery|repair|payment|replacement|project|application|booking|order|inspection')+boundary,
+    fixed('proceed'),'Use “proceed with” to mean continue or go ahead; “precede” means come before.',['request or modal','with','planned activity']),
+  rule('context-spell-compliant-standard','word-choice',start+words('is|are|was|were|remains|remain|remained')+join+target('complaint')+join+'with'+join+'(?:the'+join+')?'+words('regulations|requirements|standard|standards|legislation|rules|specifications')+boundary,
+    fixed('compliant'),'Use “compliant with” when something meets requirements.',['state verb','with','regulatory requirement']),
+  rule('context-spell-complaint-report','word-choice',start+words('lodged|filed|submitted|received|raised|made')+join+'a'+join+target('compliant')+join+'about'+boundary,
+    fixed('complaint'),'A report of dissatisfaction is a complaint.',['reporting verb','indefinite article','about']),
+  rule('context-spell-authorised-personnel','word-choice',start+words('authorised|authorized|qualified|trained')+join+target('personal')+join+'only'+boundary,
+    fixed('personnel'),'Use “personnel” for a group of authorised or qualified people.',['qualification','only']),
+  rule('context-spell-personal-equipment','word-choice',start+target('personnel')+join+phrase('protective equipment')+boundary,
+    fixed('personal'),'The established term is personal protective equipment.',['protective equipment','fixed term']),
+  rule('context-spell-key-role','word-choice',start+words('plays|play|played|playing|has|have|had')+join+'a'+join+words('key|major|central|significant|leading|crucial|vital')+join+target('roll')+join+'in'+boundary,
+    fixed('role'),'Use “role” for a function or contribution, not a physical roll.',['function verb','role descriptor','in']),
+  rule('context-spell-material-roll','word-choice',start+'a'+join+target('role')+join+'of'+join+words('wallpaper|vinyl|carpet|cable|wire|tape|fabric|felt|paper')+boundary,
+    fixed('roll'),'A length of material wound around a centre is a roll.',['indefinite article','of','rollable material']),
+  rule('context-spell-access-portal','word-choice',start+words('gained|gain|gains|obtained|obtain|obtains|provides|provide|provided|grants|grant|granted|allows|allow|allowed')+join+target('excess')+join+'to'+join+words('the|a|an|our|your|their')+join+'(?:'+words('training|online|customer|internal|secure')+join+')?'+words('portal|system|account|database|network|dashboard|website|file|files|records')+boundary,
+    fixed('access'),'Use “access to” for permission or the ability to enter a system.',['permission verb','to','digital resource']),
+  rule('context-spell-sight-eye','word-choice',start+'loss'+join+'of'+join+target('site')+join+'in'+join+words('one|both|the'+join+words('left|right'))+join+'eyes?'+boundary,
+    fixed('sight'),'Loss of vision is loss of sight.',['loss of','eye']),
+  rule('context-spell-site-work','word-choice',start+words('surveyor|contractor|engineer|inspector|builder|owner|architect|planner|manager')+join+words('completed|complete|arranged|arrange|conducted|conduct|scheduled|schedule|booked|book')+join+words('the|a|an|our|your')+join+target('sight')+join+words('inspection|visit|survey')+boundary,
+    fixed('site'),'For a visit or inspection of a location, use “site”.',['work action','inspection or visit']),
+  rule('context-spell-team-morale','word-choice',start+words('team|staff|employee|workforce')+join+target('moral')+join+words('is|was|has|affects|improves|declines|remains')+boundary,
+    fixed('morale'),'Use “morale” for the confidence and spirit of a group.',['group of people','state or effect']),
+
 ];
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
@@ -186,7 +212,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
   for (const [start,end] of sentences(masked)) {
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
-    const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
+    const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake|payed|precede|complaint|compliant|personal|personnel|roll|role|excess|site|sight|moral)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
     for (const r of activeRules) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;

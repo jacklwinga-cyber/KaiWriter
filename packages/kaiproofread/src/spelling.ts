@@ -9,6 +9,7 @@ import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence } from './spellingFrequency.js';
 import { phoneticKeys, soundCandidates } from './phonetic.js';
+import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -256,6 +257,27 @@ export function rankInContext(word: string, suggestions: string[], before: strin
       best.evidence - (keyed[1]?.evidence ?? 0) < 10 ||
       editDistance(word, best.s) > 2 || typingDistance(word, best.s) > typingDistance(word, suggestions[0]) + 0.5) return suggestions;
   return [best.s, ...suggestions.filter(s => s !== best.s)];
+}
+
+/** A two-sided professional collocation can rank a close alternative or
+ * recover a sound-spelling candidate the bounded dictionary search missed.
+ * A broader vowel fold is allowed ONLY inside a matched two-sided frame.
+ * Never override literal splits, names, accepted words, or a competing frame. */
+function rankInFrame(word:string, suggestions:string[], before:string, after:string, dictionary:SpellDictionary):string[] {
+  if(!/^[a-z]{4,24}$/.test(word) || suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word)) return suggestions;
+  const keys=phoneticKeys(word);
+  if(!keys)return suggestions;
+  const frameSound=(strict:string)=>strict.replace(/ow(?=[^aeiouy]|$)/g,'o').replace(/ch/g,'k').replace(/[aeiouy]+/g,'#');
+  const candidates=framedCandidates(before,after).filter(candidate=>{
+    if(candidate===word || !dictionary.correct(candidate))return false;
+    const distance=editDistance(word,candidate);
+    if(suggestions.includes(candidate)&&distance<=2)return true;
+    const sound=phoneticKeys(candidate);
+    return !!sound && distance<=6 && Math.abs(candidate.length-word.length)<=4 &&
+      (keys.strict===sound.strict || frameSound(keys.strict)===frameSound(sound.strict));
+  });
+  if(candidates.length!==1||candidates[0]===suggestions[0])return suggestions;
+  return [candidates[0],...suggestions.filter(s=>s!==candidates[0])];
 }
 
 /** Recover sound-alike suggestions for rejected lowercase tokens only.
@@ -657,7 +679,8 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       if (split) raw = [split, ...raw.filter(s => s !== split)];
     }
     const before=prose.slice(Math.max(0,at-120),at), after=prose.slice(at+word.length,at+word.length+120);
-    const ranked=rankInContext(plain,raw,before,after);
+    const framed=rankInFrame(plain,raw,before,after,dictionary);
+    const ranked=framed===raw?rankInContext(plain,raw,before,after):framed;
     // Existing explicit phrase / statistical context wins are not overridden
     // by the approximate phonetic index.
     const phonetic=ranked[0]===raw[0]?rankPhonetic(plain,ranked,before,after,dictionary):ranked;
