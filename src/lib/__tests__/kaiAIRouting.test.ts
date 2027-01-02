@@ -71,3 +71,8 @@ describe('one shared AI limit', () => {
     expect(readUsage()).toMatchObject({ limit: 10, used: 6 });
   });
 });
+
+it('local phrase rewrite never switches to an online engine', () => {
+  expect(route('local-rewrite',{localModel:false,firstParty:true,externalKey:true,consent:true})).toMatchObject({tier:'rules',sendsText:false});
+  expect(canGoOnline('local-rewrite')).toBe(false);
+});

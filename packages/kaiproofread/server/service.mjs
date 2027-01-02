@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { contextualThesaurus, reviewInflectedAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, MODERN_VOCABULARY_COUNTS, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
+import { contextualThesaurus, reviewInflectedAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, MODERN_VOCABULARY_COUNTS, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings, localRewrite, LOCAL_REWRITE_STYLES, LOCAL_REWRITE_MAX_CHARS } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -164,8 +164,8 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
       if (path === '/v1/capabilities') {
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
-          engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', executionMode: EXECUTION_MODE, externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], modernVocabulary:MODERN_VOCABULARY_COUNTS, semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, contextualIntelligence:{mode:'review-only-rules',maxPhraseWords:4,neural:false,completionConfigured:!!catalog}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup','/v1/context/analyse', ...(catalog ? [...CATALOG_ROUTES,'/v1/context/complete'] : [])],
+          engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', executionMode: EXECUTION_MODE, externalProviders: false, localRewrite:{mode:'local-phrase-preview',styles:LOCAL_REWRITE_STYLES,maxChars:LOCAL_REWRITE_MAX_CHARS},
+          dictionaryLanguages: ['en-GB', 'en-US'], modernVocabulary:MODERN_VOCABULARY_COUNTS, semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, contextualIntelligence:{mode:'review-only-rules',maxPhraseWords:4,neural:false,completionConfigured:!!catalog}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup','/v1/context/analyse', '/v1/rewrite', ...(catalog ? [...CATALOG_ROUTES,'/v1/context/complete'] : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
             'Definitions and thesaurus use local WordNet data. Semantic lookup ranks senses using bounded lexical overlap; no auto-correction or external calls.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']
@@ -181,9 +181,18 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         meter(0);
         return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...dictionaryConnect.sources()});
       }
-      if (path !== '/v1/dictionary/lookup' && path !== '/v1/context/analyse' && !(catalog && path === '/v1/context/complete') && !TEXT_ROUTES.has(path) && !PROFESSIONAL_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
+      if (path !== '/v1/dictionary/lookup' && path !== '/v1/context/analyse' && path !== '/v1/rewrite' && !(catalog && path === '/v1/context/complete') && !TEXT_ROUTES.has(path) && !PROFESSIONAL_ROUTES.has(path) && !LEXICAL_ROUTES.has(path) && !(catalog && CATALOG_ROUTES.has(path))) return respond(res, 404, { error: 'not_found' });
       if (req.method !== 'POST') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'POST' });
       const body = await readJson(req);
+      if (path === '/v1/rewrite') {
+        if (!isObject(body)||Object.keys(body).some(k=>!['text','language','style'].includes(k))||
+          typeof body.text!=='string'||!body.text.trim()||!LOCAL_REWRITE_STYLES.includes(body.style)) fail(400,'invalid_rewrite_request');
+        if(body.text.length>LOCAL_REWRITE_MAX_CHARS)fail(413,'text_too_large');
+        if(owns(body,'language')&&(typeof body.language!=='string'||!/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i.test(body.language)))fail(400,'invalid_language');
+        meter(body.text.length);
+        const result=localRewrite(body.text,body.style,body.language);
+        return respond(res,200,{...result,engine:'kaiproofread@'+ENGINE_VERSION,executionMode:EXECUTION_MODE});
+      }
       if (path === '/v1/context/analyse') {
         if(!isObject(body)||Object.keys(body).some(k=>!['text','language','limit'].includes(k))||typeof body.text!=='string')fail(400,'invalid_context_request');
         if(body.text.length>LIMITS.textUtf16)fail(413,'text_too_large');

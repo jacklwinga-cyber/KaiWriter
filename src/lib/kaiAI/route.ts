@@ -14,7 +14,7 @@
  */
 
 export type Tier = 'rules' | 'linguistic' | 'personal' | 'local-model' | 'first-party' | 'external';
-export type AiTask = 'spelling' | 'grammar' | 'style' | 'synonyms' | 'prediction' | 'rewrite' | 'slides' | 'brand-wording' | 'design' | 'image';
+export type AiTask = 'spelling' | 'grammar' | 'style' | 'synonyms' | 'prediction' | 'rewrite' | 'local-rewrite' | 'slides' | 'brand-wording' | 'design' | 'image';
 
 export const TIER_ORDER: Tier[] = ['rules', 'linguistic', 'personal', 'local-model', 'first-party', 'external'];
 export const TIER_LABEL: Record<Tier, string> = {
@@ -27,7 +27,7 @@ export const TIER_LABEL: Record<Tier, string> = {
 };
 export const TASK_LABEL: Record<AiTask, string> = {
   spelling: 'Spelling', grammar: 'Grammar and punctuation', style: 'Clarity and tone', synonyms: 'Synonyms (thesaurus)',
-  prediction: 'Word suggestions while typing', rewrite: 'Rewrite with AI', slides: 'KaiPresent slide help and outlines',
+  prediction: 'Word suggestions while typing', rewrite: 'Optional AI rewrite', 'local-rewrite': 'Local phrase rewrite', slides: 'KaiPresent slide help and outlines',
   'brand-wording': 'Brand wording and logo ideas', design: 'KaiStudio compositions and palettes', image: 'KaiStudio pictures',
 };
 
@@ -38,6 +38,7 @@ const CAPABLE: Record<AiTask, Tier[]> = {
   style: ['rules'],
   synonyms: ['linguistic'],
   prediction: ['personal', 'linguistic'],
+  'local-rewrite': ['rules'],
   rewrite: ['local-model', 'first-party', 'external'],
   slides: ['rules', 'local-model', 'first-party', 'external'],
   'brand-wording': ['local-model', 'first-party', 'external'],
@@ -45,7 +46,7 @@ const CAPABLE: Record<AiTask, Tier[]> = {
   image: ['first-party', 'external'],
 };
 /** Tasks whose offline tier is a full answer: an online service is only an optional extra. */
-const OFFLINE_COMPLETE = new Set<AiTask>(['spelling', 'grammar', 'style', 'synonyms', 'prediction']);
+const OFFLINE_COMPLETE = new Set<AiTask>(['spelling', 'grammar', 'style', 'synonyms', 'prediction', 'local-rewrite']);
 
 export interface RouteState {
   /** An on-device model that has passed KaiWriter's quality bar is installed. */

@@ -5,6 +5,19 @@
  */
 interface Frame { word: string; left: readonly string[]; right: readonly string[] }
 const frames: readonly Frame[] = [
+  // Administrative documentation only; no medication or clinical term
+  // substitutions. Rejected spelling must still pass the distance gate.
+  {word:'referral',left:['formal','written','initial','external','internal','urgent'],right:['letter','form','document','process','request']},
+  {word:'supervision',left:['staff','regular','monthly','individual','professional'],right:['meeting','record','session','notes','schedule']},
+  {word:'attendance',left:['daily','weekly','monthly','staff','student'],right:['record','register','report','sheet']},
+  {word:'assessment',left:['formal','initial','annual','routine','risk'],right:['report','form','record','review','document']},
+  {word:'documentation',left:['care','support','project','service','handover'],right:['review','record','records','process','requirements']},
+  {word:'induction',left:['staff','employee','new','initial'],right:['training','programme','program','session','course']},
+  {word:'completion',left:['work','project','job','installation'],right:['certificate','date','report','record']},
+  {word:'collection',left:['waste','refuse','rubbish','data','payment'],right:['schedule','date','service','report','process']},
+  {word:'appraisal',left:['annual','staff','performance','formal'],right:['meeting','record','report','form']},
+  {word:'reconciliation',left:['monthly','annual','bank','financial'],right:['report','statement','process','record']},
+
   {word:'advise',left:['please','kindly','to','will','should','can','must','could','would'],right:['the','a','an','our','your','them','him','her','me','us','you']},
   {word:'advice',left:['helpful','useful','professional','expert','medical','legal','financial','some','your','their'],right:['from','about','on','for','was','is','provided','given']},
   {word:'affect',left:['may','might','could','will','would','can','should'],right:['the','our','your','their','a','an']},

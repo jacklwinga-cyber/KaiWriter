@@ -41,7 +41,7 @@
       "nature": 263,
       "arts": 109,
       "extended": 39117,
-      "care": 203
+      "care": 273
     },
     "spellingDictionaryStems": {
       "en-GB": 49601,
@@ -206,8 +206,8 @@
       "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
     },
     "public/lexicon/packs/care.json": {
-      "bytes": 4226,
-      "sha256": "d9fbd427b8e16b1458e2b44fd9124134a232b8498b939a2abfcc4c2ba8ded89a"
+      "bytes": 5664,
+      "sha256": "87db189117406fc599cccb1f57a8ebee133f37b40cf58cdb1c07d84597d2eded"
     }
   }
 }
