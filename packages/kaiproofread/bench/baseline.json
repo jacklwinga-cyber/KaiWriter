@@ -12,10 +12,10 @@
     "errors": 1248,
     "recall": 0.593,
     "top1": 0.244,
-    "top4": 0.272,
+    "top4": 0.273,
     "nonwordErrors": 556,
     "nonwordRecall": 0.942,
-    "nonwordTop1": 0.518
+    "nonwordTop1": 0.52
   },
   "grammar": {
     "cases": 68,

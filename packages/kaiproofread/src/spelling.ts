@@ -8,6 +8,7 @@ import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence } from './spellingFrequency.js';
+import { phoneticKeys, soundCandidates } from './phonetic.js';
 
 export interface SpellDictionary {
   correct(word: string): boolean;
@@ -255,6 +256,43 @@ export function rankInContext(word: string, suggestions: string[], before: strin
       best.evidence - (keyed[1]?.evidence ?? 0) < 10 ||
       editDistance(word, best.s) > 2 || typingDistance(word, best.s) > typingDistance(word, suggestions[0]) + 0.5) return suggestions;
   return [best.s, ...suggestions.filter(s => s !== best.s)];
+}
+
+/** Recover sound-alike suggestions for rejected lowercase tokens only.
+ * Frequency evidence is a search index, not spelling approval. Leave existing
+ * exact contractions and word splits untouched, and require a distinctive
+ * sound-spelling match or strong surrounding evidence before promoting. */
+function rankPhonetic(word:string, suggestions:string[], before:string, after:string, dictionary:SpellDictionary):string[] {
+  if(!/^[a-z]{4,24}$/.test(word) || suggestions.some(s => /[ '’]/.test(s) && s.replace(/[ '’]/g,'')===word)) return suggestions;
+  const left=/(?:^|[^\p{L}\p{N}'’-])([a-z]{1,32})[ \t]+$/iu.exec(before)?.[1].toLowerCase();
+  const right=/^[ \t]+([a-z]{1,32})(?=$|[^\p{L}\p{N}'’-])/iu.exec(after)?.[1].toLowerCase();
+  const context=(s:string)=>(left?bigramEvidence(left,s):0)+(right?bigramEvidence(s,right):0);
+  const maxEdits=Math.min(5,Math.max(2,Math.floor(word.length*0.5)));
+  const candidates=soundCandidates(word).filter(c=>Math.abs(c.word.length-word.length)<=maxEdits&&
+      editDistance(word,c.word)<=maxEdits&&dictionary.correct(c.word))
+    .map(c=>({...c,d:editDistance(word,c.word),evidence:context(c.word)}));
+  if(!candidates.length)return suggestions;
+  const strict=candidates.filter(c=>c.strength==='strict'&&c.distinctive);
+  const pool=strict.length?strict:candidates.filter(c=>c.strength==='relaxed'&&word.length>=5);
+  if(!pool.length)return suggestions;
+  // Evidence tier, rather than vocabulary membership, resolves compatible
+  // sound matches. Ambiguous pools abstain instead of forcing a new leader.
+  pool.sort((a,b)=>b.evidence-a.evidence||b.tier-a.tier||a.d-b.d||(a.word<b.word?-1:a.word>b.word?1:0));
+  const best=pool[0];
+  if(!best||best.word===suggestions[0])return suggestions;
+  const runner=pool[1], existing=suggestions[0];
+  const contextWins=best.evidence>=15 && best.evidence-context(existing??'')>=10 && best.evidence-(runner?.evidence??0)>=10;
+  const unambiguous=!runner || (best.evidence>=runner.evidence && best.tier-runner.tier>=10 && best.d<=runner.d);
+  const closeExisting=existing!==undefined&&editDistance(word,existing)<=1;
+  // Never displace a one-edit solution which already has compatible sound
+  // structure. The orthographic and sound signals agree; a similarly
+  // sounding competitor (even a frequent one) should not take priority.
+  const typedKey=phoneticKeys(word), existingKey=existing?phoneticKeys(existing):null;
+  if(closeExisting && typedKey && existingKey && typedKey.relaxed===existingKey.relaxed) return suggestions;
+  const strictWins=best.strength==='strict'&&best.distinctive&&unambiguous&&(!closeExisting || best.d<=2);
+  const relaxedWins=best.strength==='relaxed'&&unambiguous&&!closeExisting&&word.length>=6&&(!existing||best.d<=editDistance(word,existing)+1);
+  if(!contextWins&&!strictWins&&!relaxedWins) return suggestions;
+  return [best.word,...suggestions.filter(s=>s!==best.word)];
 }
 
 /** Approved personal words can be recovered as review-only spelling suggestions
@@ -618,7 +656,12 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       const split = recoverPhraseSplit(plain, prose.slice(at + word.length, at + word.length + 80), dictionary);
       if (split) raw = [split, ...raw.filter(s => s !== split)];
     }
-    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, rankInContext(plain, raw, prose.slice(Math.max(0, at - 120), at), prose.slice(at + word.length, at + word.length + 120)), personal).slice(0, per).map((s) => caseLike(plain, s)),
+    const before=prose.slice(Math.max(0,at-120),at), after=prose.slice(at+word.length,at+word.length+120);
+    const ranked=rankInContext(plain,raw,before,after);
+    // Existing explicit phrase / statistical context wins are not overridden
+    // by the approximate phonetic index.
+    const phonetic=ranked[0]===raw[0]?rankPhonetic(plain,ranked,before,after,dictionary):ranked;
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, phonetic, personal).slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }

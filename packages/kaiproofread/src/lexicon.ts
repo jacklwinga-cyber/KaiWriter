@@ -15,11 +15,26 @@ export const POS_LABELS: Record<PartOfSpeech, string> = { n: 'noun', v: 'verb', 
 
 export type RawSense = [PartOfSpeech, string, string[], string[]?, string[]?];
 export type ThesaurusShard = Record<string, RawSense[]>;
+/** Explicit irregular English inflections, never used to accept a spelling
+ * or silently replace text. Exact dictionary entries always win. */
+const IRREGULAR:Readonly<Record<string,readonly string[]>>=Object.freeze({
+  children:['child'], feet:['foot'], teeth:['tooth'], men:['man'], women:['woman'],
+  mice:['mouse'], geese:['goose'], people:['person'], oxen:['ox'], leaves:['leaf','leave'],
+  went:['go'], gone:['go'], took:['take'], taken:['take'], wrote:['write'], written:['write'],
+  saw:['see'], seen:['see'], did:['do'], done:['do'], bought:['buy'], brought:['bring'],
+  thought:['think'], built:['build'], chose:['choose'], chosen:['choose'], gave:['give'],
+  given:['give'], drove:['drive'], driven:['drive'], broke:['break'], broken:['break'],
+  spoke:['speak'], spoken:['speak'], began:['begin'], begun:['begin'], ran:['run'],
+  ate:['eat'], eaten:['eat'], fell:['fall'], fallen:['fall'], slept:['sleep'],
+  kept:['keep'], held:['hold'], sent:['send'], taught:['teach'], caught:['catch'],
+  found:['find'], paid:['pay'], made:['make'], said:['say'],
+});
 /** Likely dictionary forms of an inflected word ("running" → "run", "studies" → "study"). */
 export function baseForms(word: string): string[] {
   const w = word.toLowerCase();
   const out = [w];
   const add = (x: string) => { if (x.length > 1 && !out.includes(x)) out.push(x); };
+  if (Object.hasOwn(IRREGULAR,w)) for (const form of IRREGULAR[w]) add(form);
   if (w.endsWith('ies')) add(`${w.slice(0, -3)}y`);
   if (w.endsWith('es')) add(w.slice(0, -2));
   if (w.endsWith('s') && !w.endsWith('ss')) add(w.slice(0, -1));

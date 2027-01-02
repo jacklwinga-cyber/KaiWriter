@@ -1,0 +1,252 @@
+{
+  "cases": [
+    {
+      "text": "The elektrishun checked the wiring.",
+      "original": "elektrishun",
+      "correction": "electrician",
+      "group": "phonetic"
+    },
+    {
+      "text": "The sirkut is isolated.",
+      "original": "sirkut",
+      "correction": "circuit",
+      "group": "phonetic"
+    },
+    {
+      "text": "We replaced the neumatic valve.",
+      "original": "neumatic",
+      "correction": "pneumatic",
+      "group": "phonetic"
+    },
+    {
+      "text": "The kitchen requires better ventylashun.",
+      "original": "ventylashun",
+      "correction": "ventilation",
+      "group": "phonetic"
+    },
+    {
+      "text": "The report includes an explanashun.",
+      "original": "explanashun",
+      "correction": "explanation",
+      "group": "phonetic"
+    },
+    {
+      "text": "The customer requested extra insulashun.",
+      "original": "insulashun",
+      "correction": "insulation",
+      "group": "phonetic"
+    },
+    {
+      "text": "The refrijeratshun system needs a service.",
+      "original": "refrijeratshun",
+      "correction": "refrigeration",
+      "group": "phonetic"
+    },
+    {
+      "text": "Please check the condishun of the pipe.",
+      "original": "condishun",
+      "correction": "condition",
+      "group": "phonetic"
+    },
+    {
+      "text": "We need a new fone for the office.",
+      "original": "fone",
+      "correction": "phone",
+      "group": "phonetic"
+    },
+    {
+      "text": "The document contains a fotograph.",
+      "original": "fotograph",
+      "correction": "photograph",
+      "group": "phonetic"
+    },
+    {
+      "text": "The client requested a grafical illustration.",
+      "original": "grafical",
+      "correction": "graphical",
+      "group": "phonetic"
+    },
+    {
+      "text": "The manager approved the aplicashun.",
+      "original": "aplicashun",
+      "correction": "application",
+      "group": "phonetic"
+    },
+    {
+      "text": "The company requires a professional qualifikashun.",
+      "original": "qualifikashun",
+      "correction": "qualification",
+      "group": "phonetic"
+    },
+    {
+      "text": "The akshun plan was reviewed.",
+      "original": "akshun",
+      "correction": "action",
+      "group": "phonetic"
+    },
+    {
+      "text": "The contract includes a restrikshun.",
+      "original": "restrikshun",
+      "correction": "restriction",
+      "group": "phonetic"
+    },
+    {
+      "text": "Please attach the faktual information.",
+      "original": "faktual",
+      "correction": "factual",
+      "group": "phonetic"
+    },
+    {
+      "text": "The report includes a teknik description.",
+      "original": "teknik",
+      "correction": "technique",
+      "group": "phonetic"
+    },
+    {
+      "text": "The team needs more nolij of the process.",
+      "original": "nolij",
+      "correction": "knowledge",
+      "group": "phonetic"
+    },
+    {
+      "text": "The photographs show the fysikal damage.",
+      "original": "fysikal",
+      "correction": "physical",
+      "group": "phonetic"
+    },
+    {
+      "text": "The quote requires a calkulashun.",
+      "original": "calkulashun",
+      "correction": "calculation",
+      "group": "phonetic"
+    },
+    {
+      "text": "The service includes an inspeckshun.",
+      "original": "inspeckshun",
+      "correction": "inspection",
+      "group": "phonetic"
+    },
+    {
+      "text": "The company issued a certificashun.",
+      "original": "certificashun",
+      "correction": "certification",
+      "group": "phonetic"
+    },
+    {
+      "text": "Please send the documemtation.",
+      "original": "documemtation",
+      "correction": "documentation",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The client requires a replacemnet.",
+      "original": "replacemnet",
+      "correction": "replacement",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The customer requested a swteener.",
+      "original": "swteener",
+      "correction": "sweetener",
+      "group": "multi-edit"
+    },
+    {
+      "text": "We checked the wrietng in the report.",
+      "original": "wrietng",
+      "correction": "writing",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The company ordered additional matreials.",
+      "original": "matreials",
+      "correction": "materials",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The buliding requires repair.",
+      "original": "buliding",
+      "correction": "building",
+      "group": "multi-edit"
+    },
+    {
+      "text": "Please check the diargram.",
+      "original": "diargram",
+      "correction": "diagram",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The work requires experiance.",
+      "original": "experiance",
+      "correction": "experience",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The client needs the acknolwedgment.",
+      "original": "acknolwedgment",
+      "correction": "acknowledgement",
+      "group": "multi-edit"
+    },
+    {
+      "text": "We need to fix the intermitent fault.",
+      "original": "intermitent",
+      "correction": "intermittent",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The supplier offered a competetive price.",
+      "original": "competetive",
+      "correction": "competitive",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The customer requested more infomation.",
+      "original": "infomation",
+      "correction": "information",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The engineer measured the temprature.",
+      "original": "temprature",
+      "correction": "temperature",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The manager received the finacial report.",
+      "original": "finacial",
+      "correction": "financial",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The quote was issued for maintanance.",
+      "original": "maintanance",
+      "correction": "maintenance",
+      "group": "multi-edit"
+    },
+    {
+      "text": "The pipe requires a conecter.",
+      "original": "conecter",
+      "correction": "connector",
+      "group": "multi-edit"
+    }
+  ],
+  "controls": [
+    "We measured the circuit and the insulation.",
+    "The electrician inspected the wiring.",
+    "The client requested a sweetener.",
+    "The sweeteners are available.",
+    "The photo is in the original document.",
+    "The company sent the application.",
+    "The technician checked the pneumatic valve.",
+    "The report contains physical measurements.",
+    "The insulation and refrigeration equipment are new.",
+    "The project requires knowledge and experience.",
+    "A photograph shows the result.",
+    "Please keep the files in their original format.",
+    "The technician uses a graphical interface.",
+    "Please use the colour and centre settings.",
+    "The warehouse received the connector.",
+    "Visit https://example.com/elektrishun or enter `condishun`.",
+    "The invoice is from the supplier.",
+    "The customer approved the inspection."
+  ]
+}

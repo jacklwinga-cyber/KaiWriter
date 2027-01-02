@@ -3,7 +3,7 @@
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
 import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
-import { bigramEvidence, corpusFollowers, predictionAnchor } from './spellingFrequency.js';
+import { bigramEvidence, corpusFollowers, predictionAnchor, wordFrequencyTier } from './spellingFrequency.js';
 
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
@@ -27,6 +27,8 @@ export interface CompletionOptions {
   previous?: string;
   /** Explicit opt-in to the existing local corpus evidence, never a remote provider. */
   corpus?: boolean;
+  /** Opt-in unigram ranking after explicit context, restricted to locale dictionary words. */
+  frequencyRank?: boolean;
   /** Return the exact dictionary-backed word first when the prefix is already complete. */
   includeExact?: boolean;
 }
@@ -118,8 +120,9 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     // Only dictionary-backed candidates can receive the curated context boost.
     const ordinal = (r: Row) => (r.flags & own) ? (context.get(r.word) ?? 1_000) : 1_000;
     // Score once per prefix match instead of repeatedly looking up a pair during sort.
-    return results.map(row => ({ row, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row) }))
-      .sort((a, b) => a.exact - b.exact || a.curated - b.curated || b.evidence - a.evidence ||
+    return results.map(row => ({ row, exact: row.word === w ? 0 : 1, curated: ordinal(row), evidence: evidence(row),
+        frequency: options.frequencyRank && (row.flags & own) ? (wordFrequencyTier(row.word) ?? 0) : 0 }))
+      .sort((a, b) => a.exact - b.exact || a.curated - b.curated || b.evidence - a.evidence || b.frequency - a.frequency ||
         a.row.rank - b.row.rank || a.row.word.length - b.row.word.length ||
         (a.row.word < b.row.word ? -1 : a.row.word > b.row.word ? 1 : 0))
       .slice(0, limit).map(({ row }) => entry(row));

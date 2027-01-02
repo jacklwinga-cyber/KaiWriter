@@ -72,3 +72,20 @@ describe('remembered corrections in the workspace backup', () => {
     expect(() => prepareSettingsRestore({ correctionMemory: ['x'] })).toThrow('Invalid remembered corrections in backup.');
   });
 });
+
+describe('explicit word completion learning',()=>{
+  beforeEach(()=>localStorage.clear());
+  it('retains only chosen words, allows forgetting and respects opt-out and backups',async()=>{
+    const {rememberCompletion, learnedCompletions, forgetCompletion,mergeCorrectionMemory}=await import('../correctionMemory');
+    rememberCompletion('sweetener',1);rememberCompletion('sweetener',2);rememberCompletion('sweeteners',3);
+    rememberCompletion('a private sentence',4);
+    expect(learnedCompletions('sweeten')).toEqual(['sweetener','sweeteners']);
+    expect(loadCorrectionMemory().completions).toEqual([{word:'sweeteners',times:1,last:3},{word:'sweetener',times:2,last:2}]);
+    const saved=loadCorrectionMemory();
+    forgetCompletion('sweeteners');expect(learnedCompletions('sweeten')).toEqual(['sweetener']);
+    setLearning(false);rememberCompletion('sweetening',4);expect(learnedCompletions('sweeten')).toEqual([]);
+    mergeCorrectionMemory(saved);expect(loadCorrectionMemory().learn).toBe(false);
+    expect(loadCorrectionMemory().completions?.map(c=>c.word)).toEqual(['sweeteners','sweetener']);
+    clearCorrectionMemory();expect(loadCorrectionMemory().completions).toBeUndefined();
+  });
+});

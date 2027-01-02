@@ -3,6 +3,15 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.7 (1 January 2027): correction intelligence and learned vocabulary
+- Recover review-only English sound-spelling candidates from the existing licensed frequency
+  corpus, validated against the current dictionary; preserve established one-edit and contextual fixes.
+- Add opt-in frequency-ranked prefix suggestions, while retaining the previous API defaults.
+- Remember explicitly used word completions locally; current dictionary/pack approval is always
+  required, and memory can be disabled, forgotten or restored from backup.
+- Expand lookup of irregular English word forms; show the base word without silently inflecting
+  its synonyms. See [the measured release report](../../docs/KAIPROOFREAD_CORRECTION_INTELLIGENCE_2_1_7.md).
+
 ## 2.1.6 (1 January 2027): contextual misspelling detection
 - Add review-only real-word contextual checks in bounded professional and everyday phrases.
 - Recover dictionary-confirmed, strongly supported missing spaces, including three-word joins and sentence-initial joins.

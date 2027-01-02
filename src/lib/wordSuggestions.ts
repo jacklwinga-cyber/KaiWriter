@@ -1,6 +1,7 @@
 /** Local, explicit word discovery. The only file requests are static letter
  * shards served by KaiWriter; typed words and context never enter a request.
  */
+import { learnedCompletions } from './correctionMemory';
 import type { CatalogLanguage, createVocabularyCatalog } from '../../packages/kaiproofread/src/catalog';
 
 const WORD = /^[a-z]+(?:['-][a-z]+)*$/;
@@ -21,10 +22,10 @@ function loadCatalog() {
   }
   return catalogPromise;
 }
-export interface WordSuggestion { word: string; personal: boolean }
+export interface WordSuggestion { word: string; personal: boolean; source?: 'pack'; learned?: boolean }
 export interface WordSuggestionResult { words: WordSuggestion[]; dictionaryUnavailable: boolean }
 
-export async function suggestWords(prefix: string, previous: string, language: CatalogLanguage, personalWords: readonly string[]): Promise<WordSuggestionResult> {
+export async function suggestWords(prefix: string, previous: string, language: CatalogLanguage, personalWords: readonly string[], packWords: readonly string[] = []): Promise<WordSuggestionResult> {
   const p = normalize(prefix);
   if (p && (p.length < 2 || p.length > 40 || !WORD.test(p))) throw new Error('Enter at least two letters of a single English word.');
   if (previous && (previous.length > 80 || /[\r\n]/.test(previous) ||
@@ -35,22 +36,41 @@ export async function suggestWords(prefix: string, previous: string, language: C
     const value = normalize(w);
     return WORD.test(value) && value.startsWith(p);
   }).sort((a,b) => Number(normalize(b) === p) - Number(normalize(a) === p) || a.length - b.length || a.localeCompare(b, 'en')) : [];
+  const pack = p ? packWords.filter(w => {
+    const value=normalize(w); return WORD.test(value) && value.startsWith(p);
+  }).sort((a,b)=>Number(normalize(b)===p)-Number(normalize(a)===p)||a.length-b.length||a.localeCompare(b,'en')).slice(0,20) : [];
+  const learned = p ? learnedCompletions(p).slice(0,20) : [];
   const result: WordSuggestion[] = [];
-  const add = (word: string, isPersonal: boolean) => {
-    if (result.length < 8 && !result.some(e => normalize(e.word) === normalize(word))) result.push({ word, personal: isPersonal });
+  const add = (word: string, isPersonal: boolean, source?: 'pack', remembered=false) => {
+    if (result.length < 8 && !result.some(e => normalize(e.word) === normalize(word))) result.push({
+      word, personal: isPersonal, ...(source?{source}:{}), ...(remembered?{learned:true}:{})
+    });
   };
-  let general: string[] = [], dictionaryUnavailable = false;
+  let general: string[] = [], verifiedLearned: string[] = [], dictionaryUnavailable = false;
   try {
     const catalog = await loadCatalog();
     general = (p
-      ? await catalog.complete(p, { previous, language, corpus: true, includeExact: true, limit: 8 })
+      ? await catalog.complete(p, { previous, language, corpus: true, frequencyRank: true, includeExact: true, limit: 20 })
       : await catalog.next(previous, { language, corpus: true, limit: 8 })).map(e => e.word);
+    // A chosen word may have fallen outside today's top candidates. It must
+    // still be accepted for the active locale, not merely remembered.
+    if (p) {
+      const entries=await Promise.all(learned.map(word=>catalog.lookup(word)));
+      verifiedLearned=entries.flatMap(e=>e?.dictionaryLanguages.includes(language)?[e.word]:[]);
+    }
   } catch { dictionaryUnavailable = true; }
   // A completed singular, or an explicitly approved personal spelling, stays
   // visible even when plural/longer alternatives would otherwise outrank it.
   for (const word of personal.filter(w => normalize(w) === p)) add(word, true);
   for (const word of general.filter(w => w === p)) add(word, false);
+  for (const word of pack.filter(w=>normalize(w)===p)) add(word,false,'pack');
   for (const word of personal) add(word, true);
+  for (const word of learned) {
+    const fromPack=pack.find(w=>normalize(w)===word);
+    if (fromPack) add(fromPack,false,'pack',true);
+    else if(verifiedLearned.includes(word)) add(word,false,undefined,true);
+  }
+  for (const word of pack) add(word,false,'pack');
   for (const word of general) add(word, false);
   return { words: result, dictionaryUnavailable };
 }
