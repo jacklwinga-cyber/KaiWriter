@@ -1,0 +1,91 @@
+{
+  "source": "en-wl/wordlist-diff",
+  "ref": "rel-2026.02.25",
+  "files": {
+    "en_GB-ise.txt": {
+      "sha256": "82b22843c9958a1efac291e0ea7dbef22ce227dd4e5ca0fd84043cbc62e0a4f1",
+      "gitBlob": "36d3da4519718c95a2e758132bb2a9bec3b8b3fd"
+    },
+    "en_US.txt": {
+      "sha256": "4ff7e0b6d86763e1e042ffd746e94cdf4432618702deac303a1669e2a838db04",
+      "gitBlob": "b4222bda8be5826fce1635230f9503234ec31e5a"
+    },
+    "Copyright": {
+      "sha256": "090575a131b4260926c7a6b30a90aca0f5db5fbb5c46778e0c5855227bf6ebc3",
+      "gitBlob": "562ec7df17753481162f2b993e2dbd47cea77b2f"
+    }
+  },
+  "selectionSha256": "5eeb62d6fec9d19fd3074d63574590c5e45724bf980dc34bae25058d895f80ae",
+  "catalogSha256": "11ce6cb7edde255228b2aa32f1138fc67beb08aa36801ea0de5666687b3ad18e",
+  "generatedSha256": "cf1c915d61d4aea84213e191d4f8384b82205c27a6c20a704aa75bcbedabe5a9",
+  "counts": {
+    "selectedUnique": 457,
+    "approvedUnique": 437,
+    "gb": 408,
+    "us": 408,
+    "newCatalogForms": 175,
+    "existingCatalogForms": 262,
+    "corroboratedHistorical": 63,
+    "excludedLocaleSelections": 10
+  },
+  "skipped": [
+    {
+      "word": "baseplate",
+      "locale": "en-GB",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "baseplate",
+      "locale": "en-US",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "baseplates",
+      "locale": "en-GB",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "baseplates",
+      "locale": "en-US",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "blowbacks",
+      "locale": "en-GB",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "blowbacks",
+      "locale": "en-US",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "greywater",
+      "locale": "en-GB",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "haemorrhagic",
+      "locale": "en-US",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "dismissible",
+      "locale": "en-GB",
+      "reason": "not-in-pinned-locale-list"
+    },
+    {
+      "word": "dismissible",
+      "locale": "en-US",
+      "reason": "not-in-pinned-locale-list"
+    }
+  ],
+  "domainCounts": {
+    "building-and-engineering": 70,
+    "business-and-office": 118,
+    "care-and-support": 3,
+    "everyday": 66,
+    "science-health-and-sustainability": 66,
+    "technology-and-writing": 114
+  }
+}

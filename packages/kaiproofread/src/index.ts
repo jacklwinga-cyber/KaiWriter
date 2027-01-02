@@ -37,6 +37,7 @@ export { spellingFindings, rankSuggestions, editDistance, typingDistance, missin
 export { contextualWordReviewFindings, type WordReviewFinding } from './realWordReview.js';
 export { rankThesaurusAlternatives } from './thesaurusContext.js';
 export { baseForms, createThesaurus, POS_LABELS, type ThesaurusEntry, type ThesaurusSense, type ThesaurusShard, type PartOfSpeech } from './lexicon.js';
+export { MODERN_VOCABULARY_COUNTS, isModernWord, modernVocabularyEntries } from './modernVocabulary.js';
 export { createVocabularyCatalog, CATALOG_SOURCES, type CatalogEntry, type CatalogLanguage, type CatalogSource, type CompletionOptions } from './catalog.js';
 export { splitIntoChunks, type TextChunk } from './chunks.js';
 import { contextualWordReviewFindings } from './realWordReview.js';
@@ -112,7 +113,7 @@ export function proofread(text: string, options: ProofreadOptions = {}): Proofre
     for (const f of grammar) if (wanted(f.kind)) take(f);
     if (on('grammar')) for (const f of vocabularyFindings(text).filter((v) => v.rule === 'repeated-word')) take(f);
     if (options.dictionary && on('spelling')) {
-      for (const f of spellingFindings(text, options.dictionary, { accepted, personal: options.personal, rememberedCorrections: options.rememberedCorrections, rank: options.rank, limit, cache: options.spellCache })) take(f);
+      for (const f of spellingFindings(text, options.dictionary, { language, accepted, personal: options.personal, rememberedCorrections: options.rememberedCorrections, rank: options.rank, limit, cache: options.spellCache })) take(f);
     }
     const variant = englishVariantFor(language);
     if (variant && on('spelling')) {

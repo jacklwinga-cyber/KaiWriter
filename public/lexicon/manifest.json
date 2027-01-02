@@ -22,6 +22,10 @@
     "trade": {
       "what": "scripts/lexicon/trade-words.txt, business-words.txt, legal-words.txt and technology-words.txt, written for KaiWriter",
       "licence": "CC0"
+    },
+    "care": {
+      "what": "scripts/lexicon/care-words.tsv, original editorial UK care terminology",
+      "licence": "CC0"
     }
   },
   "counts": {
@@ -36,7 +40,8 @@
       "building": 234,
       "nature": 263,
       "arts": 109,
-      "extended": 39117
+      "extended": 39117,
+      "care": 203
     },
     "spellingDictionaryStems": {
       "en-GB": 49601,
@@ -199,6 +204,10 @@
     "public/lexicon/keyboard/words-en.txt": {
       "bytes": 856733,
       "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
+    },
+    "public/lexicon/packs/care.json": {
+      "bytes": 4226,
+      "sha256": "d9fbd427b8e16b1458e2b44fd9124134a232b8498b939a2abfcc4c2ba8ded89a"
     }
   }
 }

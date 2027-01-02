@@ -50,6 +50,12 @@
       "id": "extended",
       "count": 39117,
       "path": "/lexicon/packs/extended.json"
+    },
+    {
+      "id": "care",
+      "count": 203,
+      "path": "/lexicon/packs/care.json",
+      "language": "en-GB"
     }
   ],
   "files": {
@@ -92,6 +98,10 @@
     "/lexicon/keyboard/words-en.txt": {
       "bytes": 856733,
       "sha256": "908ea07772bb349bc03516d18365a448f45ba5a1b18d48e04d558e55819dc2e0"
+    },
+    "/lexicon/packs/care.json": {
+      "bytes": 4226,
+      "sha256": "d9fbd427b8e16b1458e2b44fd9124134a232b8498b939a2abfcc4c2ba8ded89a"
     }
   },
   "licences": [

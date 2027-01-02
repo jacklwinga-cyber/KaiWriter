@@ -102,6 +102,19 @@ const PHRASE_FOLLOWERS:Readonly<Record<string,readonly string[]>>=Object.freeze(
   'i am writing to':['confirm','request','inform','ask'],
   'we are pleased to':['confirm','announce','inform'],
   'we would like to':['confirm','thank','request'],
+  // Documentation phrases only, never clinical decisions or auto-insertions.
+  'health and social':['care'],
+  'person centred':['care','support'],
+  'care and support':['plan','needs','services'],
+  'daily living':['skills','activities'],
+  'infection prevention':['control'],
+  'nutrition and':['hydration'],
+  'mental capacity':['assessment'],
+  'best interests':['decision','meeting'],
+  'support plan':['review','meeting'],
+  'care plan':['review','update'],
+  'moving and handling':['assessment','equipment'],
+  'shift handover':['notes','report'],
 });
 export interface PhraseContext {
   matchedContext:string|null;

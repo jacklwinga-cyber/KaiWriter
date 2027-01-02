@@ -130,9 +130,9 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
     if (!card || card.issue.kind !== 'spelling') return;
     let live = true;
     const word = card.issue.original;
-    void packForWord(word, loadDictionaryAddons()).then((p) => { if (live) setPack(p ? { word, id: p.id, name: p.name } : null); });
+    void packForWord(word, loadDictionaryAddons(), undefined, language).then((p) => { if (live) setPack(p ? { word, id: p.id, name: p.name } : null); });
     return () => { live = false; };
-  }, [card]);
+  }, [card, language]);
 
   if (!card || !active) return null;
   const { issue } = card;

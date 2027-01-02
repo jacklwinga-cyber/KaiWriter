@@ -34,7 +34,7 @@ const catalog = createVocabularyCatalog(async letter => {
   const bytes = await readFile(new URL('public/lexicon/catalog/' + letter + '.tsv', root));
   if (!info || info.bytes !== bytes.length || info.sha256 !== createHash('sha256').update(bytes).digest('hex')) throw new Error('Vocabulary shard checksum mismatch');
   return bytes.toString('utf8');
-});
+},{modernVocabulary:true});
 // A missing optional pack uses the existing local thesaurus; a configured or
 // present but incompatible pack fails closed rather than returning corrupt data.
 const defaultPack = resolve(homedir(), '.config/kai-ai/lexicon/oewn-2025');

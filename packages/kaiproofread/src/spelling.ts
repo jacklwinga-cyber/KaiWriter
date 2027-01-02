@@ -10,6 +10,7 @@ import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
 import { phoneticKeys, soundCandidates, silentLetterCandidates, longSuffixCandidates, shortSoundCandidates } from './phonetic.js';
 import { pronunciationCandidates } from './pronunciation.js';
+import { isModernWord, modernCandidates, modernLocale, type ModernLocale } from './modernVocabulary.js';
 import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
@@ -21,6 +22,10 @@ export interface SpellDictionary {
 export interface RememberedCorrection { typo: string; word: string; last: number }
 
 export interface SpellingOptions {
+  /** Enable the source-verified modern supplement for a supported locale. */
+  language?: string;
+  /** Explicit enabled specialist pack words; each must also be accepted. */
+  specialist?: Iterable<string>;
   /** Local review choices supplied by the caller; ranked only after rejection. */
   rememberedCorrections?: readonly RememberedCorrection[];
   /** Words the person has accepted (personal dictionary, add-ons). Compared without case. */
@@ -518,6 +523,24 @@ function rememberedFirst(word:string,suggestions:string[],choices:Map<string,Rem
   return suggestions;
 }
 
+/** Source-backed contemporary terms are explicit review suggestions only.
+ * A unique one-edit candidate may lead a list with no close alternative;
+ * never override an established context winner or explicit remembered word. */
+function recoverModernWord(word:string,suggestions:string[],locale:ModernLocale|null,allowLead:boolean,specialists:ReadonlyMap<string,string[]>):string[]{
+  if(!/^[a-z]{5,30}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const pool=[...new Set([...(locale?modernCandidates(word,locale):[]),...(specialists.get(word.slice(0,2))??[])])].filter(w=>editDistance(word,w)===1);
+  if(pool.length!==1||suggestions.slice(0,4).includes(pool[0]))return suggestions;
+  const choice=pool[0];
+  if(!suggestions.length)return [choice];
+  const first=suggestions[0];
+  if(allowLead&&editDistance(word,first)>1)return [choice,...suggestions.filter(s=>s!==choice)];
+  // Keep the existing leader and two alternatives; a new word is useful
+  // when a slot is missing or it is at least as close as the last result.
+  if(suggestions.length<4||editDistance(word,suggestions[3])>1)
+    return [...suggestions.slice(0,3),choice,...suggestions.slice(3)];
+  return suggestions;
+}
+
 /** Approved personal words can be recovered as review-only spelling suggestions
  * even if not in Hunspell. We never invent inflections or suggest arbitrary accepted
  * add-on terms. Keep a confident dictionary candidate first; otherwise a unique
@@ -824,7 +847,18 @@ const UNRANKED = new WeakMap<Map<string, string[] | null>, Map<string, string[]>
 
 /** Dictionary spelling findings for `text`, with UTF-16 offsets. */
 export function spellingFindings(text: string, dictionary: SpellDictionary, options: SpellingOptions = {}): Finding[] {
+  const locale=modernLocale(options.language);
+  if(locale){
+    const baseDictionary=dictionary;
+    dictionary={correct:w=>baseDictionary.correct(w)||isModernWord(w,locale),suggest:w=>baseDictionary.suggest(w)};
+  }
   const accepted = new Set([...(options.accepted ?? [])].map((w) => w.toLowerCase()));
+  const specialists=new Map<string,string[]>();
+  for(const w of [...new Set(options.specialist??[])].slice(0,1000)){
+    if(!/^[a-z]{5,30}$/.test(w)||!accepted.has(w))continue;
+    const key=w.slice(0,2),items=specialists.get(key)??[];
+    items.push(w);specialists.set(key,items);
+  }
   const personal = new Map<string, string[]>();
   const approved=new Set<string>();
   const choices=new Map<string,RememberedCorrection[]>();
@@ -931,6 +965,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     if(recovered[0]===raw[0])recovered=recoverShortSounds(plain,recovered,before,after,dictionary);
     const pronounced=recoverPronunciation(plain,recovered,before,after,dictionary);
     if(recovered[0]===raw[0]||pronounced[0]===recovered[0])recovered=pronounced;
+    recovered=recoverModernWord(plain,recovered,locale,recovered[0]===raw[0],specialists);
     const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
