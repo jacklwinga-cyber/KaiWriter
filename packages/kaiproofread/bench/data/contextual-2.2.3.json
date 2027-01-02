@@ -1,0 +1,443 @@
+{
+  "description": "Frozen authored contextual spelling challenge, not an independent corpus.",
+  "cases": [
+    {
+      "id": "from-source-1",
+      "group": "from-source",
+      "text": "I came form the office.",
+      "offset": 7,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-2",
+      "group": "from-source",
+      "text": "We returned form the warehouse yesterday.",
+      "offset": 12,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-3",
+      "group": "from-source",
+      "text": "I got a quote form them.",
+      "offset": 14,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-4",
+      "group": "from-source",
+      "text": "We received an email form the client today.",
+      "offset": 21,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-5",
+      "group": "from-source",
+      "text": "They collected some equipment form the shop.",
+      "offset": 30,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-6",
+      "group": "from-source",
+      "text": "She arrived form home.",
+      "offset": 12,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-7",
+      "group": "from-source",
+      "text": "I heard form him yesterday.",
+      "offset": 8,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "from-source-8",
+      "group": "from-source",
+      "text": "You obtained a certificate form the contractor.",
+      "offset": 27,
+      "original": "form",
+      "correction": "from"
+    },
+    {
+      "id": "to-infinitive-1",
+      "group": "to-infinitive",
+      "text": "We need too send the invoice.",
+      "offset": 8,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-2",
+      "group": "to-infinitive",
+      "text": "I hope too hear from you.",
+      "offset": 7,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-3",
+      "group": "to-infinitive",
+      "text": "They intend too complete the installation.",
+      "offset": 12,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-4",
+      "group": "to-infinitive",
+      "text": "I forgot too attach the document.",
+      "offset": 9,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-5",
+      "group": "to-infinitive",
+      "text": "She decided too review the quotation.",
+      "offset": 12,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-6",
+      "group": "to-infinitive",
+      "text": "We expect too receive the payment.",
+      "offset": 10,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-7",
+      "group": "to-infinitive",
+      "text": "You agreed too sign the contract.",
+      "offset": 11,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-infinitive-8",
+      "group": "to-infinitive",
+      "text": "I would like too book an appointment.",
+      "offset": 13,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "too-degree-1",
+      "group": "too-degree",
+      "text": "The box is to heavy to lift.",
+      "offset": 11,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "too-degree-2",
+      "group": "too-degree",
+      "text": "I am to tired to drive.",
+      "offset": 5,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "too-degree-3",
+      "group": "too-degree",
+      "text": "The repair was to difficult to complete.",
+      "offset": 15,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "too-degree-4",
+      "group": "too-degree",
+      "text": "We are to busy to attend.",
+      "offset": 7,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "too-degree-5",
+      "group": "too-degree",
+      "text": "The room was to cold to use.",
+      "offset": 13,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "too-degree-6",
+      "group": "too-degree",
+      "text": "The price is to high to accept.",
+      "offset": 13,
+      "original": "to",
+      "correction": "too"
+    },
+    {
+      "id": "to-recipient-1",
+      "group": "to-recipient",
+      "text": "Please send it too me.",
+      "offset": 15,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-recipient-2",
+      "group": "to-recipient",
+      "text": "We delivered them too the customer.",
+      "offset": 18,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-recipient-3",
+      "group": "to-recipient",
+      "text": "I forwarded it too her.",
+      "offset": 15,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-recipient-4",
+      "group": "to-recipient",
+      "text": "He gave the keys too us.",
+      "offset": 17,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-recipient-5",
+      "group": "to-recipient",
+      "text": "Please return the documents too the office.",
+      "offset": 28,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "to-recipient-6",
+      "group": "to-recipient",
+      "text": "They emailed the report too the client.",
+      "offset": 24,
+      "original": "too",
+      "correction": "to"
+    },
+    {
+      "id": "there-their-1",
+      "group": "there-their",
+      "text": "I think their is a problem.",
+      "offset": 8,
+      "original": "their",
+      "correction": "there"
+    },
+    {
+      "id": "there-their-2",
+      "group": "there-their",
+      "text": "They said their were two invoices.",
+      "offset": 10,
+      "original": "their",
+      "correction": "there"
+    },
+    {
+      "id": "there-their-3",
+      "group": "there-their",
+      "text": "Their will be a delay.",
+      "offset": 0,
+      "original": "Their",
+      "correction": "There"
+    },
+    {
+      "id": "there-their-4",
+      "group": "there-their",
+      "text": "We need there approval.",
+      "offset": 8,
+      "original": "there",
+      "correction": "their"
+    },
+    {
+      "id": "there-their-5",
+      "group": "there-their",
+      "text": "I reviewed there quotation.",
+      "offset": 11,
+      "original": "there",
+      "correction": "their"
+    },
+    {
+      "id": "there-their-6",
+      "group": "there-their",
+      "text": "Please send there documents.",
+      "offset": 12,
+      "original": "there",
+      "correction": "their"
+    },
+    {
+      "id": "there-their-7",
+      "group": "there-their",
+      "text": "She received there response.",
+      "offset": 13,
+      "original": "there",
+      "correction": "their"
+    },
+    {
+      "id": "there-their-8",
+      "group": "there-their",
+      "text": "I spoke to there manager.",
+      "offset": 11,
+      "original": "there",
+      "correction": "their"
+    },
+    {
+      "id": "sequence-1",
+      "group": "sequence",
+      "text": "Please check the report and them we can send it.",
+      "offset": 28,
+      "original": "them",
+      "correction": "then"
+    },
+    {
+      "id": "sequence-2",
+      "group": "sequence",
+      "text": "Please finish the installation and them you can test it.",
+      "offset": 35,
+      "original": "them",
+      "correction": "then"
+    },
+    {
+      "id": "sequence-3",
+      "group": "sequence",
+      "text": "Please review the invoice and than we will pay it.",
+      "offset": 30,
+      "original": "than",
+      "correction": "then"
+    },
+    {
+      "id": "sequence-4",
+      "group": "sequence",
+      "text": "We can check the measurements and them we will send the quotation.",
+      "offset": 34,
+      "original": "them",
+      "correction": "then"
+    },
+    {
+      "id": "sequence-5",
+      "group": "sequence",
+      "text": "Please make the changes and than you can submit the document.",
+      "offset": 28,
+      "original": "than",
+      "correction": "then"
+    },
+    {
+      "id": "sequence-6",
+      "group": "sequence",
+      "text": "Please close the door and them we can start the meeting.",
+      "offset": 26,
+      "original": "them",
+      "correction": "then"
+    },
+    {
+      "id": "of-off-1",
+      "group": "of-off",
+      "text": "Please switch of the boiler.",
+      "offset": 14,
+      "original": "of",
+      "correction": "off"
+    },
+    {
+      "id": "of-off-2",
+      "group": "of-off",
+      "text": "You should turn of the lights.",
+      "offset": 16,
+      "original": "of",
+      "correction": "off"
+    },
+    {
+      "id": "of-off-3",
+      "group": "of-off",
+      "text": "We turned of the electricity.",
+      "offset": 10,
+      "original": "of",
+      "correction": "off"
+    },
+    {
+      "id": "of-off-4",
+      "group": "of-off",
+      "text": "Please shut of the water.",
+      "offset": 12,
+      "original": "of",
+      "correction": "off"
+    },
+    {
+      "id": "of-off-5",
+      "group": "of-off",
+      "text": "I switched of the power.",
+      "offset": 11,
+      "original": "of",
+      "correction": "off"
+    },
+    {
+      "id": "of-off-6",
+      "group": "of-off",
+      "text": "Could you switch of the heater?",
+      "offset": 17,
+      "original": "of",
+      "correction": "off"
+    }
+  ],
+  "controls": [
+    "I received the application form the supplier sent yesterday.",
+    "We returned the form the warehouse requested.",
+    "I heard the form was missing.",
+    "They form the company tomorrow.",
+    "The form the client sent was signed.",
+    "Please submit the form before Friday.",
+    "He came from the office.",
+    "We need too much time.",
+    "I need too many documents.",
+    "I would like to book an appointment.",
+    "I want to see the invoice too.",
+    "I am too busy to attend.",
+    "The aim was to clear the site.",
+    "The cost is too high to accept.",
+    "The job was to open the door.",
+    "We plan to go too.",
+    "We sent the invoice to the client.",
+    "Please send it too.",
+    "Send it to me too.",
+    "I spoke to their manager.",
+    "There is a problem.",
+    "Their manager will review the quote.",
+    "They said there were two invoices.",
+    "Their approval is required.",
+    "We reviewed their quotation.",
+    "Please put the documents there.",
+    "We sent them the report.",
+    "I called him and them.",
+    "He paid them.",
+    "Please check the report and then we can send it.",
+    "I like their work more than we expected.",
+    "I prefer to call them.",
+    "The switch of the boiler was broken.",
+    "The switch of the power supply was replaced.",
+    "We turned off the electricity.",
+    "The heater was switched off.",
+    "Please switch of\nthe boiler.",
+    "Please send it too\nme.",
+    "We need too\nsend the invoice.",
+    "The box is to\nheavy to lift.",
+    "We received an email form\nthe client today.",
+    "The note says: `Please switch of the boiler.`",
+    "Please check https://example.org/form.",
+    "The code is `Their will be a delay.`.",
+    "Contact form@example.com.",
+    "The title is \u201cTheir Will Be a Delay\u201d.",
+    "Please switch OF the boiler.",
+    "The customer said 'their' is a possessive determiner.",
+    "We need there to be enough space.",
+    "The job was to lift the box.",
+    "The wind was too strong to continue.",
+    "Please send the documents to their office."
+  ]
+}
