@@ -115,6 +115,28 @@ const PHRASE_FOLLOWERS:Readonly<Record<string,readonly string[]>>=Object.freeze(
   'care plan':['review','update'],
   'moving and handling':['assessment','equipment'],
   'shift handover':['notes','report'],
+  // Original professional document continuations, verified through the
+  // same active-locale catalog. These are not automated clinical advice.
+  'individualised care':['plan','support'],
+  'individualized care':['plan','support'],
+  'person centred care':['plan','approach'],
+  'person centered care':['plan','approach'],
+  'care plan review':['meeting','date','notes'],
+  'daily support':['needs','plan','tasks'],
+  'safeguarding concerns':['reported','raised','recorded'],
+  'staff handover':['notes','report'],
+  'support needs':['assessment','review'],
+  'risk assessment':['review','form','report'],
+  'project progress':['report','update','meeting'],
+  'scope of works':['includes','document','review'],
+  'payment terms':['agreed','apply','outlined'],
+  'site safety':['inspection','assessment','report'],
+  'electrical installation':['certificate','work','inspection'],
+  'customer feedback':['review','report','received'],
+  'quality assurance':['checks','process','review'],
+  'data protection':['policy','requirements','training'],
+  'business continuity':['plan','planning'],
+  'professional development':['plan','training','review'],
 });
 export interface PhraseContext {
   matchedContext:string|null;

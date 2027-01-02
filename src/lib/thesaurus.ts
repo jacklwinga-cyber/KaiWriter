@@ -1,7 +1,9 @@
 /** KaiWriter's offline thesaurus uses the shared KaiProofread lookup. */
 import { createThesaurus, type ThesaurusShard, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
-import { rankThesaurusAlternatives } from '../../packages/kaiproofread/src/thesaurusContext';
-import { createLegacySemanticLexicon, partOfSpeechFromContext } from '../../packages/kaiproofread/src/semanticLexicon';
+import { contextualThesaurus, type ContextualThesaurusResult } from '../../packages/kaiproofread/src/contextualThesaurus';
+import { reviewInflectedAlternatives, type InflectedAlternatives } from '../../packages/kaiproofread/src/thesaurusInflections';
+import { knownVocabularyForm } from './wordSuggestions';
+import type { CatalogLanguage } from '../../packages/kaiproofread/src/catalog';
 export { baseForms, POS_LABELS, type PartOfSpeech, type ThesaurusSense, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
 
 let thesaurus = createThesaurus(async (key) => {
@@ -22,21 +24,12 @@ export const lookUp = (word: string) => thesaurus.lookUp(word);
  * noun or a verb ("an estimate", "we estimate"), and senses of that kind come first.
  * No document context is sent to the shard loader or any provider.
  */
-export async function lookUpWithContext(word: string, context = '', at?: number): Promise<{ entry: ThesaurusEntry | null; contextMatch: boolean; contextEvidence?: string[]; usedAs?: { pos: 'n' | 'v'; cue: string } }> {
+export async function lookUpWithContext(word: string, context = '', at?: number, language?: CatalogLanguage): Promise<Omit<ContextualThesaurusResult,'entry'> & {entry:ThesaurusEntry|null; inflectedAlternatives?:InflectedAlternatives[] }> {
   const found = await lookUp(word);
-  if (!found || !context) return { entry: found, contextMatch: false };
-  const cue = at === undefined ? null : partOfSpeechFromContext(context, at);
-  const usedAs = cue && found.senses.some((s) => s.pos === cue.pos) && found.senses.some((s) => s.pos !== cue.pos) ? cue : undefined;
-  const entry = usedAs ? { word: found.word, senses: [...found.senses.filter((s) => s.pos === usedAs.pos), ...found.senses.filter((s) => s.pos !== usedAs.pos)] } : found;
-  const semantic = createLegacySemanticLexicon({lookUp: async form => form === entry.word ? entry : null});
-  const ranked = await semantic.lookup(entry.word, {context, limit:30, partOfSpeech: usedAs?.pos});
-  if (ranked?.selection !== 'context-supported') return { entry:rankThesaurusAlternatives(entry,word,context,at), contextMatch: false, usedAs };
-  const chosen = ranked.senses.map(s => ({
-    pos:s.pos, gloss:s.definitions[0], synonyms:s.synonyms, antonyms:s.antonyms,
-    broader:s.related.hypernym?.items.flatMap(x=>x.words) ?? [],
-  }));
-  const rest = usedAs ? entry.senses.filter((s) => s.pos !== usedAs.pos) : [];
-  return { entry: rankThesaurusAlternatives({ word: entry.word, senses: [...chosen, ...rest] },word,context,at), contextMatch: true, contextEvidence: [...ranked.senses[0].relevance.evidence], usedAs };
+  if (!found) return {entry:null,contextMatch:false};
+  const result = context ? await contextualThesaurus(found,word,context,at) : {entry:found,contextMatch:false};
+  const inflectedAlternatives = language ? await reviewInflectedAlternatives(result.entry,word,w=>knownVocabularyForm(w,language)) : undefined;
+  return {...result,inflectedAlternatives};
 }
 
 /** Match a replacement's capitals to the word it replaces ("Happy" → "Glad", "HAPPY" → "GLAD"). */

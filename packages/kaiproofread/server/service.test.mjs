@@ -60,7 +60,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.2.7');
+  assert.equal(result.engine, 'kaiproofread@2.2.8');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -321,7 +321,7 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const full = await post('/v1/proofread', { text, language: 'en-GB' });
   assert.equal(full.status, 200);
   const result = await full.json();
-  assert.equal(result.engine, 'kaiproofread@2.2.7');
+  assert.equal(result.engine, 'kaiproofread@2.2.8');
   for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
     const hit = result.findings.find(f=>f.original===original);
     assert.equal(hit?.offset, text.indexOf(original));
@@ -340,7 +340,7 @@ test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API
   const response=await post('/v1/proofread',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   assert.equal(result.findings.find(f=>f.original==='elektrishun')?.suggestions[0],'electrician');
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
   assert.equal(preview.previewText,text);
@@ -355,7 +355,7 @@ test('2.1.8 contextual spelling, severe sound spelling and mode boundaries in th
   const response = await post('/v1/proofread', {text,language:'en-GB'});
   assert.equal(response.status,200);
   const result = await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   assert.deepEqual(result.findings.filter(f=>['payed','precede','counsl','nolij'].includes(f.original)).map(f=>f.suggestions[0]),['paid','proceed','council','counsel','knowledge']);
   const context = await (await post('/v1/context/analyse',{text,language:'en-GB'})).json();
   assert.deepEqual(context.findings.filter(f=>f.rule.startsWith('context-spell-')).map(f=>[f.original,f.suggestions[0],f.reviewOnly]),[['payed','paid',true],['precede','proceed',true]]);
@@ -414,7 +414,7 @@ test('2.2.1 clause reconstruction uses exact offsets, protects meaning and remai
   const response=await post('/v1/proofread',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   const repaired=result.findings.filter(f=>f.rule.startsWith('context-reconstruct-'));
   assert.deepEqual(repaired.map(f=>[f.original,f.suggestions[0]]),[['waiting','am waiting'],['confirm','to confirm'],['you','your']]);
   // The detailed context endpoint exposes evidence and reviewOnly; the stable
@@ -434,7 +434,7 @@ test('2.2.3 contextual spelling slots use exact offsets and remain explicit revi
   const response=await post('/v1/context/analyse',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   const hits=result.findings.filter(f=>f.rule.startsWith('context-spell-'));
   assert.deepEqual(hits.map(f=>[f.original,f.suggestions[0]]),[['form','from'],['too','to'],['to','too'],['Their','There'],['them','then']]);
   for(const f of hits){
@@ -455,7 +455,7 @@ test('2.2.4 explicit two-sided prediction validates boundaries and preserves loc
   const response=await post('/v1/next',body);
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   assert.equal(result.mode,'two-sided-context-next-word');
   assert.equal(result.suggestions[0].word,'to');
   const prefix=await post('/v1/predict',{prefix:'colour',previous:'the',following:'of',contextualRank:true,includeExact:true,language:'en-GB'});
@@ -475,7 +475,7 @@ test('2.2.5 comparative vocabulary base forms are explicitly labelled and adject
   const thes=await post('/v1/thesaurus',{word:'happier'});
   assert.equal(thes.status,200);
   const entry=await thes.json();
-  assert.equal(entry.engine,'kaiproofread@2.2.7');
+  assert.equal(entry.engine,'kaiproofread@2.2.8');
   assert.equal(entry.word,'happy');
   assert.ok(entry.senses.length&&entry.senses.every(s=>s.pos==='a'||s.pos==='r'));
   const exact=await (await post('/v1/thesaurus',{word:'happy'})).json();
@@ -494,7 +494,7 @@ test('2.2.5 short sound spelling and adjacent swaps remain explicit local review
   const response=await post('/v1/spelling',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   assert.deepEqual(result.findings.map(f=>[f.original,f.suggestions[0]]),[['nolij','knowledge'],['brij','bridge'],['prezhur','pressure'],['wrok','work']]);
   for(const finding of result.findings)assert.equal(text.slice(finding.offset,finding.offset+finding.length),finding.original);
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
@@ -506,7 +506,7 @@ test('2.2.5 short sound spelling and adjacent swaps remain explicit local review
 test('2.2.6 source-backed pronunciation suggestions are review only and respect accepted words',async()=>{
   const text='The colleague explained the nimonik device. He agreed to a rondevu with the team. The customer ordered a keesh for lunch.';
   const result=await (await post('/v1/spelling',{text,language:'en-GB'})).json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   assert.equal(result.findings.find(f=>f.original==='nimonik').suggestions[0],'mnemonic');
   assert.equal(result.findings.find(f=>f.original==='rondevu').suggestions[0],'rendezvous');
   assert.ok(result.findings.find(f=>f.original==='keesh').suggestions.includes('quiche'));
@@ -519,7 +519,7 @@ test('2.2.6 source-backed pronunciation suggestions are review only and respect 
 test('2.2.7 modern dictionary spelling recovery is independent and locale-specific',async()=>{
   const text='The auditable codebase includes a microcontroller. The client requested a framless enclosure.';
   const result=await (await post('/v1/spelling',{text,language:'en-GB'})).json();
-  assert.equal(result.engine,'kaiproofread@2.2.7');
+  assert.equal(result.engine,'kaiproofread@2.2.8');
   for(const word of ['auditable','codebase','microcontroller'])assert.ok(!result.findings.some(f=>f.original===word));
   assert.equal(result.findings.find(f=>f.original==='framless').suggestions[0],'frameless');
   const uk=await (await post('/v1/spelling',{text:'The workflow includes tokenisaton.',language:'en-GB'})).json();
@@ -527,4 +527,30 @@ test('2.2.7 modern dictionary spelling recovery is independent and locale-specif
   assert.equal(uk.findings.find(f=>f.original==='tokenisaton').suggestions[0],'tokenisation');
   assert.equal(us.findings.find(f=>f.original==='tokenizaton').suggestions[0],'tokenization');
   assert.equal((await (await post('/v1/autocorrect',{text,language:'en-GB'})).json()).previewText,text);
+});
+
+test('2.2.8 shared anchored thesaurus ranking and opt-in locale-verified inflections',async()=>{
+ const localThesaurus=createThesaurus(async()=>({
+  bank:[['n','sloping land beside water',['riverbank']],['n','a financial institution that accepts deposits',['depository']]],
+  assistant:[['n','A person who helps.',['helper','supporter']]]
+ }));
+ // Dictionary membership has one British form only; discovery-only forms
+ // must not be turned into a replaceable inflection.
+ const localCatalog=createVocabularyCatalog(async letter=>letter==='a'?'assistants\t35\t24\n':letter==='h'?'helpers\t35\t8\n':letter==='s'?'supporters\t35\t32\n':'');
+ const instance=createKaiProofreadServer({apiKey:secret,dictionaries,thesaurus:localThesaurus,catalog:localCatalog,clock:()=>now});
+ await new Promise((resolve,reject)=>{instance.once('error',reject);instance.listen(0,'127.0.0.1',resolve);});
+ const request=body=>fetch('http://127.0.0.1:'+instance.address().port+'/v1/thesaurus',{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(body)});
+ try{
+  const text='The bank opened a savings account for a customer.';
+  const response=await request({word:'bank',context:text,at:text.indexOf('bank')});
+  assert.equal(response.status,200);
+  const matched=await response.json();assert.equal(matched.contextMatch,true);assert.equal(matched.contextSource,'usage-profile');assert.ok(matched.senses[0].gloss.startsWith('a financial institution'));
+  const adjacent='The bank was mentioned. A customer has a savings account.';
+  assert.equal((await (await request({word:'bank',context:adjacent,at:adjacent.indexOf('bank')})).json()).contextMatch,false);
+  const gb=await (await request({word:'assistants',language:'en-GB'})).json();
+  assert.deepEqual(gb.inflectedAlternatives,[{senseIndex:0,form:'plural',words:['helpers']}]);
+  const us=await (await request({word:'assistants',language:'en-US'})).json();
+  assert.deepEqual(us.inflectedAlternatives,[]);
+  assert.equal((await request({word:'assistants',language:'fr-FR'})).status,400);
+ }finally{await new Promise(resolve=>instance.close(resolve));}
 });

@@ -321,3 +321,15 @@ packs and arbitrary accepted add-ons are not automatically suggested.
 See `docs/KAIPROOFREAD_MODERN_VOCABULARY_2_2_7.md`.
 
 The optional UK care, support and healthcare pack ships 203 reviewed forms, with clinical terms limited to acceptance and deliberate completion for the new pack. It operates locally after installation. See the 2.2.7 report for measured results and limitations.
+
+### 2.2.8: context-aware vocabulary and thesaurus
+
+Shared local sense selection uses anchored sentence-level evidence and
+42 reviewed usage profiles for 20 ambiguous word families. The editor
+and local API preserve source senses and offer locale-dictionary-verified
+inflected synonyms for manual review; ambiguous form generation abstains.
+20 professional phrase profiles improve deliberate completion without
+changing dictionary acceptance or automatically inserting text. No new
+provider or external API. See
+`docs/KAIPROOFREAD_CONTEXTUAL_THESAURUS_2_2_8.md` for the targeted
+benchmarks and limitations.

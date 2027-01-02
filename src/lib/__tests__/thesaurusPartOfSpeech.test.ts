@@ -48,7 +48,11 @@ describe('the thesaurus shows the meaning that fits first', () => {
     expect((await first('We will bill you.', 'bill')).usedAs).toEqual({ pos: 'v', cue: 'will' });
     const plain = await first('Copper pipes contract as they cool.', 'contract');
     expect(plain.usedAs).toBeUndefined();
-    expect(plain.entry?.senses[0].pos).toBe('n');
+    expect(plain.entry?.senses[0].pos).toBe('v'); // two domain cues support the physical contraction sense
+    expect(plain.contextMatch).toBe(true);
+    const ambiguous = await first('Copper pipes contract.', 'contract');
+    expect(ambiguous.contextMatch).toBe(false);
+    expect(ambiguous.entry?.senses[0].pos).toBe('n');
   });
 
   it('ships verb senses for words with many noun senses', async () => {

@@ -22,6 +22,12 @@ function loadCatalog() {
   }
   return catalogPromise;
 }
+/** Only exact words accepted in the chosen dictionary qualify for a
+ * morphology review, using the same cached local shards as completion. */
+export async function knownVocabularyForm(word:string,language:CatalogLanguage):Promise<boolean>{
+ const catalog=await loadCatalog();
+ return (await catalog.lookup(word))?.dictionaryLanguages.includes(language)??false;
+}
 export interface WordSuggestion { word: string; personal: boolean; source?: 'pack'; learned?: boolean }
 export interface WordSuggestionResult { words: WordSuggestion[]; dictionaryUnavailable: boolean }
 
