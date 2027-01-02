@@ -1,0 +1,254 @@
+{
+  "description": "Authored sound-spelling and professional word challenge frozen before pronunciation integration. Not natural human test data.",
+  "cases": [
+    {
+      "text": "The doctor diagnosed nyoomonia during the examination.",
+      "original": "nyoomonia",
+      "correction": "pneumonia"
+    },
+    {
+      "text": "She studied sykology at the university.",
+      "original": "sykology",
+      "correction": "psychology"
+    },
+    {
+      "text": "The musician played a rythem on the drums.",
+      "original": "rythem",
+      "correction": "rhythm"
+    },
+    {
+      "text": "The plumber inspected the syfen beneath the sink.",
+      "original": "syfen",
+      "correction": "siphon"
+    },
+    {
+      "text": "The electrician tested the sirkut breaker.",
+      "original": "sirkut",
+      "correction": "circuit"
+    },
+    {
+      "text": "The engineer checked the thurmostat settings.",
+      "original": "thurmostat",
+      "correction": "thermostat"
+    },
+    {
+      "text": "The customer ordered a keesh for lunch.",
+      "original": "keesh",
+      "correction": "quiche"
+    },
+    {
+      "text": "The driver called the shofur for the journey.",
+      "original": "shofur",
+      "correction": "chauffeur"
+    },
+    {
+      "text": "She carried a bowkay of flowers.",
+      "original": "bowkay",
+      "correction": "bouquet"
+    },
+    {
+      "text": "We ordered shampayn for the celebration.",
+      "original": "shampayn",
+      "correction": "champagne"
+    },
+    {
+      "text": "They painted the walls beyzh before fitting the carpet.",
+      "original": "beyzh",
+      "correction": "beige"
+    },
+    {
+      "text": "The garden needed a new feesh pond.",
+      "original": "feesh",
+      "correction": "fish"
+    },
+    {
+      "text": "The worker sharpened the sizorz before cutting the fabric.",
+      "original": "sizorz",
+      "correction": "scissors"
+    },
+    {
+      "text": "The local kwire performed a song.",
+      "original": "kwire",
+      "correction": "choir"
+    },
+    {
+      "text": "The furniture arrived in the new byuro this morning.",
+      "original": "byuro",
+      "correction": "bureau"
+    },
+    {
+      "text": "The legal team discussed the new byurocrasy rules.",
+      "original": "byurocrasy",
+      "correction": "bureaucracy"
+    },
+    {
+      "text": "The soldier saluted the kernul in the uniform.",
+      "original": "kernul",
+      "correction": "colonel"
+    },
+    {
+      "text": "The lootenent reported to the officer.",
+      "original": "lootenent",
+      "correction": "lieutenant"
+    },
+    {
+      "text": "The visitor admired the shato in France.",
+      "original": "shato",
+      "correction": "chateau"
+    },
+    {
+      "text": "The mechanic checked the shasee for corrosion.",
+      "original": "shasee",
+      "correction": "chassis"
+    },
+    {
+      "text": "The child ate a biskit with the tea.",
+      "original": "biskit",
+      "correction": "biscuit"
+    },
+    {
+      "text": "The colleague explained the nimonik device.",
+      "original": "nimonik",
+      "correction": "mnemonic"
+    },
+    {
+      "text": "He agreed to a rondevu with the team.",
+      "original": "rondevu",
+      "correction": "rendezvous"
+    },
+    {
+      "text": "They repaired the baloony of the flat.",
+      "original": "baloony",
+      "correction": "balcony"
+    },
+    {
+      "text": "The engineer measured the omm resistance.",
+      "original": "omm",
+      "correction": "ohm"
+    },
+    {
+      "text": "The family visited the akwarium on Sunday.",
+      "original": "akwarium",
+      "correction": "aquarium"
+    },
+    {
+      "text": "Please complete the prosedger before leaving.",
+      "original": "prosedger",
+      "correction": "procedure"
+    },
+    {
+      "text": "The company sent a konfurmashun of the booking.",
+      "original": "konfurmashun",
+      "correction": "confirmation"
+    },
+    {
+      "text": "The specialist checked the karbureter for leaks.",
+      "original": "karbureter",
+      "correction": "carburettor"
+    },
+    {
+      "text": "The jeweller examined the gem with a mikroskope.",
+      "original": "mikroskope",
+      "correction": "microscope"
+    },
+    {
+      "text": "The council requested a skematick of the wiring.",
+      "original": "skematick",
+      "correction": "schematic"
+    },
+    {
+      "text": "The laboratory used a sentrifuge to separate the samples.",
+      "original": "sentrifuge",
+      "correction": "centrifuge"
+    },
+    {
+      "text": "The site manager requested an aknowledjment of receipt.",
+      "original": "aknowledjment",
+      "correction": "acknowledgement"
+    },
+    {
+      "text": "The safety officer reviewed the kilowat rating.",
+      "original": "kilowat",
+      "correction": "kilowatt"
+    },
+    {
+      "text": "The worker used a spachula to spread the filler.",
+      "original": "spachula",
+      "correction": "spatula"
+    },
+    {
+      "text": "The report discussed the effects of tektonik movement.",
+      "original": "tektonik",
+      "correction": "tectonic"
+    },
+    {
+      "text": "The surveyor noted the prefabrikated sections.",
+      "original": "prefabrikated",
+      "correction": "prefabricated"
+    },
+    {
+      "text": "The new system uses a nomerikal code.",
+      "original": "nomerikal",
+      "correction": "numerical"
+    },
+    {
+      "text": "The specialist explained the arythmea to the patient.",
+      "original": "arythmea",
+      "correction": "arrhythmia"
+    },
+    {
+      "text": "The server required authentikashun before access.",
+      "original": "authentikashun",
+      "correction": "authentication"
+    }
+  ],
+  "controls": [
+    "The doctor diagnosed pneumonia during the examination.",
+    "She studied psychology at the university.",
+    "The musician played a rhythm on the drums.",
+    "The plumber inspected the siphon beneath the sink.",
+    "The electrician tested the circuit breaker.",
+    "The engineer checked the thermostat settings.",
+    "The customer ordered a quiche for lunch.",
+    "The driver called the chauffeur for the journey.",
+    "She carried a bouquet of flowers.",
+    "We ordered champagne for the celebration.",
+    "They painted the walls beige before fitting the carpet.",
+    "The garden needed a new fish pond.",
+    "The worker sharpened the scissors before cutting the fabric.",
+    "The local choir performed a song.",
+    "The furniture arrived in the new bureau this morning.",
+    "The legal team discussed the new bureaucracy rules.",
+    "The soldier saluted the colonel in the uniform.",
+    "The lieutenant reported to the officer.",
+    "The visitor admired the chateau in France.",
+    "The mechanic checked the chassis for corrosion.",
+    "The child ate a biscuit with the tea.",
+    "The colleague explained the mnemonic device.",
+    "He agreed to a rendezvous with the team.",
+    "They repaired the balcony of the flat.",
+    "The engineer measured the ohm resistance.",
+    "The family visited the aquarium on Sunday.",
+    "Please complete the procedure before leaving.",
+    "The company sent a confirmation of the booking.",
+    "The specialist checked the carburettor for leaks.",
+    "The jeweller examined the gem with a microscope.",
+    "The council requested a schematic of the wiring.",
+    "The laboratory used a centrifuge to separate the samples.",
+    "The site manager requested an acknowledgement of receipt.",
+    "The safety officer reviewed the kilowatt rating.",
+    "The worker used a spatula to spread the filler.",
+    "The report discussed the effects of tectonic movement.",
+    "The surveyor noted the prefabricated sections.",
+    "The new system uses a numerical code.",
+    "The specialist explained the arrhythmia to the patient.",
+    "The server required authentication before access.",
+    "The customer paid for the work.",
+    "The electrician checked the circuit breaker.",
+    "The client wrote `kwire` as an internal code.",
+    "Please contact nyoomonia@example.com.",
+    "The mechanic inspected the chassis.",
+    "The patient was treated for pneumonia.",
+    "The coil and capacitor were replaced."
+  ]
+}
