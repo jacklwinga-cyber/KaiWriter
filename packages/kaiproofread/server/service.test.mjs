@@ -416,7 +416,11 @@ test('2.2.1 clause reconstruction uses exact offsets, protects meaning and remai
   const result=await response.json();
   assert.equal(result.engine,'kaiproofread@2.2.1');
   const repaired=result.findings.filter(f=>f.rule.startsWith('context-reconstruct-'));
-  assert.deepEqual(repaired.map(f=>[f.original,f.suggestions[0],f.reviewOnly]),[['waiting','am waiting',true],['confirm','to confirm',true],['you','your',true]]);
+  assert.deepEqual(repaired.map(f=>[f.original,f.suggestions[0]]),[['waiting','am waiting'],['confirm','to confirm'],['you','your']]);
+  // The detailed context endpoint exposes evidence and reviewOnly; the stable
+  // proofread envelope intentionally omits contextual metadata.
+  const details=await (await post('/v1/context/analyse',{text,language:'en-GB'})).json();
+  assert.deepEqual(details.findings.filter(f=>f.rule.startsWith('context-reconstruct-')).map(f=>[f.original,f.reviewOnly]),[['waiting',true],['confirm',true],['you',true]]);
   for(const f of repaired)assert.equal(text.slice(f.offset,f.offset+f.length),f.original);
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
   assert.equal(preview.previewText,text);

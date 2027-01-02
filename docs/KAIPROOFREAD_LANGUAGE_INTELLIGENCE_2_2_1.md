@@ -79,3 +79,20 @@ use these same semantics and fixture if ported to its native engine. Linux
 SDK and web pass results are not evidence of a new iOS build or on-device
 latency; native implementation, real iPhone testing and TestFlight remain
 separate work.
+
+## Final local measurements
+
+The optimized prefix path reproduced the complete baseline counts, not merely
+the aggregate accuracy: 9,734 two-letter positions (1,170 top-one, 3,651
+top-three), and 9,193 three-letter positions (2,775 top-one, 5,586 top-three).
+Availability and all per-corpus/per-partition results were identical.
+
+The combined language run passed 542 tests, skipped one and hit the existing
+120-second external-benchmark timeout. The benchmark then passed in isolation
+in 81.51 seconds. Every non-timing field of that scorecard was identical to
+2.2.0: 3.61 genuine false alarms per 1,000 correct words, 5.92 corrections
+including dialect flags; 59.3% all-typo recall, 24.4% all-typo first choice,
+94.2% nonword recall, and 52.0% nonword first choice. The approximately
+24,896-word document was checked in 833 ms on the Linux test runner (536 ms
+in the previous run, which is not a controlled device-latency comparison).
+No overall accuracy or speed uplift is claimed from these measurements.
