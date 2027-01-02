@@ -1,0 +1,368 @@
+{
+  "description": "Fixed authored short sound spelling and typing-slip challenge; baseline captured before changes.",
+  "cases": [
+    {
+      "group": "sound",
+      "text": "He demonstrated a lack of nolij about the system.",
+      "original": "nolij",
+      "correction": "knowledge"
+    },
+    {
+      "group": "sound",
+      "text": "The staff have practical nolij of the equipment.",
+      "original": "nolij",
+      "correction": "knowledge"
+    },
+    {
+      "group": "sound",
+      "text": "We drove across the brij over the river.",
+      "original": "brij",
+      "correction": "bridge"
+    },
+    {
+      "group": "sound",
+      "text": "Please measure the lej of the window.",
+      "original": "lej",
+      "correction": "ledge"
+    },
+    {
+      "group": "sound",
+      "text": "The worker checked the gaj pressure.",
+      "original": "gaj",
+      "correction": "gauge"
+    },
+    {
+      "group": "sound",
+      "text": "There was a kold wind outside.",
+      "original": "kold",
+      "correction": "cold"
+    },
+    {
+      "group": "sound",
+      "text": "She tied the nott in the rope.",
+      "original": "nott",
+      "correction": "knot"
+    },
+    {
+      "group": "sound",
+      "text": "Please put the nife on the table.",
+      "original": "nife",
+      "correction": "knife"
+    },
+    {
+      "group": "sound",
+      "text": "The chef prepared a quish for lunch.",
+      "original": "quish",
+      "correction": "quiche"
+    },
+    {
+      "group": "sound",
+      "text": "Please bring the sheff to the kitchen.",
+      "original": "sheff",
+      "correction": "chef"
+    },
+    {
+      "group": "sound",
+      "text": "The parcel was the rong size.",
+      "original": "rong",
+      "correction": "wrong"
+    },
+    {
+      "group": "sound",
+      "text": "The patient had a sore throte this morning.",
+      "original": "throte",
+      "correction": "throat"
+    },
+    {
+      "group": "sound",
+      "text": "They measured the wate of the equipment.",
+      "original": "wate",
+      "correction": "weight"
+    },
+    {
+      "group": "sound",
+      "text": "Check the site heit before ordering.",
+      "original": "heit",
+      "correction": "height"
+    },
+    {
+      "group": "sound",
+      "text": "The electrician checked the fyoos yesterday.",
+      "original": "fyoos",
+      "correction": "fuse"
+    },
+    {
+      "group": "sound",
+      "text": "We require a signed pledj of support.",
+      "original": "pledj",
+      "correction": "pledge"
+    },
+    {
+      "group": "sound",
+      "text": "The landlord must acknowlej the request.",
+      "original": "acknowlej",
+      "correction": "acknowledge"
+    },
+    {
+      "group": "sound",
+      "text": "The supplier will charj for delivery.",
+      "original": "charj",
+      "correction": "charge"
+    },
+    {
+      "group": "sound",
+      "text": "The plumber checked the valv for damage.",
+      "original": "valv",
+      "correction": "valve"
+    },
+    {
+      "group": "sound",
+      "text": "Please check the prezhur gauge.",
+      "original": "prezhur",
+      "correction": "pressure"
+    },
+    {
+      "group": "sound",
+      "text": "The manager asked for an updayt on progress.",
+      "original": "updayt",
+      "correction": "update"
+    },
+    {
+      "group": "sound",
+      "text": "The board will anounce its decision.",
+      "original": "anounce",
+      "correction": "announce"
+    },
+    {
+      "group": "sound",
+      "text": "The roof has a slite slope.",
+      "original": "slite",
+      "correction": "slight"
+    },
+    {
+      "group": "sound",
+      "text": "We inspected the forrin material.",
+      "original": "forrin",
+      "correction": "foreign"
+    },
+    {
+      "group": "sound",
+      "text": "The customer requested an exchanj of goods.",
+      "original": "exchanj",
+      "correction": "exchange"
+    },
+    {
+      "group": "sound",
+      "text": "The invoice includes the charjez for labour.",
+      "original": "charjez",
+      "correction": "charges"
+    },
+    {
+      "group": "sound",
+      "text": "We need a new brij for the garden.",
+      "original": "brij",
+      "correction": "bridge"
+    },
+    {
+      "group": "sound",
+      "text": "We need a valid lissens for the work.",
+      "original": "lissens",
+      "correction": "licence"
+    },
+    {
+      "group": "edits",
+      "text": "Please attach the invocie to the email.",
+      "original": "invocie",
+      "correction": "invoice"
+    },
+    {
+      "group": "edits",
+      "text": "We discussed the qoutation yesterday.",
+      "original": "qoutation",
+      "correction": "quotation"
+    },
+    {
+      "group": "edits",
+      "text": "The material was delivred to the site.",
+      "original": "delivred",
+      "correction": "delivered"
+    },
+    {
+      "group": "edits",
+      "text": "I will contatc the supplier today.",
+      "original": "contatc",
+      "correction": "contact"
+    },
+    {
+      "group": "edits",
+      "text": "Please chcek the wiring carefully.",
+      "original": "chcek",
+      "correction": "check"
+    },
+    {
+      "group": "edits",
+      "text": "The project requires additonal funding.",
+      "original": "additonal",
+      "correction": "additional"
+    },
+    {
+      "group": "edits",
+      "text": "Please confirm the appoitnment in writing.",
+      "original": "appoitnment",
+      "correction": "appointment"
+    },
+    {
+      "group": "edits",
+      "text": "The electrcian attended the property.",
+      "original": "electrcian",
+      "correction": "electrician"
+    },
+    {
+      "group": "edits",
+      "text": "The engineer checked the equippment.",
+      "original": "equippment",
+      "correction": "equipment"
+    },
+    {
+      "group": "edits",
+      "text": "The customer requested a refunnd.",
+      "original": "refunnd",
+      "correction": "refund"
+    },
+    {
+      "group": "edits",
+      "text": "We need a new layuot for the kitchen.",
+      "original": "layuot",
+      "correction": "layout"
+    },
+    {
+      "group": "edits",
+      "text": "Please send the documetn today.",
+      "original": "documetn",
+      "correction": "document"
+    },
+    {
+      "group": "edits",
+      "text": "We have a problem with the batrhoom.",
+      "original": "batrhoom",
+      "correction": "bathroom"
+    },
+    {
+      "group": "edits",
+      "text": "The company recived your letter.",
+      "original": "recived",
+      "correction": "received"
+    },
+    {
+      "group": "edits",
+      "text": "The materials are avaliable today.",
+      "original": "avaliable",
+      "correction": "available"
+    },
+    {
+      "group": "edits",
+      "text": "I need the exact meausrement.",
+      "original": "meausrement",
+      "correction": "measurement"
+    },
+    {
+      "group": "edits",
+      "text": "Please confirm the prcie in writing.",
+      "original": "prcie",
+      "correction": "price"
+    },
+    {
+      "group": "edits",
+      "text": "The team completed the wrok on time.",
+      "original": "wrok",
+      "correction": "work"
+    },
+    {
+      "group": "edits",
+      "text": "The report is very detialed.",
+      "original": "detialed",
+      "correction": "detailed"
+    },
+    {
+      "group": "edits",
+      "text": "He ordered a new wnidow for the house.",
+      "original": "wnidow",
+      "correction": "window"
+    },
+    {
+      "group": "edits",
+      "text": "Please chek the invoice.",
+      "original": "chek",
+      "correction": "check"
+    },
+    {
+      "group": "edits",
+      "text": "We shipped the produtc yesterday.",
+      "original": "produtc",
+      "correction": "product"
+    },
+    {
+      "group": "edits",
+      "text": "Please include the adreess on the letter.",
+      "original": "adreess",
+      "correction": "address"
+    },
+    {
+      "group": "edits",
+      "text": "The delivery is scheduled for tommorow.",
+      "original": "tommorow",
+      "correction": "tomorrow"
+    },
+    {
+      "group": "edits",
+      "text": "The cost of the matierals has changed.",
+      "original": "matierals",
+      "correction": "materials"
+    },
+    {
+      "group": "edits",
+      "text": "She ordered a replacement theromstat.",
+      "original": "theromstat",
+      "correction": "thermostat"
+    }
+  ],
+  "controls": [
+    "He demonstrated a lack of knowledge about the system.",
+    "The staff have practical knowledge of the equipment.",
+    "We drove across the bridge over the river.",
+    "Please measure the ledge of the window.",
+    "Check the gauge pressure.",
+    "The wind was cold.",
+    "She tied a knot in the rope.",
+    "Please put the knife on the table.",
+    "The chef prepared a quiche for lunch.",
+    "The parcel was the wrong size.",
+    "The patient had a sore throat.",
+    "They measured the weight of the equipment.",
+    "Check the site height before ordering.",
+    "The electrician checked the fuse yesterday.",
+    "We require a signed pledge of support.",
+    "The landlord must acknowledge the request.",
+    "The supplier will charge for delivery.",
+    "The plumber checked the valve.",
+    "Please check the pressure gauge.",
+    "The manager asked for an update.",
+    "The board will announce its decision.",
+    "The roof has a slight slope.",
+    "We inspected the foreign material.",
+    "The customer requested an exchange of goods.",
+    "The invoice includes the charges for labour.",
+    "We need a valid licence for the work.",
+    "The client signed the invoice.",
+    "The address is correct.",
+    "Please send the document today.",
+    "A correct word may be rare: quiche.",
+    "The technician wrote `nolij` as a code.",
+    "Contact nolij@example.com for the details.",
+    "The bridge crosses the river.",
+    "She will know the result tomorrow.",
+    "The chef prepared a dish.",
+    "The fuse is safe.",
+    "The invoice covers the cost of materials."
+  ]
+}

@@ -1,4 +1,4 @@
-import { baseForms, type PartOfSpeech, type ThesaurusEntry } from './lexicon.js';
+import { baseForms, comparativeForms, type PartOfSpeech, type ThesaurusEntry } from './lexicon.js';
 import { maskNonProse } from './spelling.js';
 
 /** A local reference source, never an automatic spellcheck acceptance list. */
@@ -94,6 +94,14 @@ export function createSemanticLexicon(source: SemanticSource, load: (form: strin
     for (const form of candidates) {
       const result = await load(form);
       if (result?.length) { matchedForm = form; senses = result; break; }
+    }
+    // Exact entries are authoritative. Only an otherwise unresolved
+    // comparative/superlative may use a verified adjective/adverb lemma.
+    if(!senses.length&&!query.includes(' ')&&(!options.partOfSpeech||options.partOfSpeech==='a'||options.partOfSpeech==='r')){
+      for(const form of comparativeForms(query)){
+        const result=(await load(form))?.filter(s=>(s.pos==='a'||s.pos==='r')&&(!options.partOfSpeech||s.pos===options.partOfSpeech));
+        if(result?.length){matchedForm=form;senses=result;break;}
+      }
     }
     if (options.partOfSpeech) senses = senses.filter(s => s.pos === options.partOfSpeech);
     if (!senses.length) return null;
