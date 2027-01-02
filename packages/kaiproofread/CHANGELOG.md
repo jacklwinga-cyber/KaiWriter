@@ -3,6 +3,11 @@
 Semantic versioning (see docs/KAIHUB_INTEGRATION.md in KaiWriter). Every result reports
 `engine: "kaiproofread@<version>"`.
 
+## 2.1.9 (2 January 2027): shared language intelligence
+- Add bounded two-sided corpus recovery and general edit candidate fallback for rejected words, with particular benefit to standalone SDK dictionaries.
+- Add within-sense context ranking in the local thesaurus; optional validated local API context and user dictionary alternatives in KaiWriter.
+- Preserve review-only safeguards and benchmark the web worker and standalone SDK on a frozen seeded 300-case typing challenge. See [the measured release report](../../docs/KAIPROOFREAD_LANGUAGE_INTELLIGENCE_2_1_9.md).
+
 ## 2.1.8 (2 January 2027): contextual misspelling intelligence
 - Add twelve review-only, bounded real-word confusion families for common professional writing.
 - Rank or recover a unique locale-confirmed sound-spelling candidate using two adjacent professional context cues; keep protected spans and automatic-correction eligibility unchanged.

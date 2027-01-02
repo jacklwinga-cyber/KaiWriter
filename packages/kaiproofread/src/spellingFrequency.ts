@@ -84,3 +84,32 @@ export function corpusFollowers(previous: string, prefix = ''): string[] {
   return (followers.get(last) ?? []).filter(e => e.word.startsWith(prefix) && e.word !== prefix)
     .slice(0, 20).map(e => e.word);
 }
+
+/** Immediate prose neighbours; never cross punctuation, a newline, a compound
+ * or masked literal. Occurrence context is not retained in any static index. */
+export function adjacentContext(before:string,after:string):{left:string;right:string}|null {
+  const left=/(?:^|[^\p{L}\p{N}'’-])([a-z]{1,32})[ \t]+$/iu.exec(before)?.[1].toLowerCase();
+  const right=/^[ \t]+([a-z]{1,32})(?=$|[^\p{L}\p{N}'’-])/iu.exec(after)?.[1].toLowerCase();
+  return left&&right?{left,right}:null;
+}
+let contextFollowers:Map<string,string[]>|undefined;
+/** A candidate supported by BOTH neighbouring word pairs, rather than one
+ * frequent collocation in isolation. This dictionary-independent retrieval
+ * is bounded; callers must check actual edit distance and locale validity. */
+export function twoSidedCorpusCandidates(left:string,right:string):string[] {
+  if(!/^[a-z]{1,32}$/.test(left)||!/^[a-z]{1,32}$/.test(right))return [];
+  if(!contextFollowers){
+    contextFollowers=new Map();
+    pairs??=parse(SPELLING_BIGRAM_TIERS,'|');
+    for(const [pair,tier] of pairs){
+      if(tier-BIGRAM_MIN_TIER<5)continue;
+      const [anchor,word]=pair.split(' ');
+      const list=contextFollowers.get(anchor)??[];
+      list.push(word);contextFollowers.set(anchor,list);
+    }
+  }
+  return (contextFollowers.get(left)??[]).filter(w=>bigramEvidence(w,right)>=5)
+    .map(w=>({w,evidence:bigramEvidence(left,w)+bigramEvidence(w,right)}))
+    .sort((a,b)=>b.evidence-a.evidence||(a.w<b.w?-1:a.w>b.w?1:0))
+    .slice(0,48).map(e=>e.w);
+}

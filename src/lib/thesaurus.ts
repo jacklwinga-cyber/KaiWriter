@@ -1,5 +1,6 @@
 /** KaiWriter's offline thesaurus uses the shared KaiProofread lookup. */
 import { createThesaurus, type ThesaurusShard, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
+import { rankThesaurusAlternatives } from '../../packages/kaiproofread/src/thesaurusContext';
 import { createLegacySemanticLexicon, partOfSpeechFromContext } from '../../packages/kaiproofread/src/semanticLexicon';
 export { baseForms, POS_LABELS, type PartOfSpeech, type ThesaurusSense, type ThesaurusEntry } from '../../packages/kaiproofread/src/lexicon';
 
@@ -29,13 +30,13 @@ export async function lookUpWithContext(word: string, context = '', at?: number)
   const entry = usedAs ? { word: found.word, senses: [...found.senses.filter((s) => s.pos === usedAs.pos), ...found.senses.filter((s) => s.pos !== usedAs.pos)] } : found;
   const semantic = createLegacySemanticLexicon({lookUp: async form => form === entry.word ? entry : null});
   const ranked = await semantic.lookup(entry.word, {context, limit:30, partOfSpeech: usedAs?.pos});
-  if (ranked?.selection !== 'context-supported') return { entry, contextMatch: false, usedAs };
+  if (ranked?.selection !== 'context-supported') return { entry:rankThesaurusAlternatives(entry,word,context,at), contextMatch: false, usedAs };
   const chosen = ranked.senses.map(s => ({
     pos:s.pos, gloss:s.definitions[0], synonyms:s.synonyms, antonyms:s.antonyms,
     broader:s.related.hypernym?.items.flatMap(x=>x.words) ?? [],
   }));
   const rest = usedAs ? entry.senses.filter((s) => s.pos !== usedAs.pos) : [];
-  return { entry: { word: entry.word, senses: [...chosen, ...rest] }, contextMatch: true, contextEvidence: [...ranked.senses[0].relevance.evidence], usedAs };
+  return { entry: rankThesaurusAlternatives({ word: entry.word, senses: [...chosen, ...rest] },word,context,at), contextMatch: true, contextEvidence: [...ranked.senses[0].relevance.evidence], usedAs };
 }
 
 /** Match a replacement's capitals to the word it replaces ("Happy" → "Glad", "HAPPY" → "GLAD"). */

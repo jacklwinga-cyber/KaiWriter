@@ -5,6 +5,8 @@ export interface ThesaurusSense {
   /** WordNet's short definition of this meaning. */
   gloss: string;
   synonyms: string[];
+  /** Optional two-sided local phrase evidence, not a replacement instruction. */
+  contextualAlternative?: string;
   antonyms: string[];
   /** More general words ("vehicle" for "car"). */
   broader: string[];

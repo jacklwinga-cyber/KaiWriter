@@ -12,6 +12,7 @@ import { listProfessionalPacks, lookupProfessional, searchProfessional, contextu
 import { $wordAtSelection, $contextForTarget, replaceTarget, type Target } from './thesaurusSelection';
 import { DictionaryConnectPanel } from './DictionaryConnectPanel';
 import { WordSuggestionsPanel } from './WordSuggestionsPanel';
+import { addonAlternatives } from '../../../lib/advancedWriting';
 import { useEditorPreferencesOptional } from '../../../contexts/useEditorPreferences';
 import { OfflineLexiconPanel } from '../../ui/OfflineLexiconPanel';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
@@ -25,6 +26,7 @@ export function ThesaurusPlugin() {
   const { open, request } = useThesaurusPane();
   const [query, setQuery] = useState('');
   const [searchedTerm, setSearchedTerm] = useState('');
+  const dictionaryAlternatives = addonAlternatives(searchedTerm.trim(),suggestionLanguage);
   const [pack, setPack] = useState<ProfessionalPackId | ''>('');
   const [professionalContext, setProfessionalContext] = useState<string[]>([]);
   const [professional, setProfessional] = useState<ProfessionalEntry[]>([]);
@@ -157,11 +159,13 @@ export function ThesaurusPlugin() {
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>
             {i === 0 && usedAs && sense.pos === usedAs.pos && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Used here as a {usedAs.pos === 'v' ? 'verb' : 'noun'} (after “{usedAs.cue}”)</div>}
             {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match{senseEvidence.length > 0 ? ": " + senseEvidence.slice(0,4).join(', ') : ""}</div>}
+            {sense.contextualAlternative && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Phrase-frequency match: {sense.contextualAlternative}. Review meaning before replacing.</div>}
             {list('Similar', sense.synonyms)}
             {list('Opposite', sense.antonyms)}
             {list('More general', sense.broader)}
           </section>
         ))}
+        {!pack && dictionaryAlternatives.length > 0 && <section style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6 }}><strong>Your dictionary alternatives</strong>{list('From enabled dictionary packs', dictionaryAlternatives)}<p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Review your preferred wording before replacing.</p></section>}
         {entry && <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0' }}>From WordNet 3.1 (Princeton University). Works offline once loaded.</p>}
         {/^en(?:-|$)/i.test(locale) && <WordSuggestionsPanel key={request + ':' + (target?.key ?? '') + ':' + (target?.text ?? '') + ':' + suggestionLanguage}
           initialPrefix={target?.text && /^[a-z'-]+$/i.test(target.text) ? target.text : ''} language={suggestionLanguage}
