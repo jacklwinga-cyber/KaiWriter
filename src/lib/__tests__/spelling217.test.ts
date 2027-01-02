@@ -31,7 +31,7 @@ it('measures phonetic and multi-letter errors on a fixed authored UK challenge',
   if(process.env.KAI_SPELL217_REPORT)writeFileSync(process.env.KAI_SPELL217_REPORT,JSON.stringify(result,null,2)+'\n');
   if(process.env.KAI_SPELL217_BASELINE==='1')return;
   expect(falseFlags).toEqual([]);
-  expect(totals.phonetic).toEqual({cases:22,detected:22,first:20,top4:20});
+  expect(totals.phonetic).toEqual({cases:22,detected:22,first:20,top4:22});
   expect(totals['multi-edit']).toEqual({cases:16,detected:16,first:16,top4:16});
   expect(await spell('The client requested elektrishun.', ['elektrishun'])).toEqual([]);
 },120000);

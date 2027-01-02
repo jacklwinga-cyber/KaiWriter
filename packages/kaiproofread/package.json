@@ -1,6 +1,6 @@
 {
   "name": "@kainoter/kaiproofread",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "description": "Offline English proofreading: grammar, confused words, UK/US spelling, clarity, tone and readability. No network, no dependencies.",
   "type": "module",
   "license": "UNLICENSED",
@@ -18,7 +18,8 @@
     "rules",
     "README.md",
     "LICENSE-frequency.txt",
-    "LICENSE-SCOWL.txt"
+    "LICENSE-SCOWL.txt",
+    "LICENSE-CMUdict.txt"
   ],
   "sideEffects": false,
   "scripts": {

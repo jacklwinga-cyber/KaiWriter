@@ -292,3 +292,17 @@ forms remain authoritative. The semantic lookup labels the result
 `match: "inflected"`; the editor already labels the dictionary base form.
 These are meaning and vocabulary references, not instructions to replace
 the inflected word ungrammatically.
+
+### 2.2.6: independent pronunciation vocabulary
+
+Adds CMUdict-derived review candidate evidence for 46,247 already
+dictionary-backed forms, 16,421 outside the existing frequency-search list.
+The pinned redistributable source and licence are recorded in
+`rules/pronunciation-manifest.json` and `LICENSE-CMUdict.txt`. The generated
+index is local; it does not change dictionary acceptance, automatic fixes,
+prediction defaults or provider settings. The source uses American English
+pronunciations, and the active UK/US dictionary independently checks every
+candidate. Words with ambiguous pronunciations or stronger existing
+corrections are left to the existing ranking. See
+`docs/KAIPROOFREAD_PRONUNCIATION_2_2_6.md` for source research and benchmark
+limitations.

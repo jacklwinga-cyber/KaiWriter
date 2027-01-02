@@ -9,6 +9,7 @@ import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
 import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
 import { phoneticKeys, soundCandidates, silentLetterCandidates, longSuffixCandidates, shortSoundCandidates } from './phonetic.js';
+import { pronunciationCandidates } from './pronunciation.js';
 import { framedCandidates } from './spellingFrames.js';
 
 export interface SpellDictionary {
@@ -441,6 +442,43 @@ function recoverShortSounds(word:string,suggestions:string[],before:string,after
   if(candidate.d<=3&&suggestions.every(s=>evidence(s)<=candidate.e)&&
     (/j(?:s)?$/.test(word)||!first))return [candidate.word,...suggestions];
   if(!first&&candidate.e>=5)return [candidate.word];
+  return suggestions;
+}
+
+/** Pronunciation evidence fills review alternatives for rejected words only.
+ * A new leader needs two independent contextual anchors, or an empty
+ * shortlist and one unambiguous exact pronounced match. Never overwrite
+ * a reliable one-edit solution or an earlier contextual winner. */
+function recoverPronunciation(word:string,suggestions:string[],before:string,after:string,dictionary:SpellDictionary):string[]{
+  if(!/^[a-z]{4,24}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const pool=pronunciationCandidates(word).filter(c=>Math.abs(c.word.length-word.length)<=4&&
+    editDistance(word,c.word)<=6&&dictionary.correct(c.word));
+  if(!pool.length)return suggestions;
+  const first=suggestions[0];
+  if(first&&editDistance(word,first)<=1)return suggestions;
+  const neighbours=adjacentContext(before,after);
+  const pair=(s:string)=>neighbours?[bigramEvidence(neighbours.left,s),bigramEvidence(s,neighbours.right)]:[0,0];
+  const score=(s:string)=>pair(s).reduce((a,b)=>a+b,0);
+  const ranked=pool.filter(c=>pair(c.word).every(n=>n>=5)&&score(c.word)>=18)
+    .sort((a,b)=>score(b.word)-score(a.word));
+  const best=ranked[0];
+  if(best&&best.word!==first&&score(best.word)-(ranked[1]?score(ranked[1].word):0)>=10&&
+    suggestions.every(s=>s===best.word||score(best.word)-score(s)>=10)&&
+    (!first||editDistance(word,first)>1))return [best.word,...suggestions.filter(s=>s!==best.word)];
+  const strict=pool.filter(c=>c.strict);
+  // Unique coarse evidence is a useful last resort when the ordinary
+  // engine has no answer. Do not promote it above an existing candidate.
+  const candidate=strict.length===1?strict[0]:pool.length===1?pool[0]:undefined;
+  if(!candidate||word.length<5)return suggestions;
+  const choice=candidate.word, distance=editDistance(word,choice);
+  if(suggestions.slice(0,4).includes(choice))return suggestions;
+  if(!first&&word.length>=6&&distance<=6)return [choice];
+  // An additional candidate must provide genuinely different sound
+  // evidence. Retain the first three and never displace a close leader.
+  if(distance<=6&&(candidate.strict||pool.length===1)&&
+    !suggestions.some(s=>pool.some(c=>c.word===s))&&
+    (suggestions.length<4||first&&editDistance(word,first)>1))
+    return [...suggestions.slice(0,3),choice,...suggestions.slice(3)];
   return suggestions;
 }
 
@@ -891,6 +929,8 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
       if(suffix.length===1)recovered=[suffix[0].word];
     }
     if(recovered[0]===raw[0])recovered=recoverShortSounds(plain,recovered,before,after,dictionary);
+    const pronounced=recoverPronunciation(plain,recovered,before,after,dictionary);
+    if(recovered[0]===raw[0]||pronounced[0]===recovered[0])recovered=pronounced;
     const candidates=rememberedFirst(plain,withPersonalCandidates(plain,recovered,personal),choices,dictionary,approved);
     out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: candidates.slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
