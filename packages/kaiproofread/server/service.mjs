@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
+import { rankThesaurusAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -60,9 +60,14 @@ function validateNext(body) {
   if (owns(body, 'limit') && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) fail(400,'invalid_limit');
   if (owns(body, 'corpus') && typeof body.corpus !== 'boolean') fail(400, 'invalid_corpus');
 }
-function validateWord(body) {
-  if (!isObject(body) || Object.keys(body).some(k => k !== 'word') || typeof body.word !== 'string' ||
+function validateWord(body, contextual = false) {
+  if (!isObject(body) || Object.keys(body).some(k => !(contextual ? ['word','context','at'] : ['word']).includes(k)) || typeof body.word !== 'string' ||
       !/^[A-Za-z][A-Za-z'’]{0,39}$/.test(body.word.trim())) fail(400, 'invalid_word');
+  if (owns(body,'context') || owns(body,'at')) {
+    if (!contextual || typeof body.context !== 'string' || body.context.length > 1600 ||
+      !Number.isInteger(body.at) || body.at < 0 ||
+      body.context.slice(body.at,body.at+body.word.trim().length).toLowerCase() !== body.word.trim().toLowerCase()) fail(400,'invalid_context');
+  }
 }
 
 function validateSemantic(body) {
@@ -232,11 +237,12 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         return respond(res,200,{engine:'kaiproofread@'+ENGINE_VERSION,...result});
       }
       if (LEXICAL_ROUTES.has(path)) {
-        validateWord(body);
-        meter(body.word.length);
+        validateWord(body,path === '/v1/thesaurus');
+        meter(body.word.length + (body.context?.length ?? 0));
         const entry = await thesaurus.lookUp(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });
-        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...entry });
+        const result = body.context === undefined ? entry : rankThesaurusAlternatives(entry,body.word.trim(),body.context,body.at);
+        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...result });
       }
       validateText(body);
       meter(body.text.length);

@@ -14,7 +14,8 @@ const secret = 'local-test-key-long-enough-for-authentication';
 const dictionaries = { 'en-US': nspell(american), 'en-GB': nspell(british) };
 const thesaurus = createThesaurus(async () => ({
   sweetener: [['n', 'A substance that makes something sweeter.', ['sweetening agent']]],
-  happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]]
+  happy: [['a', 'Feeling pleasure.', ['glad'], ['unhappy']]],
+  aid: [['v', 'Give assistance.', ['assist','help']], ['n','Material assistance.', ['financial aid','assistance']]]
 }));
 const catalog = createVocabularyCatalog(async letter => letter === 'c' ? 'color\t35\t17\ncolour\t35\t9\ncolourist\t85\t32\n' : letter === 'y' ? 'you\t35\t24\n' : letter === 'k' ? 'know\t35\t24\n' : letter === 't' ? 'to\t35\t24\n' : '');
 const glossary = {format:'kailexicon-glossary',schema:1,id:'my-notes',title:'Trade notes',author:'Example author',rights:'original',rightsNote:'I wrote these entries.',entries:[{term:'project handover',definition:'Our final document delivery.'}]};
@@ -59,7 +60,7 @@ test('same result contract as SDK, with real Hunspell dictionaries', async () =>
 test('corpus context ranks the same spelling slip differently without applying a guessed correction', async () => {
   const text = 'Please complete the fom before leaving. The materials were delivered fom the warehouse.';
   const result = await (await post('/v1/spelling', { text, language: 'en-GB' })).json();
-  assert.equal(result.engine, 'kaiproofread@2.1.8');
+  assert.equal(result.engine, 'kaiproofread@2.1.9');
   assert.deepEqual(result.findings.filter(f=>f.original==='fom').map(f=>f.suggestions[0]), ['form','from']);
   const preview = await (await post('/v1/autocorrect', { text, language: 'en-GB' })).json();
   assert.equal(preview.previewText, text);
@@ -320,7 +321,7 @@ test('2.1.6 misspelling recovery is offline, context-aware and review-only throu
   const full = await post('/v1/proofread', { text, language: 'en-GB' });
   assert.equal(full.status, 200);
   const result = await full.json();
-  assert.equal(result.engine, 'kaiproofread@2.1.8');
+  assert.equal(result.engine, 'kaiproofread@2.1.9');
   for (const [original, correction] of [['from','form'], ['Inthe','In the'], ['areinthe','are in the']]) {
     const hit = result.findings.find(f=>f.original===original);
     assert.equal(hit?.offset, text.indexOf(original));
@@ -339,7 +340,7 @@ test('2.1.7 phonetic recovery and opt-in frequency prefix mode use the local API
   const response=await post('/v1/proofread',{text,language:'en-GB'});
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.engine,'kaiproofread@2.1.8');
+  assert.equal(result.engine,'kaiproofread@2.1.9');
   assert.equal(result.findings.find(f=>f.original==='elektrishun')?.suggestions[0],'electrician');
   const preview=await (await post('/v1/autocorrect',{text,language:'en-GB'})).json();
   assert.equal(preview.previewText,text);
@@ -354,7 +355,7 @@ test('2.1.8 contextual spelling, severe sound spelling and mode boundaries in th
   const response = await post('/v1/proofread', {text,language:'en-GB'});
   assert.equal(response.status,200);
   const result = await response.json();
-  assert.equal(result.engine,'kaiproofread@2.1.8');
+  assert.equal(result.engine,'kaiproofread@2.1.9');
   assert.deepEqual(result.findings.filter(f=>['payed','precede','counsl','nolij'].includes(f.original)).map(f=>f.suggestions[0]),['paid','proceed','council','counsel','knowledge']);
   const context = await (await post('/v1/context/analyse',{text,language:'en-GB'})).json();
   assert.deepEqual(context.findings.filter(f=>f.rule.startsWith('context-spell-')).map(f=>[f.original,f.suggestions[0],f.reviewOnly]),[['payed','paid',true],['precede','proceed',true]]);
@@ -369,4 +370,20 @@ test('2.1.8 contextual spelling, severe sound spelling and mode boundaries in th
   assert.ok(!protectedResult.findings.some(f=>['counsl','payed'].includes(f.original)));
   const personal = await (await post('/v1/spelling',{text:'The engineer has practical nolij of the system.',language:'en-GB',accepted:['nolij']})).json();
   assert.ok(!personal.findings.some(f=>f.original==='nolij'));
+});
+
+
+test('2.1.9 thesaurus optional phrase context preserves legacy calls and validates the selection', async () => {
+  const plain=await (await post('/v1/thesaurus',{word:'aid'})).json();
+  assert.deepEqual(plain.senses[0].synonyms,['assist','help']);
+  const text='We will aid you with the project.';
+  const response=await post('/v1/thesaurus',{word:'aid',context:text,at:text.indexOf('aid')});
+  assert.equal(response.status,200);
+  const ranked=await response.json();
+  assert.deepEqual(ranked.senses[0].synonyms,['help','assist']);
+  assert.equal(ranked.senses[0].contextualAlternative,'help');
+  assert.deepEqual(ranked.senses[1],plain.senses[1]);
+  assert.equal((await post('/v1/thesaurus',{word:'aid',context:text,at:0})).status,400);
+  assert.equal((await post('/v1/thesaurus',{word:'aid',context:text})).status,400);
+  assert.equal((await post('/v1/definitions',{word:'aid',context:text,at:text.indexOf('aid')})).status,400);
 });

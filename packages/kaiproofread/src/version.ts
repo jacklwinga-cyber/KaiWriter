@@ -1,2 +1,2 @@
 /** The engine version, reported with every result. */
-export const ENGINE_VERSION = '2.1.8';
+export const ENGINE_VERSION = '2.1.9';

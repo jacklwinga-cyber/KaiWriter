@@ -7,7 +7,7 @@
 import type { Finding } from './index.js';
 import { protectedSpans, maskLiterals } from './literalSpans.js';
 import { phraseContextFollowers } from './contextPrediction.js';
-import { frequencyBoost, bigramEvidence } from './spellingFrequency.js';
+import { frequencyBoost, bigramEvidence, frequencyVocabulary, adjacentContext, twoSidedCorpusCandidates } from './spellingFrequency.js';
 import { phoneticKeys, soundCandidates } from './phonetic.js';
 import { framedCandidates } from './spellingFrames.js';
 
@@ -280,6 +280,67 @@ function rankInFrame(word:string, suggestions:string[], before:string, after:str
   return [candidates[0],...suggestions.filter(s=>s!==candidates[0])];
 }
 
+/** Independent two-sided corpus support can rescue a plausible word not in
+ * the dictionary's suggestion list. Neither absence from the corpus nor a
+ * common phrase is itself a reason to reject a correctly spelled word. */
+function rankTwoSidedCorpus(word:string,suggestions:string[],before:string,after:string,dictionary:SpellDictionary):string[] {
+  if(!/^[a-z]{4,24}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  // Preserve an already close orthographic candidate, including exact swaps.
+  if(suggestions[0]&&editDistance(word,suggestions[0])<=1)return suggestions;
+  const neighbours=adjacentContext(before,after);
+  if(!neighbours)return suggestions;
+  const {left,right}=neighbours;
+  const score=(s:string)=>bigramEvidence(left,s)+bigramEvidence(s,right);
+  const candidates=twoSidedCorpusCandidates(left,right).filter(s=>s!==word&&Math.abs(word.length-s.length)<=2&&
+    editDistance(word,s)<=2&&dictionary.correct(s))
+    .map(s=>({s,evidence:score(s),distance:typingDistance(word,s)}))
+    .sort((a,b)=>b.evidence-a.evidence||a.distance-b.distance);
+  const best=candidates[0], first=suggestions[0];
+  if(!best||best.s===first||best.evidence<18||best.evidence-(candidates[1]?.evidence??0)<10||
+      (first&&(best.evidence-score(first)<10||best.distance>typingDistance(word,first)+1)))return suggestions;
+  // A one-sided candidate in the original list can also have stronger support.
+  if(suggestions.some(s=>s!==best.s&&score(s)>best.evidence-10))return suggestions;
+  return [best.s,...suggestions.filter(s=>s!==best.s)];
+}
+
+let frequencyByLength:Map<number,string[]>|undefined;
+function frequencyLengthIndex():Map<number,string[]> {
+  if(!frequencyByLength){
+    frequencyByLength=new Map();
+    for(const [word] of frequencyVocabulary()){
+      if(!/^[a-z]{3,26}$/.test(word))continue;
+      const list=frequencyByLength.get(word.length)??[];
+      list.push(word);frequencyByLength.set(word.length,list);
+    }
+  }
+  return frequencyByLength;
+}
+
+/** General edit candidate fallback from the licensed local frequency index.
+ * Only for rejected words, after explicit phrase, corpus and sound evidence.
+ * Fill unused review slots or rescue a distinctly closer edit; preserve a
+ * complete close list. The selected locale still verifies every word. */
+function recoverFrequencyEdits(word:string,suggestions:string[],dictionary:SpellDictionary,rank?: (s:string)=>number|undefined):string[] {
+  if(!/^[a-z]{5,24}$/.test(word)||suggestions.some(s=>/[ '’]/.test(s)&&s.replace(/[ '’]/g,'')===word))return suggestions;
+  const first=suggestions[0];
+  const firstEdit=first?editDistance(word,first):Infinity;
+  // Fill unused review slots, especially for standalone nspell dictionaries
+  // returning only a handful of guesses. Do not perturb a complete close list.
+  if(suggestions.length>=4&&firstEdit<=2)return suggestions;
+  const found=nearWords(word,frequencyLengthIndex(),s=>dictionary.correct(s),8,2,true)
+    .filter(s=>s!==word&&!suggestions.includes(s));
+  if(!found.length)return suggestions;
+  const alternatives=rankSuggestions(word,found,rank);
+  if(!first)return alternatives;
+  // Only a distinctly closer edit may lead when the existing best is very
+  // far away; otherwise keep all existing suggestions and fill vacant slots.
+  const best=alternatives[0];
+  if(firstEdit>=3&&editDistance(word,best)===1&&typingDistance(word,best)+0.5<=typingDistance(word,first)){
+    return [best,...suggestions,...alternatives.slice(1)];
+  }
+  return suggestions.length>=4?suggestions:[...suggestions,...alternatives];
+}
+
 /** Recover sound-alike suggestions for rejected lowercase tokens only.
  * Frequency evidence is a search index, not spelling approval. Leave existing
  * exact contractions and word splits untouched, and require a distinctive
@@ -337,7 +398,7 @@ function withPersonalCandidates(word: string, suggestions: string[], personal: M
  * suggestions are missing or poor ("matierals" gets only "laterals"; "maintainance" gets none).
  * `byLength` holds the common words grouped by length; `isWord` confirms each candidate.
  */
-export function nearWords(word: string, byLength: Map<number, string[]>, isWord: (w: string) => boolean, max = 6, maxEdits = 2): string[] {
+export function nearWords(word: string, byLength: Map<number, string[]>, isWord: (w: string) => boolean, max = 6, maxEdits = 2, includeSuffix = false): string[] {
   const w = word.toLowerCase(), out: string[] = [];
   if (w.length < 4 || w.length > 24) return out;
   const index = letterIndex(byLength);
@@ -350,6 +411,9 @@ export function nearWords(word: string, byLength: Map<number, string[]>, isWord:
     };
     for (const c of first) consider(c);
     for (const c of second) if (c[0] !== w[0]) consider(c);
+    if(includeSuffix&&w.length>=5)for(const c of suffixIndex(byLength).get(`${len}:${w.slice(-2)}`)??[]){
+      if(c[0]!==w[0]&&c[1]!==w[1])consider(c);
+    }
   }
   // The fast first/second-letter filter misses an initial swap or a dropped/
   // extra initial character. Recover only exact one-edit shapes from the same
@@ -379,6 +443,21 @@ function letterIndex(byLength: Map<number, string[]>): Map<string, string[]> {
       for (const k of [`${len}:0:${c[0]}`, `${len}:1:${c[1]}`]) { const l = index.get(k); if (l) l.push(c); else index.set(k, [c]); }
     }
     letterIndexes.set(byLength, index);
+  }
+  return index;
+}
+
+const suffixIndexes=new WeakMap<Map<number,string[]>,Map<string,string[]>>();
+function suffixIndex(byLength:Map<number,string[]>):Map<string,string[]> {
+  let index=suffixIndexes.get(byLength);
+  if(!index){
+    index=new Map();
+    for(const [len,list] of byLength)for(const word of list){
+      const key=`${len}:${word.slice(-2)}`;
+      const bucket=index.get(key)??[];
+      bucket.push(word);index.set(key,bucket);
+    }
+    suffixIndexes.set(byLength,index);
   }
   return index;
 }
@@ -619,6 +698,7 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
   const unranked = UNRANKED.get(cache)!;
   const suggest = (w: string) => { let found = unranked.get(w); if (!found) { found = dictionary.suggest(w); unranked.set(w, found); } return found; };
   const prose = maskNonProse(text);
+  const recoveredCache=new Map<string,string[]>();
   const out: Finding[] = [];
   const names = nameEvidence(options.document === undefined ? prose : maskNonProse(options.document));
   for (const m of prose.matchAll(WORD)) {
@@ -683,8 +763,14 @@ export function spellingFindings(text: string, dictionary: SpellDictionary, opti
     const ranked=framed===raw?rankInContext(plain,raw,before,after):framed;
     // Existing explicit phrase / statistical context wins are not overridden
     // by the approximate phonetic index.
-    const phonetic=ranked[0]===raw[0]?rankPhonetic(plain,ranked,before,after,dictionary):ranked;
-    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, phonetic, personal).slice(0, per).map((s) => caseLike(plain, s)),
+    const corpus=ranked[0]===raw[0]?rankTwoSidedCorpus(plain,ranked,before,after,dictionary):ranked;
+    const phonetic=corpus[0]===raw[0]?rankPhonetic(plain,corpus,before,after,dictionary):corpus;
+    let recovered=phonetic;
+    if(phonetic===raw){
+      recovered=recoveredCache.get(plain)??recoverFrequencyEdits(plain,phonetic,dictionary,options.rank);
+      recoveredCache.set(plain,recovered);
+    }
+    out.push({ rule: 'spelling', kind: 'spelling', offset: at, length: word.length, original: word, suggestions: withPersonalCandidates(plain, recovered, personal).slice(0, per).map((s) => caseLike(plain, s)),
       message: 'Possible spelling error. Choose a replacement or add this word to your dictionary.' });
     if (out.length >= limit) break;
   }
