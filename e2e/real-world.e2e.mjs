@@ -2183,6 +2183,7 @@ test('Kai AI: Settings shows where each kind of help runs, one shared AI limit, 
   assert.match(await row('Spelling').innerText(), /KaiProofread rules on this device\s+Only if you add a key/);
   assert.match(await row('Clarity and tone').innerText(), /Never$/);
   assert.match(await row('Synonyms').innerText(), /KaiLexicon word data on this device\s+Never/);
+  assert.match(await row('Local phrase rewrite').innerText(), /KaiProofread rules on this device\s+Never/);
   assert.match(await row('Rewrite with AI').innerText(), /Your own AI account, when you choose\s+Only if you add a key/);
   const limit = page.getByLabel(/Daily limit for all AI requests/);
   await limit.fill('0');

@@ -29,8 +29,8 @@
       "id": "kaiproofread-engine",
       "kind": "engine",
       "path": null,
-      "bytes": 2815994,
-      "sha256": "f31f6e04b45f99fd75bdf518cd4f0033c6189be2ce130931cb87a192558ccee4",
+      "bytes": 2817131,
+      "sha256": "6fbab87746cda1b98090e39249da8148ede2eaf46aba9ef363e2eab8431310a2",
       "source": {
         "repository": "jacklwinga-cyber/KaiWriter",
         "path": "packages/kaiproofread/src"
@@ -43,7 +43,7 @@
         "clarityTone.ts": "642c86402e556a929c15021261dd08ccac2459685d70bc9454770d76c89d4387",
         "context.ts": "8be093e7ae6122c8291f64a388606a4318b221dcd82a5860ba4aa50267ad631d",
         "contextPrediction.ts": "59a483e528619a1485d22558d09623bb5df55582c80b2dfaeb2bf5c361014e79",
-        "contextualGrammar.ts": "d9a0494e9068a943319306cc9d05f12710fb14198c15b36d60423714295e2e84",
+        "contextualGrammar.ts": "59e6ec447724ba9e7412bc3ab1af6bbb6ea4b15109a4dd6fa171c249db6e5c71",
         "contextualThesaurus.ts": "522e9a936f89ff53759d8aff34a3b7653d4015b8986b7cf03641a96267e26aef",
         "correctionGuard.ts": "b3eb6cf21310770efda1753df54424c4be49bf5335711ff1882a23c6f769d4f8",
         "dictionaryConnect.ts": "164715e74e00700e6635403aedf6354d34f5c8f5d9338c675924521042f2ad44",

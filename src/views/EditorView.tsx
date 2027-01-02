@@ -386,7 +386,7 @@ function EditorLayout({
     window.addEventListener(OPEN_PROOFREAD_EVENT, open);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(OPEN_PROOFREAD_EVENT, open); };
   }, [onTabChange, setIsFocusMode, setIsLeftSidebarOpen]);
-  // Review ▸ Rewrite with AI (and Tell Me) open the side pane on its Rewrite tab.
+  // Review ▸ Rewrite (and Tell Me) open the side pane on its Rewrite tab.
   useEffect(() => {
     const open = () => {
       setIsFocusMode(false);

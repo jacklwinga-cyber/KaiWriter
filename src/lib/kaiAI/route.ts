@@ -27,7 +27,7 @@ export const TIER_LABEL: Record<Tier, string> = {
 };
 export const TASK_LABEL: Record<AiTask, string> = {
   spelling: 'Spelling', grammar: 'Grammar and punctuation', style: 'Clarity and tone', synonyms: 'Synonyms (thesaurus)',
-  prediction: 'Word suggestions while typing', rewrite: 'Optional AI rewrite', 'local-rewrite': 'Local phrase rewrite', slides: 'KaiPresent slide help and outlines',
+  prediction: 'Word suggestions while typing', rewrite: 'Rewrite with AI', 'local-rewrite': 'Local phrase rewrite', slides: 'KaiPresent slide help and outlines',
   'brand-wording': 'Brand wording and logo ideas', design: 'KaiStudio compositions and palettes', image: 'KaiStudio pictures',
 };
 

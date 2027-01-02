@@ -24,7 +24,7 @@ There is no new provider, model download, storage or server deployment.
 
 ## Contextual proofreading and prediction
 
-Four bounded, review-only grammar families cover professional subject +
+Four bounded, review-only grammar families (abstaining in sentences touching quoted spans, including multi-sentence quotations) cover professional subject +
 perfect auxiliary + adverb (e.g. “the care worker has already went”),
 responsible for, comparative than, and a copy of a document. These do not
 expand Fix All eligibility. Two intentionally ambiguous care word-choice

@@ -292,6 +292,27 @@ const extended230:readonly Rule[]=[
     fixed('of'),'Use “a copy of” to describe a duplicate of a document.',['document action','a copy','document noun']),
 ];
 const extended230Trigger=/\b(?:has|have|had|responsible|then|copy)\b/i;
+// New professional frames are suppressed in every sentence touching a quote,
+// including multi-sentence or unfinished quotations. Straight apostrophes
+// inside words do not open or close a quotation.
+function quoteSpans230(text:string):Array<[number,number]> {
+  const spans:Array<[number,number]>=[];
+  let opened=-1, closing='';
+  for(const m of text.matchAll(/["“”‘’']/g)){
+    const at=m.index!, mark=m[0];
+    const internal=/\p{L}/u.test(text[at-1]??'')&&/\p{L}/u.test(text[at+1]??'');
+    if(opened>=0){
+      if(mark===closing&&(!internal||mark==='"'||mark==='”')){
+        spans.push([opened,at+1]);opened=-1;closing='';
+      }
+    }else if(mark==='"'||mark==='“'||mark==='‘'||(mark==="'"&&!internal&&(at===0||/[\s(]/.test(text[at-1])))){
+      opened=at;closing=mark==='“'?'”':mark==='‘'?'’':mark;
+    }
+  }
+  if(opened>=0)spans.push([opened,text.length]);
+  return spans;
+}
+
 
 const rules:readonly Rule[] = [
   rule('context-head-singular','agreement',head+'the'+join+words(singularHeads)+join+'of'+join+'(?:the|these|those|our|your|their)'+join+words(pluralObjects)+join+target('are|were|have')+boundary,
@@ -352,6 +373,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
   if (!/^en(?:-|$)/i.test(language)) return [];
   const masked=maskNonProse(text);
   const out:ContextFinding[]=[];
+  const quotes=quoteSpans230(masked);let quoteIndex=0;
   for (const [start,end] of sentences(masked)) {
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
@@ -361,7 +383,9 @@ export function contextualGrammarFindings(text:string, options:{language?:string
     const withContractions=contractionTrigger.test(sentence)?[...withSlots,...contractionRules]:withSlots;
     const withReconstruction=reconstructTrigger.test(sentence)?[...withContractions,...reconstructionRules]:withContractions;
     // Do not rewrite literal quotations in these newly introduced frames.
-    const withExtended=extended230Trigger.test(sentence)&&!/["“”‘’]/.test(sentence)&&!/(?:^|\s)'/.test(sentence)?[...withReconstruction,...extended230]:withReconstruction;
+    while(quoteIndex<quotes.length&&quotes[quoteIndex][1]<=start)quoteIndex++;
+    const touchesQuote=quoteIndex<quotes.length&&quotes[quoteIndex][0]<end;
+    const withExtended=extended230Trigger.test(sentence)&&!touchesQuote&&!/["“”‘’]/.test(sentence)&&!/(?:^|\s)'/.test(sentence)?[...withReconstruction,...extended230]:withReconstruction;
     for (const r of withExtended) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;

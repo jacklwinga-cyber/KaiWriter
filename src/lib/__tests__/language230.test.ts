@@ -83,3 +83,10 @@ it('adds curated UK care vocabulary and keeps new clinical forms out of review c
     expect(pack.words).toContain(word);expect(pack.reviewWords).not.toContain(word);
   }
 });
+
+it('does not flag the new rules inside multi-sentence quotations, but checks later prose',()=>{
+  const text='She wrote: “First note. The care worker has already went home. Another note.”\nThe customer has just gave us feedback.';
+  const findings=contextualGrammarFindings(text).filter(f=>newRules.has(f.rule));
+  expect(findings.map(f=>f.original)).toEqual(['gave']);
+  expect(contextualGrammarFindings('She wrote: "First note. The care worker has already went home.').filter(f=>newRules.has(f.rule))).toEqual([]);
+});
