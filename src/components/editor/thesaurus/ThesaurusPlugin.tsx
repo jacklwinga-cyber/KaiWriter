@@ -16,6 +16,7 @@ import { addonAlternatives } from '../../../lib/advancedWriting';
 import { useEditorPreferencesOptional } from '../../../contexts/useEditorPreferences';
 import { OfflineLexiconPanel } from '../../ui/OfflineLexiconPanel';
 import { closeThesaurus, openThesaurus, useThesaurusPane } from './thesaurusPane';
+import type { InflectedAlternatives } from '../../../../packages/kaiproofread/src/thesaurusInflections';
 
 const professionalPacks = listProfessionalPacks();
 
@@ -33,6 +34,8 @@ export function ThesaurusPlugin() {
   const [entry, setEntry] = useState<ThesaurusEntry | null>(null);
   const [status, setStatus] = useState('');
   const [contextMatch, setContextMatch] = useState(false);
+  const [inflected, setInflected] = useState<InflectedAlternatives[]>([]);
+  const [lookupContext,setLookupContext] = useState('');
   const [senseEvidence, setSenseEvidence] = useState<string[]>([]);
   const [usedAs, setUsedAs] = useState<{ pos: 'n' | 'v'; cue: string } | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
@@ -57,6 +60,8 @@ export function ThesaurusPlugin() {
     setQuery(word);
     setSearchedTerm(word);
     setContextMatch(false);
+    setInflected([]);
+    setLookupContext(context);
     setSenseEvidence([]);
     setUsedAs(null);
     setEntry(null);
@@ -73,15 +78,16 @@ export function ThesaurusPlugin() {
     }
     if (!word.trim()) { setStatus('Type a word or professional phrase, or choose a pack to browse.'); return; }
     setStatus('Looking up…');
-    lookUpWithContext(word, context, at).then(({entry:found, contextMatch:matched, contextEvidence, usedAs:as}) => {
+    lookUpWithContext(word, context, at, suggestionLanguage).then(({entry:found, contextMatch:matched, contextEvidence, usedAs:as, inflectedAlternatives}) => {
       if (id !== lookups.current) return;
       setEntry(found);
+      setInflected(inflectedAlternatives ?? []);
       setContextMatch(matched);
       setSenseEvidence(contextEvidence ?? []);
       setUsedAs(as ?? null);
       setStatus(found || terms.length ? '' : `No general or professional entries for “${word.trim()}”. Check local glossaries below.`);
     }).catch(() => { if (id === lookups.current) setStatus(terms.length ? 'General thesaurus unavailable; professional reference remains available offline.' : 'The thesaurus could not be loaded with no connection. Save it for offline use below when you are next connected.'); });
-  }, []);
+  }, [suggestionLanguage]);
 
   useEffect(() => {
     if (!open) return;
@@ -98,23 +104,29 @@ export function ThesaurusPlugin() {
 
   if (!open) return null;
   const canReplace = !!target && !/\s/.test(target.text) && editor.isEditable();
+  const sameLookup = !!target && searchedTerm.trim().toLowerCase() === target.text.toLowerCase();
+  const baseForm = !!entry && entry.word.toLowerCase()!==searchedTerm.trim().toLowerCase();
   const use = (word: string) => {
     if (!target || !canReplace) return false;
+    if(lookupContext && editor.getEditorState().read(()=>$contextForTarget(target))!==lookupContext){
+      setStatus('The surrounding text has changed. Reopen the thesaurus to review the new context.');
+      return false;
+    }
     const next = replaceTarget(editor, target, word);
     if (next) { setTarget(next); setStatus(`Replaced with “${next.text}”. Ctrl+Z undoes it.`); }
     else setStatus('The word in the document has changed. Select it again and reopen the thesaurus.');
     return !!next;
   };
-  const wordButton = (word: string) => (
+  const wordButton = (word: string, replaceAllowed: boolean) => (
     <li key={word} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-      <button type="button" disabled={!canReplace} onClick={() => use(word)} title={canReplace ? `Replace “${target?.text}” with “${word}”` : 'Select a word in the document to replace it'}
-        style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', color: 'inherit', cursor: canReplace ? 'pointer' : 'default', padding: '3px 4px', borderRadius: 4, font: 'inherit' }}>{word}</button>
+      <button type="button" disabled={!canReplace || !replaceAllowed} onClick={() => replaceAllowed && use(word)} title={canReplace && replaceAllowed ? `Replace “${target?.text}” with “${word}”` : 'Reference only; use the lookup arrow to explore this word'}
+        style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', color: 'inherit', cursor: canReplace && replaceAllowed ? 'pointer' : 'default', padding: '3px 4px', borderRadius: 4, font: 'inherit' }}>{word}</button>
       {!word.includes(' ') && <button type="button" aria-label={`Look up ${word}`} title={`Look up “${word}”`} onClick={() => search(word)}
         style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: 2 }}><ArrowRight size={13} aria-hidden /></button>}
     </li>
   );
-  const list = (label: string, words: string[]) => words.length > 0 && (
-    <div><div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>{label}</div><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{words.map(wordButton)}</ul></div>
+  const list = (label: string, words: string[], replaceAllowed = false) => words.length > 0 && (
+    <div><div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>{label}</div><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{words.map(word => wordButton(word,replaceAllowed))}</ul></div>
   );
 
   return (
@@ -153,19 +165,23 @@ export function ThesaurusPlugin() {
           </div>)}
           <p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Writing reference only; no automatic substitutions or technical guidance.</p>
         </section>}
-        {entry && entry.word.toLowerCase()!==searchedTerm.toLowerCase().trim() && <p style={{fontSize:11,color:'var(--text-secondary)'}}>Dictionary base form: {entry.word}. Review word endings and grammar before replacing an inflected word.</p>}
+        {entry && entry.word.toLowerCase()!==searchedTerm.toLowerCase().trim() && <p style={{fontSize:11,color:'var(--text-secondary)'}}>Dictionary base form: {entry.word}. Base-form words are reference only. Use spelling-verified inflected alternatives below where available.</p>}
         {entry?.senses.map((sense, i) => (
           <section key={i} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6, background: 'var(--bg-primary)' }}>
             <div style={{ fontSize: 12 }}><em>{POS_LABELS[sense.pos]}</em> · {sense.gloss}</div>
             {i === 0 && usedAs && sense.pos === usedAs.pos && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Used here as a {usedAs.pos === 'v' ? 'verb' : 'noun'} (after “{usedAs.cue}”)</div>}
             {i === 0 && contextMatch && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Context match{senseEvidence.length > 0 ? ": " + senseEvidence.slice(0,4).join(', ') : ""}</div>}
             {sense.contextualAlternative && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Phrase-frequency match: {sense.contextualAlternative}. Review meaning before replacing.</div>}
-            {list('Similar', sense.synonyms)}
+            {inflected.filter(group=>group.senseIndex===i).map(group=><div key={group.form}>
+              {list('Same word form · review before replacing',group.words,sameLookup)}
+              <p style={{fontSize:11,color:'var(--text-secondary)',marginTop:2}}>Verified in the active spelling dictionary; review meaning and grammar.</p>
+            </div>)}
+            {list('Similar', sense.synonyms,sameLookup && !baseForm)}
             {list('Opposite', sense.antonyms)}
             {list('More general', sense.broader)}
           </section>
         ))}
-        {!pack && dictionaryAlternatives.length > 0 && <section style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6 }}><strong>Your dictionary alternatives</strong>{list('From enabled dictionary packs', dictionaryAlternatives)}<p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Review your preferred wording before replacing.</p></section>}
+        {!pack && dictionaryAlternatives.length > 0 && <section style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: 8, marginBottom: 6 }}><strong>Your dictionary alternatives</strong>{list('From enabled dictionary packs', dictionaryAlternatives,sameLookup&&!baseForm)}<p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Review your preferred wording before replacing.</p></section>}
         {entry && <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0' }}>From WordNet 3.1 (Princeton University). Works offline once loaded.</p>}
         {/^en(?:-|$)/i.test(locale) && <WordSuggestionsPanel key={request + ':' + (target?.key ?? '') + ':' + (target?.text ?? '') + ':' + suggestionLanguage}
           initialPrefix={target?.text && /^[a-z'-]+$/i.test(target.text) ? target.text : ''} language={suggestionLanguage}

@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { rankThesaurusAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, MODERN_VOCABULARY_COUNTS, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
+import { contextualThesaurus, reviewInflectedAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, MODERN_VOCABULARY_COUNTS, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -73,8 +73,9 @@ function validateNext(body) {
   validateFollowing(body);
 }
 function validateWord(body, contextual = false) {
-  if (!isObject(body) || Object.keys(body).some(k => !(contextual ? ['word','context','at'] : ['word']).includes(k)) || typeof body.word !== 'string' ||
+  if (!isObject(body) || Object.keys(body).some(k => !(contextual ? ['word','context','at','language'] : ['word']).includes(k)) || typeof body.word !== 'string' ||
       !/^[A-Za-z][A-Za-z'’]{0,39}$/.test(body.word.trim())) fail(400, 'invalid_word');
+  if (owns(body,'language') && (!contextual || !['en-GB','en-US'].includes(body.language))) fail(400,'invalid_language');
   if (owns(body,'context') || owns(body,'at')) {
     if (!contextual || typeof body.context !== 'string' || body.context.length > 1600 ||
       !Number.isInteger(body.at) || body.at < 0 ||
@@ -253,8 +254,10 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         meter(body.word.length + (body.context?.length ?? 0));
         const entry = await thesaurus.lookUp(body.word);
         if (!entry) return respond(res, 404, { error: 'word_not_found' });
-        const result = body.context === undefined ? entry : rankThesaurusAlternatives(entry,body.word.trim(),body.context,body.at);
-        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...result });
+        const result = body.context === undefined ? null : await contextualThesaurus(entry,body.word.trim(),body.context,body.at);
+        const ordered = result?.entry ?? entry;
+        const inflectedAlternatives = body.language && catalog ? await reviewInflectedAlternatives(ordered,body.word.trim(),async word=>(await catalog.lookup(word))?.dictionaryLanguages.includes(body.language)??false) : undefined;
+        return respond(res, 200, { engine: 'kaiproofread@' + ENGINE_VERSION, ...ordered, ...(result?{contextMatch:result.contextMatch,contextEvidence:result.contextEvidence,contextSource:result.contextSource,usedAs:result.usedAs}:{}),...(inflectedAlternatives?{inflectedAlternatives}:{}) });
       }
       validateText(body);
       meter(body.text.length);
