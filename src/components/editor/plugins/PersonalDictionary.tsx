@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { clearCorrectionMemory, forgetChoice, forgetKept, forgetCompletion, loadCorrectionMemory, setLearning } from '../../../lib/correctionMemory';
+import { clearCorrectionMemory, forgetChoice, forgetKept, forgetCompletion, loadCorrectionMemory, setLearning, setTypedLearning } from '../../../lib/correctionMemory';
 import { loadWritingPreferences, saveWritingPreferences, type WritingPreferences } from '../../../lib/writingPreferences';
 import { addWords, exportWordList, MAX_PERSONAL_WORDS, parseWordList, renameWord, searchWords } from '../../../lib/personalVocabulary';
 
@@ -78,6 +78,8 @@ export function PersonalDictionary({ preferences, onSaved }: { preferences: Writ
     <fieldset style={{ border: '1px solid var(--border-color)', borderRadius: 6, margin: '10px 0 0', padding: '6px 8px' }}>
       <legend>What KaiWriter remembers</legend>
       <label><input type="checkbox" checked={memory.learn} onChange={(e) => setLearning(e.target.checked)} /> Remember the corrections and word suggestions I choose</label>
+      <label style={{display:'block'}}><input type="checkbox" checked={!!memory.learnTyped && memory.learn} disabled={!memory.learn} onChange={e=>setTypedLearning(e.target.checked)} /> Also remember accepted words as I type (optional)</label>
+      <p style={{margin:'4px 0'}}>Off by default. Only completed, dictionary-verified English words of 6–30 letters are remembered locally; no sentences, links or rejected words are stored; bulk paste does not trigger learning. You can turn this off or forget words at any time.</p>
       <p style={{ margin: '4px 0' }}>When you choose a spelling correction, KaiWriter remembers the replacement for future checks and word suggestions. It still checks the active dictionary before offering it. You can forget a correction or a remembered word separately. No sentences or typed context are stored, and learning stays on this device.</p>
       {memory.choices.length > 0 && <ul aria-label="Remembered corrections" style={{ listStyle: 'none', padding: 0, margin: '4px 0', maxHeight: 160, overflowY: 'auto' }}>
         {memory.choices.map((c) => <li key={`${c.typo}>${c.word}`} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -87,7 +89,7 @@ export function PersonalDictionary({ preferences, onSaved }: { preferences: Writ
       </ul>}
       {!!memory.completions?.length && <ul aria-label="Remembered word suggestions" style={{listStyle:'none',padding:0,margin:'4px 0',maxHeight:160,overflowY:'auto'}}>
         {memory.completions.map(c=><li key={c.word} style={{display:'flex',gap:4,alignItems:'center'}}>
-          <span style={{flex:1}}>{c.word}{c.times>1?` (${c.times} times)`:''}</span>
+          <span style={{flex:1}}>{c.word}{c.typed?' · Typed':''}{c.times>1?` (${c.times} times)`:''}</span>
           <button type="button" aria-label={`Forget word ${c.word}`} onClick={()=>forgetCompletion(c.word)}>Forget</button>
         </li>)}
       </ul>}

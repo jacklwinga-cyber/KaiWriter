@@ -132,7 +132,7 @@ const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 async function spell(text: string, language: string, words: string[], personal: string[] = [], rememberedCorrections?: RememberedCorrection[], specialist:string[]=[]): Promise<SpellingMatch[]> {
   const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(language)), commonnessRank()]);
   return spellingFindings(text, dictionary, { language:variantOf(language), accepted: words, personal, specialist, rememberedCorrections, limit: 500, rank })
-    .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
+    .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions, ...(f.contextualFirst?{contextualFirst:true as const}:{}) }));
 }
 
 /** Handle one request; `post` sends replies (several for a document: one per chunk). */
@@ -158,7 +158,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
       const { start, text: part } = chunks[i];
       const prosePart = masked.slice(start, start + part.length);
       const spelling = spellingFindings(prosePart, dictionary, { language:variantOf(ctx.language), accepted: ctx.accepted, personal: ctx.personalWords, specialist: specialistSuggestionWords(ctx.addons??[]), rememberedCorrections: req.rememberedCorrections, cache, limit: 1000, rank, document: text })
-        .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
+        .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions, ...(f.contextualFirst?{contextualFirst:true as const}:{}) }));
       // The checks see the real words (a blanked-out link would break the sentence around it);
       // findings inside links, e-mail addresses and code are dropped afterwards, except the
       // checks that exist for mistyped addresses.

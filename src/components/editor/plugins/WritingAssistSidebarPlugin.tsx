@@ -290,7 +290,7 @@ export function WritingAssistSidebarPlugin({
         {visibleIssues.map((issue) => (
           <IssueCard
             key={issue.id}
-            issue={issue.kind === 'spelling' ? { ...issue, suggestions: withRememberedFirst(issue.original, issue.suggestions, memory) } : issue}
+            issue={issue.kind === 'spelling' && !issue.contextualFirst ? { ...issue, suggestions: withRememberedFirst(issue.original, issue.suggestions, memory) } : issue}
             onFocus={() => handleFocus(issue)}
             onApply={(suggestion) => handleApply(issue, suggestion)}
             onDismiss={() => handleDismiss(issue.id)}

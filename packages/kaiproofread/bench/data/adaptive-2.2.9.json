@@ -1,0 +1,53 @@
+{
+ "spelling":[
+  ["Please advce the client about the repair.","advce","advise"],
+  ["We received helpful advce from the consultant.","advce","advice"],
+  ["The new policy may afect the residents.","afect","affect"],
+  ["The side efect was recorded in the notes.","efect","effect"],
+  ["The school pricipal welcomed the parents.","pricipal","principal"],
+  ["The basic principel of the system is simple.","principel","principle"],
+  ["The electrician measured the curent through the cable.","curent","current"],
+  ["The technician checked the brake peddal before driving.","peddal","pedal"],
+  ["The site manager ordered two replacment panels.","replacment","replacement"],
+  ["Please send the signed agrement by email.","agrement","agreement"],
+  ["The nurse recorded the patient's temprature in the chart.","temprature","temperature"],
+  ["The care worker provided reasureance to the resident.","reasureance","reassurance"]
+ ],
+ "completion":[
+  ["sweeten","a","sweetener","sweeteners"],
+  ["sweeten","two","sweeteners","sweetener"],
+  ["invo","an","invoice","invoices"],
+  ["invo","several","invoices","invoice"],
+  ["residen","each","resident","residents"],
+  ["residen","both","residents","resident"],
+  ["assistan","one","assistant","assistants"],
+  ["assistan","three","assistants","assistant"],
+  ["appointm","another","appointment","appointments"],
+  ["appointm","many","appointments","appointment"],
+  ["inspecti","a","inspection","inspections"],
+  ["inspecti","four","inspections","inspection"]
+ ],
+ "wordChoice":[
+  ["Please advice the resident about the new timetable.","advice","advise"],
+  ["We need to advice the customer about the delay.","advice","advise"],
+  ["She asked for your advise about the project.","advise","advice"],
+  ["The resident sought professional advise.","advise","advice"],
+  ["The new schedule will effect the staff workload.","effect","affect"],
+  ["The side affect was documented in the notes.","affect","effect"]
+ ],
+ "controls":[
+  "Please advise the resident about the new timetable.",
+  "We need to advise the customer about the delay.",
+  "She asked for your advice about the project.",
+  "The resident sought professional advice.",
+  "The new schedule will affect the staff workload.",
+  "The side effect was documented in the notes.",
+  "The manager will effect a change in the rota.",
+  "The support worker discussed a resident's affect.",
+  "The advice the client gave was useful.",
+  "The professional advice service is open.",
+  "Two replacement panels are required.",
+  "Please review the advice. The client will respond.",
+  "She wrote `please advice the resident` as an example."
+ ]
+}

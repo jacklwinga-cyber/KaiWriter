@@ -170,7 +170,7 @@ export function LiveProofreadPlugin({ language, enabled = true }: { language: st
   const offer = pack && pack.word === issue.original ? pack : null;
   const why = whyFor === card;
   const canAdd = issue.kind === 'spelling' && /^[\p{L}'’-]{1,60}$/u.test(issue.original);
-  const suggestions = issue.kind === 'spelling' ? withRememberedFirst(issue.original, issue.suggestions) : issue.suggestions;
+  const suggestions = issue.kind === 'spelling' && !issue.contextualFirst ? withRememberedFirst(issue.original, issue.suggestions) : issue.suggestions;
   const kept = canAdd ? timesKept(issue.original) : 0;
 
   return createPortal(

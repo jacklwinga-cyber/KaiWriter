@@ -5,6 +5,10 @@
  */
 interface Frame { word: string; left: readonly string[]; right: readonly string[] }
 const frames: readonly Frame[] = [
+  {word:'advise',left:['please','kindly','to','will','should','can','must','could','would'],right:['the','a','an','our','your','them','him','her','me','us','you']},
+  {word:'advice',left:['helpful','useful','professional','expert','medical','legal','financial','some','your','their'],right:['from','about','on','for','was','is','provided','given']},
+  {word:'affect',left:['may','might','could','will','would','can','should'],right:['the','our','your','their','a','an']},
+  {word:'effect',left:['side','adverse','direct','immediate','overall','lasting'],right:['was','is','has','of','on','from','occurred']},
   {word:'council',left:['local','district','city','borough','county','parish','town'],right:['approved','issued','received','meeting','met','decided','rejected','agreed','confirmed','members','officers']},
   {word:'counsel',left:['legal','senior','defence','defense','external'],right:['advised','represented','recommended','confirmed','reviewed','attended','opinion']},
   {word:'action',left:['an','the','our','your','corrective','urgent','immediate'],right:['plan','plans','required','points']},

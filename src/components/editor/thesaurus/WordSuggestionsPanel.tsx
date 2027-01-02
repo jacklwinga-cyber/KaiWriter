@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { suggestWords, type WordSuggestion } from '../../../lib/wordSuggestions';
-import { rememberCompletion } from '../../../lib/correctionMemory';
+import { loadCorrectionMemory, rememberCompletion } from '../../../lib/correctionMemory';
 import { addonWords } from '../../../lib/advancedWriting';
 import { loadWritingPreferences } from '../../../lib/writingPreferences';
 import type { CatalogLanguage } from '../../../../packages/kaiproofread/src/catalog';
@@ -47,6 +47,13 @@ export function WordSuggestionsPanel({ initialPrefix, language, onLookup, onRepl
       {words.map(({ word, personal, source, learned }) => <li key={word} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 0', flexWrap: 'wrap' }}>
         <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{word}{personal && <small> · Your dictionary</small>}{source==='pack' && <small> · Dictionary pack</small>}{learned && <small> · Remembered</small>}</span>
         {canReplace && normalized(word) !== normalized(initialPrefix) && <button type="button" onClick={() => { if (onReplace?.(word) === true) rememberCompletion(word); }} aria-label={'Use ' + word}>Use</button>}
+        {!learned && loadCorrectionMemory().learn && <button type="button" aria-label={'Remember ' + word} onClick={() => {
+          rememberCompletion(word);
+          if(loadCorrectionMemory().completions?.some(item=>item.word===normalized(word))){
+            setWords(current=>current.map(item=>item.word===word?{...item,learned:true}:item));
+            setStatus('Remembered locally for future suggestions.');
+          }else setStatus('Could not remember this word. Check your learning settings and storage.');
+        }}>Remember</button>}
         <button type="button" aria-label={'Look up ' + word} onClick={() => onLookup(word)}>Look up</button>
       </li>)}
     </ul>}

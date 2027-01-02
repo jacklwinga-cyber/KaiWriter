@@ -1,6 +1,6 @@
 {
   "name": "@kainoter/kaiproofread",
-  "version": "2.2.8",
+  "version": "2.2.9",
   "description": "Offline English proofreading: grammar, confused words, UK/US spelling, clarity, tone and readability. No network, no dependencies.",
   "type": "module",
   "license": "UNLICENSED",
