@@ -104,10 +104,14 @@ const professionalRules:readonly Rule[]=[
   rule('context-duration-for','phrase',start+words('have|has')+join+'been'+join+'(?:[a-z]+'+join+'){1,5}'+target('since')+join+words(durationQuantity)+join+words(durationUnit)+boundary+'(?:'+join+'now)?(?=[ \\t]*(?:[.!?]+|$))',
     fixed('for'),'Use “for” with a length of time; “since” introduces a starting point.',['present perfect construction','explicit duration','end of sentence']),
 ];
+// A source complement must finish a clause or be followed by a bounded
+// time expression. Do not turn a document noun followed by a relative
+// clause ("the invoice form the supplier sent") into a preposition.
+const clauseEnd='(?=[ \t]*(?:[.!?;]|$)|'+join+words('today|yesterday|tomorrow|this'+join+words('morning|afternoon|evening|week|month')+'|last'+join+words('week|month|year'))+'[ \t]*(?:[.!?;]|$))';
 // Contextual misspellings where both spellings exist in the dictionary. These
 // tight grammatical/semantic frames require evidence beyond edit distance.
 const contextualSpellingRules: readonly Rule[] = [
-  rule('context-spell-from-source','word-choice',start+words('received|collected|obtained|retrieved|downloaded')+join+words('the|our|your|their')+join+words('materials|keys|parts|documents|files|payment|invoice|report|equipment|goods|details|supplies|order|receipt|confirmation')+join+target('form')+join+words('the|our|your|their')+join+words('supplier|office|client|customer|warehouse|manufacturer|contractor|accountant|bank|shop|store|department')+boundary,
+  rule('context-spell-from-source','word-choice',start+words('received|collected|obtained|retrieved|downloaded')+join+words('the|our|your|their')+join+words('materials|keys|parts|documents|files|payment|invoice|report|equipment|goods|details|supplies|order|receipt|confirmation')+join+target('form')+join+words('the|our|your|their')+join+words('supplier|office|client|customer|warehouse|manufacturer|contractor|accountant|bank|shop|store|department')+boundary+clauseEnd,
     fixed('from'),'Use “from” to identify the source. “Form” is a document or a shape.',['verb of acquisition','object','source noun']),
   rule('context-spell-form-document','word-choice',start+words('submit|sign|complete|fill'+join+'in|upload')+join+words('the|this|your')+join+target('from')+join+words('by|before|online|and'+join+'return|and'+join+'send|and'+join+'upload')+boundary,
     fixed('form'),'Use “form” for a document that is signed or submitted.',['document action','determiner','submission cue']),
@@ -205,6 +209,36 @@ const subjectCapture='(?<subject>'+pronoun+')';
 const presentBe=(m:RegExpMatchArray)=>({i:'am',he:'is',she:'is',it:'is',we:'are',you:'are',they:'are'} as Record<string,string>)[m.groups!.subject.toLowerCase()];
 const addBe:Rule['replacement']=m=>presentBe(m)+' '+lower(m);
 const baseObject=words([...new Set([...Object.keys(gerunds),'open','close','start','begin','access','attend','meet','work','send','stop','finish','visit','check','pay','inspect','test','discuss','call','ask','explain','complete','continue','find','store'])].join('|'));
+// Function words need grammatical evidence, not just a near spelling.
+// Reusable classes of determiners, document objects, sources, and verbal
+// complements cover different nouns and verbs without a one-phrase table.
+const slotDeterminer=words('the|a|an|this|that|these|those|my|your|his|her|our|their|some|any');
+const slotNoun=words('materials|keys|parts|documents?|files?|payments?|invoices?|reports?|equipment|goods|details|supplies|orders?|receipts?|confirmations?|quotes?|quotations?|emails?|messages?|certificates?|letters?|estimates?|measurements?|changes?|installations?|repairs?|doors?|proposals?|applications?|contracts?|appointments?|work|forms?|tests?|results?|plans?|products?|instructions?|information|records?');
+const slotObject=words('me|you|him|her|it|us|them|'+slotDeterminer+join+'(?:new|updated|signed|completed|final|original)'+join+slotNoun+'|'+slotDeterminer+join+slotNoun);
+const slotSource=words('me|you|him|her|us|them|home|'+slotDeterminer+join+words('supplier|office|client|customer|warehouse|manufacturer|contractor|accountant|bank|shop|store|department|manager|team|site|factory|workshop'));
+const slotVerb=words(Object.keys(gerunds).concat(['lift','drive','accept','attach','open','close','start','begin','access','pay','test','measure','book','call','ask','read','write','install','make','check','finish','keep','wait','go','continue','use','visit']).join('|'));
+const infinitiveComplement=words(slotVerb+join+objectCue+'|'+words('hear|speak|reply|respond|listen|travel|return|go')+join+words('from|to|with|about')+join+objectCue);
+const wordSlotRules:readonly Rule[]=[
+  rule('context-spell-from-motion','word-choice',start+words(pronoun)+join+words('came|come|comes|arrived|arrive|arrives|returned|return|returns|travelled|traveled|heard|hear|hears')+join+target('form')+join+slotSource+boundary+clauseEnd,
+    fixed('from'),'Use “from” to identify where someone came, returned or heard something from.',['subject','movement or hearing verb','source complement']),
+  rule('context-spell-from-acquisition','word-choice',start+words(pronoun)+join+words('got|gets|get|received|receives|receive|collected|collects|collect|obtained|obtains|obtain|retrieved|downloaded|requested|bought|buy|buys|borrowed')+join+slotObject+join+target('form')+join+slotSource+boundary+clauseEnd,
+    fixed('from'),'Use “from” to identify the origin of the received item.',['subject and acquisition verb','object','source complement']),
+  rule('context-spell-to-infinitive','word-choice',start+words(pronoun)+join+words('need|needs|needed|want|wants|wanted|hope|hopes|hoped|intend|intends|intended|forgot|forget|forgets|decide|decides|decided|expect|expects|expected|agree|agrees|agreed|plan|plans|planned|try|tries|tried|would'+join+'like')+join+target('too')+join+infinitiveComplement+boundary,
+    fixed('to'),'Use “to” before the base form of a verb in an infinitive. “Too” expresses addition or degree.',['subject and infinitive-taking verb','base verb','object or verbal complement']),
+  // Exclude adjective/base-verb homographs such as fast, light and slow:
+  // “The plan was to fast to prepare” is a valid be-to construction.
+  rule('context-spell-too-degree','word-choice',start+words('am|is|are|was|were|feel|feels|felt|be|been')+join+target('to')+join+words('heavy|tired|busy|difficult|easy|expensive|cheap|hot|cold|high|late|early|large|small|tall|weak|strong')+join+'to'+join+slotVerb+boundary,
+    fixed('too'),'Use “too” for excessive degree in a “too … to …” construction.',['linking verb','degree adjective','infinitive complement']),
+  rule('context-spell-to-recipient','word-choice',start+words('send|sent|sends|deliver|delivered|delivers|forward|forwarded|forwards|give|gave|gives|return|returned|returns|email|emailed|emails|pass|passed|passes|bring|brought|brings|hand|handed|hands')+join+slotObject+join+target('too')+join+slotSource+boundary+clauseEnd,
+    fixed('to'),'Use “to” to indicate the recipient or destination.',['transfer verb','direct object','recipient complement']),
+  rule('context-spell-there-existential','word-choice',head+target('their')+join+words('will|would|may|might|can|could|should|must')+join+'be'+join+words('a|an|no|some|many|several|two|three|four|five')+join+'[a-z]{3,}'+boundary,
+    fixed('there'),'Use “there” to introduce an existential clause, not the possessive determiner “their”.',['clause beginning','modal plus be','quantified noun phrase']),
+  rule('context-spell-their-possessive','word-choice',start+words('need|needs|needed|received|receives|receive|check|checked|review|reviewed|await|awaiting|request|requested|send|sent|contact|contacted|spoke'+join+'to|speak'+join+'to|ask'+join+'for|asked'+join+'for')+join+target('there')+join+words('approval|advice|quotations?|estimates?|payments?|documents?|details|responses?|replies|feedback|permissions?|appointments?|managers?|accountants?|suppliers?|contractors?|certificates?|invoices?|reports?|files?|proposals?|instructions?|records?|applications?|signatures?|support|assistance')+boundary,
+    fixed('their'),'Use “their” as a possessive determiner before a noun. “There” refers to a place or introduces a clause.',['verb or preposition','possessive determiner slot','object noun']),
+  rule('context-spell-then-sequence','word-choice',start+words('check|finish|review|make|close|complete|inspect|test|prepare|attach|open|sign|submit|send|approve|update|confirm')+join+slotObject+join+'and'+join+target('them|than')+join+words(pronoun)+join+words('can|could|will|would|should|must|may|might')+join+slotVerb+join+objectCue+boundary,
+    fixed('then'),'Use “then” to connect two successive actions. “Them” is an object pronoun and “than” introduces a comparison.',['first action and object','conjunction','second subject, modal, verb and object']),
+];
+const wordSlotTrigger=/\b(?:form|too|there|their|Their|them|than|to[ \t]+(?:heavy|tired|busy|difficult|easy|expensive|cheap|hot|cold|high|late|early|large|small|tall|weak|strong))\b/;
 const reconstructionRules:readonly Rule[]=[
   rule('context-reconstruct-possessive-thanks','word-choice',start+phrase('thank you for')+join+target('you')+join+words('patience|help|assistance|support|cooperation|time|feedback|payment|consideration')+boundary,
     fixed('your'),'A possessive determiner belongs before the thing you are thanking someone for.',['expression of thanks','object noun']),
@@ -298,7 +332,9 @@ export function contextualGrammarFindings(text:string, options:{language?:string
     const sentence=masked.slice(start,end);
     const local:ContextFinding[]=[];
     const activeRules = /\b(?:form|from|quiet|quite|lose|waist|waste|stationary|stationery|break|brake|payed|precede|complaint|compliant|personal|personnel|roll|role|excess|site|sight|moral)\b/.test(sentence) ? [...rules, ...contextualSpellingRules] : rules;
-    const withContractions=contractionTrigger.test(sentence)?[...activeRules,...contractionRules]:activeRules;
+    // The grammar-slot families are only considered for relevant tokens.
+    const withSlots=wordSlotTrigger.test(sentence)?[...activeRules,...wordSlotRules]:activeRules;
+    const withContractions=contractionTrigger.test(sentence)?[...withSlots,...contractionRules]:withSlots;
     for (const r of (reconstructTrigger.test(sentence)?[...withContractions,...reconstructionRules]:withContractions)) {
       for (const m of sentence.matchAll(r.pattern)) {
         const indices=m.indices?.groups?.target;
@@ -311,7 +347,7 @@ export function contextualGrammarFindings(text:string, options:{language?:string
         // lowercase/uppercase words are supported; mixed-case targets abstain.
         if (!/^(?:[a-z]+|[A-Z][a-z]*|[A-Z]+)$/.test(original)) continue;
         // New professional patterns only change ordinary lowercase verb/word targets.
-        if ((professionalRules.includes(r) || contextualSpellingRules.includes(r)) && !/^[a-z]+$/.test(original)) continue;
+        if ((professionalRules.includes(r) || contextualSpellingRules.includes(r) || wordSlotRules.includes(r)) && !/^[a-z]+$/.test(original) && !(r.id==='context-spell-there-existential' && original==='Their')) continue;
         if (contractionRules.includes(r) && !/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original)) continue;
         if (reconstructionRules.includes(r) && (!/^(?:[a-z]+|[A-Z][a-z]+)$/.test(original) || (m.groups?.cue && m.groups.cue!==m.groups.cue.toLowerCase()))) continue;
         const replacement=r.id==='context-between-pronoun' ? r.replacement(m,language) : caseLike(original,r.replacement(m,language));
