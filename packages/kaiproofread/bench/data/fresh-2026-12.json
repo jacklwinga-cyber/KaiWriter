@@ -1,0 +1,1138 @@
+{
+ "about": "Fresh held-out set written on 24/12/2026 for the KaiHub brief section 15, after all current rules, and frozen before the first run: never used to develop or tune the engine. Everyday UK trades and office writing. Grammar cases pair a wrong sentence with its correction; controls are correct sentences that resemble the patterns; spelling sentences contain one real-world slip each. Written for KaiProofread; CC0.",
+ "language": "en-GB",
+ "cases": [
+  {
+   "category": "agreement",
+   "wrong": "The new sockets works fine now.",
+   "right": "The new sockets work fine now.",
+   "original": "works",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "Each of the rooms need a smoke alarm.",
+   "right": "Each of the rooms needs a smoke alarm.",
+   "original": "need",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "The invoices was sent on Monday.",
+   "right": "The invoices were sent on Monday.",
+   "original": "was",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "She don't need a quote for that.",
+   "right": "She doesn't need a quote for that.",
+   "original": "don't",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "The electrician have finished the first fix.",
+   "right": "The electrician has finished the first fix.",
+   "original": "have",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "Our van are parked outside the office.",
+   "right": "Our van is parked outside the office.",
+   "original": "are",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "There is three faults on that circuit.",
+   "right": "There are three faults on that circuit.",
+   "original": "is",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "The tenants has asked for a new key.",
+   "right": "The tenants have asked for a new key.",
+   "original": "has",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "He work on site every Saturday.",
+   "right": "He works on site every Saturday.",
+   "original": "work",
+   "correction": ""
+  },
+  {
+   "category": "agreement",
+   "wrong": "The materials costs more than we thought.",
+   "right": "The materials cost more than we thought.",
+   "original": "costs",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "We need an new consumer unit.",
+   "right": "We need a new consumer unit.",
+   "original": "an",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "It took a hour to find the fault.",
+   "right": "It took an hour to find the fault.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "Please send me a updated invoice.",
+   "right": "Please send me an updated invoice.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "She is a electrician from Leeds.",
+   "right": "She is an electrician from Leeds.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "That was an useful meeting.",
+   "right": "That was a useful meeting.",
+   "original": "an",
+   "correction": ""
+  },
+  {
+   "category": "article",
+   "wrong": "We fitted a extractor fan in the bathroom.",
+   "right": "We fitted an extractor fan in the bathroom.",
+   "original": "a",
+   "correction": ""
+  },
+  {
+   "category": "its",
+   "wrong": "The company has changed it's address.",
+   "right": "The company has changed its address.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "its",
+   "wrong": "Its going to rain later today.",
+   "right": "It's going to rain later today.",
+   "original": "Its",
+   "correction": ""
+  },
+  {
+   "category": "its",
+   "wrong": "The boiler lost it's pressure overnight.",
+   "right": "The boiler lost its pressure overnight.",
+   "original": "it's",
+   "correction": ""
+  },
+  {
+   "category": "its",
+   "wrong": "I think its the wrong cable.",
+   "right": "I think it's the wrong cable.",
+   "original": "its",
+   "correction": ""
+  },
+  {
+   "category": "there",
+   "wrong": "Their is a leak under the sink.",
+   "right": "There is a leak under the sink.",
+   "original": "Their",
+   "correction": ""
+  },
+  {
+   "category": "there",
+   "wrong": "The customers said there happy with the work.",
+   "right": "The customers said they're happy with the work.",
+   "original": "there",
+   "correction": ""
+  },
+  {
+   "category": "there",
+   "wrong": "We left the keys at they're house.",
+   "right": "We left the keys at their house.",
+   "original": "they're",
+   "correction": ""
+  },
+  {
+   "category": "there",
+   "wrong": "Can you put the ladder over their?",
+   "right": "Can you put the ladder over there?",
+   "original": "their",
+   "correction": ""
+  },
+  {
+   "category": "your",
+   "wrong": "Thank you for you're payment.",
+   "right": "Thank you for your payment.",
+   "original": "you're",
+   "correction": ""
+  },
+  {
+   "category": "your",
+   "wrong": "Your welcome to call us at any time.",
+   "right": "You're welcome to call us at any time.",
+   "original": "Your",
+   "correction": ""
+  },
+  {
+   "category": "your",
+   "wrong": "Please confirm you're address.",
+   "right": "Please confirm your address.",
+   "original": "you're",
+   "correction": ""
+  },
+  {
+   "category": "then",
+   "wrong": "The quote is higher then last year.",
+   "right": "The quote is higher than last year.",
+   "original": "then",
+   "correction": ""
+  },
+  {
+   "category": "then",
+   "wrong": "This cable is thicker then that one.",
+   "right": "This cable is thicker than that one.",
+   "original": "then",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "We should of ordered more plasterboard.",
+   "right": "We should have ordered more plasterboard.",
+   "original": "should of",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "You could of told me earlier.",
+   "right": "You could have told me earlier.",
+   "original": "could of",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "They would of finished by now.",
+   "right": "They would have finished by now.",
+   "original": "would of",
+   "correction": ""
+  },
+  {
+   "category": "modal",
+   "wrong": "He must of left the gate open.",
+   "right": "He must have left the gate open.",
+   "original": "must of",
+   "correction": ""
+  },
+  {
+   "category": "doubled",
+   "wrong": "Please call call me when you arrive.",
+   "right": "Please call me when you arrive.",
+   "original": "call call",
+   "correction": ""
+  },
+  {
+   "category": "doubled",
+   "wrong": "We will send the the report tomorrow.",
+   "right": "We will send the report tomorrow.",
+   "original": "the the",
+   "correction": ""
+  },
+  {
+   "category": "doubled",
+   "wrong": "The meeting is on on Thursday.",
+   "right": "The meeting is on Thursday.",
+   "original": "on on",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "I have went to the wholesaler already.",
+   "right": "I have gone to the wholesaler already.",
+   "original": "went",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "She has wrote the report.",
+   "right": "She has written the report.",
+   "original": "wrote",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "We seen the damage yesterday.",
+   "right": "We saw the damage yesterday.",
+   "original": "seen",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "He has took the van to the garage.",
+   "right": "He has taken the van to the garage.",
+   "original": "took",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "They was waiting for the delivery.",
+   "right": "They were waiting for the delivery.",
+   "original": "was",
+   "correction": ""
+  },
+  {
+   "category": "verb form",
+   "wrong": "I done the testing this morning.",
+   "right": "I did the testing this morning.",
+   "original": "done",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "The new lights will effect the bill.",
+   "right": "The new lights will affect the bill.",
+   "original": "effect",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "Please except our apologies for the delay.",
+   "right": "Please accept our apologies for the delay.",
+   "original": "except",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "We need to loose some weight from the load.",
+   "right": "We need to lose some weight from the load.",
+   "original": "loose",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "I will advice you on the best option.",
+   "right": "I will advise you on the best option.",
+   "original": "advice",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "The work was carried out to a high standard, weather or not you were home.",
+   "right": "The work was carried out to a high standard, whether or not you were home.",
+   "original": "weather",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "We past the house on the way to site.",
+   "right": "We passed the house on the way to site.",
+   "original": "past",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "Please bare with us while we fix this.",
+   "right": "Please bear with us while we fix this.",
+   "original": "bare",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "Who's van is parked on the drive?",
+   "right": "Whose van is parked on the drive?",
+   "original": "Who's",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "The principle reason is the cost.",
+   "right": "The principal reason is the cost.",
+   "original": "principle",
+   "correction": ""
+  },
+  {
+   "category": "confusion",
+   "wrong": "We will compliment the order with spare fuses.",
+   "right": "We will complement the order with spare fuses.",
+   "original": "compliment",
+   "correction": ""
+  },
+  {
+   "category": "capital",
+   "wrong": "we start work at eight tomorrow.",
+   "right": "We start work at eight tomorrow.",
+   "original": "we",
+   "correction": ""
+  },
+  {
+   "category": "capital",
+   "wrong": "The job is booked for monday.",
+   "right": "The job is booked for Monday.",
+   "original": "monday",
+   "correction": ""
+  },
+  {
+   "category": "capital",
+   "wrong": "Our office is in manchester.",
+   "right": "Our office is in Manchester.",
+   "original": "manchester",
+   "correction": ""
+  },
+  {
+   "category": "capital",
+   "wrong": "I spoke to the customer and i agreed a date.",
+   "right": "I spoke to the customer and I agreed a date.",
+   "original": "i",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "Thanks for the update ,we will be there at nine.",
+   "right": "Thanks for the update, we will be there at nine.",
+   "original": ",",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "The total is £420 .",
+   "right": "The total is £420.",
+   "original": ".",
+   "correction": ""
+  },
+  {
+   "category": "punctuation",
+   "wrong": "Can you confirm the date.",
+   "right": "Can you confirm the date?",
+   "original": ".",
+   "correction": ""
+  },
+  {
+   "category": "pronoun",
+   "wrong": "Me and Sam will be on site tomorrow.",
+   "right": "Sam and I will be on site tomorrow.",
+   "original": "Me",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Its cover is cracked, so we replaced it.",
+   "right": "Its cover is cracked, so we replaced it.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "It's been a long week on site.",
+   "right": "It's been a long week on site.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Their van is outside, and there are two of them.",
+   "right": "Their van is outside, and there are two of them.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "You're right that your meter needs moving.",
+   "right": "You're right that your meter needs moving.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The cost was higher than expected, then it came down.",
+   "right": "The cost was higher than expected, then it came down.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We should have ordered more, as we said.",
+   "right": "We should have ordered more, as we said.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Each of the tenants has a key.",
+   "right": "Each of the tenants has a key.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The data are stored in the cloud.",
+   "right": "The data are stored in the cloud.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "A unit and an hour of labour are included.",
+   "right": "A unit and an hour of labour are included.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "A one-off charge applies; an honest estimate follows.",
+   "right": "A one-off charge applies; an honest estimate follows.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We will affect the change and its effect will be small.",
+   "right": "We will affect the change and its effect will be small.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Please accept everything except the last item.",
+   "right": "Please accept everything except the last item.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The loose cable was tightened so we do not lose power.",
+   "right": "The loose cable was tightened so we do not lose power.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "My advice is to advise the tenant in writing.",
+   "right": "My advice is to advise the tenant in writing.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Whose van is it? Who's driving it today?",
+   "right": "Whose van is it? Who's driving it today?",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The principal contractor follows the principle of safety first.",
+   "right": "The principal contractor follows the principle of safety first.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Thank you for the compliment; the paint will complement the tiles.",
+   "right": "Thank you for the compliment; the paint will complement the tiles.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Bear with us while we fit the bare wires into the box.",
+   "right": "Bear with us while we fit the bare wires into the box.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We passed the house; the past week was busy.",
+   "right": "We passed the house; the past week was busy.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Neither the tenant nor the agents were home.",
+   "right": "Neither the tenant nor the agents were home.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The team are on site until five.",
+   "right": "The team are on site until five.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Sam and I will be there, and the customer will meet Sam and me.",
+   "right": "Sam and I will be there, and the customer will meet Sam and me.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Had I known, I would have called.",
+   "right": "Had I known, I would have called.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The number of faults has dropped.",
+   "right": "The number of faults has dropped.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "None of the sockets works.",
+   "right": "None of the sockets works.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Ten pounds is a fair price for that.",
+   "right": "Ten pounds is a fair price for that.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "Fish and chips is my favourite lunch.",
+   "right": "Fish and chips is my favourite lunch.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "He said that that was the last box.",
+   "right": "He said that that was the last box.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "We had had the keys for a week.",
+   "right": "We had had the keys for a week.",
+   "original": "",
+   "correction": ""
+  },
+  {
+   "category": "control",
+   "wrong": "The weather was fine whether or not it rained.",
+   "right": "The weather was fine whether or not it rained.",
+   "original": "",
+   "correction": ""
+  }
+ ],
+ "spelling": [
+  {
+   "id": "s1",
+   "text": "Please find the recieved invoice attached.",
+   "errors": [
+    {
+     "original": "recieved",
+     "correction": "received"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "text": "We will acommodate the extra work.",
+   "errors": [
+    {
+     "original": "acommodate",
+     "correction": "accommodate"
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "text": "The seperate circuit needs testing.",
+   "errors": [
+    {
+     "original": "seperate",
+     "correction": "separate"
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "text": "It was definately the right choice.",
+   "errors": [
+    {
+     "original": "definately",
+     "correction": "definitely"
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "text": "Thank you for your buisness.",
+   "errors": [
+    {
+     "original": "buisness",
+     "correction": "business"
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "text": "The guarentee lasts five years.",
+   "errors": [
+    {
+     "original": "guarentee",
+     "correction": "guarantee"
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "text": "We need to adress the damp problem.",
+   "errors": [
+    {
+     "original": "adress",
+     "correction": "address"
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "text": "The occured fault was intermittent.",
+   "errors": [
+    {
+     "original": "occured",
+     "correction": "occurred"
+    }
+   ]
+  },
+  {
+   "id": "s9",
+   "text": "Please let us know your availibility.",
+   "errors": [
+    {
+     "original": "availibility",
+     "correction": "availability"
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "text": "The maintainance visit is due in May.",
+   "errors": [
+    {
+     "original": "maintainance",
+     "correction": "maintenance"
+    }
+   ]
+  },
+  {
+   "id": "s11",
+   "text": "We apologise for the inconvenince.",
+   "errors": [
+    {
+     "original": "inconvenince",
+     "correction": "inconvenience"
+    }
+   ]
+  },
+  {
+   "id": "s12",
+   "text": "The tempory supply is now off.",
+   "errors": [
+    {
+     "original": "tempory",
+     "correction": "temporary"
+    }
+   ]
+  },
+  {
+   "id": "s13",
+   "text": "The neccessary parts have arrived.",
+   "errors": [
+    {
+     "original": "neccessary",
+     "correction": "necessary"
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "text": "This is a reccomended upgrade.",
+   "errors": [
+    {
+     "original": "reccomended",
+     "correction": "recommended"
+    }
+   ]
+  },
+  {
+   "id": "s15",
+   "text": "The electical certificate is attached.",
+   "errors": [
+    {
+     "original": "electical",
+     "correction": "electrical"
+    }
+   ]
+  },
+  {
+   "id": "s16",
+   "text": "We will be there tommorow at eight.",
+   "errors": [
+    {
+     "original": "tommorow",
+     "correction": "tomorrow"
+    }
+   ]
+  },
+  {
+   "id": "s17",
+   "text": "The apointment is confirmed.",
+   "errors": [
+    {
+     "original": "apointment",
+     "correction": "appointment"
+    }
+   ]
+  },
+  {
+   "id": "s18",
+   "text": "Your property is in good conditon.",
+   "errors": [
+    {
+     "original": "conditon",
+     "correction": "condition"
+    }
+   ]
+  },
+  {
+   "id": "s19",
+   "text": "The extention lead is too short.",
+   "errors": [
+    {
+     "original": "extention",
+     "correction": "extension"
+    }
+   ]
+  },
+  {
+   "id": "s20",
+   "text": "Please sign the attatched form.",
+   "errors": [
+    {
+     "original": "attatched",
+     "correction": "attached"
+    }
+   ]
+  },
+  {
+   "id": "s21",
+   "text": "We had a breif chat on the phone.",
+   "errors": [
+    {
+     "original": "breif",
+     "correction": "brief"
+    }
+   ]
+  },
+  {
+   "id": "s22",
+   "text": "The calender shows the next free day.",
+   "errors": [
+    {
+     "original": "calender",
+     "correction": "calendar"
+    }
+   ]
+  },
+  {
+   "id": "s23",
+   "text": "The comittee will decide next week.",
+   "errors": [
+    {
+     "original": "comittee",
+     "correction": "committee"
+    }
+   ]
+  },
+  {
+   "id": "s24",
+   "text": "This is a commited date.",
+   "errors": [
+    {
+     "original": "commited",
+     "correction": "committed"
+    }
+   ]
+  },
+  {
+   "id": "s25",
+   "text": "The enviroment on site is safe.",
+   "errors": [
+    {
+     "original": "enviroment",
+     "correction": "environment"
+    }
+   ]
+  },
+  {
+   "id": "s26",
+   "text": "The goverment grant has been approved.",
+   "errors": [
+    {
+     "original": "goverment",
+     "correction": "government"
+    }
+   ]
+  },
+  {
+   "id": "s27",
+   "text": "We are greatful for your patience.",
+   "errors": [
+    {
+     "original": "greatful",
+     "correction": "grateful"
+    }
+   ]
+  },
+  {
+   "id": "s28",
+   "text": "The independant inspector will visit.",
+   "errors": [
+    {
+     "original": "independant",
+     "correction": "independent"
+    }
+   ]
+  },
+  {
+   "id": "s29",
+   "text": "The knowlege base has the answer.",
+   "errors": [
+    {
+     "original": "knowlege",
+     "correction": "knowledge"
+    }
+   ]
+  },
+  {
+   "id": "s30",
+   "text": "The liason officer will call you.",
+   "errors": [
+    {
+     "original": "liason",
+     "correction": "liaison"
+    }
+   ]
+  },
+  {
+   "id": "s31",
+   "text": "The managment team agreed.",
+   "errors": [
+    {
+     "original": "managment",
+     "correction": "management"
+    }
+   ]
+  },
+  {
+   "id": "s32",
+   "text": "We will monitor the situaton.",
+   "errors": [
+    {
+     "original": "situaton",
+     "correction": "situation"
+    }
+   ]
+  },
+  {
+   "id": "s33",
+   "text": "It is noticable from the street.",
+   "errors": [
+    {
+     "original": "noticable",
+     "correction": "noticeable"
+    }
+   ]
+  },
+  {
+   "id": "s34",
+   "text": "Please do not hesistate to call.",
+   "errors": [
+    {
+     "original": "hesistate",
+     "correction": "hesitate"
+    }
+   ]
+  },
+  {
+   "id": "s35",
+   "text": "The persue of quality matters to us.",
+   "errors": [
+    {
+     "original": "persue",
+     "correction": "pursue"
+    }
+   ]
+  },
+  {
+   "id": "s36",
+   "text": "We recieved the deposit today.",
+   "errors": [
+    {
+     "original": "recieved",
+     "correction": "received"
+    }
+   ]
+  },
+  {
+   "id": "s37",
+   "text": "The refferal came from a neighbour.",
+   "errors": [
+    {
+     "original": "refferal",
+     "correction": "referral"
+    }
+   ]
+  },
+  {
+   "id": "s38",
+   "text": "Our schedual is full this week.",
+   "errors": [
+    {
+     "original": "schedual",
+     "correction": "schedule"
+    }
+   ]
+  },
+  {
+   "id": "s39",
+   "text": "The sucessful bid was ours.",
+   "errors": [
+    {
+     "original": "sucessful",
+     "correction": "successful"
+    }
+   ]
+  },
+  {
+   "id": "s40",
+   "text": "The thershold is twenty amps.",
+   "errors": [
+    {
+     "original": "thershold",
+     "correction": "threshold"
+    }
+   ]
+  },
+  {
+   "id": "s41",
+   "text": "We will untill the job is done.",
+   "errors": [
+    {
+     "original": "untill",
+     "correction": "until"
+    }
+   ]
+  },
+  {
+   "id": "s42",
+   "text": "Wich cable should we use?",
+   "errors": [
+    {
+     "original": "Wich",
+     "correction": "Which"
+    }
+   ]
+  },
+  {
+   "id": "s43",
+   "text": "The begining of the job went well.",
+   "errors": [
+    {
+     "original": "begining",
+     "correction": "beginning"
+    }
+   ]
+  },
+  {
+   "id": "s44",
+   "text": "I beleive the fault is fixed.",
+   "errors": [
+    {
+     "original": "beleive",
+     "correction": "believe"
+    }
+   ]
+  },
+  {
+   "id": "s45",
+   "text": "The concious choice was to rewire.",
+   "errors": [
+    {
+     "original": "concious",
+     "correction": "conscious"
+    }
+   ]
+  },
+  {
+   "id": "s46",
+   "text": "The customer was dissapointed with the delay.",
+   "errors": [
+    {
+     "original": "dissapointed",
+     "correction": "disappointed"
+    }
+   ]
+  },
+  {
+   "id": "s47",
+   "text": "We will garantee the parts.",
+   "errors": [
+    {
+     "original": "garantee",
+     "correction": "guarantee"
+    }
+   ]
+  },
+  {
+   "id": "s48",
+   "text": "The kitchen and the bathrom are finished.",
+   "errors": [
+    {
+     "original": "bathrom",
+     "correction": "bathroom"
+    }
+   ]
+  },
+  {
+   "id": "s49",
+   "text": "The quotation is attached for your refrence.",
+   "errors": [
+    {
+     "original": "refrence",
+     "correction": "reference"
+    }
+   ]
+  },
+  {
+   "id": "s50",
+   "text": "We will replace the fusebox and the wireing.",
+   "errors": [
+    {
+     "original": "wireing",
+     "correction": "wiring"
+    }
+   ]
+  }
+ ]
+}
