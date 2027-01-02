@@ -2,7 +2,7 @@
 
 _Covers PR #2 (`claude/great-turing-ps5a2g`). Last updated: 2026-10-25._
 
-Production: `https://kaiwriter.kainoter.com` (Vercel, static Vite build: `vercel.json`).
+Production: `https://kaiwriter.com` (Vercel, static Vite build: `vercel.json`). `https://kaiwriter.kainoter.com` serves the same deployment and is kept so existing links and documents saved in a browser on that address keep working.
 Backend: Supabase (database, auth, edge functions).
 
 **Do the steps in order.** The new web app expects the new database tables. If the web
@@ -13,7 +13,7 @@ Nothing is lost (changes wait in each device's queue), but nothing syncs.
 
 - [ ] CI is green on the commit you're deploying (GitHub ▸ PR #2 ▸ Checks).
 - [ ] You have the Supabase CLI linked to the production project (`supabase link`).
-- [ ] You have access to the Vercel project for kaiwriter.kainoter.com.
+- [ ] You have access to the Vercel project for kaiwriter.com.
 - [ ] Optional but recommended: take a database backup (Supabase ▸ Database ▸ Backups).
 
 ## 1. Database migrations

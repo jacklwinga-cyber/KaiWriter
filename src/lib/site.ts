@@ -1,5 +1,5 @@
-/** Production app origin (custom subdomain on kainoter.com). */
-export const PRODUCTION_ORIGIN = 'https://kaiwriter.kainoter.com';
+/** Production app origin. kaiwriter.kainoter.com still serves the same app (documents saved only in a browser stay on the address they were made on). */
+export const PRODUCTION_ORIGIN = 'https://kaiwriter.com';
 
 /** Root KaiHub URL (existing Vercel project: kainoter → hub.kainoter.com). */
 export const KAI_ROOT_ORIGIN = 'https://hub.kainoter.com';
