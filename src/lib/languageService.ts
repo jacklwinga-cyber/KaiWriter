@@ -8,11 +8,12 @@ import { spellingFindings, splitIntoChunks, editDistance, missingSpace, nearWord
 import { ADDRESS_RULES, offlineIssues, snippet, type ProofContext } from './offlineProofreading';
 import type { WritingIssue } from './writingAssist';
 import { oxfordIseForm } from '../../packages/kaiproofread/src/englishVariants';
+import { specialistSuggestionWords } from './subjectPacks';
 import type { SpellingMatch } from './spellingEngine';
 
 export type Variant = 'en-GB' | 'en-US';
 export type LanguageRequest =
-  | { id: number; op: 'spell'; text: string; language: string; words: string[]; personal?: string[]; rememberedCorrections?: RememberedCorrection[] }
+  | { id: number; op: 'spell'; text: string; language: string; words: string[]; personal?: string[]; specialist?: string[]; rememberedCorrections?: RememberedCorrection[] }
   | { id: number; op: 'document'; text: string; ctx: ProofContext; chunkSize?: number; rememberedCorrections?: RememberedCorrection[] }
   | { id: number; op: 'cancel' };
 export type LanguageReply =
@@ -128,9 +129,9 @@ const cancelled = new Set<number>();
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Spelling only, as the older one-shot worker did (live checking in text fields). */
-async function spell(text: string, language: string, words: string[], personal: string[] = [], rememberedCorrections?: RememberedCorrection[]): Promise<SpellingMatch[]> {
+async function spell(text: string, language: string, words: string[], personal: string[] = [], rememberedCorrections?: RememberedCorrection[], specialist:string[]=[]): Promise<SpellingMatch[]> {
   const [dictionary, rank] = await Promise.all([dictionaryFor(variantOf(language)), commonnessRank()]);
-  return spellingFindings(text, dictionary, { accepted: words, personal, rememberedCorrections, limit: 500, rank })
+  return spellingFindings(text, dictionary, { language:variantOf(language), accepted: words, personal, specialist, rememberedCorrections, limit: 500, rank })
     .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
 }
 
@@ -140,7 +141,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
   try {
     if (req.op === 'spell') {
       if (!req.language.startsWith('en')) throw new Error('The offline spelling dictionary currently supports English. Choose British or American English to use it.');
-      post({ id: req.id, matches: await spell(req.text, req.language, req.words, req.personal, req.rememberedCorrections) });
+      post({ id: req.id, matches: await spell(req.text, req.language, req.words, req.personal, req.rememberedCorrections, req.specialist) });
       return;
     }
     const { text, ctx } = req;
@@ -156,7 +157,7 @@ export async function handleLanguageRequest(req: LanguageRequest, post: (reply: 
       if (cancelled.delete(req.id)) return;
       const { start, text: part } = chunks[i];
       const prosePart = masked.slice(start, start + part.length);
-      const spelling = spellingFindings(prosePart, dictionary, { accepted: ctx.accepted, personal: ctx.personalWords, rememberedCorrections: req.rememberedCorrections, cache, limit: 1000, rank, document: text })
+      const spelling = spellingFindings(prosePart, dictionary, { language:variantOf(ctx.language), accepted: ctx.accepted, personal: ctx.personalWords, specialist: specialistSuggestionWords(ctx.addons??[]), rememberedCorrections: req.rememberedCorrections, cache, limit: 1000, rank, document: text })
         .map((f) => ({ offset: f.offset, original: f.original, suggestions: f.suggestions }));
       // The checks see the real words (a blanked-out link would break the sentence around it);
       // findings inside links, e-mail addresses and code are dropped afterwards, except the

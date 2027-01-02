@@ -306,3 +306,18 @@ candidate. Words with ambiguous pronunciations or stronger existing
 corrections are left to the existing ranking. See
 `docs/KAIPROOFREAD_PRONUNCIATION_2_2_6.md` for source research and benchmark
 limitations.
+
+### 2.2.7: modern and professional vocabulary
+
+The versioned, explicitly reviewed ESDB supplement adds exact modern
+UK/US word forms to the offline spelling engine and to the KaiWriter
+word-completion catalog. Source files and distribution licence are pinned
+in `rules/modern-vocabulary-manifest.json`; existing raw catalog counts
+are unchanged and the approved supplement is reported separately.
+Candidate recovery is bounded to unique one-edit terms and remains
+review-only. Enabled Building, Finance and Technology subject packs can
+also supply conservative one-edit review candidates. Large discovery
+packs and arbitrary accepted add-ons are not automatically suggested.
+See `docs/KAIPROOFREAD_MODERN_VOCABULARY_2_2_7.md`.
+
+The optional UK care, support and healthcare pack ships 203 reviewed forms, with clinical terms limited to acceptance and deliberate completion for the new pack. It operates locally after installation. See the 2.2.7 report for measured results and limitations.

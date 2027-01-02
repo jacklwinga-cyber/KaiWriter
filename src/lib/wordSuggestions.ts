@@ -16,7 +16,7 @@ function loadCatalog() {
         const response = await fetch('/lexicon/catalog/' + letter + '.tsv');
         if (!response.ok) throw new Error('Vocabulary shard unavailable.');
         return response.text();
-      }));
+      },{modernVocabulary:true}));
     catalogPromise = pending;
     pending.catch(() => { if (catalogPromise === pending) catalogPromise = undefined; });
   }

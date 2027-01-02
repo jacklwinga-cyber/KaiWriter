@@ -2,20 +2,24 @@
  * Source-backed vocabulary discovery and prefix completion, not an automatic
  * spell-acceptance list. Callers supply an offline/local letter-shard loader.
  */
+import { modernVocabularyEntries } from './modernVocabulary.js';
 import { contextFollowers, phraseContextFollowers } from './contextPrediction.js';
 import { adaptiveCorpusFollowers, bigramEvidence, corpusFollowers, followingAnchor, predictionAnchor, reserveCorpusFollowers, twoSidedCorpusCandidates, wordFrequencyTier } from './spellingFrequency.js';
 
 export const CATALOG_SOURCES = {
   currentRank: 1, scowl2016: 2, wordnet: 4, british: 8, american: 16, esdb: 32,
 } as const;
-export type CatalogSource = keyof typeof CATALOG_SOURCES;
+export type CatalogSource = keyof typeof CATALOG_SOURCES | 'modernEsdb';
+// Internal overlay flags are never accepted from a legacy catalog shard.
+const MODERN_GB=64, MODERN_US=128;
+const GB=CATALOG_SOURCES.british|MODERN_GB, US=CATALOG_SOURCES.american|MODERN_US;
 export type CatalogLanguage = 'en-GB' | 'en-US';
 export interface CatalogEntry {
   word: string;
   /** Relative commonness tier (lower is more common), 99 means unranked. */
   rank: number;
   sources: CatalogSource[];
-  /** Individually accepted by the expanded vendored Hunspell dictionary. */
+  /** Individually accepted by the vendored dictionary or audited modern supplement. */
   dictionaryLanguages: CatalogLanguage[];
 }
 export interface CompletionOptions {
@@ -69,20 +73,35 @@ function lowerBound(rows: Row[], word: string): number {
 }
 
 function entry(row: Row): CatalogEntry {
-  const sources = (Object.keys(CATALOG_SOURCES) as CatalogSource[]).filter(s => (row.flags & CATALOG_SOURCES[s]) !== 0);
+  const sources:CatalogSource[] = (Object.keys(CATALOG_SOURCES) as (keyof typeof CATALOG_SOURCES)[]).filter(s => (row.flags & CATALOG_SOURCES[s]) !== 0);
+  if(row.flags&(MODERN_GB|MODERN_US))sources.push('modernEsdb');
   const dictionaryLanguages: CatalogLanguage[] = [];
-  if (row.flags & CATALOG_SOURCES.british) dictionaryLanguages.push('en-GB');
-  if (row.flags & CATALOG_SOURCES.american) dictionaryLanguages.push('en-US');
+  if (row.flags & GB) dictionaryLanguages.push('en-GB');
+  if (row.flags & US) dictionaryLanguages.push('en-US');
   return { word: row.word, rank: row.rank, sources, dictionaryLanguages };
 }
 
 /** Each instance owns its cache, shares in-flight loads and retries failures. */
-export function createVocabularyCatalog(load: (letter: string) => Promise<string>) {
+export function createVocabularyCatalog(load: (letter: string) => Promise<string>, options:{modernVocabulary?:boolean}={}) {
+  // Explicitly enabled by KaiWriter and the local API. Keep the original
+  // catalog's signed counts, row format, and source labels unchanged.
+  const modern=options.modernVocabulary?modernVocabularyEntries():[];
+  function mergeModern(key:string, rows:Row[]):Row[]{
+    if(!modern.length)return rows;
+    const map=new Map(rows.map(row=>[row.word,row]));
+    for(const [word,mask] of modern){
+      if(word[0]!==key)continue;
+      const flags=((mask&1)?MODERN_GB:0)|((mask&2)?MODERN_US:0);
+      const old=map.get(word);
+      map.set(word,old?{...old,flags:old.flags|flags}:{word,rank:99,flags});
+    }
+    return [...map.values()].sort((a,b)=>a.word<b.word?-1:a.word>b.word?1:0);
+  }
   const cache = new Map<string, Promise<Row[]>>();
   function shard(key: string): Promise<Row[]> {
     let pending = cache.get(key);
     if (!pending) {
-      pending = Promise.resolve().then(() => load(key)).then(text => parse(key, text));
+      pending = Promise.resolve().then(() => load(key)).then(text => mergeModern(key,parse(key, text)));
       const saved = pending;
       pending.catch(() => { if (cache.get(key) === saved) cache.delete(key); });
       cache.set(key, pending);
@@ -118,8 +137,8 @@ export function createVocabularyCatalog(load: (letter: string) => Promise<string
     if (language !== 'en-GB' && language !== 'en-US') throw new Error('Unsupported vocabulary language');
     const limit = options.limit ?? 10;
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Completion limit must be 1–20');
-    const own = language === 'en-GB' ? CATALOG_SOURCES.british : CATALOG_SOURCES.american;
-    const dialectBits = CATALOG_SOURCES.british | CATALOG_SOURCES.american;
+    const own = language === 'en-GB' ? GB : US;
+    const dialectBits = GB | US;
     const rows = await shard(w[0]);
     const results: Row[] = [];
     // Binary search to the prefix range, then rank only that range.

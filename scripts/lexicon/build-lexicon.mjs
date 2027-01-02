@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import nspell from 'nspell';
 import { parseScowlLine } from './scowl.mjs';
+import { buildCarePack, careReviewSource } from './care-pack.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 if (!args.scowl || !args.wordnet || !args.extended) { console.error('Usage: build-lexicon.mjs --scowl <scowl-pre.txt> --wordnet <dict dir> --extended <wl70.txt>'); process.exit(1); }
@@ -232,6 +233,13 @@ for (const [id, pack] of Object.entries(PACKS)) {
   write('public/lexicon/packs/extended.json', JSON.stringify({ format: 'kaiwriter-subject-pack', version: 2, lexicon: LEXICON_VERSION, id: 'extended', name: 'Extended vocabulary', language: 'en', source: PACK_LICENCE.scowl + ', size 70', count: list.length, words: list }));
 }
 
+// The explicitly reviewed care documentation vocabulary is UK-only and
+// includes known forms for completion. Clinical entries are acceptance only.
+const carePack = buildCarePack(LEXICON_VERSION);
+packCounts.care = carePack.count;
+write('public/lexicon/packs/care.json', JSON.stringify(carePack));
+writeFileSync(path.join(ROOT,'src/lib/careReviewWords.ts'),careReviewSource(carePack));
+
 // ---------- 3. Licences and manifest ----------
 const wnLicence = readFileSync(path.join(args.wordnet, '..', 'LICENSE'), 'utf8');
 const scowlCopyright = readFileSync(path.join(path.dirname(args.scowl), '..', 'Copyright'), 'utf8').split('\n===')[0];
@@ -245,7 +253,7 @@ const keyboardFiles = Object.fromEntries(Object.entries(outputs).filter(([k]) =>
 writeFileSync(path.join(ROOT, 'public/lexicon/keyboard/index.json'), JSON.stringify({
   format: 'kailexicon-keyboard', version: LEXICON_VERSION,
   words: { path: '/lexicon/keyboard/words-en.txt', layout: 'one line per commonness level: "<level>\\t<word> <word> …"; lower levels are more common (SCOWL size levels, up to 60)' },
-  packs: Object.entries(packCounts).map(([id, count]) => ({ id, count, path: `/lexicon/packs/${id}.json` })),
+  packs: Object.entries(packCounts).map(([id, count]) => ({ id, count, path: `/lexicon/packs/${id}.json`, ...(id === 'care' ? { language: 'en-GB' } : {}) })),
   files: keyboardFiles,
   licences: ['/licenses/SCOWL.txt', '/licenses/WordNet.txt'],
 }, null, 2) + '\n');
@@ -257,6 +265,7 @@ const manifest = {
     scowl: { what: 'SCOWL / ESDB (en-wl/wordlist)', licence: 'MIT-like, notice in public/licenses/SCOWL.txt', inputSha256: sha(readFileSync(args.scowl)), maxLevel: MAX_LEVEL },
     wordnet: { what: 'Princeton WordNet 3.1 (npm wordnet-db 3.1.14)', licence: 'WordNet licence, notice in public/licenses/WordNet.txt' },
     extended: { what: 'SCOWL / ESDB word-list, size 70, spellings A,B,Z, variant level 2', licence: 'MIT-like, notice in public/licenses/SCOWL.txt', inputSha256: sha(readFileSync(args.extended)), lowerCaseWordsConsidered: extendedConsidered },
+    care: { what: 'scripts/lexicon/care-words.tsv, original editorial UK care terminology', licence: 'CC0' },
     trade: { what: 'scripts/lexicon/trade-words.txt, business-words.txt, legal-words.txt and technology-words.txt, written for KaiWriter', licence: 'CC0' },
   },
   // Counted separately and never added together: one word can be in several of these.

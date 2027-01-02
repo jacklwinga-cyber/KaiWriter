@@ -5,7 +5,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { rankThesaurusAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
+import { rankThesaurusAlternatives, previewSafeCorrections, proofread, planFixes, applyPlan, detectLanguage, ENGINE_VERSION, MODERN_VOCABULARY_COUNTS, englishVariantFor, TONE_GOALS, normaliseSemanticWord, createLegacySemanticLexicon, PRINCETON_SEMANTIC_SOURCE, professionalInfo, lookupProfessional, searchProfessional, findProfessionalTerms, contextualProfessional, createDictionaryConnect, contextualGrammarFindings } from '../dist/index.js';
 
 const LIMITS = Object.freeze({ textUtf16: 20_000, bodyBytes: 128 * 1024, findings: 200,
   acceptedWords: 128, requestsPerMinute: 60, charactersPerMinute: 120_000 });
@@ -164,7 +164,7 @@ export function createKaiProofreadServer({ apiKey, dictionaries, rank, thesaurus
         if (req.method !== 'GET') return respond(res, 405, { error: 'method_not_allowed' }, { allow: 'GET' });
         return respond(res, 200, {
           engine: 'kaiproofread@' + ENGINE_VERSION, mode: 'local-reference', executionMode: EXECUTION_MODE, externalProviders: false,
-          dictionaryLanguages: ['en-GB', 'en-US'], semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, contextualIntelligence:{mode:'review-only-rules',maxPhraseWords:4,neural:false,completionConfigured:!!catalog}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup','/v1/context/analyse', ...(catalog ? [...CATALOG_ROUTES,'/v1/context/complete'] : [])],
+          dictionaryLanguages: ['en-GB', 'en-US'], modernVocabulary:MODERN_VOCABULARY_COUNTS, semanticLexicon: semanticInfo ?? PRINCETON_SEMANTIC_SOURCE, professionalLexicon: PROFESSIONAL_INFO, dictionaryConnect: {externalApiEnabled:false,localGlossaryCount:dictionaryConnect.sources().localGlossaries.length}, contextualIntelligence:{mode:'review-only-rules',maxPhraseWords:4,neural:false,completionConfigured:!!catalog}, endpoints: [...TEXT_ROUTES, ...LEXICAL_ROUTES, '/v1/professional/packs', ...PROFESSIONAL_ROUTES, '/v1/dictionary/sources','/v1/dictionary/lookup','/v1/context/analyse', ...(catalog ? [...CATALOG_ROUTES,'/v1/context/complete'] : [])],
           ...(catalog && catalogInfo ? { vocabularyCatalog: catalogInfo } : {}),
           limits: LIMITS, notes: ['English rule checks; other languages receive readability only.',
             'Definitions and thesaurus use local WordNet data. Semantic lookup ranks senses using bounded lexical overlap; no auto-correction or external calls.', 'Autocorrect returns a spelling-only preview; next-word suggestions are curated, not neural.', 'No neural rewriting or summarisation.']

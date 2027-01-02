@@ -47,8 +47,8 @@ describe('local word suggestions in the thesaurus', () => {
   it('respects the active UK/US language and exact-word option', async () => {
     const gb = await suggestWords('colo', '', 'en-GB', []);
     const us = await suggestWords('colo', '', 'en-US', []);
-    expect(gb.words.map(w => w.word)).toEqual(['colour']);
-    expect(us.words.map(w => w.word)).toEqual(['color']);
+    expect(gb.words.map(w => w.word)).toEqual(['colour','colourisations']);
+    expect(us.words.map(w => w.word)).toEqual(['color','colorizations']);
   });
   it('shows personal words when the dictionary is unavailable, without linking document text to a request', async () => {
     const result = await suggestWords('prov', '', 'en-GB', ['ProvenName']);
@@ -88,7 +88,7 @@ it('reoffers an accepted singular spelling correction in the actual completion p
   expect(result.words[0]).toEqual({word:'sweetener',personal:false,learned:true});
   rememberChoice('colur','colour',2);
   const us=await suggestWords('colo','','en-US',[]);
-  expect(us.words.map(w=>w.word)).toEqual(['color']);
+  expect(us.words.map(w=>w.word)).toEqual(['color','colorizations']);
   setLearning(false);
   expect((await suggestWords('swee','','en-GB',[])).words.some(w=>w.learned)).toBe(false);
 });
